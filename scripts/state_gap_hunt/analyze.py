@@ -19,7 +19,8 @@ def norm(s):
 fin = collections.defaultdict(list)
 for f in json.load(open(f'{H}/finals_{sport}.json')):
     if f['done'] and f['hs'] not in (None, '') and f['as'] not in (None, ''):
-        fin[(norm(f['h']), norm(f['a']))].append((dt.datetime.fromisoformat(f['start'].replace('Z', '+00:00')).timestamp(), int(float(f['hs'])), int(float(f['as'])), f['ot']))
+        K1 = {'nba': 2, 'ncaab': 1, 'wncaab': 2}.get(sport, 0)
+        fin[(norm(f['h']), norm(f['a']))].append((dt.datetime.fromisoformat(f['start'].replace('Z', '+00:00')).timestamp(), int(float(f['hs'])), int(float(f['as'])), f['ot'], (sum(f.get('hl') or [])*0 + sum((f.get('hl') or [])[:K1]) + sum((f.get('al') or [])[:K1])) if K1 and f.get('hl') else None))
 # ---- ledger -> per event series
 LF = os.environ.get('LEDGER', 'ledger.tsv')
 ev = collections.defaultdict(list); meta = {}
@@ -31,7 +32,7 @@ for l in open(f'{H}/{sport}/{LF}'):
     if k in seen: continue
     seen.add(k)
     ev[e].append((t, int(float(per)), float(clk), int(float(shs)), int(float(sas)), float(lsa) if lsa else 0.0)); meta[e] = (d, h, a)
-final = {}
+final = {}; finalhs = {}; finalh1 = {}
 for e, rows in ev.items():
     rows.sort(); d, h, a = meta[e]; t0 = rows[0][0]
     c = fin.get((norm(h), norm(a)), [])
@@ -40,18 +41,18 @@ for e, rows in ev.items():
             if difflib.SequenceMatcher(None, fh_, norm(h)).ratio() >= .8 and difflib.SequenceMatcher(None, fa_, norm(a)).ratio() >= .8:
                 c = c + lst
     if not c: continue
-    s, fh, fa, ot = min(c, key=lambda x: abs(x[0] - t0))
+    s, fh, fa, ot, h1 = min(c, key=lambda x: abs(x[0] - t0))
     if abs(s - t0) > 86400: continue
     cur_max = max(r[3] + r[4] for r in rows)
     if fh + fa < cur_max: continue           # running score contradicts the final
     if sport in ('nhl',) and ot and ot > 3: continue   # shootout / OT scoring not comparable
-    final[e] = fh + fa
+    final[e] = fh + fa; finalhs[e] = (fh, fa); finalh1[e] = h1
 def state(r):
     t, per, clk, hs, as_, lsa = r
     if per > NP: return None
     left = (NP - per) * PL + clk
     cur = hs + as_; el = (GAME - left) / 60.0
-    return dict(per=per, clk=clk, t=t, left=left / 60.0, frac=left / GAME, cur=cur, lead=abs(hs - as_), pace=cur / max(el, 1.0), age=t - lsa)
+    return dict(hs=hs, as_=as_, per=per, clk=clk, t=t, left=left / 60.0, frac=left / GAME, cur=cur, lead=abs(hs - as_), pace=cur / max(el, 1.0), age=t - lsa)
 def lb(x): return max(i for i, b in enumerate(LEADB) if x >= b and i < len(LEADB) - 1)
 def cell(s): return lb(s['lead']) * 3 + (0 if s['frac'] <= .13 else 1 if s['frac'] <= .27 else 2)
 # ---- polls
@@ -85,6 +86,10 @@ for l in open(f'{H}/{sport}/hb.tsv'):
     for e in evs.split(','): HB[e].append((float(c), bs))
 for v in HB.values(): v.sort(key=lambda x: x[0])
 def profit(p): return p / 100 if p > 0 else 100 / -p
+ENTRY = os.environ.get('ENTRY', 'still')   # still = old rule (line must stay put 30 s: picks a favourable group); late45 = enter at the line standing 45 s after the trigger, moved or not; trigger = enter at the trigger quote
+class Q2(tuple):
+    entry = None
+def E(q): return q.entry if getattr(q, 'entry', None) else tuple(q)
 FN = collections.Counter()
 def fresh(e, bk, sel, t):
     FN['calls'] += 1
@@ -94,6 +99,15 @@ def fresh(e, bk, sel, t):
     if i < 0: FN['before'] += 1; return None
     c, bu, line, price = v[i]
     if t - bu > 60 or t - bu < -5: FN['stale60'] += 1; return None
+    if ENTRY != 'still':
+        q = Q2((line, price)); q.entry = (line, price)
+        if ENTRY == 'late45':
+            i2 = bisect.bisect_right(v, (t + 45, 1e18, 0, 0)) - 1
+            h = HB.get(e, []); j = bisect.bisect_left([x[0] for x in h], t + 45)
+            if j >= len(h) or h[j][0] > t + 105 or bk not in h[j][1]: FN['closed45'] += 1; return None
+            q.entry = (v[i2][2], v[i2][3])
+            if v[i2][2] != line: FN['line_moved'] += 1
+        FN['ok'] += 1; return q
     if i + 1 < len(v) and v[i + 1][0] < t + STILL: FN['moved30'] += 1; return None       # moved inside 30 s
     h = HB.get(e, []); j = bisect.bisect_left(h, (t + 30,), key=lambda x: (x[0],)) if False else bisect.bisect_left([x[0] for x in h], t + STILL)
     if j >= len(h) or h[j][0] > t + STILL + 60 or bk not in h[j][1]: FN['hb'] += 1; return None
@@ -101,7 +115,7 @@ def fresh(e, bk, sel, t):
     return line, price
 books = {bk for (e, bk, s) in Q} & US
 bets = []   # one per (event, direction, G multiple) first qualifying poll; also fanatics-only
-for gm in (0.5, 0.75, 1.0, 1.5):
+for gm in (() if os.environ.get('NOS') else (0.5, 0.75, 1.0, 1.5)):
     G = gm * sd; done = set()
     for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
         if (d < SPLIT) == HOLD: continue
@@ -122,7 +136,7 @@ for gm in (0.5, 0.75, 1.0, 1.5):
                     bk = 'fanatics'
                 else:
                     bk = 'fanatics' if 'fanatics' in cands else max(cands, key=lambda b: profit(cands[b][1]))
-                line, price = cands[bk]; fv = final[e]
+                line, price = E(cands[bk]); fv = final[e]
                 res = 0.0 if fv == line else (profit(price) if ((fv < line) == (dirn == 'under')) else -1.0)
                 done.add((e, dirn, mode)); bets.append(dict(gm=gm, mode=mode, dirn=dirn, lead=lb(s['lead']), e=e, d=d, book=bk, line=line, price=price, ret=res, push=int(fv == line), left=s['left']))
 def boot(rs, n=1000):
@@ -166,13 +180,13 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
         if (e, fam, dirn) in done2 or not fq[dirn]: return
         qs = fq[dirn]; bk = 'fanatics' if 'fanatics' in qs else max(qs, key=lambda b: profit(qs[b][1]))
         done2.add((e, fam, dirn))
-        fb.append(dict(fam=fam, mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=qs[bk][0], price=qs[bk][1], ret=settle(dirn, *qs[bk]), left=s['left'], fan=bk == 'fanatics', key=key(qs[bk])))
+        fb.append(dict(fam=fam, mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=qs[bk][0], price=qs[bk][1], ret=settle(dirn, *E(qs[bk])), left=s['left'], fan=bk == 'fanatics', key=key(qs[bk])))
     if sport == 'soccer' and s['per'] == 2 and 5 <= s['left'] <= 20:
         for dirn in ('under', 'over'):
             ok_ = {bk: q for bk, q in fq[dirn].items() if ((q[0] - s['cur']) >= 1.0 if dirn == 'under' else (q[0] - s['cur']) <= 0.5)}
             if ok_ and (e, 'L', dirn) not in done2:
                 bk = 'fanatics' if 'fanatics' in ok_ else max(ok_, key=lambda b: profit(ok_[b][1])); done2.add((e, 'L', dirn))
-                fb.append(dict(fam='L', mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=ok_[bk][0], price=ok_[bk][1], ret=settle(dirn, *ok_[bk]), left=s['left'], fan=bk == 'fanatics', key='all'))
+                fb.append(dict(fam='L', mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=ok_[bk][0], price=ok_[bk][1], ret=settle(dirn, *E(ok_[bk])), left=s['left'], fan=bk == 'fanatics', key='all'))
     if sport == 'nhl' and s['per'] == 3 and 1.0 <= s['left'] <= 4.0 and s['lead'] in (1, 2):
         for dirn in ('over', 'under'): first_bet('G', dirn, lambda q: f"m{s['lead']}_{'gap<=1' if q[0] - s['cur'] <= 1.0 else 'gap>1'}")
     if sport in ('nfl', 'ncaaf'):
@@ -183,15 +197,15 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
         c = {bk: q for bk, q in fq['under'].items() if (q[0] - s['cur']) / s['left'] >= 1.15 * ppm and q[1] >= -125}
         if c:
             done2.add((e, 'B')); bk = 'fanatics' if 'fanatics' in c else max(c, key=lambda b: profit(c[b][1]))
-            fb.append(dict(fam='B', mode='any', dirn='under', lead=s['lead'], e=e, d=d, book=bk, line=c[bk][0], price=c[bk][1], ret=settle('under', *c[bk]), left=s['left'], fan='fanatics' in c))
-            if 'fanatics' in c: fb.append(dict(fam='B', mode='fanatics', dirn='under', lead=s['lead'], e=e, d=d, book='fanatics', line=c['fanatics'][0], price=c['fanatics'][1], ret=settle('under', *c['fanatics']), left=s['left'], fan=True))
+            fb.append(dict(fam='B', mode='any', dirn='under', lead=s['lead'], e=e, d=d, book=bk, line=c[bk][0], price=c[bk][1], ret=settle('under', *E(c[bk])), left=s['left'], fan='fanatics' in c))
+            if 'fanatics' in c: fb.append(dict(fam='B', mode='fanatics', dirn='under', lead=s['lead'], e=e, d=d, book='fanatics', line=c['fanatics'][0], price=c['fanatics'][1], ret=settle('under', *E(c['fanatics'])), left=s['left'], fan=True))
     for dirn in ('under', 'over'):
         qs = fq[dirn]
         if len(qs) < 4 or not late: continue
         meds = float(np.median([x[0] for x in qs.values()]))
         if (e, 'C', dirn) not in done2:
             done2.add((e, 'C', dirn)); bkc = min(qs, key=lambda b: (abs(qs[b][0] - meds), -profit(qs[b][1])))
-            fb.append(dict(fam='C', mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bkc, line=qs[bkc][0], price=qs[bkc][1], ret=settle(dirn, *qs[bkc]), left=s['left'], fan=False))
+            fb.append(dict(fam='C', mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bkc, line=qs[bkc][0], price=qs[bkc][1], ret=settle(dirn, *E(qs[bkc])), left=s['left'], fan=False))
         for bk, q in qs.items():
             others = [x[0] for b2, x in qs.items() if b2 != bk]
             m = float(np.median(others))
@@ -201,7 +215,7 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
                 if mode == 'fanatics' and bk != 'fanatics': continue
                 if (e, 'O', dirn, mode) in done2: continue
                 done2.add((e, 'O', dirn, mode))
-                fb.append(dict(fam='O', mode=mode, dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=q[0], price=q[1], ret=settle(dirn, *q), left=s['left'], fan=bk == 'fanatics'))
+                fb.append(dict(fam='O', mode=mode, dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=q[0], price=q[1], ret=settle(dirn, *E(q)), left=s['left'], fan=bk == 'fanatics'))
 print(f'--- families B / O, {"HELD-OUT" if HOLD else "TRAIN"}; B window lead>={BW[0]} left {BW[1]}-{BW[2]} need>={1.15*ppm:.2f}/min; O d={OD}')
 def lbl(x): return f'{LEADB[lb(x)]}+'
 for fam in ('B', 'O', 'C', 'G', 'H1', 'H2', 'L'):

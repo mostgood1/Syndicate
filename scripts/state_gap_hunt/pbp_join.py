@@ -3,7 +3,7 @@ State at grid time t = latest play with wallclock <= t - DELAY (30 s), so a rule
 import sys, os, json, re, difflib, collections, datetime as dt, urllib.request, time
 from concurrent.futures import ThreadPoolExecutor
 sport = sys.argv[1]; H = os.path.expanduser('~/hunt_1230'); DELAY = 30; STEP = 30
-LG = {'nhl': 'hockey/leagues/nhl', 'nfl': 'football/leagues/nfl', 'ncaaf': 'football/leagues/college-football'}[sport]
+LG = {'nba': 'basketball/leagues/nba', 'ncaab': 'basketball/leagues/mens-college-basketball', 'wncaab': 'basketball/leagues/womens-college-basketball', 'nhl': 'hockey/leagues/nhl', 'nfl': 'football/leagues/nfl', 'ncaaf': 'football/leagues/college-football'}[sport]
 os.makedirs(f'{H}/pbp/{sport}', exist_ok=True)
 def norm(s):
     s = (s or '').lower().replace('&', ' and ').replace('-', ' ').replace('.', ' ').replace("'", '')

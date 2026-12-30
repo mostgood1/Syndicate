@@ -1,4 +1,6 @@
 # State-gap / blowout-like hunt, first pass (2026-12-30; read-only; betting change: no)
+
+> **CORRECTION 2026-12-30 (evaluation's rebuild, coordinator 05:55Z): every return in Parts 1 and 2 below used a "still there" entry, which is wrong as the main number.** The line had to stay unchanged for 30 s and the book still be polled, which keeps only lines that did not move back (an outlier line is the one most likely to move). The main number is now **late entry: enter at the line standing 45 s after the trigger, whether or not it moved; a book that is closed or not polled then is no entry.** Parts 1 and 2 stay below as history; **read Part 4 for the numbers to use.** A second correction: my first NBA, NHL-free ledger sample held only about half the games (ledger state rows exist only when the live lane priced the game); Part 4 uses ESPN play-by-play state for every sport (NBA 444 games, men's college 1,996, women's 578).
 Rules: `prereg_2026-12-30_blowout_like_hunt.md` (+ addenda A, B, committed before the results they cover). Scripts: `scripts/state_gap_hunt/`. Train = game dates before 12-15; held out = 12-15..12-29 (men's college 12-28/29 excluded). Held-out read once per sport. Flat 1 unit, one bet per game, US sportsbooks, quote under 60 s old by `book_updated_at`, line unchanged and book still polled 30 to 60 s later (re-run at 45 to 105 s for the leads). Ranges are 90%, game bootstrap. Trials: about 4 sport groups read on held-out x 3 families x 2 directions x 2 modes.
 
 ## Data that can and cannot be tested
@@ -75,3 +77,59 @@ Built from ESPN play-by-play wallclock for the 2025-26 season (NBA 1,326 games, 
 | women's, 3 per game (12, 7, 4) + blowout windows | 7,670 | 76,700 |
 Women's counts cover all 6,030 D1 games, since a snapshot costs the same whether or not a game has a line, so a pull aimed at late unders in general costs more than the blowout windows alone. The 24,760 for the women's plan is consistent with the blowout-only row (26,400 here is for the whole 2025-26 D1 season at my 5-minute grid and 20-point lead).
 The first check (two calls, 20 credits: are live in-play totals and per-book update times in the history at all) must pass before any pull; the W6 script already does it.
+
+
+# Part 4: the numbers to use (late entry at 45 s, play-by-play state, same split; batch 1 and batch 2)
+Return, [90% range], games. Train = before 12-15; held out = 12-15..12-29 (men's college 12-28/29 excluded). "Any" = Fanatics if it qualifies else the best fresh US book. Scripts: `analyze.py` (ENTRY=late45), `analyze2.py`.
+
+## Why my NBA number and evaluation's differ (NBA outlier under, all dates)
+| entry method | games | return |
+|---|---|---|
+| my old 'still there', ledger-state sample (what I reported) | 138 train + 63 held out | +16% / +16% |
+| same rule, trigger quote, ledger sample | 141 / 68 | +15% / +17% |
+| same, late entry 45 s, ledger sample | 136 / 64 | +9% / +17% |
+| same rule, full play-by-play state (444 games), still-there | 175 / 99 | +4% / +12% |
+| **same, late entry 45 s, full play-by-play state** | **179 / 99** | **-2.4% / +14.0% [-1.0, +29.1]** (about +4% pooled) |
+Two causes: (1) my ledger sample was about half of the NBA games and a favourable half; (2) the still-there filter adds about 6 points on the same games (train +4% vs -2.4%). Evaluation's -1.5% on 411 games is consistent with the pooled figure. **NBA outlier under: dead as a rule** (pooled about zero; the held-out +14% is not distinguishable from train's -2%). Control: NBA late under at the median book +9.5% held out vs -8% train, so it is noise.
+
+## Ranked, by sport (late entry; verdicts from held-out)
+| sport | rule in plain words | train | held out | Fanatics (own quote qualifies) | verdict |
+|---|---|---|---|---|---|
+| men's college | B: under when lead 20+, 3-6 min left, price -125 or better | +29.5% [+21.8, +37.1], 337 | **+35.1% [+18.7, +51.0], 81** (30+ lead: +43.8%, 30) | train +1.0%, 46; held out +26.9%, 18 | **lead, nearest to proven** (held out games below 150; pooled 418 games all positive) |
+| men's college | O: outlier book 2+ over the others' median, under | +8.1% [+3.8, +12.3], 1,283; lead 20+ +17.8%, 282 | -1.8% [-10.9, +6.9], 312; lead 20+ +23.4%, 76 | train +4.2%, 407; held out +12.2% [+1.0, +23.7], 145 | the effect lives in the 20+ lead games (it IS the blowout under); the remaining outlier effect is about zero |
+| men's college | O-over at Fanatics | -3.6%, 490 | +16.8% [+5.6, +28.5], 166 | | noise (train negative) |
+| women's college | B: under when lead 20+, 2-6 min left | +28.5% [+13.4, +44.7], 89 (30+: +38.6%, 69) | +5.0% [-18.1, +30.9], 42 (30+: +18.4%, 25) | none priced | lead, shrinks held out; evaluation's +33% on 193 pooled |
+| women's college | C control: late under at the median book, lead 20+ | +21.0%, 39 | +60.8% [+31.8, +84.4], 19 | | **the women's lead is "late unders in general at 20+", not blowout-specific** (B is no better than C) |
+| women's college | O: outlier-book under | +4.8%, 72 | +22.3% [+0.2, +44.6], 42 (lead 20+ +63%, 17) | | too few |
+| NBA | O: outlier-book under | -2.2%, 179 | +14.0%, 99 | train +1.0%, 105; held out +5.4%, 68 | dead / unproven (see above) |
+| NBA | B: blowout under | none | 6 games | | untestable (blowout windows rarely carry a fresh priced total) |
+| NHL | G pulled-goalie over (1-2 goals behind, last 4 min) | -2.5%, 57 | -21.3%, 23 | | dead |
+| NHL | O outlier under | +24.6% [+8.7, +38.7], 95 | +1.2%, 38 | | dead (does not repeat) |
+| NHL | C late under at the median book | +19.8%, 157 | -5.7%, 60 | | dead |
+| NFL | H: last 2 min of the half; late close-game under; B; O | all within -14% to +5% train | H1 under +23.5% (29) but H1 over -35.3% (29), train H1 under -7.3% | | dead (sign flips); B / O 4 and 16 held-out games |
+| college football | H, B, O | train: H1 under -6.7%, H2 under -21.3%, O over +43.9% (34) | held out 3 to 25 games each | | dead / too few |
+| soccer | L: late OVER minutes 70-85, line minus goals <= 0.5 | -12.6% [-19.1, -6.2], 444 | -9.1%, 64 | | dead; the opposite lean (late UNDER) has 15 train games |
+
+## Batch 2 (garbage-time spreads, first-half pace, variants), late entry
+Registered in `prereg_2026-12-30_blowout_like_hunt.md` addendum D before any result was read; trials with batch 1: about 78 cells.
+| rule | train | held out | verdict |
+|---|---|---|---|
+| R1 trailing team's spread in a blowout, men's college (lead 30+) | -6.3%, 168 | -7.5%, 38 | dead |
+| R1 women's college (lead 30+) | +8.9%, 112 | +5.1%, 44 | too weak |
+| R1 NBA (lead under 30) | +13.5%, 28 | +33.7%, 15 | too few (43 pooled, +21%); watch only |
+| R1 football (trailing team, lead 17+, Q4) | NFL lead 30+... n 10, +40%; college football -1% | NFL 5 games; college football 5 and 9 | too few |
+| R2 first-half FAST start -> over (registered), men's college | +33.7% [+1.4, +64.7], 18 | -27.6%, 5 | too few; opposite (slow start -> over, reverse) -20.5%, 196 train |
+| R2 SLOW start -> under (registered), men's college | +0.2%, 173 | -0.2%, 41 | dead |
+| R2 NBA first half | no first-half quotes at a fresh poll | | untestable |
+| R3 football lead 17+ in Q4 under | NFL +25.1% (39); college football -20.1% (99) | NFL 5, college football 12 games | NFL too few, college football dead |
+| R3 NHL lead 2+, third period, under | about -9%, 93 | -15.7%, 30 | dead |
+Not run: team totals and quarter totals (not saved), live player props once starters sit (no per-player live state joined to quotes).
+
+## Forward-only watch: college football late over
+Observation only, NOT a rule: at late-entry, "late over at the book nearest the median line, first poll per game" was +7.0% on 217 train games and +24.3% on 26 held out (control family C); it was +13% under the old method. Log it forward only: for every FBS game, the first poll at or after the start of the 4th quarter with at least 4 fresh US books, record (book, line, over price, line 45 s later, score, clock, the other books' lines) and the final, and grade at the 01-05 reads. Do not bet it. I have not built a watcher; the basketball watcher `scripts/basketball_hunt/blowout_fwd_watch.py` on branch `claude/basketball-stretch-prereg` is the template.
+
+## Data to start saving (so a fair test exists)
+1. `book_updated_at` on every quote (NHL, soccer rows have none); the "market open at this poll" mark (item 8a above).
+2. Live quarter and clock for NFL in the ledger (PR 438 load), and minute for soccer.
+3. Team totals and quarter totals for basketball and football; the live in-game player prop markets with the player's minutes or on-court status (starters sitting cannot be tested without it).
+4. Quotes at 45 s after each flagged poll for every watched rule (the late-entry number), so the forward grade needs no reconstruction.
