@@ -44,7 +44,8 @@ def _form_token(client, path):
 
 
 def _login(client, user="amyn", pw=OWNER_PW):
-    return client.post("/site/login", data={"username": user, "password": pw, "csrf": _form_token(client, "/site/login")})
+    return client.post("/site/login", data={"username": user, "password": pw, "csrf": _form_token(client, "/site/login")},
+                       headers=SAME)
 
 
 def test_default_off_changes_nothing(make_app):
@@ -83,14 +84,14 @@ def test_owner_login_cookie_flags_and_wrong_password(make_app):
     assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
     c2 = c.application.test_client()
     r2 = c2.post("/site/login", data={"username": "amyn", "password": OWNER_PW, "csrf": _form_token(c2, "/site/login")},
-                 headers={"X-Forwarded-Proto": "https"})
+                 headers={**SAME, "X-Forwarded-Proto": "https"})
     assert "Secure" in r2.headers["Set-Cookie"]
     assert c.get("/site/admin").status_code == 200
 
 
 def test_login_form_needs_its_token(make_app):
     c = make_app().test_client()
-    r = c.post("/site/login", data={"username": "amyn", "password": OWNER_PW})
+    r = c.post("/site/login", data={"username": "amyn", "password": OWNER_PW}, headers=SAME)
     assert r.status_code == 400 and "syndicate_site" not in r.headers.get("Set-Cookie", "")
 
 
@@ -122,8 +123,8 @@ def test_invite_flow_and_guest_boundaries(make_app):
     path = re.search(r"/site/invite/[A-Za-z0-9_-]+", page).group(0)
 
     guest = app.test_client()
-    assert guest.post(path, data={"username": "bob", "password": "short", "csrf": _form_token(guest, path)}).status_code == 400
-    r = guest.post(path, data={"username": "bob", "password": "a long enough pass", "csrf": _form_token(guest, path)})
+    assert guest.post(path, data={"username": "bob", "password": "short", "csrf": _form_token(guest, path)}, headers=SAME).status_code == 400
+    r = guest.post(path, data={"username": "bob", "password": "a long enough pass", "csrf": _form_token(guest, path)}, headers=SAME)
     assert r.status_code == 303
     # one-time
     assert app.test_client().get(path).status_code == 404
@@ -204,3 +205,115 @@ def test_file_config_switches_the_gate_without_env(make_app, tmp_path):
 def test_off_costs_nothing_and_adds_no_headers(make_app):
     r = make_app(mode=None, owner=False).test_client().get("/healthz")
     assert "Strict-Transport-Security" not in r.headers and "X-Frame-Options" not in r.headers
+
+
+# ---- findings from the independent review (F1-F9) ----------------------------------------------------------------
+
+def test_f1_cross_site_get_cannot_start_a_run_even_with_the_owner_cookie(make_app, monkeypatch):
+    c = make_app().test_client()
+    _login(c)
+    started = []
+    import syndicate.blueprints.intelligence as bp
+    monkeypatch.setattr(bp, "launch_refresh_run", lambda **k: started.append(k) or {})
+    for hdrs in ({"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}, {"Sec-Fetch-Site": "same-site"}, {}):
+        assert c.get("/intelligence/run", headers=hdrs).status_code == 403
+    assert not started
+    assert c.get("/api/home", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}).status_code == 403
+    assert c.get("/mlb", headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}).status_code != 403  # a link INTO a page is fine
+
+
+def test_f2_sign_out_everywhere_ends_every_owner_cookie(make_app):
+    app = make_app()
+    a, b = app.test_client(), app.test_client()
+    _login(a); _login(b)
+    assert b.get("/site/admin").status_code == 200
+    csrf = re.search(r'name="csrf" value="([^"]+)"', a.get("/site/admin").get_data(as_text=True)).group(1)
+    a.post("/site/admin", data={"action": "logout_all", "csrf": csrf}, headers=SAME)
+    assert b.get("/site/admin").status_code == 302          # the other device is out
+    assert a.get("/site/admin").status_code == 302
+
+
+def test_f2_changing_the_owner_password_ends_old_cookies(make_app, monkeypatch):
+    app = make_app()
+    c = app.test_client()
+    _login(c)
+    assert c.get("/site/admin").status_code == 200
+    monkeypatch.setenv("SYNDICATE_SITE_OWNER_PASSWORD_HASH", generate_password_hash("a different password entirely"))
+    assert c.get("/site/admin").status_code == 302
+
+
+def test_f3_cookie_cannot_be_forged_from_the_password_hash(make_app, monkeypatch):
+    import hashlib
+    from itsdangerous import URLSafeTimedSerializer
+    app = make_app()
+    h = __import__("os").environ["SYNDICATE_SITE_OWNER_PASSWORD_HASH"]
+    old_key = hashlib.sha256(f"site-auth|amyn|{h}".encode()).hexdigest()
+    forged = URLSafeTimedSerializer(old_key, salt=sa._SALT).dumps({"u": "amyn", "r": "owner", "v": "x", "c": "y"})
+    c = app.test_client()
+    c.set_cookie("syndicate_site", forged)
+    assert c.get("/site/admin").status_code == 302
+    import os, stat
+    key = sa._store_path().with_name("secret.key")
+    assert key.exists() and stat.S_IMODE(os.stat(key).st_mode) == 0o600
+
+
+def test_f4_padded_and_cased_usernames_share_one_throttle(make_app):
+    c = make_app().test_client()
+    for i in range(sa.MAX_FAILURES_PER_USER):
+        r = c.post("/site/login", data={"username": " AMYN" + " " * i, "password": "bad", "csrf": _form_token(c, "/site/login")},
+                   headers={**SAME, "CF-Connecting-IP": f"9.9.9.{i}"})
+        assert r.status_code == 401
+    r = c.post("/site/login", data={"username": "amyn  ", "password": OWNER_PW, "csrf": _form_token(c, "/site/login")},
+               headers={**SAME, "CF-Connecting-IP": "9.9.9.200"})
+    assert r.status_code == 429
+
+
+def test_f4_unlock_file_lets_the_owner_back_in(make_app, tmp_path):
+    import os, time
+    c = make_app().test_client()
+    for _ in range(sa.MAX_FAILURES_PER_CLIENT):
+        _login(c, pw="bad")
+    assert _login(c).status_code == 429
+    f = tmp_path / "site_auth" / "unlock"
+    f.write_text("x"); os.utime(f, (time.time() + 5, time.time() + 5))
+    assert _login(c).status_code == 303
+
+
+def test_f5_cross_site_login_post_is_refused(make_app):
+    c = make_app().test_client()
+    tok = _form_token(c, "/site/login")
+    r = c.post("/site/login", data={"username": "amyn", "password": OWNER_PW, "csrf": tok}, headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403 and "syndicate_site" not in r.headers.get("Set-Cookie", "")
+
+
+def test_f6_cookie_is_secure_on_the_public_https_host(make_app, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SITE_PUBLIC_URL", "https://syndicate.example.com")
+    c = make_app().test_client()
+    r = c.post("/site/login", data={"username": "amyn", "password": OWNER_PW, "csrf": _form_token(c, "/site/login")},
+               headers={**SAME, "Host": "syndicate.example.com"})
+    assert "Secure" in r.headers["Set-Cookie"]
+
+
+def test_f8_guests_are_rate_limited(make_app, monkeypatch):
+    monkeypatch.setattr(sa, "GUEST_REQUESTS_PER_MINUTE", 5)
+    app = make_app()
+    tok = sa.create_invite("g")
+    assert sa.accept_invite(tok, "gina", "a long enough pass") is None
+    g = app.test_client()
+    _login(g, "gina", "a long enough pass")
+    codes = [g.get("/mlb").status_code for _ in range(8)]
+    assert 429 in codes
+
+
+def test_f9_a_broken_config_file_closes_the_site_rather_than_opening_it(make_app, tmp_path):
+    app = make_app(mode=None, owner=False)
+    cfg = tmp_path / "site_auth"
+    cfg.mkdir(exist_ok=True)
+    (cfg / "config.json").write_text("{ this is not json")
+    sa.reset_config_cache()
+    c = app.test_client()
+    assert c.get("/mlb").status_code == 503
+    assert c.get("/healthz").status_code == 200
+    (cfg / "config.json").unlink()
+    sa.reset_config_cache()
+    assert c.get("/mlb").status_code != 503      # file gone entirely = off, as shipped

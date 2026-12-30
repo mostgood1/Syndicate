@@ -25,6 +25,16 @@ With site auth on (below) every one of these needs a session; guests are refused
 - Hosts: `SYNDICATE_SITE_ALLOWED_HOSTS` pins the names the site answers to.
 - Not done: password reset by email, 2-factor. Cloudflare Access (below) adds a second factor in front for free.
 
+## 2b. Independent review (fresh reviewer, code only) and what changed
+No bypass found: no header, Host, path or token trick made a stranger owner, guest or "local". Fixed from its findings (24 tests):
+- F1 a cross-site link could start `/intelligence/run` with the owner's cookie (SameSite=Lax rides GET navigations). Now `/intelligence/run` needs Sec-Fetch-Site same-origin/none, and any cross-site request except a plain page navigation is refused.
+- F2 sessions could not be ended. Owner cookies now carry a server-side version plus a password fingerprint: "Sign out of every device" on `/site/admin`, and a new owner password ends old cookies.
+- F3 the default signing key came from the password hash. It is now a random 0600 file `site_auth/secret.key` (or `SYNDICATE_SITE_SESSION_SECRET`).
+- F4 username padding evaded the throttle; names are now normalised once. A stranger can lock the owner out for 10 minutes by failing on purpose; `public_web.sh unlock` is the way back.
+- F5 login and invite POSTs now also need same-origin. F6 the cookie is Secure on the public https host. F7 generic "can't be used" for taken names. F8 guests limited to 240 requests a minute.
+- F9 a malformed or unreadable `config.json` now answers 503 instead of switching the gate off. A missing file is "off".
+**Local scripts: no exemption.** The reviewer ranked: no exemption with the token (C) first, a second listening port (B) second, header-based loopback exemption (A) never. Every public tunnel arrives from loopback, so anything that trusts "looks local" opens the site if a header goes missing or Host is rewritten. Under (C) a script sends `X-Admin-Token` (header only; a query token is refused when proxy headers are present). Known tokenless callers that break while the gate is on: `scripts/capture_wnba_live_player_box.py` (fixed here: sends the token if the worker has one; research capture, WNBA is off-season), `syndicate/features/shared/live_lens_loop.py` calls it, plus the operator scripts `local_audit_sweep.py`, `live_lens` history sync and the smoke scripts. They fail closed (302/401), they do not place bets. (B) stays available later if a caller cannot send a header; it needs a second `--bind` on the same gunicorn, which means a drained `up`.
+
 ## 3. Ways in
 | | Tailscale Funnel | Cloudflare Tunnel + own domain (recommended) | Separate display-only copy |
 |---|---|---|---|

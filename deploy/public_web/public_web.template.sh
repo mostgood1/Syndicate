@@ -4,6 +4,7 @@
 #   public_web.sh expose funnel      the public step, Tailscale Funnel (free, address syndicate-box.tailf03b55.ts.net). Typed prompt GO PUBLIC.
 #   public_web.sh expose cloudflare <hostname>   the public step through Cloudflare Tunnel on your own domain. Typed prompt GO PUBLIC.
 #   public_web.sh check <https-url>  the checks from outside (run it from a phone-hotspot machine, or anywhere that is not this laptop). Changes nothing.
+#   public_web.sh unlock             clears the sign-in attempt counters (a stranger failing on purpose can lock you out for 10 minutes; this is the way back in)
 #   public_web.sh rollback           takes the public address DOWN first, then puts the earlier sign-in settings back. Safe to run twice.
 # Everything printed is also saved to ~/syndicate-prod/logs/publicweb_<time>.log (Claude can read it). Nothing here restarts a worker or touches a bet:
 # the web reload is the same rolling reload every page load uses. The sign-in is a file switch (no restart): ~/syndicate-prod/data/site_auth/config.json
@@ -102,7 +103,7 @@ u,p,b=[l.rstrip("\n") for l in sys.stdin]
 cj=http.cookiejar.CookieJar();o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
 page=o.open(b+"/site/login",timeout=20).read().decode()
 csrf=re.search(r"name=\"csrf\" value=\"([^\"]+)\"",page).group(1)
-r=o.open(urllib.request.Request(b+"/site/login",urllib.parse.urlencode({"username":u,"password":p,"csrf":csrf,"next":"/mlb"}).encode()),timeout=30)
+r=o.open(urllib.request.Request(b+"/site/login",urllib.parse.urlencode({"username":u,"password":p,"csrf":csrf,"next":"/mlb"}).encode(),headers={"Origin":b}),timeout=30)
 print("  - owner sign-in then /mlb:",r.status,"cookie" if any(c.name=="syndicate_site" for c in cj) else "NO COOKIE")
 sys.exit(0 if r.status==200 and any(c.name=="syndicate_site" for c in cj) else 1)' || { echo "Owner sign-in check failed: switching OFF."; cfg_set SYNDICATE_SITE_AUTH off; echo "RESULT: ROLLED BACK"; exit 1; }
   echo "RESULT: sign-in is ON for the Tailscale address. Open https://$TAILNET_HOST/ and sign in with the username and password you just typed."
@@ -151,6 +152,9 @@ check)
   p=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "http://${URL#https://}/healthz"); note "plain http answered: $p (a refusal or a redirect to https is right; Cloudflare/Funnel do that)"
   echo "CHECKS FAILED: $fails"; [ $fails -eq 0 ] && echo "RESULT: the public address shows nothing without signing in." || echo "RESULT: NOT SAFE, run: $0 rollback"
   exit $fails
+  ;;
+unlock)
+  mkdir -p "$DATA/site_auth" && touch "$DATA/site_auth/unlock" && echo "RESULT: attempt counters cleared (takes effect within a few seconds)."
   ;;
 rollback)
   echo "=== 1. take the public address down FIRST ==="
