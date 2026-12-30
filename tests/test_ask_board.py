@@ -102,3 +102,16 @@ def test_soccer_three_way_moneyline_with_a_null_line_is_read(tmp_path):
     p.write_text("{" + ",".join(row % (s, v) for s, v in (("home", 200), ("away", 150), ("draw", 240))) + "}")
     out = W.books_for(W.read_state(p), "abc123")["ml"]
     assert out and out[0]["book"] == "fanatics" and out[0]["draw"] == 240 and out[0]["home"] == 200
+
+
+def test_two_events_for_one_game_use_the_fresher_and_a_stale_leftover_is_not_listed_as_unplaced():
+    ts = W._ts("2027-01-15T00:00Z")
+    games = [{"id": "1", "league": "ncaaf", "start": "2027-01-15T00:00Z", "state": "pre", "home": "Auburn Tigers", "away": "Louisville Cardinals"}]
+    names = {"old": ["Auburn Tigers", "Louisville Cardinals", ts], "new": ["Auburn Tigers", "Louisville Cardinals", ts], "stale": ["Utah Utes", "Texas Tech Red Raiders", ts]}
+    state = {}
+    state.update({k: (v[0], ts - 86400) for k, v in _state("old", "fanatics", -100, 90).items()})
+    state.update(_state("new", "fanatics", -110, 95))
+    state.update({k: (v[0], ts - 20 * 86400) for k, v in _state("stale", "fanatics").items()})
+    rows, unmatched = W.build_board(games, names, state, ts)
+    assert rows[0]["odds_event"] == "new" and rows[0]["markets"]["ml"][0]["home"] == -110
+    assert unmatched == []

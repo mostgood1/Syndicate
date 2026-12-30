@@ -213,6 +213,10 @@ def build_board(games: list[dict], names: dict, state: dict, now: float) -> tupl
     for eid, (home, away, ct) in names.items():
         by_eid[eid] = (home, away, ct)
     used: set = set()
+    newest: dict = {}
+    for k, v in state.items():                      # latest look at each odds event: of two events for one game the fresher wins, and a stale leftover is not "unplaced"
+        if v[1] > newest.get(k[0], 0):
+            newest[k[0]] = v[1]
     rows = []
     for g in games:
         gs = _ts(g.get("start"))
@@ -221,8 +225,9 @@ def build_board(games: list[dict], names: dict, state: dict, now: float) -> tupl
             if gs is not None and abs(ct - gs) > MATCH_WINDOW_S:
                 continue
             if same_team(home, g["home"]) and same_team(away, g["away"]):
-                found = eid
-                break
+                used.add(eid)                         # every event for this game is placed; the fresher one supplies the lines
+                if found is None or newest.get(eid, 0) > newest.get(found, 0):
+                    found = eid
         mk = books_for(state, found) if found else {"ml": [], "spread": [], "total": []}
         if found:
             used.add(found)
@@ -234,7 +239,7 @@ def build_board(games: list[dict], names: dict, state: dict, now: float) -> tupl
     lo = min([_ts(g.get("start")) for g in games if _ts(g.get("start"))] or [now]) - MATCH_WINDOW_S
     hi = max([_ts(g.get("start")) for g in games if _ts(g.get("start"))] or [now]) + MATCH_WINDOW_S
     unmatched = [{"odds_event": eid, "home": h, "away": a, "start": datetime.fromtimestamp(ct, timezone.utc).isoformat(timespec="seconds")}
-                 for eid, (h, a, ct) in by_eid.items() if eid not in used and lo <= ct <= hi and any(k[0] == eid for k in state)]
+                 for eid, (h, a, ct) in by_eid.items() if eid not in used and lo <= ct <= hi and newest.get(eid, 0) >= now - 2 * 86400]
     rows.sort(key=lambda r: (r.get("state") != "in", r.get("start") or ""))
     return rows, unmatched
 
