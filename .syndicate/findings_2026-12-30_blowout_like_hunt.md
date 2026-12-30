@@ -133,3 +133,30 @@ Observation only, NOT a rule: at late-entry, "late over at the book nearest the 
 2. Live quarter and clock for NFL in the ledger (PR 438 load), and minute for soccer.
 3. Team totals and quarter totals for basketball and football; the live in-game player prop markets with the player's minutes or on-court status (starters sitting cannot be tested without it).
 4. Quotes at 45 s after each flagged poll for every watched rule (the late-entry number), so the forward grade needs no reconstruction.
+
+# Part 5: women's blowout under, my +5% vs evaluation's +46.6% held out (coordinator 06:12Z)
+Evaluation's script reproduced here byte for byte (`late_rebuild_pull.py` + `late_rebuild_analyze.py` on branch `claude/project-thread-wrgpcs` commit 9a1de34da, run on the same fleet logs): 193 games +32.8% all dates; held out 48 games +46.6%; lead 20-29 +26.0% (22 games, [-6.3, +53.6]); lead 30+ +64.1% (26 games, [+42.6, +80.6]). It is also stable to the state delay: at 30 s lag held out +39.6% (48; 20-29 +26.6%, 30+ +53.7%), at 60 s lag +36.5% (53; 20-29 +22.5%, 30+ +47.2%).
+How my number moved as I changed my code toward the registered rule (held out, same split):
+| step | games | return |
+|---|---|---|
+| my first run: Fanatics-else-best-price book, need >= 1.15 x season rate, entry = quote standing at exactly 45 s | 42 | +5.0% |
+| registered rule (3.8 per minute, highest qualifying line, Bovada included), exact 45 s | 49 | +9.0% (30+: +23.6%) |
+| plus evaluation's entry (the book's first LISTED recorder poll at least 45 s later, within 5 min) | 50 | +17.9% (30+: +35.2%) |
+| evaluation's full code, lag 0 | 48 | +46.6% |
+On the 39 held-out games both runs trigger on, evaluation +32.1%, mine +17.6%; games only evaluation triggers (14): +48.9%; only mine (11): +18.7%. 5 of evaluation's 14 have no event in my play-by-play ledger (my join lost 83 events). Lead 20-29: evaluation +22.5% (23 games), mine -8.1% (20); 30+: +47.2% (30) vs +35.2% (30).
+**What differs, in order of size:** (1) book choice and the price rule (about 4 points); (2) entry: a standing quote at exactly 45 s versus the first listed poll after 45 s (about 9 points; later entries sit at a line that has moved on); (3) my 30 s grid and my ESPN endpoint versus the recorder's own poll times and summary play-by-play, plus my smaller event set (about 20 points together; I did not separate them). I could not fully reproduce evaluation's held-out number with my own code.
+**Which is right for the rule as registered:** evaluation's, because the registered file defines the trigger on recorder polls, the entry as the first listed poll at least 45 s later, and the highest-line book; my code is an approximation of it. Neither run shows 20-29 as proven (evaluation +22.5% on 23 held-out games, range includes zero; all-dates +11.4%, [-5.8, +28.9]); 30+ is positive in both (mine +35%, evaluation +47-64%). So: the 30+ record is the claim; 20-29 stays unproven.
+**The women's pull:** evaluation separated the two directly: in blowout games the median-book under returns +31.4% against the rule's +33% (difference +1.4 points), while late non-blowout games (lead under 20) at the median book return -3.2%. So there is no general late-under effect outside blowouts, and a blowout-only pull (2,640 snapshots, 26,400 credits at the 5-minute grid, graded at the highest-line book AND the median book) covers both questions without paying for close games. I agree with that; my earlier "late unders in general" read was inside 20+ leads only.
+
+# Part 6: what to start saving, with credits a night (ESTIMATES: The Odds API charges 1 credit per market per region per event call for non-featured markets; I did not verify today's price sheet, and nothing has been spent)
+Assumes late-game windows only, one region (US), one poll a minute, 5-minute-old history is not enough (the 45 s entry needs polling).
+| to save | per night | credits a night |
+|---|---|---|
+| NBA team totals | about 8 games x 25 polls | ~200 |
+| NBA quarter totals (Q3, Q4) | 8 x 25 x 2 | ~400 |
+| NBA player points, rebounds, assists, live | 8 x 25 x 3 | ~600 |
+| Men's college team totals (Fanatics lists them first) | ~45 games x 15 polls | ~700 |
+| Women's college team totals | ~15 games x 15 polls | ~230 |
+| NFL Sunday team totals / player props | 13 games x 20 polls, per market | ~260 per market |
+| College football Saturday team totals | ~40 games x 20 polls | ~800 |
+Free parts that need no credits: `book_updated_at` and the market-open mark on every quote, NFL quarter and clock, soccer minute (all above). Also free: a copy of the registered women's trigger polls with the quote at 30, 45 and 60 s for the forward test. Cheapest high-value choice: NBA team totals plus quarter totals (~600 a night) and men's college team totals (~700), after Amyn approves.

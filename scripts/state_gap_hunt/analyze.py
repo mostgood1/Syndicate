@@ -6,7 +6,8 @@ sport = sys.argv[1]; HOLD = '--holdout' in sys.argv
 H = os.path.expanduser('~/hunt_1230'); SPLIT = '2026-12-15'
 CFG = {'nba': (4, 720), 'ncaab': (2, 1200), 'wncaab': (4, 600), 'nhl': (3, 1200), 'nfl': (4, 900), 'ncaaf': (4, 900), 'soccer': (2, 2700)}
 LEADB = {'nba': [0, 5, 10, 15, 20, 30, 99], 'ncaab': [0, 5, 10, 15, 20, 30, 99], 'wncaab': [0, 5, 10, 15, 20, 30, 99], 'nhl': [0, 1, 2, 3, 99], 'nfl': [0, 7, 14, 21, 99], 'ncaaf': [0, 7, 14, 21, 99], 'soccer': [0, 1, 2, 3, 99]}[sport]
-US = {'fanatics', 'draftkings', 'fanduel', 'betmgm', 'betrivers', 'caesars', 'williamhill_us', 'espnbet', 'hardrockbet', 'bet365'}
+REG = bool(os.environ.get('REG'))   # evaluation's registered women's rule: 3.8/min, highest qualifying line, bovada included
+US = {'fanatics', 'draftkings', 'fanduel', 'betmgm', 'betrivers', 'caesars', 'williamhill_us', 'espnbet', 'hardrockbet', 'bet365'} | ({'bovada'} if REG else set())
 STILL = float(os.environ.get('STILL', 30))
 FR = .56 if sport in ('nfl', 'ncaaf') else .40
 NP, PL = CFG[sport]; GAME = NP * PL
@@ -101,6 +102,11 @@ def fresh(e, bk, sel, t):
     if t - bu > 60 or t - bu < -5: FN['stale60'] += 1; return None
     if ENTRY != 'still':
         q = Q2((line, price)); q.entry = (line, price)
+        if ENTRY == 'late45p':   # evaluation's definition: the book's first listed recorder poll at least 45 s later (within 5 min), at the quote then standing
+            h = HB.get(e, []); j = bisect.bisect_left([x[0] for x in h], t + 45)
+            while j < len(h) and h[j][0] <= t + 300 and bk not in h[j][1]: j += 1
+            if j >= len(h) or h[j][0] > t + 300: FN['closed45'] += 1; return None
+            i2 = bisect.bisect_right(v, (h[j][0], 1e18, 0, 0)) - 1; q.entry = (v[i2][2], v[i2][3]); FN['ok'] += 1; FN['delay_sum'] += h[j][0] - t; return q
         if ENTRY == 'late45':
             i2 = bisect.bisect_right(v, (t + 45, 1e18, 0, 0)) - 1
             h = HB.get(e, []); j = bisect.bisect_left([x[0] for x in h], t + 45)
@@ -194,9 +200,9 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
             for dirn in ('over', 'under'): first_bet('H1', dirn, lambda q: 'lead<8' if s['lead'] < 8 else 'lead>=8')
         if s['per'] == 4 and s['left'] <= 5 and s['lead'] <= 8: first_bet('H2', 'under', lambda q: 'all')
     if inB and (e, 'B') not in done2:
-        c = {bk: q for bk, q in fq['under'].items() if (q[0] - s['cur']) / s['left'] >= 1.15 * ppm and q[1] >= -125}
+        c = {bk: q for bk, q in fq['under'].items() if (q[0] - s['cur']) / s['left'] >= (3.8 if REG else 1.15 * ppm) and q[1] >= -125}
         if c:
-            done2.add((e, 'B')); bk = 'fanatics' if 'fanatics' in c else max(c, key=lambda b: profit(c[b][1]))
+            done2.add((e, 'B')); bk = (max(c, key=lambda b: (c[b][0], profit(c[b][1]))) if REG else ('fanatics' if 'fanatics' in c else max(c, key=lambda b: profit(c[b][1]))))
             fb.append(dict(fam='B', mode='any', dirn='under', lead=s['lead'], e=e, d=d, book=bk, line=c[bk][0], price=c[bk][1], ret=settle('under', *E(c[bk])), left=s['left'], fan='fanatics' in c))
             if 'fanatics' in c: fb.append(dict(fam='B', mode='fanatics', dirn='under', lead=s['lead'], e=e, d=d, book='fanatics', line=c['fanatics'][0], price=c['fanatics'][1], ret=settle('under', *E(c['fanatics'])), left=s['left'], fan=True))
     for dirn in ('under', 'over'):
