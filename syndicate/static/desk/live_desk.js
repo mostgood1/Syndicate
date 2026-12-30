@@ -142,7 +142,7 @@
   function openGame(row, rowEl) {
     S.sel = row.league + ":" + row.id;
     if (window.SyndicateAsk && window.SyndicateAsk.open) {
-      window.SyndicateAsk.open(row.league, row.id);
+      window.SyndicateAsk.open((row.league === "nba" ? "nbalive" : row.league), row.id);
     } else {
       var tab = null, want = null;
       LEAGUES.forEach(function (lg) { if (lg.key === row.league) want = lg.tab; });
