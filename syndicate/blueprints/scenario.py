@@ -574,6 +574,18 @@ def _ncaab_box_games(women: bool = False) -> list[dict]:
         return []
 
 
+def _college_game_named(text: str, state: dict | None) -> bool:
+    """True when the text names BOTH teams of a game that is live on the men's or women's college box. Never raises."""
+    try:
+        if not (ncaab_enabled() or wncaab_enabled()):
+            return False
+        from syndicate.features.scenario import ncaab_talk as NC
+        every = (_ncaab_box_games() if ncaab_enabled() else []) + (_ncaab_box_games(True) if wncaab_enabled() else [])
+        return bool(NC.both_named(text, [g for g in every if g.get("state") == "in" and not g.get("final")]))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _ncaab_talk(text: str, state: dict | None):
     """A college total question on a game that is on now. Returns a response dict, or None when the message is not about a live college game."""
     from syndicate.features.scenario import ncaab_talk as NC
@@ -902,7 +914,8 @@ def ask_talk():
         if fb:
             return jsonify({"ok": True, "enabled": True, "state": state, "blocks": fb})
     state = _carry_pregame_to_live(state)
-    if (state or {}).get("sport") == "nfl_live" or (text and (state or {}).get("sport") != "nba" and not _is_nba_message(text, state) and _nfl_live_game(text, state)):
+    college_named = bool(text) and not tap and _college_game_named(text, state)       # both teams of a live college game named: beats a pro nickname match
+    if not college_named and ((state or {}).get("sport") == "nfl_live" or (text and (state or {}).get("sport") != "nba" and not _is_nba_message(text, state) and _nfl_live_game(text, state))):
         g = _nfl_live_game(text, state)
         if g:
             try:
@@ -912,7 +925,7 @@ def ask_talk():
                 _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}", "sport": "nfl_live"})
                 return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
             return jsonify({"ok": True, "enabled": True, **res})
-    if ncaab_enabled() and not tap and ((state or {}).get("sport") == "ncaab_live" or (text and (state or {}).get("sport") not in ("nba", "nfl_live") and not _is_nba_message(text, state))):
+    if ncaab_enabled() and not tap and ((state or {}).get("sport") == "ncaab_live" or college_named or (text and (state or {}).get("sport") not in ("nba", "nfl_live") and not _is_nba_message(text, state))):
         try:
             res = _ncaab_talk(text, state)
         except Exception as exc:  # noqa: BLE001

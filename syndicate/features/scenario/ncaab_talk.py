@@ -49,6 +49,34 @@ def find_games(text: str, games: list[dict]) -> list[dict]:
     return [g for _, g in scored]
 
 
+def both_named(text: str, games: list[dict]) -> list[dict]:
+    """College games whose TWO teams are both named in the text (a full name, a distinctive word like 'Delaware' or 'Rutgers', or a nickname beside a team that is named more firmly).
+    A message that names both teams of a live college game is about that game, whatever pro team shares a nickname ('Hornets', 'Bulls', 'Hawks'): the router tries this BEFORE the NBA and NFL
+    nickname matches. A lone nickname ('Hornets') names no college game."""
+    t = " " + re.sub(r"[^a-z0-9 ]", " ", (text or "").lower()) + " "
+    out = []
+    for g in games:
+        if g.get("nba"):
+            continue
+        vals = []
+        for side in ("home", "away"):
+            ws = _words(g.get(side) or "")
+            full = " ".join(ws)
+            if not ws:
+                vals.append(0)
+            elif full and f" {full} " in t:
+                vals.append(2)
+            elif any(f" {w} " in t for w in ws[:-1]):
+                vals.append(1)
+            elif f" {ws[-1]} " in t:
+                vals.append(0.5)          # a nickname alone: counts only beside a firmly named team
+            else:
+                vals.append(0)
+        if min(vals) > 0 and max(vals) >= 1:
+            out.append(g)
+    return out
+
+
 def nick(n: str) -> str:
     return (n or "").split()[-1] if n else ""
 
