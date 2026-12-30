@@ -83,8 +83,13 @@ def team_lines(g: dict, prof: dict, elapsed_min: float | None, poss_now: float |
     return out
 
 
+BUNDLED = ("wncaab_similar_game.json", "nba_similar_game.json")
+
+
 def _similar_file(root, name: str = "ncaab_similar_first_half.json") -> dict:
     p = Path(root) / "scenario" / name
+    if not p.exists() and name in BUNDLED:      # the women's and NBA tables ship inside the load bundle (their source files are not on the fleet side)
+        p = Path(__file__).resolve().parent / "data" / name
     try:
         mt = p.stat().st_mtime
     except OSError:

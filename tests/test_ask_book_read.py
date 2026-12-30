@@ -156,3 +156,11 @@ def test_nba_similar_table_is_labelled_nba_and_hidden_when_it_failed(tmp_path):
     assert sim["n"] == 120 and "NBA 2025-26" in txt and "within 7" in txt and "NO pregame total" in txt
     put(False)
     assert "not shown" in OR.similar_lines(OR.similar_women(tmp_path, 1440, 102.0, nba=True), 102.0, None)[0]
+
+
+def test_women_and_nba_tables_come_with_the_code_when_no_data_file_is_saved(tmp_path):
+    from syndicate.features.scenario import our_read as OR
+    OR._CACHE.clear()
+    w = OR.similar_women(tmp_path, 1200, 70.0, 130.5)
+    n = OR.similar_women(tmp_path, 1440, 102.0, 232.5, nba=True)
+    assert w and w["passed"] and w["n"] > 300 and n and n["passed"] and n["n"] > 100
