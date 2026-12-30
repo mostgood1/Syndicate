@@ -60,3 +60,26 @@ the mirror. Still ~50 games, CI includes zero: forward only.
 `scripts/nhl_late_lead2_forward_record.py`: stateless, rebuilds the whole CSV from the last N
 days of saved ledger + quotes each pass (read-only ssh or local data root), grades from the
 public NHL score feed. Record only, no alerts. Run it after the nightly finals.
+
+## Goalie saves once a game is lopsided (props idea, 2026-12-30)
+Margin >= 2 at the state, price at the line standing 45 s later (quote <= 180 s old), saves
+graded from the boxscore, main line = over/under closest to even. **Only Hard Rock carries
+in-play saves/shots quotes across the game** (median 72 min after puck drop; about 62k of 63k
+saves rows). DraftKings, FanDuel, Fanatics, ESPN Bet saves quotes stop about 2-7 min after the
+drop, Fanatics SOG at 1.7 min. So nothing here is bettable at Fanatics or DraftKings.
+
+| state | goalie | games | over | under | mean saves - line |
+|---|---|---|---|---|---|
+| P2 mid (400-800 s left) | leading team | 67 | +1.6% [-21,+24] (test +47%) | -15.6% | +0.83 |
+| P2 mid | trailing team | 51 | -38% [-60,-12] | +22.7% [-3,+44] (test +31%) | -1.15 |
+| P3 start | leading | 63 | +15.3% [-8,+38] (test +29%) | -29.9% | +0.53 |
+| P3 start | trailing | 46 | -18% | +6% | -0.09 |
+| P2 start | either | 21-25 | over -38/-39% | under +21/+23% | -0.9 / -1.6 |
+
+Reading: a live Hard Rock line looks too high for the trailing goalie and a little low for the
+leading one (the leading team is outshot, as score effects predict). But the trailing-goalie
+under is partly a pulled-starter artifact (a pulled starter stops accruing saves; whether Hard
+Rock voids that is unknown), intervals include zero, one book, ~25 cells looked at. Lead only.
+To test it where Amyn can bet it, DraftKings, FanDuel and Fanatics need in-play saves and SOG
+quotes captured for the whole game, not the first few minutes; the quote log is change-only and
+those books are simply not polled for props after the first minutes.
