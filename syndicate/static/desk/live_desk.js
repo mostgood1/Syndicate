@@ -138,7 +138,36 @@
     return out;
   }
 
-  var api = { shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  // ---- My live bets (pure parts) ----
+  // A saved Ask bet reads "Under 141.5 Away @ Home (Full game)". Only open ones count; nothing is graded or recomputed here.
+  var BET_RE = /^(Over|Under) (\d+(?:\.\d+)?) (.+) @ (.+) \((Full game|1st half)\)$/;
+  function parseBet(b) {
+    var m = BET_RE.exec(String((b && b.selection) || ""));
+    if (!m) return null;
+    return { side: m[1].toLowerCase(), line: parseFloat(m[2]), away: m[3], home: m[4], seg: m[5] === "1st half" ? "h1" : "g",
+      odds: b.odds, stake: b.stake, book: b.book || "", selection: b.selection };
+  }
+  function openBets(list) {
+    var out = [];
+    (list || []).forEach(function (b) { if (b && b.result === "open") { var p = parseBet(b); if (p) out.push(p); } });
+    return out;
+  }
+  // The live row (men's college slate) the bet is on, by the two team names; null when the game is not live in our feed.
+  function matchBet(bet, rows) {
+    for (var i = 0; i < rows.length; i++) if (rows[i].league === "ncaamb" && rows[i].title === bet.away + " @ " + bet.home) return rows[i];
+    return null;
+  }
+  // The server's own rows for the bet, kept word for word. `to_go` is shown only when the server sends it.
+  function betLines(res) {
+    var want = { "Needs": 1, "Fair cash-out": 1 }, out = [];
+    ((res && res.rows) || []).forEach(function (r) { if (want[r.label]) out.push({ label: r.label, text: r.text }); });
+    if (res && res.to_go != null) out.splice(1, 0, { label: "Normally still to come", text: res.to_go + " points" });
+    return out;
+  }
+  // Owner only: the saved-bets answer counts only when it is a real JSON answer that says saving is on (a guest or a signed-out visitor gets a refusal or a login page).
+  function betsVisible(answer) { return !!(answer && answer.ok === true && answer.saving === true && answer.bets && answer.bets.length); }
+
+  var api = { parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -155,9 +184,48 @@
   }
   if (!enabled()) return;
 
-  var S = { rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
+  var S = { bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
 
-  function getJSON(url) { return fetch(url).then(function (r) { return r.json(); }).catch(function () { return null; }); }
+  function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+
+  function betKey(b) { return b.selection + "|" + b.odds + "|" + b.stake; }
+  function loadBets() {
+    return getJSON("/api/ask/college_bets").then(function (a) {
+      S.bets = betsVisible(a) ? openBets(a.bets) : [];
+      var jobs = [];
+      S.bets.forEach(function (b) {
+        var row = matchBet(b, S.rows);
+        if (!row) return;
+        var q = "/api/ask/card_bet?league=ncaamb&id=" + encodeURIComponent(row.id) + "&seg=" + b.seg + "&side=" + b.side + "&line=" + b.line + (b.odds != null ? "&price=" + b.odds : "") + (b.stake != null ? "&stake=" + b.stake : "");
+        jobs.push(getJSON(q).then(function (r) { S.betRes[betKey(b)] = r && r.available ? r : null; }));
+      });
+      return Promise.all(jobs);
+    }).then(paintBets);
+  }
+  function paintBets() {
+    var box = S.betBox;
+    if (!box) return;
+    box.textContent = "";
+    if (!S.bets.length) { box.hidden = true; return; }   // no open bet (or not the owner): nothing at all
+    box.hidden = false;
+    box.appendChild(el("h2", "sy-desk__head", "My live bets (" + S.bets.length + ")"));
+    S.bets.forEach(function (b) {
+      var row = matchBet(b, S.rows), c = el("div", "sy-desk__bet");
+      c.appendChild(el("div", "sy-desk__title", b.selection));
+      c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + b.book : "") + ". Saved by you; not placed by the app."));
+      if (!row) {
+        c.appendChild(el("div", "sy-desk__line", "Not live in our feed right now: check your screen."));
+      } else {
+        c.appendChild(el("div", "sy-desk__score", row.scoreText));
+        c.appendChild(el("div", "sy-desk__clock", row.timeText));
+        c.appendChild(el("div", "sy-desk__age", row.ageText));
+        var res = S.betRes[betKey(b)], ls = betLines(res);
+        if (!ls.length) c.appendChild(el("div", "sy-desk__line", "No points or cash-out figure from our read right now."));
+        ls.forEach(function (l) { var d = el("div", "sy-desk__line"); d.appendChild(el("strong", null, l.label + ": ")); d.appendChild(document.createTextNode(l.text)); c.appendChild(d); });
+      }
+      box.appendChild(c);
+    });
+  }
 
   function load() {
     return getJSON("/api/ask/board_tabs").then(function (t) {
@@ -174,6 +242,7 @@
         S.notStarted = notStarted(results);
         S.loaded = true;
         paint();
+        return loadBets();
       });
     });
   }
@@ -249,6 +318,7 @@
     if (!box) return false;
     var wrap = el("section", "sy-desk"); wrap.id = "syDesk";
     wrap.appendChild(el("div", "sy-desk__kicker", "Live desk"));
+    var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets; wrap.appendChild(bets);
     var grid = el("div", "sy-desk__grid");
     var list = el("div", "sy-desk__list"), panel = el("div", "sy-desk__panel");
     grid.appendChild(list); grid.appendChild(panel); wrap.appendChild(grid);

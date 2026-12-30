@@ -101,3 +101,51 @@ def test_row_shows_clock_labelled_score_short_names_and_feed_age():
 def test_list_scrolls_inside_only_on_wide_screens():
     css = CSS.read_text()
     assert "max-height: 80vh" in css and css.index("@container (min-width: 900px) { .sy-desk__list") < css.index("max-height: 80vh")
+
+
+def _node(expr: str):
+    script = "const d=require(%s);process.stdout.write(JSON.stringify(%s));" % (json.dumps(str(JS)), expr)
+    res = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert res.returncode == 0, res.stderr
+    return json.loads(res.stdout)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_my_live_bets_only_open_bets_matched_by_team_names():
+    bets = [
+        {"selection": "Under 141.5 Army @ Navy (Full game)", "odds": -110, "stake": 50, "book": "fanatics", "result": "open"},
+        {"selection": "Over 130.5 Dayton @ George Mason (Full game)", "odds": -105, "stake": 250, "book": "fanatics", "result": "won"},
+        {"selection": "something odd", "odds": -110, "stake": 5, "result": "open"},
+    ]
+    ob = _node("d.openBets(%s)" % json.dumps(bets))
+    assert len(ob) == 1 and ob[0]["side"] == "under" and ob[0]["line"] == 141.5 and ob[0]["seg"] == "g" and ob[0]["away"] == "Army"
+    rows = [{"league": "ncaamb", "title": "Army @ Navy", "id": "9"}, {"league": "ncaaw", "title": "Army @ Navy", "id": "10"}]
+    m = _node("d.matchBet(%s,%s)" % (json.dumps(ob[0]), json.dumps(rows)))
+    assert m["id"] == "9"
+    assert _node("d.matchBet(%s,[])" % json.dumps(ob[0])) is None
+    assert _node("d.openBets([])") == []
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_my_live_bets_use_server_words_and_hide_without_an_owner_answer():
+    res = {"rows": [{"label": "Chance", "text": "x"}, {"label": "Needs", "text": "it can afford 12 more points"}, {"label": "Fair cash-out", "text": "about $61"}]}
+    assert [l["label"] for l in _node("d.betLines(%s)" % json.dumps(res))] == ["Needs", "Fair cash-out"]
+    assert _node("d.betLines(null)") == []
+    with_to_go = dict(res, to_go=21.4)
+    assert [l["label"] for l in _node("d.betLines(%s)" % json.dumps(with_to_go))] == ["Needs", "Normally still to come", "Fair cash-out"]
+    ok = {"ok": True, "saving": True, "bets": [{"selection": "a"}]}
+    assert _node("d.betsVisible(%s)" % json.dumps(ok)) is True
+    for bad in (None, {"ok": False}, {"ok": True, "saving": False, "bets": [{}]}, {"ok": True, "saving": True, "bets": []}):
+        assert _node("d.betsVisible(%s)" % json.dumps(bad)) is False
+
+
+def test_guests_cannot_reach_the_saved_bets_or_the_bet_preview():
+    from syndicate.features.shared import site_auth
+
+    for path in ("/api/ask/college_bets", "/api/ask/card_bet", "/ask"):
+        assert site_auth.guest_may("GET", path) is False, path
+
+
+def test_the_desk_files_still_write_nothing():
+    src = JS.read_text()
+    assert "POST" not in src and "method:" not in src and "localStorage.setItem(\"syDesk\"" in src

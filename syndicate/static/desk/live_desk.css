@@ -28,3 +28,6 @@
 .sy-desk__clock { font-weight: 600; }
 .sy-desk__run { font-size: 13px; color: #b45309; }
 .sy-desk__age { font-size: 12px; opacity: .65; }
+.sy-desk__bets { margin: 0 0 12px; display: grid; gap: 8px; }
+.sy-desk__bets[hidden] { display: none; }
+.sy-desk__bet { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #3b82f6; border-radius: 10px; overflow-wrap: anywhere; }
