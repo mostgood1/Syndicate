@@ -1,4 +1,4 @@
-# Pre-registration: forward test of the women's college blowout under — written 2026-12-30 ~06:00Z (midnight CT 12-29), before any 12-30 women's game
+# Pre-registration: forward test of the women's college blowout under — written 2026-12-30 ~05:56Z (11:56 PM CT 12-29), before any 12-30 women's game
 
 **The rule was shaped on this season's games.** The 2-6 minute window came from a hunt over 11-02..12-29 (PR 560) and the 3.8 points-per-minute rate from my own earlier women's rule (19 points at 5:00), both chosen after seeing this season. In this season's own saved quotes it earned +32.8% on 193 games at a 45 s entry (30+ leads +46.5% on 118; 20-29 leads +11.4% [-5.8, +28.9] on 75; .syndicate/data_2026-12-30_rebuild_wncaab_blowout.txt). That is a development result, not proof. Only games from 12-30 on count here.
 
