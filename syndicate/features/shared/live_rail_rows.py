@@ -66,6 +66,8 @@ def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
         prices = quote.get("book_prices")
         if isinstance(prices, Mapping):
             row["quote"]["fanatics_price"] = prices.get("fanatics")
+            # Same rule for DraftKings, second after Fanatics (display only): None = no DraftKings line at this number.
+            row["quote"]["draftkings_price"] = prices.get("draftkings")
     return row
 
 
