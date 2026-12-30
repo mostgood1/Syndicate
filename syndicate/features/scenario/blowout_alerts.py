@@ -56,7 +56,7 @@ def alert_for(row: dict, now: float) -> dict | None:
     ls = fl.get("lines") or []
     head = (ls[0].split(" The game is in the spot")[0] if ls else "").strip()
     why = ls[1] if (not fan and len(ls) > 1) else ""
-    return {"id": str(row["id"]), "fired_at": now, "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"), "home_pts": row.get("home_pts"),
+    return {"rule": "blowout_under", "key": f"blowout_under:{row['id']}", "id": str(row["id"]), "fired_at": now, "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"), "home_pts": row.get("home_pts"),
             "clock": row.get("clock"), "state": fl["state"], "primary": primary,
             "fanatics": fan, "alt": ({"book": alt["book"], "line": alt["line"], "under": alt["under"], "outlier": bool(alt.get("outlier"))} if alt else None),
             "title": ("Blowout under: " if fan else "Blowout under at another book: ") + score + ", " + str(row.get("clock")),
@@ -88,50 +88,70 @@ def _log(root, rec: dict) -> None:
         f.write(json.dumps(rec, separators=(",", ":")) + "\n")
 
 
+def _blowout_rows(root, now):
+    return [r for r in (SL.build("ncaamb", root, now).get("games") or []) if r.get("status") == "live"]
+
+
+def _blowout_settle(alert: dict, root):
+    """The finished game's result for this alert, or None while it is still on, or False when the game left the box with no final we saw."""
+    box = _load(Path(root) / "scenario" / SL.SLATES["ncaamb"]["box"])
+    g = (box.get("games") or {}).get(alert["id"])
+    if g and (g.get("final") or g.get("state") == "post"):
+        return grade(alert, g.get("home_pts"), g.get("away_pts"))
+    return None if g else False
+
+
+# A rule is {"name", "rows": (root, now) -> live rows, "alert": (row, now) -> alert dict with "rule", "key", "id", "fired_at", "title", "text", "link", "primary", ... or None,
+# "settle": (alert, root) -> result dict | None (still on) | False (gone without a result)}. A second rule or sport (another spot, another league's box) plugs in HERE with
+# its own row source, trigger and settle; the switch, the one-file store, the log, the banner and the push all stay the same.
+RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "settle": _blowout_settle}]
+
+
 def update(root, now: float | None = None) -> dict:
-    """One pass: fire new alerts, note when Fanatics starts to qualify after a second-book-only alert, grade the finished games. Returns {"fired": n, "graded": n, "on": bool}."""
+    """One pass over every rule: fire new alerts (once per rule and game), note when Fanatics starts to qualify after a second-book-only alert, settle the finished games.
+    Returns {"fired": n, "graded": n, "on": bool}."""
     now = time.time() if now is None else now
     if not enabled(root):
         return {"on": False, "fired": 0, "graded": 0}
     sp = Path(root) / "scenario" / STATE
     st = _load(sp)
     alerts = st.get("alerts") or {}
-    built = SL.build("ncaamb", root, now)
+    for old_key in [k for k, v in alerts.items() if "key" not in v]:      # a store written before rules existed
+        v = alerts.pop(old_key); v.setdefault("rule", "blowout_under"); v["key"] = f"blowout_under:{v.get('id', old_key)}"; alerts[v["key"]] = v
     fired = graded = 0
-    for row in built.get("games") or []:
-        if row.get("status") != "live":
+    rules = {r["name"]: r for r in RULES}
+    for rule in RULES:
+        for row in rule["rows"](root, now):
+            a = rule["alert"](row, now)
+            if not a:
+                continue
+            have = alerts.get(a["key"])
+            if not have:
+                alerts[a["key"]] = a
+                _log(root, {"event": "alert", "at": now, **a})
+                fired += 1
+                try:        # phones: only when its own switch is on (default off); counts only in the log, never an endpoint
+                    from syndicate.features.scenario import webpush
+                    r = webpush.broadcast(root, {"id": a["key"], "title": a["title"], "body": a["text"][:300], "link": a["link"]})
+                    if r.get("skipped") != "off":
+                        _log(root, {"event": "push", "at": now, "key": a["key"], **r})
+                except Exception as exc:  # noqa: BLE001
+                    _log(root, {"event": "push_failed", "at": now, "key": a["key"], "error": type(exc).__name__})
+            elif have.get("primary") != "Fanatics" and a["primary"] == "Fanatics" and not have.get("fanatics_later"):
+                have["fanatics_later"] = {"at": now, **(a["fanatics"] or {})}
+                _log(root, {"event": "fanatics_later", "at": now, "key": a["key"], "fanatics": a["fanatics"]})
+    for key, a in alerts.items():
+        rule = rules.get(a.get("rule"))
+        if a.get("status") != "open" or not rule:
             continue
-        a = alert_for(row, now)
-        if not a:
-            continue
-        have = alerts.get(a["id"])
-        if not have:
-            alerts[a["id"]] = a
-            _log(root, {"event": "alert", "at": now, **a})
-            fired += 1
-            try:        # phones: only when its own switch is on (default off); counts only in the log, never an endpoint
-                from syndicate.features.scenario import webpush
-                r = webpush.broadcast(root, {"id": a["id"], "title": a["title"], "body": a["text"][:300], "link": a["link"]})
-                if not r.get("skipped") or r["skipped"] != "off":
-                    _log(root, {"event": "push", "at": now, "id": a["id"], **r})
-            except Exception as exc:  # noqa: BLE001
-                _log(root, {"event": "push_failed", "at": now, "id": a["id"], "error": type(exc).__name__})
-        elif have.get("primary") != "Fanatics" and a["primary"] == "Fanatics" and not have.get("fanatics_later"):
-            have["fanatics_later"] = {"at": now, **(a["fanatics"] or {})}
-            _log(root, {"event": "fanatics_later", "at": now, "id": a["id"], "fanatics": a["fanatics"]})
-    box = _load(Path(root) / "scenario" / SL.SLATES["ncaamb"]["box"])
-    for eid, a in alerts.items():
-        if a.get("status") != "open":
-            continue
-        g = (box.get("games") or {}).get(eid)
-        if g and (g.get("final") or g.get("state") == "post"):
-            a["status"] = "final"
-            a["result"] = grade(a, g.get("home_pts"), g.get("away_pts"))
-            _log(root, {"event": "result", "at": now, "id": eid, "primary": a["primary"], **a["result"]})
+        res = rule["settle"](a, root)
+        if res:
+            a["status"], a["result"] = "final", res
+            _log(root, {"event": "result", "at": now, "key": key, "primary": a["primary"], **res})
             graded += 1
-        elif not g and now - float(a.get("fired_at") or now) > 12 * 3600:
+        elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
             a["status"] = "unknown"          # the game left the box without a final we saw
-            _log(root, {"event": "result_unknown", "at": now, "id": eid})
+            _log(root, {"event": "result_unknown", "at": now, "key": key})
     st = {"updated": now, "alerts": alerts}
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)

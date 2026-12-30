@@ -20,11 +20,11 @@
   }
   function notify(a) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    var seen = get(NOTIFIED); if (seen.indexOf(a.id) >= 0) return; seen.push(a.id); put(NOTIFIED, seen);
-    try { var n = new Notification(a.title, { body: line(a) + ". Fanatics first. Not a bet call.", tag: "blowout-" + a.id }); n.onclick = function () { window.focus(); location.href = a.link; }; } catch (e) { /* some phones only allow it from a service worker */ }
+    var seen = get(NOTIFIED); if (seen.indexOf(a.key || a.id) >= 0) return; seen.push(a.key || a.id); put(NOTIFIED, seen);
+    try { var n = new Notification(a.title, { body: line(a) + ". Fanatics first. Not a bet call.", tag: (a.key || a.id) }); n.onclick = function () { window.focus(); location.href = a.link; }; } catch (e) { /* some phones only allow it from a service worker */ }
   }
   function paint(r) {
-    var open = (r.alerts || []).filter(function (a) { return a.status === "open" && get(DISMISS).indexOf(a.id) < 0; });
+    var open = (r.alerts || []).filter(function (a) { return a.status === "open" && get(DISMISS).indexOf(a.key || a.id) < 0; });
     if (!open.length) { if (bar) bar.textContent = ""; if (r.push && r.push.on && !pushDone && localStorage.getItem("syn_push_later") !== "1") pushOffer(r, ensureBar()); return; }
     var b = ensureBar(); b.textContent = "";
     open.forEach(function (a) {
@@ -33,7 +33,7 @@
       var h = el("strong", null, a.title); t.appendChild(h); t.appendChild(el("div", null, line(a))); row.appendChild(t);
       var open_ = el("a", null, "Open the game card"); open_.href = a.link; open_.style.cssText = "color:#8ff5dc;font-weight:700"; row.appendChild(open_);
       var x = el("button", null, "Dismiss"); x.type = "button"; x.style.cssText = "background:none;border:1px solid #4fe0c0;color:#e8fff8;border-radius:8px;padding:4px 10px";
-      x.onclick = function () { var d = get(DISMISS); d.push(a.id); put(DISMISS, d); paint(r); }; row.appendChild(x);
+      x.onclick = function () { var d = get(DISMISS); d.push(a.key || a.id); put(DISMISS, d); paint(r); }; row.appendChild(x);
       b.appendChild(row); notify(a);
     });
     pushOffer(r, b);
