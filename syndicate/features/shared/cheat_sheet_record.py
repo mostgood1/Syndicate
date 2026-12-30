@@ -327,6 +327,43 @@ def _scope(days: list[Mapping[str, Any]]) -> dict[str, Any]:
     return out
 
 
+HEADLINE_LIVE = ("value", "price_plays", "picks")   # the sections still featured: the record the page leads with
+HEADLINE_DAYS = 14
+
+
+def headline(days: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Display-only labels (2026-12-30): each section's OFFICIAL record, the live ones beside their last 14 dates, and
+    each retired section dated by the day it stopped featuring and the last day it has bets. Nothing is hidden: the
+    scorecard keeps every section; this says which records are current and which are history."""
+    days = [d for d in days if not d.get("beta")]
+    dates = sorted({str(d["date"]) for d in days})
+    recent = set(dates[-HEADLINE_DAYS:])
+    keys = list(HEADLINE_LIVE) + [k for k in cs.RETIRED_SECTIONS if any(k in (d.get("sections") or {}) for d in days)]
+
+    def tally(rows: list[Mapping[str, Any]], key: str) -> tuple[dict[str, Any], str | None, str | None]:
+        t, seen = _tally(), []
+        for d in rows:
+            sec = (d.get("sections") or {}).get(key)
+            if sec and (sec.get("w", 0) or sec.get("l", 0)):
+                _merge(t, sec)
+                seen.append(str(d["date"]))
+        return finish(t), (min(seen) if seen else None), (max(seen) if seen else None)
+
+    out: dict[str, Any] = {"through": dates[-1] if dates else None, "recent_days": HEADLINE_DAYS, "sections": {}}
+    for key in keys:
+        season, first, last = tally(days, key)
+        if not season["n"]:
+            continue
+        item: dict[str, Any] = {"label": _label_of(key, dict(FEATURED).get(key, key)), "season": season, "from": first, "through": last}
+        retired = cs.RETIRED_SECTIONS.get(key)
+        if retired:
+            item["retired_on"] = retired
+        else:
+            item["recent"] = tally([d for d in days if str(d["date"]) in recent], key)[0]
+        out["sections"][key] = item
+    return out
+
+
 def season_record(days: Iterable[Mapping[str, Any]], *, generated_at: str,
                   cross: Iterable[Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """The page's whole payload: the official record, the beta apart, and every day newest first. `cross`: the
@@ -352,4 +389,5 @@ def season_record(days: Iterable[Mapping[str, Any]], *, generated_at: str,
                         **{key: list(cs.SPORT_ORDER) for key, _label, _kind in CROSS_KINDS}},   # one-sport tickets: each sport
             "official": official,
             "beta": beta,
+            "headline": headline(days),
             "days": days}

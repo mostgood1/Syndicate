@@ -1292,6 +1292,14 @@ function dayTable(R, days) {
     days.map(x => `<tr><td>${esc(dayShort(x.date))}</td><td>${esc(SPORT_NAMES[x.sport] || x.sport)}</td><td class="n">${chip(x.featured)}</td><td class="n">${chip((x.sections || {}).value)}</td><td class="n">${x.graded} of ${x.bets}</td>
       <td><a class="btn no-export" href="/cheatsheets?date=${esc(x.date)}&sport=${esc(x.sport)}&view=reconciled">Reconciled sheet</a></td></tr>`).join("")}</tbody></table></div>`;
 }
+function headlineBlock(h) {
+  const secs = (h && h.sections) || {};
+  const fmt = r => r && r.n ? `${r.w}-${r.l}, ${r.roi_pct >= 0 ? "+" : ""}${r.roi_pct.toFixed(1)}% on ${r.n.toLocaleString()} bets` : "no bets";
+  const live = Object.entries(secs).filter(([, v]) => !v.retired_on), old = Object.entries(secs).filter(([, v]) => v.retired_on);
+  const row = ([k, v]) => `<tr><td>${esc(v.label)}</td><td>${esc(fmt(v.season))}</td><td>${v.recent ? esc(fmt(v.recent)) : ""}</td><td>${esc(v.retired_on ? `stopped featuring ${dayShort(v.retired_on)}; last bets ${dayShort(v.through)}` : `through ${dayShort(v.through)}`)}</td></tr>`;
+  const body = `<table class="rec"><thead><tr><th>Section</th><th>Season</th><th>Last ${h.recent_days || 14} days</th><th>Status</th></tr></thead><tbody>${live.map(row).join("")}${old.map(row).join("")}</tbody></table>`;
+  return sectionShell("record_headline", "Where each section stands", `Sections still featured first, with the last ${h.recent_days || 14} days beside the season; retired sections are history, dated by the day they stopped. 1 unit a bet at the sheet's best price. Through ${esc(dayShort(h.through))}.`, "", body);
+}
 function renderRecordPage() {
   const R = DATA;
   document.title = "Syndicate ROI Season Record";
@@ -1336,6 +1344,7 @@ function renderRecordPage() {
   let html = sectionShell("record_totals", shared ? "Shared record" : "Season record", shared
     ? `Only the bets that went out on an exported graphic, ${esc(label)}, ${scope.days} day${scope.days === 1 ? "" : "s"} with a graphic -- each graded at the price the graphic showed. "All featured picks" counts a shared bet once a day.`
     : `Every featured section on the cheat sheets, ${esc(label)}, ${scope.days} graded day${scope.days === 1 ? "" : "s"}. "All featured picks" counts a bet once a day even when two sections featured it. The every-prop list and price shopping hold both sides of a line, so they are not in the record.`, "", recordTable(R, totals, REC.sport));
+  if (REC.sport === "all" && REC.scope === "official" && !shared) html = headlineBlock(R.headline) + html;
   if (REC.sport === "all") html += sectionShell("record_chart", "Running units", "Cumulative units, 1 unit a bet at the sheet's best price, day by day.", "", unitsChart(scope.series));
   html += sectionShell("record_days", "Day by day", "Each sheet's featured picks and its value section. Open a day to see every bet with its actual stat.", `${days.length} sheets`, dayTable(R, days));
   html += `<section class="sheet"><div class="note">Graded by Syndicate's settlement from final box scores, the same grading the platform's scorecard uses. A push, a void (did not play) or a bet still pending is not counted. ROI is units per bet. Small samples swing: read the bets column before the win rate.</div></section>`;
