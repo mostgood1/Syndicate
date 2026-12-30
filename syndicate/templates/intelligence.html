@@ -3357,7 +3357,10 @@
   // as a live projection from its own score plus the pregame sim's
   // per-period means for the time left. Tagged PACE, not PROJ, and never a
   // win %: no live sim ran.
-  function chipIntervals(chip) {
+  function chipIntervals(chip, omit) {
+    // ONE SOURCE PER CARD (Amyn 2026-12-30): where the card's lines already show OURS for a total or a winner, this projection line leaves its own
+    // O/U and margin/win % out, so one card never shows two different totals or winners.
+    const skip = omit || {};
     const iv = chip && chip.intervals;
     if (!iv || !Array.isArray(iv.periods)) return "";
     const pace = iv.source === "pregame_pace";
@@ -3385,14 +3388,16 @@
     const box = `<div class="game-mini-card__box game-mini-card__box--proj" style="--box-cols:${shown.length + 1}">${head}${row("away")}${row("home")}</div>`;
     const parts = [];
     const margin = Number(final.home_margin);
-    if (final.home_margin != null && Number.isFinite(margin)) {
+    if (!skip.winner && final.home_margin != null && Number.isFinite(margin)) {
       parts.push(Math.abs(margin) < 0.05 ? "PK" : `${margin > 0 ? abbr("home") : abbr("away")} −${Math.abs(margin).toFixed(1)}`);
     }
-    if (final.total != null && Number.isFinite(Number(final.total))) parts.push(`O/U ${Number(final.total).toFixed(1)}`);
+    if (!skip.total && final.total != null && Number.isFinite(Number(final.total))) parts.push(`O/U ${Number(final.total).toFixed(1)}`);
     const hp = Number(final.home_win_prob);
     const ap = Number(final.away_win_prob);
     const dp = Number(final.draw_prob);
-    if (final.home_win_prob != null && Number.isFinite(hp) && final.draw_prob != null && Number.isFinite(dp)
+    if (skip.winner) {
+      // the card's own OURS line names the winner
+    } else if (final.home_win_prob != null && Number.isFinite(hp) && final.draw_prob != null && Number.isFinite(dp)
         && final.away_win_prob != null && Number.isFinite(ap)) {
       // Three-way: 1 − P(home) is not P(away) when a draw is possible.
       const fav = hp >= ap ? "home" : "away";
@@ -4244,15 +4249,18 @@
   const RUN_MOVED_LIMITS = { nba: [4, 120, 300], ncaab: [4, 120, 300], wncaab: [4, 120, 300], nfl: [7, 300, 600], ncaaf: [7, 300, 600] };
   function liveRunMoved(row, chip, nowMs) {
     const run = row && row.live_run;
-    if (!run || !chip) return null;
+    if (!chip) return null;
     const sport = String((chip && chip.sport) || row.sport || row.sport_slug || "").toLowerCase();
     const lim = RUN_MOVED_LIMITS[sport];
     if (!lim) return null;
-    const rh = liveRailNum(run.home);
-    const ra = liveRailNum(run.away);
     const ch = liveRailNum(chip.home && chip.home.score);
     const ca = liveRailNum(chip.away && chip.away.score);
-    if (rh === null || ra === null || ch === null || ca === null) return null;
+    if (ch === null || ca === null) return null;
+    // NO RUN TO COMPARE AGAINST (Amyn 2026-12-30, "don't present the suggestion as current"): a live row in a sport with limits, on a card
+    // that has a score, but with no record of the score its number was simulated from, cannot be confirmed as current.
+    const rh = run ? liveRailNum(run.home) : null;
+    const ra = run ? liveRailNum(run.away) : null;
+    if (rh === null || ra === null) return { unconfirmed: true, points: null, ageS: null };
     // chip sides can be the other way round from the run's home/away; compare totals so orientation cannot matter
     const points = (ch + ca) - (rh + ra);
     const asOf = Date.parse(run.as_of || "");
@@ -4261,6 +4269,15 @@
     if (ageS !== null && points > 0 && ageS >= lim[1]) return { points, ageS };
     if (ageS !== null && ageS >= lim[2]) return { points, ageS };
     return null;
+  }
+
+  // Which numbers the card's own live lines already show (full game): the projection line leaves those out.
+  function ownsNumbers(summary) {
+    const markets = summary && Array.isArray(summary.markets) ? summary.markets.filter((m) => m.segment === "full" && m.ours) : [];
+    return {
+      total: markets.some((m) => m.key === "totals"),
+      winner: markets.some((m) => m.key === "h2h" || m.key === "spreads"),
+    };
   }
 
   function liveRailSummary(rows, chip, response, nowMs) {
@@ -4285,7 +4302,8 @@
         let waiting = false;
         for (const row of marketRows) {
           const fresh = liveRowFreshEdge(row, response, nowMs);
-          if (fresh && liveRunMoved(row, chip, nowMs)) { waiting = true; continue; }
+          const movedRun = fresh ? liveRunMoved(row, chip, nowMs) : null;
+          if (movedRun) { if (waiting !== "moved") waiting = movedRun.unconfirmed ? "unconfirmed" : "moved"; continue; }
           if (fresh && (!best || fresh.edge > best.edge)) best = { ...fresh, row };
         }
         const main = best ? best.row : (marketRows.length ? liveRailMainRow(marketRows, spec.key) : null);
@@ -4438,7 +4456,8 @@
           if (!out.tier || LIVE_RAIL_TIER_RANK[tier] > LIVE_RAIL_TIER_RANK[out.tier]
               || (tier === out.tier && basis === "sim" && out.basis !== "sim")) { out.tier = tier; out.basis = basis; }
         }
-        const oldRun = !best && main ? liveRunMoved(main, chip, nowMs) : null;
+        const oldRunRaw = !best && main ? liveRunMoved(main, chip, nowMs) : null;
+        const oldRun = oldRunRaw && !oldRunRaw.unconfirmed ? oldRunRaw : null;
         // ALTERNATE-LINE TAG (display only). The callout row can be an alternate number (todo #803), and the card never said so.
         // The market's main row is `liveRailMainRow`; what is shown for it is the same side as the shown row, Fanatics first, DraftKings second.
         // "Alternate line" is said only when both numbers are known and both quotes are fresh; otherwise the card says the main line is not known.
@@ -4485,7 +4504,7 @@
         }
         out.markets.push({
           key: spec.key, segment,
-          wait: waiting && !best, oldRun: Boolean(oldRun),
+          wait: waiting && !best, waitKind: waiting && !best ? waiting : null, oldRun: Boolean(oldRun),
           label: prefix ? `${prefix} ${spec.label}` : spec.label,
           short: prefix ? `${prefix} ${spec.short}` : spec.short,
           ours, oursTip, book,
@@ -4775,7 +4794,9 @@
     const pct = (p) => `${Math.round(p * 100)}%`;
     const whyList = [];
     // A would-be flag withheld because the score has moved since the run it came from (liveRunMoved): say so, never show the old bet.
-    const waitHtml = summary.markets.filter((m) => m.wait).map((m) => `<div class="game-mini-card__live-edge game-mini-card__live-edge--none" title="The suggestion came from a run on an older score.">${escapeHtml(m.short)}: score has moved, wait for the next update</div>`).join("");
+    const waitHtml = summary.markets.filter((m) => m.wait).map((m) => m.waitKind === "unconfirmed"
+      ? `<div class="game-mini-card__live-edge game-mini-card__live-edge--none" title="We have no record of the score our run started from, so the suggestion is held back.">${escapeHtml(m.short)}: can't confirm this is current, wait for the next update</div>`
+      : `<div class="game-mini-card__live-edge game-mini-card__live-edge--none" title="The suggestion came from a run on an older score.">${escapeHtml(m.short)}: score has moved, wait for the next update</div>`).join("");
     const edges = summary.markets.filter((m) => m.edge).map((m) => {
       // THE CALLOUT IN THE CARD'S OWN UNITS (todo #803). It used to read
       // "model +31.8 pts": percentage points of PROBABILITY beside a table in
@@ -5835,7 +5856,7 @@
                 <div class="game-mini-card__head"><span>${headLeft}</span><span>${edgeBadge}${stateLabel}</span></div>
                 ${(isLive || chip.state === "final") && chipLineScore(chip) ? chipLineScore(chip) : `${chipTeamRow("away", chip)}${chipTeamRow("home", chip)}`}
                 ${isLive && chip.situation ? `<div class="game-mini-card__situation">${escapeHtml(chip.situation)}</div>` : ""}
-                ${chip.state !== "final" ? chipIntervals(chip) : ""}
+                ${chip.state !== "final" ? chipIntervals(chip, isLive ? ownsNumbers(liveSummary) : null) : ""}
                 ${isLive ? renderLiveRailLines(liveSummary) : ""}
                 ${footer ? `<div class="game-mini-card__footer">${escapeHtml(footer)}</div>` : ""}
                 ${chip.state === "pregame" ? renderPregameGrades(chip.sport || game.sport) : ""}

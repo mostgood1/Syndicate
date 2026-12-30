@@ -24,9 +24,9 @@ function check(label, actual, expected) {
 }
 
 // ---------------------------------------------------------------- wiring
-const fnMatch = html.match(/ {2}function chipIntervals\(chip\)[\s\S]*?\n {2}}\n/);
+const fnMatch = html.match(/ {2}function chipIntervals\(chip, omit\)[\s\S]*?\n {2}}\n/);
 check('chipIntervals exists', Boolean(fnMatch), true);
-check('the card template calls it for non-final chips', /chip\.state !== "final" \? chipIntervals\(chip\) : ""/.test(html), true);
+check('the card template calls it for non-final chips', /chip\.state !== "final" \? chipIntervals\(chip, isLive \? ownsNumbers\(liveSummary\) : null\) : ""/.test(html), true);
 if (!fnMatch) { console.log(`\n${failures} assertion(s) failed`); process.exit(1); }
 
 const escapeHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
