@@ -2,7 +2,7 @@
   "name": "ncaaf-team-identity-1226",
   "base_commit": "03025d2643013bc00716d0f56a5f64a2f26310c2",
   "overlays": {},
-  "betting_change": false,
+  "betting_change": true,
   "files": [
     {
       "path": "syndicate/features/ncaaf/cards.py",
