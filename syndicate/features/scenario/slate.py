@@ -191,6 +191,71 @@ def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
     return out
 
 
+def _left_min(seg: str, g: dict, periods: int = 2) -> float | None:
+    """Minutes left in the segment (None when it is over or the clock is unknown)."""
+    p = int(g.get("period") or 1)
+    clock = float(g.get("clock_seconds") or 0)
+    per = 40 * 60 // periods if periods == 4 else 20 * 60
+    if p > periods:
+        return None
+    if seg == "h1":
+        if (periods == 4 and p > 2) or (periods == 2 and p != 1):
+            return None
+        span = 2 * per if periods == 4 else per
+        elapsed = (p - 1) * per + (per - clock)
+    else:
+        span, elapsed = periods * per, (p - 1) * per + (per - clock)
+    return max(0.0, (span - elapsed) / 60.0)
+
+
+def _spread_read(seg: str, g: dict, home_line: float, periods: int = 2) -> list[str]:
+    """Plain arithmetic for one spread: who is ahead, what each side needs from here to cover, and what to watch. No chance, no bet call."""
+    home, away = str(g.get("home")), str(g.get("away"))
+    hp, ap = int(g.get("home_pts") or 0), int(g.get("away_pts") or 0)
+    margin = hp - ap                      # home minus away
+    left = _left_min(seg, g, periods)
+    what = "first half" if seg == "h1" else "game"
+    lead = f"{home} lead by {margin}" if margin > 0 else f"{away} lead by {-margin}" if margin < 0 else "The game is tied"
+    out = [f"{lead} so far." if margin else "The game is tied so far."]
+    for team, line, edge in ((home, home_line, margin), (away, -home_line, -margin)):
+        cushion = edge + line             # >0: covering now by this much; <0: this many points short
+        side = f"{team} {line:+g}"
+        if cushion > 0:
+            msg = f"{side}: covering right now by {cushion:g}."
+        elif cushion < 0:
+            need = -cushion
+            msg = f"{side}: short by {need:g}; needs to outscore the other side by more than {need:g} over the rest of the {what}"
+            if left and left > 0:
+                msg += f" ({need / left:.1f} net points a minute for {left:.0f} minutes)"
+            msg += "."
+        else:
+            msg = f"{side}: exactly on the line right now, which would be a push."
+        out.append(msg)
+    out.append("What to watch: lines catch up a minute or so after a stoppage, and fouls and free throws late in a half move spreads fast. This is arithmetic on the score, not a chance and not a bet call.")
+    return out
+
+
+def _spread_segs(lines: dict, eid: str, g: dict, now: float, periods: int) -> dict:
+    out = {}
+    sp = ((lines.get("spreads") or {}).get(str(eid)) or {})
+    for seg, label in (("g", "Full game"), ("h1", "1st half")):
+        if seg == "h1" and (periods == 4 or int(g.get("period") or 1) >= 2):
+            continue
+        books = [b for b in (sp.get(seg) or {}).get("books") or [] if b.get("home_line") is not None and b.get("live", True)]
+        rows = []
+        for b in sorted(books, key=_order):
+            at = _ts(b.get("at"))
+            age = round(now - at) if at is not None else None
+            sa = _seen_age(b, now)
+            if age is not None and age > LINE_MAX_AGE_S and not (sa is not None and sa <= LINE_MAX_AGE_S and not b.get("gone")):
+                continue
+            rows.append({"book": book_name(b.get("book")), "fanatics": "fanatic" in str(b.get("book") or "").lower(), "home_line": b["home_line"], "home_price": b.get("home_price"),
+                         "away_price": b.get("away_price"), "age_s": age, "seen_age_s": sa, "gone": bool(b.get("gone"))})
+        fan = next((r for r in rows if r["fanatics"]), None)
+        out[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _spread_read(seg, g, fan["home_line"], periods) if fan else None}
+    return out
+
+
 def card(league: str, root, eid: str, now: float | None = None) -> dict:
     cfg = SLATES.get(league)
     now = time.time() if now is None else now
@@ -220,4 +285,5 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
     return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
             "points": int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0), "clock": clock_label(g, cfg["periods"]), "final": done, "segments": segs,
             "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated"),
+            "spreads": _spread_segs(lines, eid, g, now, cfg["periods"]), "home_team": g.get("home"), "away_team": g.get("away"),
             "flag": None if done else _flag(league, g, ((((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books")), now)}
