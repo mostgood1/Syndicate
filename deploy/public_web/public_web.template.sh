@@ -225,8 +225,8 @@ expose)
   echo "=== check from this laptop's own route to the public address ==="
   CHECKURL=https://$HOST; [ -n "${SIT_TEST:-}" ] && [ -n "${SIT_PUBLIC_URL_OVERRIDE:-}" ] && CHECKURL=$SIT_PUBLIC_URL_OVERRIDE
   "$0" check "$CHECKURL" || { echo "A public check FAILED: taking the address down."; "$0" rollback; exit 1; }
-  [ "$MODE" = funnel ] && echo "NOTE: this laptop reaches $HOST over Tailscale, so the check above proves the SIGN-IN, not that Funnel is on. Test from a phone on mobile data (Wi-Fi off)."
-  echo "RESULT: PUBLIC at https://$HOST/ . Now run '$0 check https://$HOST' from another network (phone on mobile data) too."
+  [ "$MODE" = funnel ] && echo "NOTE: this laptop reaches $HOST over Tailscale, so the check above proves the SIGN-IN, not that Funnel is on. Test from a phone with Wi-Fi OFF and the Tailscale app DISCONNECTED (with Tailscale on, the phone reaches the site over the tailnet and the test proves nothing)."
+  echo "RESULT: PUBLIC at https://$HOST/ . Now run '$0 check https://$HOST' from another network too: a phone with Wi-Fi OFF and the Tailscale app DISCONNECTED (with Tailscale on, the phone reaches the site over the tailnet and the test proves nothing)."
   ;;
 check)
   URL=${2:-}; case "$URL" in https://*) ;; http://127.0.0.1:*) [ -n "${SIT_TEST:-}" ] || die "https only";; *) die "usage: $0 check https://<address>   (https only)";; esac
@@ -272,7 +272,7 @@ rollback)
     [ "$c" = 200 ] && { down=0; note "$PUB still answers 200"; } || note "$PUB does not answer 200 any more ($c)"
   elif [ -n "$PUB" ]; then
     # This laptop reaches its own Tailscale name over the tailnet, so it can never see whether Funnel is off from here.
-    note "cannot tell from this machine whether $PUB is still public: open it on your phone with Wi-Fi OFF; it should not load"
+    note "cannot tell from this machine whether $PUB is still public: open it on a phone with Wi-Fi OFF and the Tailscale app DISCONNECTED (with Tailscale on, the phone reaches the site over the tailnet and the test proves nothing); it should not load"
   fi
   [ $down = 1 ] || die "the public address is still up, so the sign-in was LEFT ON. Fix the line above first"
   echo "=== 2. then the sign-in settings ==="
