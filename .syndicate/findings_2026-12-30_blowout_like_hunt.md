@@ -117,7 +117,7 @@ Registered in `prereg_2026-12-30_blowout_like_hunt.md` addendum D before any res
 | R1 trailing team's spread in a blowout, men's college (lead 30+) | -6.3%, 168 | -7.5%, 38 | dead |
 | R1 women's college (lead 30+) | +8.9%, 112 | +5.1%, 44 | too weak |
 | R1 NBA (lead under 30) | +13.5%, 28 | +33.7%, 15 | too few (43 pooled, +21%); watch only |
-| R1 football (trailing team, lead 17+, Q4) | NFL lead 30+... n 10, +40%; college football -1% | NFL 5 games; college football 5 and 9 | too few |
+| R1 football (trailing team, lead 17+, Q4) | NFL +4.7% (21) and +40.4% (10, lead 24+); college football -1.4% (42) and -6.3% (57) | NFL 5 games; college football 5 and 9 | too few / dead |
 | R2 first-half FAST start -> over (registered), men's college | +33.7% [+1.4, +64.7], 18 | -27.6%, 5 | too few; opposite (slow start -> over, reverse) -20.5%, 196 train |
 | R2 SLOW start -> under (registered), men's college | +0.2%, 173 | -0.2%, 41 | dead |
 | R2 NBA first half | no first-half quotes at a fresh poll | | untestable |
