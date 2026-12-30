@@ -1189,7 +1189,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout_alerts.py",
-      "new_sha256": "a1c787d4b8b8a54c7a55e695644f0564af3b76bb402cdf2af870815bd3618f0e",
+      "new_sha256": "9d48d690e9b60b928f582fe28ebb62f606bd68ae2cd8c1d150a73d51e1197f8c",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
@@ -1201,12 +1201,12 @@
     },
     {
       "path": "syndicate/static/shared/alerts.js",
-      "new_sha256": "a4915435434a46280131edd5fb81385f5641e08ae86a05b5b7d7179f57802630",
+      "new_sha256": "e448113b15647010c58dae4abf279ae09f81ee1e59045ad2edb95c1ec8433650",
       "live_sha256": "absent"
     },
     {
       "path": "syndicate/static/shared/sw.js",
-      "new_sha256": "9abf76fcdc2fd697c11f6826b61c9ab9d708ee8e31690097d255a368aaccdada",
+      "new_sha256": "dca5960762bf9a64fee228a6078abaf0d9a8c519437f2cda5c8a40791be053e3",
       "live_sha256": "absent"
     },
     {

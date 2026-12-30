@@ -79,3 +79,27 @@ def test_route_returns_off_without_the_switch_and_alerts_with_it(tmp_path, monke
     BA.update(tmp_path, now)
     r = c.get("/api/ask/alerts").get_json()
     assert r["on"] and r["alerts"][0]["id"] == "9"
+
+
+def test_a_second_rule_plugs_into_the_same_alert_path(tmp_path, monkeypatch):
+    """A new spot or sport adds one RULES entry (rows, trigger, settle); the switch, store, log, banner and push are shared."""
+    now, _ = _setup(tmp_path, fan_line=158.5, alt_line=None)       # the blowout rule stays quiet here
+    done = {"v": None}
+    rule = {"name": "other_spot", "rows": lambda root, n: [{"id": "77", "status": "live"}],
+            "alert": lambda row, n: {"rule": "other_spot", "key": "other_spot:77", "id": "77", "fired_at": n, "title": "Another spot", "text": "Second rule.", "link": "/ask?game=77", "primary": "Fanatics", "status": "open"},
+            "settle": lambda a, root: done["v"]}
+    monkeypatch.setattr(BA, "RULES", BA.RULES + [rule])
+    assert BA.update(tmp_path, now)["fired"] == 1 and BA.update(tmp_path, now + 15)["fired"] == 0
+    assert BA.current(tmp_path, now)["alerts"][0]["rule"] == "other_spot"
+    done["v"] = {"final_total": 1}
+    assert BA.update(tmp_path, now + 30)["graded"] == 1
+    ev = [json.loads(l) for l in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    assert [(e["event"], e["key"]) for e in ev] == [("alert", "other_spot:77"), ("result", "other_spot:77")]
+
+
+def test_an_alert_store_written_before_rules_existed_is_read_not_refired(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=170.5)
+    BA.update(tmp_path, now)
+    sp = tmp_path / "scenario" / BA.STATE
+    st = json.loads(sp.read_text()); a = st["alerts"].pop("blowout_under:9"); a.pop("key"); a.pop("rule"); st["alerts"]["9"] = a; sp.write_text(json.dumps(st))
+    assert BA.update(tmp_path, now + 15)["fired"] == 0 and list(json.loads(sp.read_text())["alerts"]) == ["blowout_under:9"]
