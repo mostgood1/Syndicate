@@ -12,8 +12,9 @@ set -uo pipefail
 MERGE=@@MERGE@@            # main commit that adds loads/@@BUNDLE@@ (filled in when main is green)
 BUNDLE=@@BUNDLE@@
 SHA_SITE_AUTH=@@SHA_SITE_AUTH@@     # syndicate/features/shared/site_auth.py at MERGE
-TOOL_COMMIT=4c059f079ef6cdb74d061314b135908c644a6175
-TOOL_SHA=ff43d321474ae548b8a922b6c6fae4702fd5ce114598b528794b27bf251d2d7d
+SHA_ALERTS=@@SHA_ALERTS@@           # syndicate/features/scenario/blowout_alerts.py: the alerts load (ask-fix-1229h) must be on the laptop first
+TOOL_COMMIT=@@TOOL_COMMIT@@         # main commit whose scripts/laptop_load_manifest.py sends the ops token and fails a redirect to sign-in
+TOOL_SHA=@@TOOL_SHA@@
 INSTALLED=$HOME/bin/syndicate-load2
 LOADER=${SIT_LOADER:-$INSTALLED}
 BASE=${SIT_BASE:-http://127.0.0.1:10000}
@@ -129,6 +130,10 @@ sitting)
     chmod +x "$HOME/bin/.load2.new" && mv "$HOME/bin/.load2.new" "$INSTALLED"
   fi
   note "loader hash OK"
+  if ! echo "$SHA_ALERTS  $HOME/Syndicate/syndicate/features/scenario/blowout_alerts.py" | sha256sum -c - >/dev/null 2>&1; then
+    die "the alerts load (ask-fix-1229h) is not on this laptop yet. Run that one first, then this. Nothing was changed."
+  fi
+  note "the alerts load is in place"
   echo; echo "=== STEP 2: code bundle $BUNDLE ($MERGE) ==="
   if echo "$SHA_SITE_AUTH  $HOME/Syndicate/syndicate/features/shared/site_auth.py" | sha256sum -c - >/dev/null 2>&1; then
     note "the sign-in code is already loaded (hash matches), skipped"
