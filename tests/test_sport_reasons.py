@@ -177,7 +177,22 @@ def test_tidy_per_sport_file_wins_when_it_exists(tmp_path):
     (tmp_path / "player_logs").mkdir()
     with (tmp_path / "player_logs" / "nba_player_games.csv").open("w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["date", "player_name", "minutes", "starter", "points", "rebounds", "assists", "threes"])
-        w.writerow(["2026-12-28", "Ann Guard", 20, 0, 5, 1, 1, 0])
+        w.writerow(["sport", "game_date", "player_key", "player_id", "player_name", "team", "opponent", "home_away", "game_id", "source", "source_asof", "minutes", "pts", "reb", "ast", "threes", "stl", "blk", "tov", "starter"])
+        w.writerow(["nba", "2026-12-28", "ann guard", "1", "Ann Guard", "BOS", "NYK", "home", "9", "x", "x", 20, 5, 1, 1, 0, 0, 0, 0, 0])
     logs = SR.read_player_logs(tmp_path, "nba")
-    assert logs["source"] == "nba_player_games.csv" and logs["players"]["ann guard"][0]["min"] == 20.0
+    assert logs["source"] == "nba_player_games.csv" and logs["players"]["ann guard"][0]["min"] == 20.0 and logs["players"]["ann guard"][0]["pts"] == 5.0
+
+
+def test_nhl_tidy_file_joins_abbreviated_names_and_reads_ice_time_and_shots(tmp_path):
+    (tmp_path / "player_logs").mkdir()
+    with (tmp_path / "player_logs" / "nhl_player_games.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["sport", "game_date", "player_key", "player_id", "player_name", "team", "opponent", "home_away", "game_id", "source", "source_asof", "role", "position", "toi_minutes", "shots", "goals", "assists", "blocked"])
+        for i, (d, toi, sh) in enumerate([("2026-12-28", 20.5, 3), ("2026-12-26", 19.0, 1), ("2026-12-22", 21.0, 4), ("2026-12-20", 18.0, 2), ("2026-12-19", 20.0, 3)]):
+            w.writerow(["nhl", d, "b marchand", "8473419", "B. Marchand", "BOS", "TOR", "home", str(i), "x", "x", "skater", "L", toi, sh, 0, 1, 0])
+    logs = SR.read_player_logs(tmp_path, "nhl")
+    row = _row(player="Brad Marchand", market="SOG", line=1.5, side="over", team_name="Boston Bruins", form_labels=[], vs_opponent=None, check={"reasons": []})
+    r = SR.build_reason(row, "nhl", "2026-12-30", TWO, None, None, None, logs)
+    kinds = {f["kind"]: f for f in r["facts"]}
+    assert "minutes of ice time" in kinds["role"]["text"] and "started" not in kinds["role"]["text"]
+    assert kinds["form"]["hits5"] == 4 and kinds["form"]["last5_values"] == [3.0, 1.0, 4.0, 2.0, 3.0]

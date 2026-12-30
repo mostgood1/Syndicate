@@ -261,10 +261,16 @@ def candidate_row(c: dict, starters: dict, sheet: dict | None) -> dict:
 
 
 # --------------------------------------------------------------------------- game logs (NBA now; the tidy per-sport file when it exists)
-STAT_COLS = {"points": ("PTS",), "rebounds": ("REB",), "assists": ("AST",), "threes": ("FG3M",), "points_rebounds": ("PTS", "REB"), "points_assists": ("PTS", "AST"),
-             "rebounds_assists": ("REB", "AST"), "points_rebounds_assists": ("PTS", "REB", "AST")}
-ALIAS = {"date": ("date", "game_date"), "name": ("PLAYER_NAME", "player_name", "player", "name"), "min": ("MIN", "min", "minutes"), "starter": ("starter", "is_starter", "started"),
-         "PTS": ("PTS", "pts", "points"), "REB": ("REB", "reb", "rebounds"), "AST": ("AST", "ast", "assists"), "FG3M": ("FG3M", "fg3m", "threes", "3pm")}
+STAT_COLS = {
+    "nba": {"points": ("pts",), "rebounds": ("reb",), "assists": ("ast",), "threes": ("threes",), "points_rebounds": ("pts", "reb"), "points_assists": ("pts", "ast"),
+            "rebounds_assists": ("reb", "ast"), "points_rebounds_assists": ("pts", "reb", "ast")},
+    "nhl": {"sog": ("shots",), "shots on goal": ("shots",), "assists": ("assists",), "goals": ("goals",), "points": ("goals", "assists")},
+}
+# Column names by file. The tidy per-sport file (scripts/build_player_game_logs.py, PR 593) uses the lower-case names on the left; the older NBA season log uses the upper-case ones.
+ALIAS = {"date": ("game_date", "date"), "name": ("player_key", "PLAYER_NAME", "player_name"), "min": ("minutes", "toi_minutes", "MIN"), "starter": ("starter",),
+         "pts": ("pts", "PTS"), "reb": ("reb", "REB"), "ast": ("ast", "AST"), "threes": ("threes", "FG3M"),
+         "shots": ("shots",), "goals": ("goals",), "assists": ("assists",)}
+NUM_COLS = ("pts", "reb", "ast", "threes", "shots", "goals", "assists")
 
 
 def _col(header: list[str], key: str):
@@ -274,8 +280,14 @@ def _col(header: list[str], key: str):
     return None
 
 
+def alt_key(name: str) -> str:
+    """NHL's tidy file abbreviates names ('b gallagher'): the bet's 'Brendan Gallagher' also reads as first initial + the rest."""
+    t = norm(name).split()
+    return (t[0][0] + " " + " ".join(t[1:])) if len(t) > 1 else norm(name)
+
+
 def read_player_logs(root: Path, sport: str, path: Path | None = None) -> dict:
-    """{norm player: [ {date, min, starter, PTS, REB, AST, FG3M} newest first ]}. The tidy per-sport file wins when it parses; else the NBA season log."""
+    """{norm player: [ {date, min, starter, <stat columns lower-case>} newest first ]}. The tidy per-sport file wins when it parses; else the NBA season log."""
     cands = [path] if path else [root / "player_logs" / f"{sport}_player_games.csv"] + ([root / "nba_source" / "data" / "processed" / "player_game_log_2026.csv"] if sport == "nba" else [])
     for p in cands:
         try:
@@ -292,24 +304,28 @@ def read_player_logs(root: Path, sport: str, path: Path | None = None) -> dict:
                     except (TypeError, ValueError):
                         continue
                     row = {"date": str(r[cols["date"]])[:10], "min": m, "starter": str(r.get(cols["starter"]) if cols["starter"] else "").lower() in ("1", "true", "1.0", "yes")}
-                    for k in ("PTS", "REB", "AST", "FG3M"):
+                    for k in NUM_COLS:
                         try:
-                            row[k] = float(r[cols[k]]) if cols[k] else None
+                            row[k] = float(r[cols[k]]) if cols[k] and r[cols[k]] not in (None, "") else None
                         except (TypeError, ValueError):
                             row[k] = None
                     out.setdefault(norm(r[cols["name"]]), []).append(row)
             for v in out.values():
                 v.sort(key=lambda x: x["date"], reverse=True)
             if out:
-                return {"players": out, "source": str(p.name), "newest": max(v[0]["date"] for v in out.values())}
+                return {"players": out, "source": str(Path(p).name), "newest": max(v[0]["date"] for v in out.values()), "sport": sport, "has_starter": bool(cols["starter"])}
         except OSError:
             continue
     return {}
 
 
+def _rows_for(logs: dict, player: str) -> list:
+    pl = logs.get("players") or {}
+    return pl.get(norm(player)) or pl.get(alt_key(player)) or []
+
+
 def recent_games(logs: dict, player: str, gd: str | None, n: int = 10) -> list[dict]:
-    rows = (logs.get("players") or {}).get(norm(player)) or []
-    return [r for r in rows if gd and r["date"] < gd and r["min"] > 0][:n]
+    return [r for r in _rows_for(logs, player) if gd and r["date"] < gd and r["min"] > 0][:n]
 
 
 def fact_recent(row: dict, logs: dict, rec: list[dict]):
@@ -318,13 +334,15 @@ def fact_recent(row: dict, logs: dict, rec: list[dict]):
         return None, None
     last5 = rec[:5]
     mins = ", ".join(f"{g['min']:.0f}" for g in last5)
-    allg = (logs.get("players") or {}).get(norm(row.get("player"))) or []
+    allg = _rows_for(logs, row.get("player"))
     season_avg = sum(g["min"] for g in allg if g["min"] > 0) / max(1, sum(1 for g in allg if g["min"] > 0))
     starts = sum(1 for g in last5 if g["starter"])
-    role = {"kind": "recent_minutes", "text": f"played {mins} minutes in his last {len(last5)} (season average {season_avg:.0f}), started {starts} of {len(last5)}",
+    unit = "minutes of ice time" if logs.get("sport") == "nhl" else "minutes"
+    started = f", started {starts} of {len(last5)}" if logs.get("has_starter", True) else ""
+    role = {"kind": "recent_minutes", "text": f"played {mins} {unit} in his last {len(last5)} (season average {season_avg:.0f}){started}",
             "as_of": rec[0]["date"], "source": logs.get("source"), "last5_minutes": [g["min"] for g in last5], "season_avg_min": round(season_avg, 1), "starts_last5": starts}
     mk = str(row.get("market") or "").lower().replace("player_", "")
-    cols = STAT_COLS.get(mk)
+    cols = STAT_COLS.get(logs.get("sport") or "nba", {}).get(mk)
     form = None
     if cols and row.get("line") is not None and row.get("side") in ("over", "under"):
         vals = []
@@ -391,7 +409,9 @@ def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_ga
         if rmin:     # the stored last-five minutes replace the older usual-minutes clause
             lead = "Projected to start" if role.get("starter") else "Projected to come off the bench" if role.get("starter") is False else "Plays"
             st5 = rmin["starts_last5"]
-            if role.get("starter") is False and st5 >= 4:
+            if not logs.get("has_starter", True):
+                pass
+            elif role.get("starter") is False and st5 >= 4:
                 lead = "The starter model has him off the bench today although he started %d of his last 5" % st5
             elif role.get("starter") is True and st5 <= 1:
                 lead = "The starter model has him starting today although he started %d of his last 5" % st5
