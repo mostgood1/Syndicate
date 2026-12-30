@@ -230,9 +230,9 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
     """This game's shooting by type, turnovers and offensive rebounds against each team's season norm, and which of tempo, shooting or turnovers explains the scoring so far.
     Only when the live box carries the team totals (home_box / away_box) AND both teams have a season profile; otherwise []."""
     hb, ab = g.get("home_box"), g.get("away_box")
-    if not hb or not ab or women:
+    if not hb or not ab:
         return []
-    teams = (prof or {}).get("teams") or {}
+    teams = {} if women else (prof or {}).get("teams") or {}      # season norms are built for men's college only
     ht, at = teams.get(str(g.get("home_id"))), teams.get(str(g.get("away_id")))
     out = []
     for name, b, t in ((g.get("home"), hb, ht), (g.get("away"), ab, at)):
@@ -247,7 +247,11 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
             line += f", {b['orb']:g} offensive rebounds"
         if efg is not None and t and t.get("efg"):
             line += f"; effective shooting {efg * 100:.0f}% against its season {t['efg'] * 100:.0f}%"
+        if b["fga"] < 8:
+            line += f" (only {b['fga']:g} shots so far: too few to read)"
         out.append(line + ".")
+    if women:
+        out.append("No season norms are built for these teams yet, so this is only what has happened in this game; it is not compared with how they usually shoot.")
     fga = hb["fga"] + ab["fga"]
     if ht and at and fga >= 10:
         efg_now = (hb["fgm"] + ab["fgm"] + 0.5 * ((hb.get("tpm") or 0) + (ab.get("tpm") or 0))) / fga

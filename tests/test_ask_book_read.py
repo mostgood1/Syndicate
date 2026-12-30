@@ -164,3 +164,10 @@ def test_women_and_nba_tables_come_with_the_code_when_no_data_file_is_saved(tmp_
     w = OR.similar_women(tmp_path, 1200, 70.0, 130.5)
     n = OR.similar_women(tmp_path, 1440, 102.0, 232.5, nba=True)
     assert w and w["passed"] and w["n"] > 300 and n and n["passed"] and n["n"] > 100
+
+
+def test_women_get_this_games_shooting_without_a_season_comparison():
+    from syndicate.features.scenario import our_read as OR
+    g = {"home": "H", "away": "A", "home_box": {"fgm": 9, "fga": 20, "tpm": 2, "tpa": 6, "ftm": 3, "fta": 4, "tov": 5, "orb": 3}, "away_box": {"fgm": 3, "fga": 6, "tpm": 0, "tpa": 1, "ftm": 0, "fta": 0, "tov": 2, "orb": 1}}
+    t = " ".join(OR.shooting_lines(g, {"teams": {}}, women=True))
+    assert "9 of 20 shots" in t and "No season norms" in t and "against its season" not in t and "too few to read" in t
