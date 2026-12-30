@@ -49,9 +49,22 @@ def _reset(monkeypatch):
 
 def _request(route, body=None):
     """One solo request through the real entry/teardown pair."""
-    token = memory_observability.note_request_start(route)
-    held = body() if body is not None else None
-    memory_observability.note_request_end(token, route, emit_every=10 ** 9)
+    # STEADY WINDOW (2026-12-30, main CI hit this twice: `assert -179336 > 12000`, `assert -31030 > 4000`). The counter is the
+    # process-wide `sys.getallocatedblocks()`, so a cyclic collection that fires INSIDE the window frees garbage that earlier
+    # tests left behind and the delta goes NEGATIVE. Collect first, hold automatic collection off for the window, and put it
+    # back as it was. What the tests assert about retention is unchanged.
+    import gc
+
+    gc.collect()
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        token = memory_observability.note_request_start(route)
+        held = body() if body is not None else None
+        memory_observability.note_request_end(token, route, emit_every=10 ** 9)
+    finally:
+        if was_enabled:
+            gc.enable()
     return held
 
 
