@@ -9,7 +9,7 @@ B = '/home/mostgood/syndicate-prod/data'
 BOOKS = {'draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'caesars', 'betrivers', 'bovada', 'espnbet', 'hardrockbet', 'fanatics'}
 T = lambda x: dt.datetime.fromisoformat(x.replace('Z', '+00:00')).timestamp() if x else None
 sport, W, start, end = sys.argv[1], Path(sys.argv[2]), dt.date.fromisoformat(sys.argv[3]), dt.date.fromisoformat(sys.argv[4])
-LEAGUE = {'nba': ('nba', ''), 'wncaab': ('womens-college-basketball', '&groups=50')}[sport]
+LEAGUE = {'nba': ('nba', ''), 'wncaab': ('womens-college-basketball', '&groups=50'), 'ncaab': ('mens-college-basketball', '&groups=50')}[sport]
 W.mkdir(parents=True, exist_ok=True)
 
 

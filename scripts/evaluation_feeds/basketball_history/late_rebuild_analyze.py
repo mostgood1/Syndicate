@@ -7,7 +7,7 @@ import sys, json, bisect, collections, statistics, argparse
 import datetime as dt
 import numpy as np
 ap = argparse.ArgumentParser(); ap.add_argument('sport'); ap.add_argument('work'); ap.add_argument('--split', default='2026-12-15'); ap.add_argument('--lag', type=float, default=0); ap.add_argument('--emulate', action='store_true'); a = ap.parse_args()
-W = a.work; QLEN = 720 if a.sport == 'nba' else 600
+W = a.work; QLEN = {'nba': 720, 'wncaab': 600, 'ncaab': 1200}[a.sport]; NPER = 2 if a.sport == 'ncaab' else 4
 dec = lambda p: 1 + p / 100 if p > 0 else 1 + 100 / -p
 EV = json.load(open(f'{W}/ev.json')); E = json.load(open(f'{W}/espn.json')); MATCH = E['match']
 Q = collections.defaultdict(lambda: {'Over': [], 'Under': []})
@@ -35,7 +35,7 @@ for ev, plays in E['pbp'].items():
     L = []
     for per, c, hs, as_, wc in plays:
         if hs is None or as_ is None or not wc: continue
-        L.append((dt.datetime.fromisoformat(wc.replace('Z', '+00:00')).timestamp(), per, (4 - per) * QLEN + clk(c) if per <= 4 else -1, hs, as_))
+        L.append((dt.datetime.fromisoformat(wc.replace('Z', '+00:00')).timestamp(), per, (NPER - per) * QLEN + clk(c) if per <= NPER else -1, hs, as_))
     L.sort(key=lambda x: x[0]); TL[ev] = (L, [x[0] for x in L])
 
 
@@ -250,7 +250,51 @@ def emulate_w():
     d0 = min(MATCH[e]['d'] for e in POLL); d1 = max(MATCH[e]['d'] for e in POLL); print(f'  log window {d0}..{d1}')
 
 
+def run_ncaab():
+    """Men's blowout under at the 45 s entry, split by how far the chosen book sat above the others and by lead; Fanatics separate."""
+    B, FB = [], []
+    for ev in POLL:
+        def pick_b(P, s, bks, only=None):
+            if not (180 <= s[0] <= 360) or abs(s[1] - s[2]) < 20: return None
+            f = fresh(ev, P, bks); c = []
+            for b, v in f.items():
+                if only and b != only: continue
+                if (v[0] - (s[1] + s[2])) / (s[0] / 60) >= 4.2 and v[2] >= -125: c.append((-v[0], -v[2], b, v))
+            if not c: return None
+            c.sort(key=lambda x: x[:3]); return dict(book=c[0][2], c=c[0][3], f=f)
+        for rows, only in ((B, None), (FB, 'fanatics')):
+            t = first_trigger(ev, lambda P, s, bks, only=only: pick_b(P, s, bks, only))
+            if t:
+                P, s, r = t; b = r['book']; oth = [x[0] for k, x in r['f'].items() if k != b]
+                rows.append(row(ev, P, s, b, r['c'], dict(lead=abs(s[1] - s[2]), dev=(r['c'][0] - statistics.median(oth)) if len(oth) >= 2 else None)))
+    for nm, rows in (('ALL dates', B), ('TRAIN', split(B)[0]), ('HELD OUT (>= split)', split(B)[1])):
+        print(f'\n=== Men\'s blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): {nm} ===')
+        rep(rows, '  trigger moment', entry='0'); rep(rows, '  EXECUTABLE (45 s later)')
+        print(f'  line unchanged at 45 s: {np.mean([r["same"] for r in rows if r["ex"]]):.2f}; MISS share {np.mean([not r["ex"] for r in rows]):.2f}')
+        rep(rows, '  executable, ONLY where the line is unchanged', lambda r: r['ex'] and r['same']); rep(rows, '  executable, where the line CHANGED', lambda r: r['ex'] and not r['same'])
+        for lo, hi, ld in ((20, 29, '20-29'), (30, 999, '30+')): rep(rows, f'  executable, lead {ld}', lambda r, lo=lo, hi=hi: lo <= r['lead'] <= hi)
+    print('\n=== By how far the chosen book sat above the others (executable, ALL dates) ===')
+    for nm, f in (('under 1 above', lambda r: r['dev'] is not None and r['dev'] < 1), ('1 to under 3 above', lambda r: r['dev'] is not None and 1 <= r['dev'] < 3), ('3 or more above', lambda r: r['dev'] is not None and r['dev'] >= 3)):
+        for entry, en in (('trigger', '0'), ('EXECUTABLE', '1')):
+            rep(B, f'  {nm}, {entry}', f, entry=en)
+        rep(B, f'  {nm}, executable, lead 20-29', lambda r, f=f: f(r) and r['lead'] < 30); rep(B, f'  {nm}, executable, lead 30+', lambda r, f=f: f(r) and r['lead'] >= 30)
+        sel = [r for r in B if f(r) and r['ex']]
+        if sel: print(f'      line unchanged at 45 s: {np.mean([r["same"] for r in sel]):.2f}; mean change in line by 45 s: {np.mean([r["line1"] - r["line0"] for r in sel]):+.2f}; mean price change {np.mean([r["px1"] - r["px0"] for r in sel]):+.1f}')
+    print('\n=== Which book was the highest qualifying line (ALL dates) ===')
+    cnt = collections.Counter(r['book'] for r in B)
+    for bk, n in cnt.most_common():
+        rep(B, f'  {bk} (n={n}), executable', lambda r, bk=bk: r['book'] == bk)
+        sel = [r for r in B if r['book'] == bk and r['ex']]
+        if sel: print(f'      line unchanged at 45 s: {np.mean([r["same"] for r in sel]):.2f}')
+    print('\n=== FANATICS separate: first poll where Fanatics itself qualifies ===')
+    for nm, rows in (('ALL', FB), ('HELD OUT', split(FB)[1])):
+        rep(rows, f'  {nm}, trigger', entry='0'); rep(rows, f'  {nm}, EXECUTABLE'); rep(rows, f'  {nm}, executable lead 20-29', lambda r: r['lead'] < 30); rep(rows, f'  {nm}, executable lead 30+', lambda r: r['lead'] >= 30)
+        sel = [r for r in rows if r['ex']]
+        if sel: print(f'      line unchanged at 45 s: {np.mean([r["same"] for r in sel]):.2f}')
+    return B, FB
+
+
 if __name__ == '__main__':
     print(f'sport {a.sport}; events with a final and quotes: {len(POLL)}; split {a.split}; lag {a.lag}s')
-    run_nba() if a.sport == 'nba' else run_wncaab()
+    {'nba': run_nba, 'wncaab': run_wncaab, 'ncaab': run_ncaab}[a.sport]()
     if a.emulate and a.sport == 'wncaab': emulate_w()
