@@ -1,0 +1,20 @@
+{
+  "name": "nfl-run-score-1230",
+  "base_commit": "c13ef2e5d8861f7772eee19768c2af89c5520b6a",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/shared/live_gameline_join.py",
+      "new_sha256": "9eb3918cc33372e646c9e71d5d55c08bffafd8af48f96151731c30ae71684a16",
+      "live_sha256": "d13c79719c38e9fa2062dd4c91addb3e10de8044f0be9fa392a281fd049c30c9",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "This file IS run by both workers (the join builds the live-gameline block the ledger and board rows carry), so a worker picks it up at its next restart. The only change: state_home_score and state_away_score fall back to the lane's own live_state score when the projection has none (NFL). Where the projection has a score (college) the value is unchanged; period and clock, which feed the endgame holds, are untouched; no pick, grade, gate or order code reads the two fields (only the ledger writer, the Bet slip's why-text and the orientation swap).",
+      "worker_test": "tests/test_nfl_run_score.py::test_projection_score_wins_and_bad_lane_values_are_ignored"
+    }
+  ]
+}
