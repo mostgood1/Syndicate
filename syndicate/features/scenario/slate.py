@@ -287,3 +287,79 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
             "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated"),
             "spreads": _spread_segs(lines, eid, g, now, cfg["periods"]), "home_team": g.get("home"), "away_team": g.get("away"),
             "flag": None if done else _flag(league, g, ((((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books")), now)}
+
+
+# ---- The all-sports board: one small file per sport (`scenario/slate_board_<sport>.json`, written by scripts/write_slate_board.py from ESPN's free scoreboard and the lines we already
+# save). Display only: games, scores and lines, Fanatics first, other books labelled as other books, and the plain statement that no tested rule exists for the sport.
+BOARDS = {"nba": "NBA", "nhl": "NHL", "ncaaf": "College football", "nfl": "NFL", "soccer": "Soccer"}
+BOARD_STALE_PRE_S = 3 * 3600      # a pregame line we have not looked at for this long is marked old (the recorder looks at some sports about once an hour; the age is always shown)
+BOARD_STALE_LIVE_S = 120          # a live line older than this is not shown as a live price
+NO_RULE = "We have no tested betting rule for this sport yet: the games and their lines are shown, and no pick is made."
+BOARD_OTHER_FIRST = ("draftkings", "fanduel", "betmgm", "caesars", "betrivers", "espnbet", "hardrockbet", "bovada")
+
+
+def _board_file(root, sport):
+    try:
+        return json.loads((Path(root) / "scenario" / f"slate_board_{sport}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _market_view(rows, now, live):
+    """{"fanatics": row|None, "other": row|None, "others": n}: Fanatics' row when it has one, else the first other book clearly labelled; each with the age of our last look."""
+    def view(r):
+        sn = _ts(r.get("seen"))
+        age = round(now - sn) if sn is not None else None
+        stale = age is None or age > (BOARD_STALE_LIVE_S if live else BOARD_STALE_PRE_S)
+        return {**{k: v for k, v in r.items() if k != "seen"}, "book_name": book_name(r.get("book")), "seen_age_s": age, "stale": stale}
+    fan = next((r for r in rows if str(r.get("book")).lower() == "fanatics"), None)
+    others = [r for r in rows if str(r.get("book")).lower() != "fanatics"]
+    others.sort(key=lambda r: (BOARD_OTHER_FIRST.index(r["book"]) if r["book"] in BOARD_OTHER_FIRST else 99, r["book"]))
+    return {"fanatics": view(fan) if fan else None, "other": view(others[0]) if (others and not fan) else None, "others": len(others), "all": [view(r) for r in ([fan] if fan else []) + others]}
+
+
+def _board_game(g, now, full=False):
+    live = g.get("state") == "in"
+    status = "live" if live else "final" if g.get("final") or g.get("state") == "post" else "pre"
+    mk = g.get("markets") or {}
+    out = {"id": g["id"], "status": status, "league": g.get("league"), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
+           "detail": g.get("detail"), "start": g.get("start"), "lines": {k: _market_view(mk.get(k) or [], now, live) for k in ("ml", "spread", "total")}, "has_lines": bool(g.get("books")),
+           "board_only": g.get("books") == ["board"]}
+    if not full:
+        for v in out["lines"].values():
+            v.pop("all", None)
+    return out
+
+
+def board(sport: str, root, now: float | None = None) -> dict:
+    if sport not in BOARDS:
+        return {"league": sport, "available": False, "games": []}
+    now = time.time() if now is None else now
+    d = _board_file(root, sport)
+    if not d:
+        return {"league": sport, "title": BOARDS[sport], "available": False, "games": [], "why": "The board file for this sport has not been written yet."}
+    games = [_board_game(g, now) for g in d.get("games") or []]
+    order = {"live": 0, "pre": 1, "final": 2}
+    games.sort(key=lambda g: (order[g["status"]], g.get("start") or ""))
+    return {"league": sport, "title": BOARDS[sport], "available": True, "updated": d.get("updated"), "live": sum(1 for g in games if g["status"] == "live"), "games": games[:MAX_ROWS],
+            "with_lines": sum(1 for g in games if g["has_lines"]), "no_rule": NO_RULE}
+
+
+def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
+    now = time.time() if now is None else now
+    d = _board_file(root, sport) if sport in BOARDS else {}
+    g = next((x for x in d.get("games") or [] if str(x.get("id")) == str(eid)), None)
+    if not g:
+        return {"available": False, "why": "That game is not on the board right now."}
+    return {"available": True, "league": sport, "title": BOARDS[sport], "game": _board_game(g, now, full=True), "no_rule": NO_RULE, "updated": d.get("updated")}
+
+
+def board_tabs(root, now: float | None = None) -> dict:
+    """{sport: {"title", "games", "live"}} for the tab labels: one small read per sport file."""
+    now = time.time() if now is None else now
+    out = {}
+    for s, t in BOARDS.items():
+        d = _board_file(root, s)
+        gs = d.get("games") or []
+        out[s] = {"title": t, "games": sum(1 for g in gs if not (g.get("final") or g.get("state") == "post")), "live": sum(1 for g in gs if g.get("state") == "in"), "have_file": bool(d)}
+    return out

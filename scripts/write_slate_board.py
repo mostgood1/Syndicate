@@ -1,0 +1,368 @@
+"""The all-sports opening board writer: for each sport, today's and tomorrow's games (ESPN's free public scoreboard: teams, start, state, period, clock, score) joined with the
+lines we already SAVE (the fleet recorder's `<sport>_source/tracking/book_quotes/*.state.json`: moneyline, spread and total per book, with when we last looked). Writes one small file per
+sport, `<data root>/scenario/slate_board_<sport>.json`, that the web reads. Display only: it never places, sizes or recommends a bet. No sportsbook, exchange or paid odds call: only ESPN's
+free scoreboard (one request per sport per pass, spaced) and files already on this disk.
+
+Joining: the state file keys carry only the odds event id, so names and start times come from the quote log itself (one streaming pass, remembered by byte offset in a small cache file).
+An odds event is matched to an ESPN game by both team names (accent/punctuation-insensitive, then a close fuzzy match) and a start within 4 hours. An odds event that is on the schedule
+window but matches no ESPN game is listed under `unmatched`, and an ESPN game with no lines is kept with `markets` empty: nothing is dropped silently.
+
+    python scripts/write_slate_board.py --root <data root> --once              # all sports, one pass
+    python scripts/write_slate_board.py --root <data root> --loop 30           # forever (soccer every 4th pass)
+"""
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SPORTS = {
+    "nba": {"title": "NBA", "espn": ["basketball/nba"], "src": "nba_source", "dated": "utc"},
+    "nhl": {"title": "NHL", "espn": ["hockey/nhl"], "src": "nhl_source", "dated": "utc"},
+    "ncaaf": {"title": "College football", "espn": ["football/college-football"], "src": "ncaaf_source", "dated": "slate"},
+    "nfl": {"title": "NFL", "espn": ["football/nfl"], "src": "nfl_source", "dated": "slate"},
+    "soccer": {"title": "Soccer", "espn": ["soccer/eng.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/uefa.champions", "soccer/usa.1"],
+               "src": "soccer_source", "dated": "slate"},
+}
+EXCHANGES = ("kalshi", "polymarket", "novig", "prophetx", "prophet")
+MAIN = ("h2h", "spreads", "totals")
+UA = "Mozilla/5.0 (compatible; syndicate-board/1.0)"
+MATCH_WINDOW_S = 4 * 3600
+DATE_FILE = re.compile(r"^(\d{4}-\d\d-\d\d)\.state\.json$")
+KEY_RX = re.compile(r'"([a-z0-9]+\|game\|([0-9a-f]+)\|([^|"]+)\|full\|(h2h|spreads|totals)\|(home|away|draw|over|under)\|\|([^"]*))":\[(NaN|null|-?[\d.]+),(-?[\d.]+),"([^"]+)"\]')
+
+
+def _ts(s) -> float | None:
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00").replace(" ", "T")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def norm(name) -> str:
+    s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().casefold()
+    s = s.replace("&", " and ")
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    s = re.sub(r"\b(fc|cf|afc|sc|ac|as|ss|cd|ud|sv|vfl|vfb|fsv|1)\b", " ", s)
+    return " ".join(s.split())
+
+
+def same_team(a: str, b: str) -> bool:
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    ta, tb = set(na.split()), set(nb.split())
+    if len(ta) >= 2 and len(tb) >= 2 and (ta <= tb or tb <= ta):
+        return True
+    return difflib.SequenceMatcher(None, na, nb).ratio() >= 0.86
+
+
+def _get(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=25) as r:   # nosec: ESPN public feed
+        return json.loads(r.read().decode("utf-8"))
+
+
+def espn_games(paths: list[str], dates: list[str], fetch=_get) -> list[dict]:
+    out, seen = [], set()
+    reqs = [(p, d) for p in paths for d in dates]
+    for p, day in reqs:
+        try:
+            d = fetch(f"https://site.api.espn.com/apis/site/v2/sports/{p}/scoreboard?dates={day}&limit=400")
+        except Exception as exc:  # noqa: BLE001 -- one league failing must not blank the board
+            print(f"BOARD_ESPN_FAILED {p} {day} {type(exc).__name__}", file=sys.stderr, flush=True)
+            continue
+        time.sleep(0.6)
+        for e in d.get("events") or []:
+            comp = (e.get("competitions") or [{}])[0]
+            cs = comp.get("competitors") or []
+            home = next((c for c in cs if c.get("homeAway") == "home"), None)
+            away = next((c for c in cs if c.get("homeAway") == "away"), None)
+            if not home or not away or str(e.get("id")) in seen:
+                continue
+            seen.add(str(e.get("id")))
+            st = (e.get("status") or {}).get("type") or {}
+            state = st.get("state")
+            pts = lambda c: int(c["score"]) if str(c.get("score") or "").isdigit() else None  # noqa: E731
+            out.append({"id": str(e["id"]), "league": p.split("/")[-1], "start": e.get("date"), "state": state, "detail": st.get("shortDetail"), "period": (e.get("status") or {}).get("period"),
+                        "clock": (e.get("status") or {}).get("displayClock"), "final": state == "post", "home": (home.get("team") or {}).get("displayName"), "away": (away.get("team") or {}).get("displayName"),
+                        "home_pts": pts(home) if state != "pre" else None, "away_pts": pts(away) if state != "pre" else None})
+    return out
+
+
+def name_index(qdir: Path, cache_path: Path, files: list[str]) -> dict:
+    """{odds event id: [home, away, commence ts]} for game rows, read from the quote log files once (byte offsets remembered in `cache_path`)."""
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    names, offs = cache.get("names") or {}, cache.get("offsets") or {}
+    for f in files:
+        p = qdir / f
+        try:
+            size = p.stat().st_size
+        except OSError:
+            continue
+        start = int(offs.get(f, 0))
+        if start > size:
+            start = 0
+        with p.open("rb") as fh:
+            fh.seek(start)
+            for raw in fh:
+                if b'"kind":"game"' not in raw or not raw.endswith(b"\n"):
+                    continue
+                try:
+                    r = json.loads(raw)
+                except ValueError:
+                    continue
+                eid = r.get("event_id")
+                if eid and eid not in names:
+                    ct = _ts(r.get("commence_time"))
+                    if ct is not None:
+                        names[eid] = [r.get("home_team"), r.get("away_team"), ct]
+            offs[f] = fh.tell()
+    try:
+        tmp = cache_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"names": names, "offsets": offs}, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, cache_path)
+    except OSError:
+        pass
+    return names
+
+
+def read_state(path: Path) -> dict:
+    """{(event, book, market, selection, line): (price, last_seen ts)} for main full-game keys, read by pattern (no full JSON parse: a soccer state file is tens of MB)."""
+    out: dict = {}
+    try:
+        txt = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+    for m in KEY_RX.finditer(txt):
+        _k, eid, book, market, sel, line, _l2, price, seen = m.groups()
+        if any(x in book.lower() for x in EXCHANGES):
+            continue
+        ts = _ts(seen)
+        if ts is None:
+            continue
+        key = (eid, book.lower(), market, sel, line)
+        cur = out.get(key)
+        if cur is None or ts > cur[1]:
+            out[key] = (float(price), ts)
+    return out
+
+
+def merge_states(states: list[dict]) -> dict:
+    out: dict = {}
+    for st in states:
+        for k, v in st.items():
+            if k not in out or v[1] > out[k][1]:
+                out[k] = v
+    return out
+
+
+def books_for(state: dict, eid: str) -> dict:
+    """{market: [book rows]} for one odds event: main moneyline, spread and total per book, newest consistent pair."""
+    per: dict = {}
+    for (e, book, market, sel, line), (price, ts) in state.items():
+        if e != eid:
+            continue
+        per.setdefault((book, market), {}).setdefault(sel, []).append((line, price, ts))
+    out = {"ml": [], "spread": [], "total": []}
+    for (book, market), sels in per.items():
+        if market == "h2h":
+            if "home" in sels and "away" in sels:
+                h, a = max(sels["home"], key=lambda x: x[2]), max(sels["away"], key=lambda x: x[2])
+                d = max(sels["draw"], key=lambda x: x[2]) if "draw" in sels else None
+                out["ml"].append({"book": book, "home": h[1], "away": a[1], "draw": d[1] if d else None, "seen": max(h[2], a[2])})
+        elif market == "spreads" and "home" in sels and "away" in sels:
+            best = None
+            for hl, hp, hts in sels["home"]:
+                for al, ap, ats in sels["away"]:
+                    try:
+                        ok = abs(float(hl) + float(al)) < 1e-9
+                    except ValueError:
+                        ok = False
+                    if ok and (best is None or min(hts, ats) > best[0]):
+                        best = (min(hts, ats), float(hl), hp, ap)
+            if best:
+                out["spread"].append({"book": book, "home_line": best[1], "home_price": best[2], "away_price": best[3], "seen": best[0]})
+        elif market == "totals" and "over" in sels and "under" in sels:
+            best = None
+            for ol, op, ots in sels["over"]:
+                for ul, up, uts in sels["under"]:
+                    if ol == ul and (best is None or min(ots, uts) > best[0]):
+                        best = (min(ots, uts), float(ol), op, up)
+            if best:
+                out["total"].append({"book": book, "line": best[1], "over": best[2], "under": best[3], "seen": best[0]})
+    return out
+
+
+def build_board(games: list[dict], names: dict, state: dict, now: float) -> tuple[list[dict], list[dict]]:
+    """(games with markets, unmatched odds events in the window). Pure."""
+    by_eid = {}
+    for eid, (home, away, ct) in names.items():
+        by_eid[eid] = (home, away, ct)
+    used: set = set()
+    rows = []
+    for g in games:
+        gs = _ts(g.get("start"))
+        found = None
+        for eid, (home, away, ct) in by_eid.items():
+            if gs is not None and abs(ct - gs) > MATCH_WINDOW_S:
+                continue
+            if same_team(home, g["home"]) and same_team(away, g["away"]):
+                found = eid
+                break
+        mk = books_for(state, found) if found else {"ml": [], "spread": [], "total": []}
+        if found:
+            used.add(found)
+        iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
+        for rs in mk.values():
+            for r in rs:
+                r["seen"] = iso(r["seen"])
+        rows.append({**g, "odds_event": found, "markets": mk, "books": sorted({r["book"] for rs in mk.values() for r in rs})})
+    lo = min([_ts(g.get("start")) for g in games if _ts(g.get("start"))] or [now]) - MATCH_WINDOW_S
+    hi = max([_ts(g.get("start")) for g in games if _ts(g.get("start"))] or [now]) + MATCH_WINDOW_S
+    unmatched = [{"odds_event": eid, "home": h, "away": a, "start": datetime.fromtimestamp(ct, timezone.utc).isoformat(timespec="seconds")}
+                 for eid, (h, a, ct) in by_eid.items() if eid not in used and lo <= ct <= hi and any(k[0] == eid for k in state)]
+    rows.sort(key=lambda r: (r.get("state") != "in", r.get("start") or ""))
+    return rows, unmatched
+
+
+def _state_files(qdir: Path, cfg: dict, now: float) -> list[str]:
+    day = datetime.fromtimestamp(now, timezone.utc).date()
+    try:
+        names = sorted(f for f in os.listdir(qdir) if DATE_FILE.match(f))
+    except OSError:
+        return []
+    lo = day - timedelta(days=1)
+    hi = day + timedelta(days=3 if cfg["dated"] == "slate" else 1)
+    return [f for f in names if lo <= datetime.fromisoformat(DATE_FILE.match(f).group(1)).date() <= hi]
+
+
+def nfl_board_rows(root: Path, now: float) -> dict:
+    """The Board's own saved NFL prices (tracking/odds_nfl_team_odds_movement_signals_<date>.csv: current line and price per event, the book NOT named). {(home, away): markets}.
+    Used only for a game with no recorder rows; labelled 'board' (never Fanatics) and not exact to a book."""
+    import csv
+    tdir = root / "nfl_source" / "tracking"
+    try:
+        files = sorted(f for f in os.listdir(tdir) if f.startswith("odds_nfl_team_odds_movement_signals_") and f.endswith(".csv"))
+    except OSError:
+        return {}
+    out: dict = {}
+    for f in files[-2:]:
+        try:
+            rows = list(csv.DictReader((tdir / f).open(encoding="utf-8")))
+        except OSError:
+            continue
+        for r in rows:
+            ek = r.get("event_key") or ""
+            if " @ " not in ek:
+                continue
+            away, home = ek.split(" @ ", 1)
+            d = out.setdefault((home, away), {"ml": {}, "spread": {}, "total": {}, "seen": r.get("latest_snapshot_ts")})
+            d["seen"] = r.get("latest_snapshot_ts") or d["seen"]
+            try:
+                price = float(r["current_price"]) if r.get("current_price") not in (None, "") else None
+                line = float(r["current_line"]) if r.get("current_line") not in (None, "") else None
+            except ValueError:
+                continue
+            m, sel = r.get("market"), r.get("selection")
+            if m == "moneyline" and sel in ("home", "away"):
+                d["ml"][sel] = price
+            elif m == "spread" and sel == "home":
+                d["spread"]["home_line"] = line
+            elif m == "total" and sel in ("over", "under"):
+                d["total"]["line"] = line; d["total"][sel] = price
+    return out
+
+
+def add_nfl_fallback(rows: list[dict], fb: dict) -> None:
+    for g in rows:
+        if g["books"]:
+            continue
+        hit = next((v for (h, a), v in fb.items() if same_team(h, g["home"]) and same_team(a, g["away"])), None)
+        if not hit:
+            continue
+        seen = hit.get("seen")
+        if len(hit["ml"]) == 2:
+            g["markets"]["ml"].append({"book": "board", "home": hit["ml"]["home"], "away": hit["ml"]["away"], "draw": None, "seen": seen})
+        if hit["spread"].get("home_line") is not None:
+            g["markets"]["spread"].append({"book": "board", "home_line": hit["spread"]["home_line"], "home_price": None, "away_price": None, "seen": seen})
+        if hit["total"].get("line") is not None:
+            g["markets"]["total"].append({"book": "board", "line": hit["total"]["line"], "over": hit["total"].get("over"), "under": hit["total"].get("under"), "seen": seen})
+        g["books"] = ["board"]
+
+
+def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
+    from zoneinfo import ZoneInfo
+    cfg = SPORTS[sport]
+    et = datetime.fromtimestamp(now, ZoneInfo("America/New_York")).date()
+    dates = [f"{et:%Y%m%d}", f"{(et + timedelta(days=1)):%Y%m%d}"]
+    games = espn_games(cfg["espn"], dates, fetch)
+    qdir = root / cfg["src"] / "tracking" / "book_quotes"
+    sfiles = _state_files(qdir, cfg, now)
+    names = name_index(qdir, root / "scenario" / f".board_names_{sport}.json", [f.replace(".state.json", ".jsonl") for f in sfiles])
+    state = merge_states([read_state(qdir / f) for f in sfiles])
+    rows, unmatched = build_board(games, names, state, now)
+    if sport == "nfl":
+        add_nfl_fallback(rows, nfl_board_rows(root, now))
+    return {"updated": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"), "sport": sport, "title": cfg["title"], "dates": dates, "games": rows,
+            "unmatched": unmatched, "espn_games": len(games), "with_lines": sum(1 for r in rows if r["books"]), "with_fanatics": sum(1 for r in rows if "fanatics" in r["books"])}
+
+
+def one_pass(root: Path, sports: list[str], now: float | None = None, fetch=_get) -> dict:
+    now = time.time() if now is None else now
+    done = {}
+    for s in sports:
+        try:
+            doc = one_sport(root, s, now, fetch)
+        except Exception as exc:  # noqa: BLE001 -- one sport failing keeps the others and its own last file
+            print(f"BOARD_SPORT_FAILED {s} {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            continue
+        out = root / "scenario" / f"slate_board_{s}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, out)
+        done[s] = (doc["espn_games"], doc["with_lines"], doc["with_fanatics"], len(doc["unmatched"]))
+    return done
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=None)
+    ap.add_argument("--sports", default=",".join(SPORTS))
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--loop", type=int, default=0)
+    a = ap.parse_args()
+    if a.root:
+        root = Path(a.root)
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from syndicate.features.shared.refresh_state_store import data_root
+        root = Path(data_root())
+    sports = [s for s in a.sports.split(",") if s in SPORTS]
+    n = 0
+    while True:
+        pass_sports = [s for s in sports if s != "soccer" or n % 4 == 0]
+        res = one_pass(root, pass_sports)
+        print("SLATE_BOARD", json.dumps(res), flush=True)
+        n += 1
+        if a.once or not a.loop:
+            return 0
+        time.sleep(a.loop)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
