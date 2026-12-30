@@ -38,3 +38,40 @@ Rules: `prereg_2026-12-30_blowout_like_hunt.md` (+ addenda A, B, committed befor
 
 ## Past seasons and credits
 No saved quotes exist before 10-13 (college 11-01). Past live prices exist only from The Odds API historical snapshots at 10 credits per snapshot per market per region (the women's 24,760 uses the same unit through the W6 slot lists). For the NBA outlier under and the women's blowout under, the NBA slot list (every 5 minutes of the last quarter of each 2025-26 game, deduplicated across simultaneous games) has not been built; my planning estimate is 2,500 to 3,500 snapshots, i.e. 25,000 to 35,000 credits for the full outlier family, and the blowout-only trigger slots (lead 20+ late) about a fifth of that. The exact number needs the slot list, which I can build free from saved play-by-play. Amyn approves any spend.
+
+# Part 2: play-by-play join for NHL, NFL, college football, soccer (addendum C; same day)
+Join: ESPN core-API play-by-play `wallclock` (soccer: key events), 30 s grid, state = latest play at least 30 s old. Validation: NHL derived score equals the ledger's at 91% of rows at the same instant and 98.7% within a minute (28 of 347 NHL events dropped: shootouts, whose goals ESPN's final counts differently); NFL 186 of 186 events end on ESPN's final; college football 536 of 562 (23 dropped for a final mismatch); soccer 882 of 1,052 joined, every joined game's goal count equals its final (170 had no scoreboard match). NHL quotes carry no `book_updated_at`, so `captured_at` of the change row stands in for it (a line that has not changed recently never counts as fresh; a deviation from the registered rule, stricter in effect).
+Return, [90%], games.
+| sport | rule | train | held out | verdict |
+|---|---|---|---|---|
+| NHL | G: 3rd period, 1-4 min left, one or two goals behind, OVER (pulled goalie) | -14.6%, 51 | -19.6%, 25 | dead |
+| NHL | G under (contrast) | +3.4%, 51 | +3.0%, 25 | dead |
+| NHL | O: outlier-book under / over (0.5 goal) | +16.9% [+2.8, +30.2], 82 / +11.8%, 75 | +0.5%, 34 / +17.5%, 35 | dead (does not repeat) |
+| NHL | C control: late under at the median book | +18.7% [+5.2, +32.1], 148 | -9.8%, 60 | train drift did not repeat |
+| NHL | B: 3+ goal lead, 3-15 min, under | -3.5%, 31 | -9.7%, 15 | dead |
+| NFL | H1: last 2 minutes of the half, over / under | +1.6%, 98 / -12.0%, 99 | -32.9%, 28 / +22.2%, 28 | dead (sign flips) |
+| NFL | H2: lead 8 or less, 5 min left, under | -9.7%, 42 | +5.4%, 17 | dead |
+| NFL | B, O | +29%, 10 games / +16%, 25 | 4 / 12 games | too few |
+| college football | H1 over / under | -3.9% / -7.4%, 240 | -8.9% / -10.4%, 25 | dead |
+| college football | H2 under | -23.5%, 71 | +11.4%, 7 | dead |
+| college football | B, O | 22 / 42 games | 4 / 8 games | too few |
+| college football | C control: late OVER at the median book | +13.1% [+1.5, +24.5], 211 | +17.7% [-11.8, +48.1], 26 | unregistered observation, positive on both; not a rule yet |
+| soccer | L: minutes 70-85, OVER when line minus goals <= 0.5 | -10.4% [-18.0, -3.5], 397 | -4.3%, 59 | dead (a reverse lean, not tested as a rule) |
+| soccer | L under (line minus goals >= 1.0) | -6.8%, 15 | 0 | too few |
+| soccer | B, O, C | 28 B games; fewer than 4 fresh books at almost every poll, so O and C never fire | | not testable on this quote depth |
+
+# Part 3: exact slot lists for past-season pulls (free; nothing spent)
+Built from ESPN play-by-play wallclock for the 2025-26 season (NBA 1,326 games, 2025-10-21..2026-06-25; women's D1 6,030 games, 11-03..04-07; `scripts/state_gap_hunt/hist_slots.py`). The Odds API historical price is the W6 unit: 10 credits per snapshot for 1 market and 1 region, snapshots every 5 minutes, one snapshot covers every game in play at that moment. Dedupe is across games.
+| pull | snapshots | credits |
+|---|---|---|
+| NBA, blowout windows only (lead 20+, 3-8 min left) | 751 | 7,510 |
+| NBA, 1 snapshot per game (8 min left) + blowout windows | 1,836 | 18,360 |
+| NBA, 2 per game (12, 6 min left) + blowout windows | 2,630 | 26,300 |
+| NBA, 3 per game (16, 10, 5 min left) + blowout windows | 3,522 | 35,220 |
+| NBA, every 5 minutes of the whole late game | 8,829 | 88,290 |
+| women's, blowout windows only (lead 20+, 2-6 min left) | 2,640 | 26,400 |
+| women's, 1 per game (5 min left) + blowout windows | 4,585 | 45,850 |
+| women's, 2 per game (8, 4 min left) + blowout windows | 6,147 | 61,470 |
+| women's, 3 per game (12, 7, 4) + blowout windows | 7,670 | 76,700 |
+Women's counts cover all 6,030 D1 games, since a snapshot costs the same whether or not a game has a line, so a pull aimed at late unders in general costs more than the blowout windows alone. The 24,760 for the women's plan is consistent with the blowout-only row (26,400 here is for the whole 2025-26 D1 season at my 5-minute grid and 20-point lead).
+The first check (two calls, 20 credits: are live in-play totals and per-book update times in the history at all) must pass before any pull; the W6 script already does it.

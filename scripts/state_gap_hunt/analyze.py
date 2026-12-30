@@ -4,10 +4,11 @@ import sys, os, json, re, bisect, collections, datetime as dt, random
 import numpy as np
 sport = sys.argv[1]; HOLD = '--holdout' in sys.argv
 H = os.path.expanduser('~/hunt_1230'); SPLIT = '2026-12-15'
-CFG = {'nba': (4, 720), 'ncaab': (2, 1200), 'wncaab': (4, 600), 'nhl': (3, 1200), 'nfl': (4, 900), 'ncaaf': (4, 900)}
-LEADB = {'nba': [0, 5, 10, 15, 20, 30, 99], 'ncaab': [0, 5, 10, 15, 20, 30, 99], 'wncaab': [0, 5, 10, 15, 20, 30, 99], 'nhl': [0, 1, 2, 3, 99], 'nfl': [0, 7, 14, 21, 99], 'ncaaf': [0, 7, 14, 21, 99]}[sport]
+CFG = {'nba': (4, 720), 'ncaab': (2, 1200), 'wncaab': (4, 600), 'nhl': (3, 1200), 'nfl': (4, 900), 'ncaaf': (4, 900), 'soccer': (2, 2700)}
+LEADB = {'nba': [0, 5, 10, 15, 20, 30, 99], 'ncaab': [0, 5, 10, 15, 20, 30, 99], 'wncaab': [0, 5, 10, 15, 20, 30, 99], 'nhl': [0, 1, 2, 3, 99], 'nfl': [0, 7, 14, 21, 99], 'ncaaf': [0, 7, 14, 21, 99], 'soccer': [0, 1, 2, 3, 99]}[sport]
 US = {'fanatics', 'draftkings', 'fanduel', 'betmgm', 'betrivers', 'caesars', 'williamhill_us', 'espnbet', 'hardrockbet', 'bet365'}
 STILL = float(os.environ.get('STILL', 30))
+FR = .56 if sport in ('nfl', 'ncaaf') else .40
 NP, PL = CFG[sport]; GAME = NP * PL
 import difflib
 def norm(s):
@@ -20,9 +21,10 @@ for f in json.load(open(f'{H}/finals_{sport}.json')):
     if f['done'] and f['hs'] not in (None, '') and f['as'] not in (None, ''):
         fin[(norm(f['h']), norm(f['a']))].append((dt.datetime.fromisoformat(f['start'].replace('Z', '+00:00')).timestamp(), int(float(f['hs'])), int(float(f['as'])), f['ot']))
 # ---- ledger -> per event series
+LF = os.environ.get('LEDGER', 'ledger.tsv')
 ev = collections.defaultdict(list); meta = {}
 seen = set()
-for l in open(f'{H}/{sport}/ledger.tsv'):
+for l in open(f'{H}/{sport}/{LF}'):
     d, t, e, h, a, gs, per, clk, shs, sas, hs, as_, lsa = l.rstrip('\n').split('\t')
     if not per or not clk or shs == '' or sas == '': continue
     t = float(t); k = (e, t)
@@ -49,7 +51,7 @@ def state(r):
     if per > NP: return None
     left = (NP - per) * PL + clk
     cur = hs + as_; el = (GAME - left) / 60.0
-    return dict(t=t, left=left / 60.0, frac=left / GAME, cur=cur, lead=abs(hs - as_), pace=cur / max(el, 1.0), age=t - lsa)
+    return dict(per=per, clk=clk, t=t, left=left / 60.0, frac=left / GAME, cur=cur, lead=abs(hs - as_), pace=cur / max(el, 1.0), age=t - lsa)
 def lb(x): return max(i for i, b in enumerate(LEADB) if x >= b and i < len(LEADB) - 1)
 def cell(s): return lb(s['lead']) * 3 + (0 if s['frac'] <= .13 else 1 if s['frac'] <= .27 else 2)
 # ---- polls
@@ -58,7 +60,7 @@ for e, rows in ev.items():
     if e not in final: continue
     for r in rows:
         s = state(r)
-        if not s or s['frac'] > .40 or s['left'] < 1.5 or s['age'] > 75: continue
+        if not s or s['frac'] > FR or s['left'] < 1.5 or s['age'] > 75: continue
         polls.append((e, meta[e][0], s))
 NC = (len(LEADB) - 1) * 3
 def X(s):
@@ -74,8 +76,8 @@ print(f'{sport}: events with finals {len(final)}/{len(ev)}, polls {len(polls)}, 
 Q = collections.defaultdict(list)
 for l in open(f'{H}/{sport}/quotes.tsv'):
     c, bu, e, bk, sel, line, price, d = l.rstrip('\n').split('\t')
-    if e not in final or not bu or line in ('', 'nan'): continue
-    Q[(e, bk, sel)].append((float(c), float(bu), float(line), int(float(price))))
+    if e not in final or line in ('', 'nan'): continue
+    Q[(e, bk, sel)].append((float(c), float(bu) if bu else float(c), float(line), int(float(price))))
 for v in Q.values(): v.sort()
 HB = collections.defaultdict(list)
 for l in open(f'{H}/{sport}/hb.tsv'):
@@ -142,14 +144,15 @@ print('funnel', dict(FN))
 
 # ---- families B (blowout under) and O (outlier book); prereg addendum A
 ppm = np.mean([final[e] for e, d in {(e, d) for e, d, _ in tr}]) / (GAME / 60.0)
-BW = {'ncaab': (20, 3, 6), 'wncaab': (20, 2, 6), 'nba': (20, 3, 8), 'nfl': (21, 2, 10), 'ncaaf': (21, 2, 10), 'nhl': (3, 3, 15)}[sport]
-OD = {'nba': 2.0, 'ncaab': 2.0, 'wncaab': 2.0, 'nfl': 3.0, 'ncaaf': 3.0, 'nhl': 0.5}[sport]
+BW = {'ncaab': (20, 3, 6), 'wncaab': (20, 2, 6), 'nba': (20, 3, 8), 'nfl': (21, 2, 10), 'ncaaf': (21, 2, 10), 'nhl': (3, 3, 15), 'soccer': (2, 5, 20)}[sport]
+OD = {'nba': 2.0, 'ncaab': 2.0, 'wncaab': 2.0, 'nfl': 3.0, 'ncaaf': 3.0, 'nhl': 0.5, 'soccer': 0.5}[sport]
 fb = []; done2 = set()
 for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
     if (d < SPLIT) == HOLD: continue
     if HOLD and sport == 'ncaab' and d >= '2026-12-28': continue
     inB = s['lead'] >= BW[0] and BW[1] <= s['left'] <= BW[2]
     fq = {sel: {} for sel in ('under', 'over')}
+    late = s['frac'] <= .40
     for sel in ('under', 'over'):
         for bk in books:
             q = fresh(e, bk, sel, s['t'])
@@ -157,6 +160,25 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
     fv = final[e]
     def settle(dirn, line, price):
         return 0.0 if fv == line else (profit(price) if ((fv < line) == (dirn == 'under')) else -1.0)
+
+    # ---- families G (NHL pulled goalie), H (football)
+    def first_bet(fam, dirn, key):
+        if (e, fam, dirn) in done2 or not fq[dirn]: return
+        qs = fq[dirn]; bk = 'fanatics' if 'fanatics' in qs else max(qs, key=lambda b: profit(qs[b][1]))
+        done2.add((e, fam, dirn))
+        fb.append(dict(fam=fam, mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=qs[bk][0], price=qs[bk][1], ret=settle(dirn, *qs[bk]), left=s['left'], fan=bk == 'fanatics', key=key(qs[bk])))
+    if sport == 'soccer' and s['per'] == 2 and 5 <= s['left'] <= 20:
+        for dirn in ('under', 'over'):
+            ok_ = {bk: q for bk, q in fq[dirn].items() if ((q[0] - s['cur']) >= 1.0 if dirn == 'under' else (q[0] - s['cur']) <= 0.5)}
+            if ok_ and (e, 'L', dirn) not in done2:
+                bk = 'fanatics' if 'fanatics' in ok_ else max(ok_, key=lambda b: profit(ok_[b][1])); done2.add((e, 'L', dirn))
+                fb.append(dict(fam='L', mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=ok_[bk][0], price=ok_[bk][1], ret=settle(dirn, *ok_[bk]), left=s['left'], fan=bk == 'fanatics', key='all'))
+    if sport == 'nhl' and s['per'] == 3 and 1.0 <= s['left'] <= 4.0 and s['lead'] in (1, 2):
+        for dirn in ('over', 'under'): first_bet('G', dirn, lambda q: f"m{s['lead']}_{'gap<=1' if q[0] - s['cur'] <= 1.0 else 'gap>1'}")
+    if sport in ('nfl', 'ncaaf'):
+        if s['per'] == 2 and s['clk'] <= 120:
+            for dirn in ('over', 'under'): first_bet('H1', dirn, lambda q: 'lead<8' if s['lead'] < 8 else 'lead>=8')
+        if s['per'] == 4 and s['left'] <= 5 and s['lead'] <= 8: first_bet('H2', 'under', lambda q: 'all')
     if inB and (e, 'B') not in done2:
         c = {bk: q for bk, q in fq['under'].items() if (q[0] - s['cur']) / s['left'] >= 1.15 * ppm and q[1] >= -125}
         if c:
@@ -165,7 +187,7 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
             if 'fanatics' in c: fb.append(dict(fam='B', mode='fanatics', dirn='under', lead=s['lead'], e=e, d=d, book='fanatics', line=c['fanatics'][0], price=c['fanatics'][1], ret=settle('under', *c['fanatics']), left=s['left'], fan=True))
     for dirn in ('under', 'over'):
         qs = fq[dirn]
-        if len(qs) < 4: continue
+        if len(qs) < 4 or not late: continue
         meds = float(np.median([x[0] for x in qs.values()]))
         if (e, 'C', dirn) not in done2:
             done2.add((e, 'C', dirn)); bkc = min(qs, key=lambda b: (abs(qs[b][0] - meds), -profit(qs[b][1])))
@@ -182,12 +204,14 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
                 fb.append(dict(fam='O', mode=mode, dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=q[0], price=q[1], ret=settle(dirn, *q), left=s['left'], fan=bk == 'fanatics'))
 print(f'--- families B / O, {"HELD-OUT" if HOLD else "TRAIN"}; B window lead>={BW[0]} left {BW[1]}-{BW[2]} need>={1.15*ppm:.2f}/min; O d={OD}')
 def lbl(x): return f'{LEADB[lb(x)]}+'
-for fam in ('B', 'O', 'C'):
+for fam in ('B', 'O', 'C', 'G', 'H1', 'H2', 'L'):
     for dirn in ('under', 'over'):
         for mode in ('any', 'fanatics'):
             g = [b for b in fb if b['fam'] == fam and b['dirn'] == dirn and b['mode'] == mode]
             subs = [('all', g)]
             if fam == 'B': subs.append(('lead30+', [b for b in g if b['lead'] >= 30]))
+            if fam in ('G', 'H1', 'H2', 'L'):
+                for k in sorted({b.get('key') for b in g}): subs.append((k, [b for b in g if b.get('key') == k]))
             if fam in ('O', 'C'): subs += [(f'lead{LEADB[i]}+', [b for b in g if lb(b['lead']) >= i]) for i in (2, 4) if i < len(LEADB) - 1]
             for name, gg in subs:
                 if len(gg) < 3: continue
