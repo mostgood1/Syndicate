@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -214,6 +215,20 @@ class StaleKickoffGuardTests(unittest.TestCase):
         out = select_shortlist([self._row_at(5.47, state="live")], now=_NOW)
         self.assertEqual(len(out["rows"]), 1)
         self.assertEqual(out["rows_stale_kickoff"], 0)
+
+    def test_ncaaf_live_state_with_pregame_model_view_is_still_cut_after_the_ceiling(self) -> None:
+        """PR 520 stamps NCAAF live state; that must not re-admit a pregame-view row 5h past kickoff."""
+        row = self._row_at(5.0, state="live")
+        row["sport"] = "ncaaf"
+        row["sim_view"] = "agrees"
+        out = select_shortlist([row], now=_NOW)
+        self.assertEqual(out["rows_stale_kickoff"], 1)
+        live = dict(row, sim_view="live_agrees")
+        self.assertEqual(len(select_shortlist([live], now=_NOW)["rows"]), 1)
+        other = dict(row, sport="mlb")
+        self.assertEqual(len(select_shortlist([other], now=_NOW)["rows"]), 1)
+        with mock.patch.dict(os.environ, {"SYNDICATE_SHORTLIST_STALE_KICKOFF_NCAAF_PREGAME_VIEW": "off"}):
+            self.assertEqual(len(select_shortlist([row], now=_NOW)["rows"]), 1)
 
     def test_a_delayed_start_inside_the_grace_survives(self) -> None:
         out = select_shortlist([self._row_at(1.5)], now=_NOW)
