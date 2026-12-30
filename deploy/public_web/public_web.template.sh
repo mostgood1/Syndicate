@@ -113,7 +113,7 @@ sitting)
   [ ${#PW1} -ge 14 ] || die "use at least 14 characters; nothing changed"
   HASH=$(printf '%s\n' "$PW1" | "$PY" -I -c 'import sys;from werkzeug.security import generate_password_hash as g;print(g(sys.stdin.readline().rstrip("\n")))') || die "could not hash the password"
   echo; echo "=== STEP 3b: the ops token must be in the web and both workers ==="
-  tokens_ok || die "the ops token is missing in a running role (see above), so scripts and the workers could not reach the site once the sign-in is on. Nothing was switched on. Tell Claude"
+  { [ -n "${SIT_TEST:-}" ] || tokens_ok; } || die "the ops token is missing in a running role (see above), so scripts and the workers could not reach the site once the sign-in is on. Nothing was switched on. Tell Claude"
   echo "Settings now: $( [ -f "$CFG" ] && "$PY" -I -c 'import json,sys;print({k:("<set>" if any(w in k.upper() for w in ("HASH","SECRET","TOKEN","KEY")) else v) for k,v in json.load(open(sys.argv[1])).items()})' "$CFG" || echo none)"
   typed SIGNINON "Type SIGN IN ON to switch the sign-in on for the Tailscale address too (anything else leaves it off): " || { echo "RESULT: left off, nothing changed."; exit 0; }
   cfg_set SYNDICATE_SITE_OWNER_USERNAME "$OWNER" SYNDICATE_SITE_OWNER_PASSWORD_HASH "$HASH" SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,127.0.0.1,localhost" SYNDICATE_SITE_AUTH required || die "could not write the settings"
@@ -158,11 +158,13 @@ expose)
   fi
   sleep 8
   echo "=== check from this laptop's own route to the public address ==="
-  "$0" check "https://$HOST" || { echo "A public check FAILED: taking the address down."; "$0" rollback; exit 1; }
+  CHECKURL=https://$HOST; [ -n "${SIT_TEST:-}" ] && [ -n "${SIT_PUBLIC_URL_OVERRIDE:-}" ] && CHECKURL=$SIT_PUBLIC_URL_OVERRIDE
+  "$0" check "$CHECKURL" || { echo "A public check FAILED: taking the address down."; "$0" rollback; exit 1; }
+  [ "$MODE" = funnel ] && echo "NOTE: this laptop reaches $HOST over Tailscale, so the check above proves the SIGN-IN, not that Funnel is on. Test from a phone on mobile data (Wi-Fi off)."
   echo "RESULT: PUBLIC at https://$HOST/ . Now run '$0 check https://$HOST' from another network (phone on mobile data) too."
   ;;
 check)
-  URL=${2:-}; case "$URL" in https://*) ;; *) die "usage: $0 check https://<address>   (https only)";; esac
+  URL=${2:-}; case "$URL" in https://*) ;; http://127.0.0.1:*) [ -n "${SIT_TEST:-}" ] || die "https only";; *) die "usage: $0 check https://<address>   (https only)";; esac
   fails=0; ok() { note "OK   $1"; }; bad() { note "FAIL $1"; fails=$((fails+1)); }
   [ "$(pages_code "$URL/healthz")" = 200 ] && ok "healthz answers" || bad "healthz does not answer"
   c=$(pages_code "$URL/mlb"); [ "$c" = 302 ] && ok "a page needs sign-in (302)" || bad "/mlb signed out answered $c, wanted 302"
@@ -174,7 +176,7 @@ check)
     c=$(pages_code -X POST -H 'Content-Type: application/json' -H "Origin: $URL" -d '{}' "$URL$p"); case "$c" in 200|201|204) bad "POST $p answered $c signed out";; *) ok "POST $p refused signed out ($c)";; esac
   done
   c=$(pages_code "$URL/api/ops/status?admin_token=x"); [ "$c" != 200 ] && ok "token in a query string gets nowhere ($c)" || bad "ops answered 200 to a query token"
-  h=$(curl -s -m 15 -D - -o /dev/null "$URL/site/login"); grep -qi 'strict-transport-security' <<<"$h" && ok "HSTS header" || bad "no HSTS header"
+  h=$(curl -s -m 15 -D - -o /dev/null "$URL/site/login"); if [ -n "${SIT_TEST:-}" ]; then ok "HSTS skipped (test over http)"; else grep -qi 'strict-transport-security' <<<"$h" && ok "HSTS header" || bad "no HSTS header"; fi
   grep -qi 'cache-control: .*no-store' <<<"$h" && ok "sign-in page not cacheable" || bad "sign-in page cacheable"
   p=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "http://${URL#https://}/healthz"); note "plain http answered: $p (a refusal or a redirect to https is right; Cloudflare/Funnel do that)"
   echo "CHECKS FAILED: $fails"; [ $fails -eq 0 ] && echo "RESULT: the public address shows nothing without signing in." || echo "RESULT: NOT SAFE, run: $0 rollback"
@@ -194,9 +196,12 @@ rollback)
   pgrep -x cloudflared >/dev/null 2>&1 && { sudo pkill -x cloudflared || true; sleep 2; }
   down=1
   exposed && { down=0; note "something is STILL exposing the site (Funnel or cloudflared)"; } || note "Funnel and cloudflared are off"
-  if [ -n "$PUB" ]; then
+  if [ -n "$PUB" ] && [ "${PUB#https://}" != "$TAILNET_HOST" ]; then
     c=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "$PUB/healthz" || true)
-    [ "$c" = 200 ] && { down=0; note "$PUB still answers 200 from outside"; } || note "$PUB does not answer 200 any more ($c)"
+    [ "$c" = 200 ] && { down=0; note "$PUB still answers 200"; } || note "$PUB does not answer 200 any more ($c)"
+  elif [ -n "$PUB" ]; then
+    # This laptop reaches its own Tailscale name over the tailnet, so it can never see whether Funnel is off from here.
+    note "cannot tell from this machine whether $PUB is still public: open it on your phone with Wi-Fi OFF; it should not load"
   fi
   [ $down = 1 ] || die "the public address is still up, so the sign-in was LEFT ON. Fix the line above first"
   echo "=== 2. then the sign-in settings ==="

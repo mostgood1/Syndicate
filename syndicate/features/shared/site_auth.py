@@ -80,7 +80,9 @@ MAX_FAILURES_PER_USER = 10
 MAX_FAILURES_GLOBAL = 200
 GUEST_REQUESTS_PER_MINUTE = 240
 # GETs that DO something (start a worker run). A cross-site link must never reach them, even with a valid cookie.
-SIDE_EFFECT_GETS = frozenset({"/intelligence/run"})
+# Page GETs (non-/api: every /api GET already refuses a cross-site request) that launch a run or queue a recompute.
+# `tests/test_site_auth.py::test_every_get_that_queues_or_launches_is_protected` fails if a new one appears unlisted.
+SIDE_EFFECT_GETS = frozenset({"/intelligence/run", "/intelligence", "/intelligence/status"})
 FAILURE_WINDOW_SECONDS = 600
 _SALT = "syndicate-site-auth-v1"
 _USERNAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,31}")

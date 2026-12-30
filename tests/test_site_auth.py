@@ -409,3 +409,40 @@ def test_second_review_a_malformed_users_file_is_never_overwritten_by_a_login(ma
     with pytest.raises(Exception):
         sa.create_invite("y")
     assert store.read_text() == "{ garbage"      # still there to repair by hand; nothing was wiped
+
+
+def test_every_get_that_queues_or_launches_is_protected(make_app):
+    """Page GETs that launch a run or queue a recompute must be in SIDE_EFFECT_GETS (cross-site refused even with the owner's
+    cookie). /api GETs are covered by the general cross-site rule. Scans each GET-only handler and its same-module helpers."""
+    import inspect, sys
+    effects = re.compile(r"\b(launch_refresh_run|_safe_queue_intelligence_state_refresh|queue_intelligence_state_refresh|queue_board_state_refresh)\(")
+    app = make_app()
+    def src(fn):
+        try:
+            return inspect.getsource(fn)
+        except (OSError, TypeError):
+            return ""
+    missing = []
+    for rule in app.url_map.iter_rules():
+        if rule.methods - {"HEAD", "OPTIONS"} != {"GET"}:
+            continue
+        path = str(rule)
+        if path.startswith("/api/") or path in sa.SIDE_EFFECT_GETS or "/api/" in path:
+            continue
+        fn = app.view_functions[rule.endpoint]
+        text = src(fn)
+        mod = sys.modules.get(fn.__module__)
+        for name in set(re.findall(r"\b([a-z_][a-z0-9_]+)\(", text)):
+            f = getattr(mod, name, None)
+            if inspect.isfunction(f) and f.__module__ == fn.__module__:
+                text += src(f)
+        if effects.search(text):
+            missing.append(path)
+    assert not missing, f"GET pages that queue or launch work but are not in SIDE_EFFECT_GETS: {missing}"
+
+
+def test_intelligence_pages_that_queue_work_refuse_a_cross_site_link(make_app):
+    c = make_app().test_client()
+    _login(c)
+    for p in ("/intelligence", "/intelligence/status", "/intelligence/run"):
+        assert c.get(p, headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}).status_code == 403, p
