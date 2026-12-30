@@ -1,0 +1,141 @@
+"""State-gap hunt, per sport (prereg_2026-12-30_blowout_like_hunt.md). python analyze.py SPORT [--holdout]
+Reads ~/hunt_1230/SPORT/*.tsv and ~/hunt_1230/finals_SPORT.json. Fit on TRAIN dates (< 2026-12-15). Without --holdout prints TRAIN only."""
+import sys, os, json, re, bisect, collections, datetime as dt, random
+import numpy as np
+sport = sys.argv[1]; HOLD = '--holdout' in sys.argv
+H = os.path.expanduser('~/hunt_1230'); SPLIT = '2026-12-15'
+CFG = {'nba': (4, 720), 'ncaab': (2, 1200), 'wncaab': (4, 600), 'nhl': (3, 1200), 'nfl': (4, 900), 'ncaaf': (4, 900)}
+LEADB = {'nba': [0, 5, 10, 15, 20, 30, 99], 'ncaab': [0, 5, 10, 15, 20, 30, 99], 'wncaab': [0, 5, 10, 15, 20, 30, 99], 'nhl': [0, 1, 2, 3, 99], 'nfl': [0, 7, 14, 21, 99], 'ncaaf': [0, 7, 14, 21, 99]}[sport]
+US = {'fanatics', 'draftkings', 'fanduel', 'betmgm', 'betrivers', 'caesars', 'williamhill_us', 'espnbet', 'hardrockbet', 'bet365'}
+NP, PL = CFG[sport]; GAME = NP * PL
+import difflib
+def norm(s):
+    s = (s or '').lower().replace('&', ' and ').replace('-', ' ').replace('.', ' ').replace("'", '')
+    s = re.sub(r'\bstate\b', 'st', s); s = re.sub(r'\bsaint\b', 'st', s); s = re.sub(r'\bmount\b', 'mt', s); s = re.sub(r'\buniversity\b|\bthe\b', '', s)
+    return re.sub(r'[^a-z0-9]', '', s)
+# ---- finals
+fin = collections.defaultdict(list)
+for f in json.load(open(f'{H}/finals_{sport}.json')):
+    if f['done'] and f['hs'] not in (None, '') and f['as'] not in (None, ''):
+        fin[(norm(f['h']), norm(f['a']))].append((dt.datetime.fromisoformat(f['start'].replace('Z', '+00:00')).timestamp(), int(float(f['hs'])), int(float(f['as'])), f['ot']))
+# ---- ledger -> per event series
+ev = collections.defaultdict(list); meta = {}
+seen = set()
+for l in open(f'{H}/{sport}/ledger.tsv'):
+    d, t, e, h, a, gs, per, clk, shs, sas, hs, as_, lsa = l.rstrip('\n').split('\t')
+    if not per or not clk or shs == '' or sas == '': continue
+    t = float(t); k = (e, t)
+    if k in seen: continue
+    seen.add(k)
+    ev[e].append((t, int(float(per)), float(clk), int(float(shs)), int(float(sas)), float(lsa) if lsa else 0.0)); meta[e] = (d, h, a)
+final = {}
+for e, rows in ev.items():
+    rows.sort(); d, h, a = meta[e]; t0 = rows[0][0]
+    c = fin.get((norm(h), norm(a)), [])
+    if not c:
+        for (fh_, fa_), lst in fin.items():
+            if difflib.SequenceMatcher(None, fh_, norm(h)).ratio() >= .8 and difflib.SequenceMatcher(None, fa_, norm(a)).ratio() >= .8:
+                c = c + lst
+    if not c: continue
+    s, fh, fa, ot = min(c, key=lambda x: abs(x[0] - t0))
+    if abs(s - t0) > 86400: continue
+    cur_max = max(r[3] + r[4] for r in rows)
+    if fh + fa < cur_max: continue           # running score contradicts the final
+    if sport in ('nhl',) and ot and ot > 3: continue   # shootout / OT scoring not comparable
+    final[e] = fh + fa
+def state(r):
+    t, per, clk, hs, as_, lsa = r
+    if per > NP: return None
+    left = (NP - per) * PL + clk
+    cur = hs + as_; el = (GAME - left) / 60.0
+    return dict(t=t, left=left / 60.0, frac=left / GAME, cur=cur, lead=abs(hs - as_), pace=cur / max(el, 1.0), age=t - lsa)
+def lb(x): return max(i for i, b in enumerate(LEADB) if x >= b and i < len(LEADB) - 1)
+def cell(s): return lb(s['lead']) * 3 + (0 if s['frac'] <= .13 else 1 if s['frac'] <= .27 else 2)
+# ---- polls
+polls = []   # (event, date, state)
+for e, rows in ev.items():
+    if e not in final: continue
+    for r in rows:
+        s = state(r)
+        if not s or s['frac'] > .40 or s['left'] < 1.5 or s['age'] > 75: continue
+        polls.append((e, meta[e][0], s))
+NC = (len(LEADB) - 1) * 3
+def X(s):
+    v = np.zeros(NC + 1); v[cell(s)] = s['left']; v[NC] = s['left'] * s['pace']; return v
+tr = [(e, d, s) for e, d, s in polls if d < SPLIT]
+A = np.array([X(s) for e, d, s in tr]); y = np.array([final[e] - s['cur'] for e, d, s in tr])
+ok = A.sum(0) != 0
+beta = np.linalg.lstsq(A[:, ok], y, rcond=None)[0]; bf = np.zeros(NC + 1); bf[ok] = beta
+Erem = lambda s: float(X(s) @ bf)
+sd = float(np.std(y - A @ bf))
+print(f'{sport}: events with finals {len(final)}/{len(ev)}, polls {len(polls)}, train polls {len(tr)}, sd {sd:.2f}, pace coef {bf[NC]:.3f}', flush=True)
+# ---- quotes
+Q = collections.defaultdict(list)
+for l in open(f'{H}/{sport}/quotes.tsv'):
+    c, bu, e, bk, sel, line, price, d = l.rstrip('\n').split('\t')
+    if e not in final or not bu or line in ('', 'nan'): continue
+    Q[(e, bk, sel)].append((float(c), float(bu), float(line), int(float(price))))
+for v in Q.values(): v.sort()
+HB = collections.defaultdict(list)
+for l in open(f'{H}/{sport}/hb.tsv'):
+    c, evs, bks, d = l.rstrip('\n').split('\t'); bs = set(bks.split(','))
+    for e in evs.split(','): HB[e].append((float(c), bs))
+for v in HB.values(): v.sort(key=lambda x: x[0])
+def profit(p): return p / 100 if p > 0 else 100 / -p
+FN = collections.Counter()
+def fresh(e, bk, sel, t):
+    FN['calls'] += 1
+    v = Q.get((e, bk, sel))
+    if not v: FN['noquote'] += 1; return None
+    i = bisect.bisect_right(v, (t, 1e18, 0, 0)) - 1
+    if i < 0: FN['before'] += 1; return None
+    c, bu, line, price = v[i]
+    if t - bu > 60 or t - bu < -5: FN['stale60'] += 1; return None
+    if i + 1 < len(v) and v[i + 1][0] < t + 30: FN['moved30'] += 1; return None       # moved inside 30 s
+    h = HB.get(e, []); j = bisect.bisect_left(h, (t + 30,), key=lambda x: (x[0],)) if False else bisect.bisect_left([x[0] for x in h], t + 30)
+    if j >= len(h) or h[j][0] > t + 90 or bk not in h[j][1]: FN['hb'] += 1; return None
+    FN['ok'] += 1
+    return line, price
+books = {bk for (e, bk, s) in Q} & US
+bets = []   # one per (event, direction, G multiple) first qualifying poll; also fanatics-only
+for gm in (0.5, 0.75, 1.0, 1.5):
+    G = gm * sd; done = set()
+    for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
+        if (d < SPLIT) == HOLD: continue
+        if HOLD and sport == 'ncaab' and d >= '2026-12-28': continue   # the forward watcher already used these
+        er = Erem(s)
+        for dirn, sel in (('under', 'under'), ('over', 'over')):
+            cands = {}
+            for bk in books:
+                q = fresh(e, bk, sel, s['t'])
+                if not q: continue
+                gap = (q[0] - s['cur']) - er
+                if (dirn == 'under' and gap >= G) or (dirn == 'over' and gap <= -G): cands[bk] = q
+            if not cands: continue
+            for mode in ('any', 'fanatics'):
+                if (e, dirn, mode) in done: continue
+                if mode == 'fanatics':
+                    if 'fanatics' not in cands: continue
+                    bk = 'fanatics'
+                else:
+                    bk = 'fanatics' if 'fanatics' in cands else max(cands, key=lambda b: profit(cands[b][1]))
+                line, price = cands[bk]; fv = final[e]
+                res = 0.0 if fv == line else (profit(price) if ((fv < line) == (dirn == 'under')) else -1.0)
+                done.add((e, dirn, mode)); bets.append(dict(gm=gm, mode=mode, dirn=dirn, lead=lb(s['lead']), e=e, d=d, book=bk, line=line, price=price, ret=res, push=int(fv == line), left=s['left']))
+def boot(rs, n=1000):
+    if len(rs) < 5: return (float('nan'),) * 2
+    m = [np.mean(random.choices(rs, k=len(rs))) for _ in range(n)]; return float(np.percentile(m, 5)), float(np.percentile(m, 95))
+random.seed(1)
+print(f'--- {"HELD-OUT" if HOLD else "TRAIN"} bets; flat 1 unit; one per game per direction; 90% by game bootstrap')
+print('G*sd  mode      dir    lead      n   win%   return   [90% range]')
+for gm in (0.75, 0.5, 1.0, 1.5):
+    for mode in ('any', 'fanatics'):
+        for dirn in ('under', 'over'):
+            sel = [b for b in bets if b['gm'] == gm and b['mode'] == mode and b['dirn'] == dirn]
+            groups = [('all', sel)] + [(f'{LEADB[i]}-{LEADB[i+1]-1 if LEADB[i+1] < 99 else "+"}', [b for b in sel if b['lead'] == i]) for i in range(len(LEADB) - 1)]
+            for name, g in groups:
+                if len(g) < 5: continue
+                rs = [b['ret'] for b in g]; lo, hi = boot(rs)
+                print(f'{gm:<5} {mode:<9} {dirn:<6} {name:<7} {len(g):4d}  {np.mean([r > 0 for r in rs]):.3f}  {np.mean(rs):+.3f}  [{lo:+.3f}, {hi:+.3f}]')
+print('funnel', dict(FN))
+json.dump(bets, open(f'{H}/bets_{sport}_{"holdout" if HOLD else "train"}.json', 'w'))

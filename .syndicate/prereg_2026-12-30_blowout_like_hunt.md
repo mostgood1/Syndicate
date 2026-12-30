@@ -33,3 +33,10 @@ Rail-style filters Amyn can apply by eye (lead + minutes left + "line minus scor
 
 ## Out of scope
 No production changes, no betting settings, no paid data. Where history is missing the reply says what is missing and what a paid pull would cost; Amyn approves any spend.
+
+## Addendum A, 2026-12-30 (written before families B and O were run on any data; family S, the state gap above, had been run on men's college TRAIN dates only, where it found no broad edge outside 30+ leads)
+Same data, same freshness rule, same split, same one-bet-per-game, same verdict ladder. Each family is read per sport.
+- **Family B, the blowout under in every sport.** Under the full-game total at a US sportsbook when: lead and minutes-left window below, (line - cur) / left >= 1.15 x that sport's mean points per minute on TRAIN (final total / game minutes), and under price -125 or better. Windows: NCAAB lead >= 20, 3-6 min left (the live rule; 30+ reported as a subgroup); WNCAAB lead >= 20, 2-6 min; NBA lead >= 20, 3-8 min; NFL and college football lead >= 21, 2-10 min; NHL lead >= 3, 3-15 min. No fitted parts.
+- **Family O, the outlier book.** At a late-game poll (left <= 40% of game, >= 1.5 min) with >= 3 OTHER fresh US books: under at book X if X's fresh line >= median(other fresh lines) + d; over if <= median - d. d = 2.0 basketball, 3.0 football, 0.5 NHL. Subgroups by lead bucket as above. No fitted parts.
+- Trials added: 2 families x 6 sports x (all + subgroups). Verdicts only from HELD-OUT (>= 2026-12-15), which stays unread until train output is final.
+- Soccer: the ledger's period/clock encoding is checked first; if it does not give minutes played, soccer is reported "not testable from the saved state" and not guessed.
