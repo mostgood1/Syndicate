@@ -286,7 +286,7 @@
   function cpFlag(fl, full) {
     if (!fl) return null;
     var d = el("div", "cp-flag cp-flag-" + fl.state); d.appendChild(el("div", "cp-flag-t", fl.title));
-    (full ? fl.lines : [fl.lines[0]]).forEach(function (t) { d.appendChild(el("p", null, t)); });
+    (full ? fl.lines : (fl.still_s ? fl.lines.slice(0, 2) : [fl.lines[0]])).forEach(function (t) { d.appendChild(el("p", null, t)); });
     if (!fl.alt) return d;
     var w = el("div", "cp-flagwrap"); w.appendChild(d);
     var a = el("div", "cp-flag cp-flag-alt" + (fl.alt.outlier ? " cp-flag-outlier" : "")); a.appendChild(el("div", "cp-flag-t", fl.alt.title));

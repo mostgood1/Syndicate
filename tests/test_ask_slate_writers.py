@@ -60,7 +60,8 @@ def test_box_writer_records_when_the_clock_last_moved(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "_get", lambda url: {"events": [ev]})
     monkeypatch.setattr(m, "_fetch_one", lambda e: {"state": "in", "final": False, "home_pts": 80, "away_pts": 50, **next(clocks)})
     out = tmp_path / "scenario" / "live_box_ncaab.json"
-    stamps = []
+    stamps, sstamps = [], []
     for _ in range(3):
-        m.one_pass(out); stamps.append(json.loads(out.read_text())["games"]["7"]["clock_moved_at"]); import time; time.sleep(1.1)
+        m.one_pass(out); doc = json.loads(out.read_text())["games"]["7"]; stamps.append(doc["clock_moved_at"]); sstamps.append(doc["score_moved_at"]); import time; time.sleep(1.1)
+    assert sstamps[0] == sstamps[1] == sstamps[2]          # the score never changed
     assert stamps[0] == stamps[1] and stamps[2] != stamps[1]        # the second read had the same clock: carried; the third moved
