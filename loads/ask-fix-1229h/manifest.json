@@ -58,7 +58,7 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "e7d9a8347fae8d96a2e8fd0de09d846a35e74235dedaf8e41f0414d7b1767f65",
+      "new_sha256": "5603515a03f26cc3295c4fc747599d407417120ef3d1eddabcc372463fc54605",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229g"
@@ -1189,7 +1189,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout_alerts.py",
-      "new_sha256": "ee5157c4f98131a9cac1acf7f7d7a2a328cfa3c54b21117e810ceeed483279ce",
+      "new_sha256": "a1c787d4b8b8a54c7a55e695644f0564af3b76bb402cdf2af870815bd3618f0e",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
@@ -1201,8 +1201,25 @@
     },
     {
       "path": "syndicate/static/shared/alerts.js",
-      "new_sha256": "9ec0c144e574add366d727562eeaed96d6c299e33659fe50ad31932652249a37",
+      "new_sha256": "a4915435434a46280131edd5fb81385f5641e08ae86a05b5b7d7179f57802630",
       "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/static/shared/sw.js",
+      "new_sha256": "9abf76fcdc2fd697c11f6826b61c9ab9d708ee8e31690097d255a368aaccdada",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/webpush.py",
+      "new_sha256": "859b75e2a21431ea19e7c9348bef0d0062499c724af91d662cbbf11785d79e10",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
     },
     {
       "path": "syndicate/templates/shared/base.html",

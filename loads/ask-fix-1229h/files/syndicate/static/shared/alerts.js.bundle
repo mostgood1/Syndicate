@@ -25,7 +25,7 @@
   }
   function paint(r) {
     var open = (r.alerts || []).filter(function (a) { return a.status === "open" && get(DISMISS).indexOf(a.id) < 0; });
-    if (!open.length) { if (bar) bar.textContent = ""; return; }
+    if (!open.length) { if (bar) bar.textContent = ""; if (r.push && r.push.on && !pushDone && localStorage.getItem("syn_push_later") !== "1") pushOffer(r, ensureBar()); return; }
     var b = ensureBar(); b.textContent = "";
     open.forEach(function (a) {
       var row = el("div", "syn-alert"); row.style.cssText = "background:#10343a;color:#e8fff8;border-bottom:2px solid #4fe0c0;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
@@ -36,10 +36,30 @@
       x.onclick = function () { var d = get(DISMISS); d.push(a.id); put(DISMISS, d); paint(r); }; row.appendChild(x);
       b.appendChild(row); notify(a);
     });
+    pushOffer(r, b);
     if ("Notification" in window && Notification.permission === "default") {
       var ask = el("button", null, "Turn on browser notifications for these alerts"); ask.type = "button"; ask.style.cssText = "margin:6px 12px;border-radius:8px;padding:4px 10px";
       ask.onclick = function () { Notification.requestPermission().then(function () { paint(r); }); }; b.appendChild(ask);
     }
+  }
+  function b64uBytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; var raw = atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+  var pushDone = false;
+  function pushOffer(r, b) {      // Web Push: alerts on the phone even when Syndicate is closed. Only when the server turned it on and gave its public key.
+    if (!r.push || !r.push.on || pushDone) return;
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+    if (ios && !standalone) { b.appendChild(el("div", null, "To get these alerts on an iPhone with Syndicate closed: tap Share, then Add to Home Screen, and open Syndicate from the new icon.")); return; }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    navigator.serviceWorker.register("/static/shared/sw.js").then(function (reg) { return reg.pushManager.getSubscription().then(function (sub) {
+      if (sub) { pushDone = true; return; }
+      var btn = el("button", null, "Get these alerts on this phone, even when Syndicate is closed"); btn.type = "button"; btn.style.cssText = "margin:6px 12px;border-radius:8px;padding:4px 10px";
+      btn.onclick = function () { Notification.requestPermission().then(function (p) { if (p !== "granted") return;
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(r.push.key) }).then(function (s) {
+          return fetch("/api/ask/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s.toJSON()) }).then(function () { pushDone = true; btn.remove(); });
+        }); }); };
+      b.appendChild(btn);
+      var later = el("button", null, "Not now"); later.type = "button"; later.style.cssText = "margin:6px 0;border-radius:8px;padding:4px 10px";
+      later.onclick = function () { try { localStorage.setItem("syn_push_later", "1"); } catch (x) { /* private mode */ } btn.remove(); later.remove(); }; b.appendChild(later);
+    }); }).catch(function () { /* push not available here */ });
   }
   function tick() {
     if (document.hidden) return;
