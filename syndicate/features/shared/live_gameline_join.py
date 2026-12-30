@@ -1245,6 +1245,18 @@ def _first_state_value(*values: Any) -> float | int | None:
     return None
 
 
+def _projection_or_lane_score(projection: Mapping[str, Any], key: str, lens: Any, lane_key: str) -> Any:
+    """The projection's own score where it has one; else the lane's `live_state` score if it is a plain number; else None."""
+    value = projection.get(key)
+    if value is not None:
+        return value
+    state = lens.get("live_state") if isinstance(lens, Mapping) else None
+    lane = state.get(lane_key) if isinstance(state, Mapping) else None
+    if isinstance(lane, bool) or not isinstance(lane, (int, float)) or lane != lane:
+        return None
+    return lane
+
+
 def live_gameline_from_lens(
     lens_rows: Any, *, sources: tuple[str, ...] | None = None, segment: str | None = None
 ) -> dict[str, Any] | None:
@@ -1312,8 +1324,11 @@ def live_gameline_from_lens(
             # THE STATE THE RE-SIM STARTED FROM (NCAAB/WNCAAB publish it on the projection, `ncaab/live_resim.
             # build_game_lens`): its score, period and clock. Carried to the ledger (#824) so a model that is behind the
             # board can be graded by how far behind it was; None on every lane that does not publish them.
-            "state_home_score": projection.get("homeScore"),
-            "state_away_score": projection.get("awayScore"),
+            # NFL's lane publishes its score on `live_state`, not on the projection, so its ledger rows carried None here while the rail
+            # needs the run's score (display only, Amyn 2026-12-30). The projection still wins wherever it has one (college), so no
+            # existing value changes; period and clock stay as they were (they feed the endgame holds).
+            "state_home_score": _projection_or_lane_score(projection, "homeScore", lens, "home_score"),
+            "state_away_score": _projection_or_lane_score(projection, "awayScore", lens, "away_score"),
             "state_period": projection.get("period"),
             "state_clock_seconds": projection.get("clockSeconds"),
             # LOGGED ONLY (lane live-rail-state-age, coordinator 12-25): the period and game clock from the SAME game-state read as
