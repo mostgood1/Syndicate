@@ -394,3 +394,20 @@ def test_reachability_the_builders_sink_carries_score_v2_onto_the_record():
         assert record["s2"] is not None and record["n2"] is not None
         assert record["fb"] == "none" and record["bk"] == "draftkings"
     assert result["candidates"] == 2
+
+
+def test_projection_fields_are_record_only_and_default_off(monkeypatch):
+    """`pj`/`ps` (the board's own projection at the sighting) appear only when the switch is on; off, the record is
+    exactly what it was (no new keys)."""
+    from syndicate.features.shared import opportunity_population_ledger as pl
+    row = {"sport": "nba", "kind": "prop", "event_id": "e", "market": "player_points", "player_name": "A B", "side": "under",
+           "line": 22.5, "quote": {"price": 100}, "projection": {"projected": 24.1, "side": "over"}, "suggested": True}
+    monkeypatch.delenv(pl.PROJECTION_FIELDS_ENV, raising=False)
+    off = pl.population_record(row, "k", "2026-12-30T00:00:00Z", sport="nba")
+    assert "pj" not in off and "ps" not in off
+    monkeypatch.setenv(pl.PROJECTION_FIELDS_ENV, "on")
+    on = pl.population_record(row, "k", "2026-12-30T00:00:00Z", sport="nba")
+    assert on["pj"] == 24.1 and on["ps"] == "over"
+    assert {k: v for k, v in on.items() if k not in ("pj", "ps")} == off
+    monkeypatch.setenv(pl.PROJECTION_FIELDS_ENV, "maybe")
+    assert "pj" not in pl.population_record(row, "k", "2026-12-30T00:00:00Z", sport="nba")

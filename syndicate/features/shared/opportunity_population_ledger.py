@@ -186,7 +186,7 @@ def population_record(row: Mapping[str, Any], key: str, captured_at: str, *, spo
     score = _mapping(row.get("score"))
     skill = _mapping(projection.get("model_skill"))
     shadow = _mapping(row.get("score_v2"))
-    return {
+    record = {
         "k": key,
         "t": captured_at,
         "sport": str(row.get("sport") or sport or "").strip().lower() or None,
@@ -240,6 +240,15 @@ def population_record(row: Mapping[str, Any], key: str, captured_at: str, *, spo
         **({MODEL_EDGE_CELL_UNCALIBRATED_FIELD: _as_float(row.get(_CANDIDATE_CELL_UNCALIBRATED_KEY))}
            if _CANDIDATE_CELL_UNCALIBRATED_KEY in row else {}),
     }
+    if projection_fields_enabled():
+        # RECORD ONLY, default off (Evaluation 2026-12-30): the board's own projection as it stood at THIS sighting, so
+        # "does a suggested bet that goes against our projection do worse" can be graded from the board's number. The
+        # order candidates file is overwritten daily and holds no NBA/NHL rows once saved. Absent when the flag is off:
+        # a record is then byte-for-byte what it was. `pj` = projection.projected (a stat count, not a probability),
+        # `ps` = the side the projection points to when the board names one.
+        record["pj"] = _as_float(projection.get("projected"))
+        record["ps"] = projection.get("side") if isinstance(projection.get("side"), str) else None
+    return record
 
 
 def _raw_model_probability(row: Mapping[str, Any]) -> float | None:
@@ -303,6 +312,14 @@ def seen_key(row: Mapping[str, Any], key: str, *, now: datetime) -> str:
 # the earliest sighting per (sport, k, phase) -- `grade_population`, the scorecard, the optimizer, the sim-gap study --
 # grades exactly what it graded before. Off switch: `SYNDICATE_OPPORTUNITY_POPULATION_SUGGESTED_SIGHTING=off`; absent
 # is ON. Not a betting change: nothing places, sizes or holds a bet off this file.
+PROJECTION_FIELDS_ENV = "SYNDICATE_OPPORTUNITY_POPULATION_PROJECTION"
+
+
+def projection_fields_enabled() -> bool:
+    """Off unless the switch says on. Unknown or malformed stays off."""
+    return str(os.environ.get(PROJECTION_FIELDS_ENV) or "").strip().lower() in _ENABLED_VALUES
+
+
 SUGGESTED_KEY_SUFFIX = "#sg"
 SUGGESTED_SIGHTING_ENV = "SYNDICATE_OPPORTUNITY_POPULATION_SUGGESTED_SIGHTING"
 
