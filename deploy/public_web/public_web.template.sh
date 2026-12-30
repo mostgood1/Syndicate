@@ -177,6 +177,7 @@ r=o.open(urllib.request.Request(b+"/site/login",urllib.parse.urlencode({"usernam
 print("  - owner sign-in then /mlb:",r.status,"cookie" if any(c.name=="syndicate_site" for c in cj) else "NO COOKIE")
 sys.exit(0 if r.status==200 and any(c.name=="syndicate_site" for c in cj) else 1)' || { echo "Owner sign-in check failed: switching OFF."; cfg_set SYNDICATE_SITE_AUTH off; rm -f "$ARMED"; echo "RESULT: ROLLED BACK"; exit 1; }
   echo "RESULT: sign-in is ON for the Tailscale address. Open https://$TAILNET_HOST/ and sign in with the username and password you just typed."
+  echo "Note: the WNBA live-box capture cannot send the sign-in token until the 01-05 worker restart; WNBA is out of season, so nothing is lost now."
   echo "UNDO (one line): $0 rollback    (or by hand: edit $CFG and set \"SYNDICATE_SITE_AUTH\": \"off\")"
   ;;
 expose)
