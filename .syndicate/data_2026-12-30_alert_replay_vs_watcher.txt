@@ -1,0 +1,10 @@
+Texas A&M-Corpus Christi Islanders 51 at Houston Cougars 85, 2 | need 17.5 | fanatics [('fanatics', 151.5, -120, 34)] | other [('betmgm', 153.5, -115, 31, 4.2), ('betrivers', 151.5, -122, 36, 3.7), ('bovada', 151.5, -110, 71, 3.7)]
+Omaha Mavericks 46 at Kansas State Wildcats 70, 2H 5:59, lead  | need 25.1 | fanatics [('fanatics', 139.5, -120, 20)] | other [('betmgm', 141.5, -130, 57, 4.3), ('bovada', 141.5, -110, 88, 4.3), ('fanduel', 140.5, -132, 27, 4.1)]
+South Dakota Coyotes 36 at Iowa Hawkeyes 63, 2H 5:46, lead 27, | need 24.2 | fanatics [('fanatics', 118.5, -110, 88)] | other [('polymarket', 127.5, -1567, 6, 4.9), ('bovada', 119.5, -130, 72, 3.6), ('kalshi', 119.5, -138, 42, 3.6)]
+Pacific Tigers 35 at Utah State Aggies 63, 2H 5:27, lead 28, t | need 22.9 | fanatics [('fanatics', 122.5, -135, 77)] | other [('kalshi', 132.5, -669, 18, 6.3), ('caesars', 123.5, -115, 104, 4.7), ('fanduel', 122.5, -130, 78, 4.5)]
+
+Replay (lane scenario-engine, 2026-12-30): the 29 trigger rows in ~/basketball_lookups/blowout_triggers.jsonl (forward watcher, 12-29 evening) fed through blowout.flag + blowout_alerts.alert_for
+using each row's own score, clock, book lines, prices and ages (age = book age, seen = captured age). 25 of 29 would alert (8 qualify/weaker at Fanatics, 17 second-book only); 4 would not (the 4 lines above). Why they differ: pace 4.1 or 4.2 rounds to under the 4.2 line in our seconds-based
+clock; a second book at -130 or worse than the -125 price rule; a book line 71-104 s old; Polymarket/Kalshi are not sportsbooks; Bovada/Caesars under 4.2. The watcher sees more books
+(Pinnacle etc.) and fires on its own first-poll semantics; this replay uses no clock-stall information (not in the trigger rows). It is NOT a real-time replay of 12-29's feeds.
+(load-tree rerun: tests/test_decision_policy_paper.py::test_sigma_s2_is_dispersion_plus_fitted_residual failed once at 06:22Z on the assembled tree, a decision-engine test that passes on main; looks time-of-day dependent. Re-pushed to rerun.)

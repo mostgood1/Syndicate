@@ -433,6 +433,8 @@
     return fetch("/api/ask/slate?league=ncaamb").then(function (r) { return r.json(); }).then(function (r) { CP.list = r; if (CP.sel) cpLoadCard(); else cpPaint(); }).catch(function () { /* off */ });
   }
   function cpStart() {
+    var want = null; try { want = new URLSearchParams(location.search).get("game"); } catch (e) { /* no deep link */ }
+    if (want && !CP.sel) { CP.sel = String(want).replace(/[^0-9A-Za-z_-]/g, ""); CP.seg = "g"; }      // /ask?game=<id>: the link in a blowout alert opens that game's card
     cpLoadList();
     if (CP.timer) return;
     CP.timer = setInterval(function () {

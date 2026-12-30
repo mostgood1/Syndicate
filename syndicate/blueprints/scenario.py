@@ -753,6 +753,31 @@ def ask_slate():
         return jsonify({"ok": True, "enabled": True, "available": False, "games": []})
 
 
+@scenario_bp.route("/api/ask/alerts")
+def ask_alerts():
+    """The blowout-under alerts the app fired by itself (default off: `scenario/blowout_alerts.json` {"on": true}). One small file read, nothing computed; display only."""
+    try:
+        from syndicate.features.scenario import blowout_alerts as BA
+        from syndicate.features.shared.refresh_state_store import data_root
+        return jsonify({"ok": True, **BA.current(data_root())})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_ALERTS_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "on": False, "alerts": []})
+
+
+@scenario_bp.route("/api/ask/push/subscribe", methods=["POST"])
+def ask_push_subscribe():
+    """A phone's Web Push subscription for the blowout alerts (default off: `scenario/push_alerts.json` {"on": true}). Stores the subscription; sends nothing."""
+    try:
+        from syndicate.features.scenario import webpush
+        from syndicate.features.shared.refresh_state_store import data_root
+        body = request.get_json(silent=True) or {}
+        return jsonify(webpush.subscribe(data_root(), body if isinstance(body, dict) else {}))
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_PUSH_SUBSCRIBE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": False, "why": "error"})
+
+
 @scenario_bp.route("/api/ask/card")
 def ask_card():
     """One live game's card for Ask's college panel: score, clock, Fanatics total, the books table per segment and a plain read. Display only: two small files, no network."""
