@@ -1302,13 +1302,13 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: off != on: with the switch off the quote file is byte-identical; with it on only a game-clock field is added; betting change no
 - Blocked by: none
 
-### public-web-login — OPEN — opened 2026-12-30 — session aa497ca8-8f14-59a6-865d-4752bdd2b4a9
+### public-web-login — CLOSED 2026-12-30 — opened 2026-12-30 — session aa497ca8-8f14-59a6-865d-4752bdd2b4a9
 - Area: surfaces
 - Goal: Public web access: site login (owner+guest), route audit, tunnel load script; default-off
 - Files: syndicate/features/shared/site_auth.py,syndicate/blueprints/site_auth.py,scripts/route_exposure_audit.py,tests/test_site_auth.py,loads/public-web-1230,docs/ai_context/public_web_access.md
 - Hypothesis: n/a
 - Falsification test: n/a
-- Verification: 
+- Verification: RAN 2026-12-30 16:12Z: user loaded bundle site-login-1230 and ran sitting + expose funnel on the laptop, all checks passed, user confirmed the phone test. Outcome: site sign-in live on Tailscale Funnel; PRs 559, 563, 564 merged; follow-ups in todo #886.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
