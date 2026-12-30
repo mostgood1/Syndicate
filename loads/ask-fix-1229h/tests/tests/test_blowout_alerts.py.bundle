@@ -1,0 +1,81 @@
+"""Blowout-under alerts: default off, one alert per game, Fanatics first then the best other book, graded at the final, same logic as the Ask flag."""
+import datetime as dt
+import json
+import time
+
+from syndicate.features.scenario import blowout_alerts as BA
+from syndicate.features.scenario import slate as SL
+
+
+def _setup(tmp_path, on=True, fan_line=158.5, alt_line=172.5, home=88, away=58, clock_moved=3):
+    now = time.time()
+    iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
+    sc = tmp_path / "scenario"; sc.mkdir(exist_ok=True)
+    g = {"home": "Houston", "away": "Corpus Christi", "home_pts": home, "away_pts": away, "period": 2, "clock_seconds": 270.0, "state": "in", "final": False, "updated": iso(2), "clock_moved_at": iso(clock_moved)}
+    (sc / "live_box_ncaab.json").write_text(json.dumps({"updated": iso(1), "games": {"9": g}, "upcoming": []}))
+    r = lambda b, line, u: {"book": b, "line": line, "over": -110, "under": u, "at": iso(20), "seen": iso(8), "live": True, "gone": False}
+    books = [r("fanatics", fan_line, -115)] + ([r("betmgm", alt_line, -110)] if alt_line else [])
+    (sc / "live_total_lines_ncaab.json").write_text(json.dumps({"games": {"9": {"g": {"books": books}}}}))
+    if on:
+        (sc / "blowout_alerts.json").write_text(json.dumps({"on": True}))
+    return now, g
+
+
+def test_default_off_fires_nothing_and_shows_nothing(tmp_path):
+    now, _ = _setup(tmp_path, on=False)
+    assert BA.update(tmp_path, now) == {"on": False, "fired": 0, "graded": 0}
+    assert BA.current(tmp_path, now) == {"on": False, "alerts": []}
+    assert not (tmp_path / "scenario" / BA.STATE).exists() and not (tmp_path / "scenario" / BA.LOG).exists()
+
+
+def test_one_alert_per_game_and_fanatics_comes_first(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=170.5)                     # lead 30, Fanatics qualifies (the flag then shows no second book, so neither does the alert)
+    assert BA.update(tmp_path, now)["fired"] == 1 and BA.update(tmp_path, now + 15)["fired"] == 0
+    a = BA.current(tmp_path, now)["alerts"][0]
+    assert a["primary"] == "Fanatics" and a["fanatics"]["line"] == 170.5 and a["link"] == "/ask?game=9" and "Fanatics comes first" in a["text"] and "not a bet call" in a["text"]
+    assert a["text"].index("Fanatics total") < a["text"].index("Fanatics comes first")
+    log = [json.loads(l) for l in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    assert [x["event"] for x in log] == ["alert"]
+
+
+def test_a_second_book_only_alert_when_fanatics_fails_and_it_agrees_with_the_flag(tmp_path):
+    now, _ = _setup(tmp_path)                                     # Fanatics 158.5 is too low; BetMGM 172.5 fits
+    row = SL.build("ncaamb", tmp_path, now)["games"][0]
+    assert row["flag"]["state"] == "fails_fanatics" and row["flag"]["alt"]["book"] == "BetMGM"
+    BA.update(tmp_path, now)
+    a = BA.current(tmp_path, now)["alerts"][0]
+    assert a["primary"] == "BetMGM" and a["fanatics"] is None and a["alt"]["line"] == row["flag"]["alt"]["line"]
+    assert a["title"].startswith("Blowout under at another book")
+
+
+def test_no_alert_when_the_flag_is_quiet_or_the_game_is_hidden(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=158.5, alt_line=None)       # nobody fits
+    assert BA.update(tmp_path, now)["fired"] == 0
+    now, _ = _setup(tmp_path, fan_line=170.5, clock_moved=400)     # clock stalled 400 s: the flag hides, so no alert
+    assert BA.update(tmp_path, now)["fired"] == 0
+    now, _ = _setup(tmp_path, fan_line=170.5, home=70, away=60)    # lead 10
+    assert BA.update(tmp_path, now)["fired"] == 0
+
+
+def test_result_is_graded_against_the_lines_shown_and_logged_once(tmp_path):
+    now, g = _setup(tmp_path, fan_line=170.0)
+    BA.update(tmp_path, now)
+    box = tmp_path / "scenario" / "live_box_ncaab.json"
+    d = json.loads(box.read_text()); d["games"]["9"].update({"final": True, "state": "post", "home_pts": 99, "away_pts": 71}); box.write_text(json.dumps(d))
+    assert BA.update(tmp_path, now + 3000)["graded"] == 1 and BA.update(tmp_path, now + 3015)["graded"] == 0
+    a = BA.current(tmp_path, now + 3100)["alerts"][0]
+    assert a["status"] == "final" and a["result"]["final_total"] == 170 and a["result"]["fanatics"] == "push" and a["result"]["alt"] is None
+    assert BA.grade({"fanatics": {"line": 160.5}}, 90, 80) == {"final_total": 170.0, "home_pts": 90, "away_pts": 80, "fanatics": "lost", "alt": None}
+    log = [json.loads(l)["event"] for l in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    assert log == ["alert", "result"]
+
+
+def test_route_returns_off_without_the_switch_and_alerts_with_it(tmp_path, monkeypatch):
+    from syndicate.app import app
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    c = app.test_client()
+    assert c.get("/api/ask/alerts").get_json()["on"] is False
+    now, _ = _setup(tmp_path, fan_line=170.5)
+    BA.update(tmp_path, now)
+    r = c.get("/api/ask/alerts").get_json()
+    assert r["on"] and r["alerts"][0]["id"] == "9"
