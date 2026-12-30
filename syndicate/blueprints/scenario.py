@@ -819,6 +819,50 @@ def ask_card_bet():
         return jsonify({"ok": True, "enabled": True, "available": False})
 
 
+@scenario_bp.route("/api/ask/board")
+def ask_board():
+    """Today's and tomorrow's games for one sport (NBA, NHL, college football, NFL, soccer) with the lines we already save, Fanatics first. Display only: one small file, no network."""
+    league = str(request.args.get("league") or "")
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        if not ncaab_enabled() or league not in SL.BOARDS:
+            return jsonify({"ok": True, "enabled": False, "games": []})
+        return jsonify({"ok": True, "enabled": True, **SL.board(league, data_root())})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_BOARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False, "games": []})
+
+
+@scenario_bp.route("/api/ask/board_card")
+def ask_board_card():
+    """One board game with every book's moneyline, spread and total (Fanatics first). Display only."""
+    league = str(request.args.get("league") or "")
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        if not ncaab_enabled() or league not in SL.BOARDS:
+            return jsonify({"ok": True, "enabled": False})
+        return jsonify({"ok": True, "enabled": True, **SL.board_card(league, data_root(), str(request.args.get("id") or "")[:40])})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_BOARD_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False})
+
+
+@scenario_bp.route("/api/ask/board_tabs")
+def ask_board_tabs():
+    """The sport tabs for the opening list: how many games each sport has on the board (men's and women's college keep their own lists). Display only."""
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        if not ncaab_enabled():
+            return jsonify({"ok": True, "enabled": False, "tabs": {}})
+        return jsonify({"ok": True, "enabled": True, "tabs": SL.board_tabs(data_root())})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_BOARD_TABS_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "tabs": {}})
+
+
 @scenario_bp.route("/api/ask/card_bet/save", methods=["POST"])
 def ask_card_bet_save():
     """The person taps Save on a college total bet: one row in Ask's own ledger, record only. Off unless scenario/ask_log_bets.json {"on": true}. Nothing is placed."""
