@@ -188,6 +188,8 @@
 
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
+  var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
+  function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
   function betKey(b) { return b.selection + "|" + b.odds + "|" + b.stake; }
   function loadBets() {
     return getJSON("/api/ask/college_bets").then(function (a) {
@@ -212,7 +214,7 @@
     S.bets.forEach(function (b) {
       var row = matchBet(b, S.rows), c = el("div", "sy-desk__bet");
       c.appendChild(el("div", "sy-desk__title", b.selection));
-      c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + b.book : "") + ". Saved by you; not placed by the app."));
+      c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + bookName(b.book) : "") + ". Saved by you; not placed by the app."));
       if (!row) {
         c.appendChild(el("div", "sy-desk__line", "Not live in our feed right now: check your screen."));
       } else {
