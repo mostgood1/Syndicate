@@ -32,6 +32,8 @@ def rows(g: dict, lts: dict, model: dict | None, seg: str, side: str, line: floa
         return {"rows": [{"label": "Chance", "text": c}], "details": []}
     px = CH.live_prices(lts, kind)
     c = CH.with_anchor(c, px)
+    from syndicate.features.scenario import our_read as OR
+    out.append({"label": "Based on", "text": OR.basis(g, None, now)})
     # chance
     pa, rg = CH.chance_range(c, side, line, px)
     pb = CH.book_share(px.get("over"), px.get("under"), side) if px and px.get("line") == line else None
@@ -46,6 +48,18 @@ def rows(g: dict, lts: dict, model: dict | None, seg: str, side: str, line: floa
         out.append({"label": "Chance", "text": txt})
     else:
         out.append({"label": "Chance", "text": "none shown: no live line with both prices, and our table by itself is not good enough to price one."})
+    # price check BEFORE betting: the price's break-even against the books' own chance range (price only; not a bet call)
+    if rg and price is not None:
+        be = 1 / dec_of(price)
+        vals = [pa] + ([pb] if pb is not None else [])
+        lo_p, hi_p = min(vals), max(vals)
+        if be <= lo_p - 0.01:
+            word = "Take on price: this price is better than the books' own number"
+        elif be >= hi_p + 0.01:
+            word = "Pass on price: this price is worse than the books' own number"
+        else:
+            word = "About the books' own price: no price edge either way"
+        out.append({"label": "Price check", "text": f"{word} (the price needs {pct(be)}; the chance above is {rg}, the books' own number nudged a little toward our past-game table, which has not been shown to beat the books). This is the price only, not a call on the game; the pace read above says how the game is going."})
     # what it needs against the pace
     need = CH.need_pts(side, line, c["score"])
     if (need <= 0 and side == "over") or (need < 0 and side == "under"):

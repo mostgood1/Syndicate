@@ -253,7 +253,42 @@ def _spread_segs(lines: dict, eid: str, g: dict, now: float, periods: int) -> di
                          "away_price": b.get("away_price"), "age_s": age, "seen_age_s": sa, "gone": bool(b.get("gone"))})
         fan = next((r for r in rows if r["fanatics"]), None)
         out[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _spread_read(seg, g, fan["home_line"], periods) if fan else None}
+        if not g.get("final") and g.get("state") == "in":
+            try:
+                from syndicate.features.scenario import book_read as BR
+                out[seg]["books_read"] = BR.spread_read(rows, str(g.get("home")), str(g.get("away")), float(int(g.get("home_pts") or 0) - int(g.get("away_pts") or 0)), _left_min(seg, g, periods), fan)
+            except Exception as exc:  # noqa: BLE001
+                print(f"ASK_SPREAD_PANEL_FAILED {type(exc).__name__}: {exc}", flush=True)
     return out
+
+
+def _elapsed_min(seg: str, g: dict, periods: int) -> float | None:
+    p = int(g.get("period") or 1)
+    clock = float(g.get("clock_seconds") or 0)
+    per = 40 * 60 // periods if periods == 4 else 20 * 60
+    if seg == "h1" and ((periods == 4 and p > 2) or (periods == 2 and p != 1)):
+        return None
+    if p > periods:
+        return None
+    return ((p - 1) * per + (per - clock)) / 60.0
+
+
+def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan, root, now: float) -> dict:
+    """OUR READ (our data first) and THE BOOKS (middle, best number, the Fanatics number to look for) for one live total. Display only; no chance from a table that has not been checked."""
+    from syndicate.features.scenario import book_read as BR
+    from syndicate.features.scenario import ncaab_chat as CH
+    from syndicate.features.scenario import ncaab_totals as NT
+    from syndicate.features.scenario import our_read as OR
+    women = league == "ncaaw"
+    g2 = dict(g, women=True) if women else dict(g)
+    score = float(int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0))
+    left, el = _left_min(seg, g, cfg["periods"]), _elapsed_min(seg, g, cfg["periods"])
+    kind = "h1" if seg == "h1" else "g"
+    model = None if women else NT.load_model(root)
+    c = CH.calc(g2, model, kind)
+    books = BR.total_read(rows, g2, kind, model, left, el, score, fan)
+    ours = OR.lines(g2, seg, score, el, left, None if women else OR.pregame(root, eid, now), c, books["middle"] if books else None, women)
+    return {"ours": ours, "books_read": books, "basis": OR.basis(dict(g2, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
 
 
 def card(league: str, root, eid: str, now: float | None = None) -> dict:
@@ -282,6 +317,11 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
                          "seen_age_s": _seen_age(b, now), "gone": bool(b.get("gone"))})
         fan = next((r for r in rows if r["fanatics"]), None)
         segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
+        if not done:
+            try:
+                segs[seg].update(_panels(league, cfg, str(eid), g, seg, rows, fan, root, now))
+            except Exception as exc:  # noqa: BLE001 -- the panels are extras: the card still serves without them
+                print(f"ASK_CARD_PANELS_FAILED {type(exc).__name__}: {exc}", flush=True)
     return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
             "points": int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0), "clock": clock_label(g, cfg["periods"]), "final": done, "segments": segs,
             "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated"),
