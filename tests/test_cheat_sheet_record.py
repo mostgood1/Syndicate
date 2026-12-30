@@ -82,3 +82,20 @@ def test_picks_the_sim_backs_and_price_plays_keep_separate_records():
     assert d["featured"]["n"] == 3                                                     # all of them, once each
     keys = [k for k, _ in csr.FEATURED]
     assert keys[:2] == ["picks", "price_plays"]
+
+
+def test_headline_labels_live_sections_with_recent_days_and_dates_the_retired_ones():
+    """Display only: Value / Price plays / Picks carry a season and a last-14-dates record; a retired section carries the
+    day it stopped featuring and its last day with bets, and no 'recent'."""
+    days = [{"date": f"2026-12-{d:02d}", "sport": "nba", "beta": False,
+             "sections": {"value": {"w": 1, "l": 1, "n": 2, "units": 0.0}, "consistency": {"w": 1, "l": 0, "n": 1, "units": 0.9}}}
+            for d in range(1, 30)]
+    days += [{"date": "2026-11-20", "sport": "nba", "beta": False, "sections": {"consistency": {"w": 0, "l": 1, "n": 1, "units": -1.0}}}]
+    h = csr.headline(days)
+    assert h["through"] == "2026-12-29" and h["recent_days"] == 14
+    v = h["sections"]["value"]
+    assert v["season"]["n"] == 58 and v["recent"]["n"] == 28 and v["through"] == "2026-12-29" and "retired_on" not in v
+    c = h["sections"]["consistency"]
+    assert c["retired_on"] == cs.RETIRED_SECTIONS["consistency"] and "recent" not in c and c["from"] == "2026-11-20"
+    assert "picks" not in h["sections"]                                     # no bets, no row
+    assert csr.season_record(days, generated_at="x")["headline"]["through"] == "2026-12-29"
