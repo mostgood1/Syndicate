@@ -11,17 +11,16 @@ def cell(price, line=None, seen=20.0):
     return {"price": price, "line": line, "seen_age_seconds": seen, "stale": False}
 
 
-def test_book_quotes_carry_both_books_and_other_fanatics_line():
+def test_book_quotes_carry_both_books_at_the_picks_line():
     row = {"cells": {"draftkings": {"over": cell(-104, 51.5), "under": cell(-110, 51.5)}, "fanatics": {"over": cell(-115, 52.0), "under": cell(-105, 52.0)}}, "line": 51.5}
     best, quotes = ML.best_book(row, "over", line=51.5, max_seen_age=300)
     out = ML._book_quotes(row, "over", quotes)
-    assert out["draftkings"]["price"] == -104 and "fanatics" not in out           # Fanatics quotes 52.0, not this line
-    assert out["fanatics_other_line"]["line"] == 52.0 and out["fanatics_other_line"]["price"] == -115
+    assert out["draftkings"]["price"] == -104 and "fanatics" not in out           # Fanatics quotes 52.0, not this line: no price at this line
     row2 = {"cells": {"draftkings": {"under": cell(-104, 51.5)}, "fanatics": {"under": cell(-105, 51.5)}}, "line": 51.5}
     best, quotes = ML.best_book(row2, "under", line=51.5, max_seen_age=300)
     assert best["book"] == "draftkings"                                           # `dk_fanatics` still keeps the better price: unchanged
     out = ML._book_quotes(row2, "under", quotes)
-    assert out["draftkings"]["price"] == -104 and out["fanatics"]["price"] == -105 and "fanatics_other_line" not in out
+    assert out["draftkings"]["price"] == -104 and out["fanatics"]["price"] == -105 and out["fanatics"]["break_even"] > 0.5
 
 
 def test_offers_for_reads_both_books_and_old_files_still_work(monkeypatch):
