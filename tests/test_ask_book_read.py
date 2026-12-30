@@ -68,3 +68,65 @@ def test_card_carries_the_panels_for_a_live_game(tmp_path):
     s = c["segments"]["h1"]
     assert s["books_read"]["middle"] == 71.0 and s["ours"] and any("not in yet" in x for x in s["ours"])
     assert s["fanatics"] is None
+
+
+def _profile():
+    t = lambda efg, tov: {"games": 12, "pace": 72.0, "ortg": 105.0, "drtg": 104.0, "efg": efg, "opp_efg": 0.5, "three_rate": 0.4, "three_pct": 0.33, "tov_rate": tov, "orb_rate": 0.3, "ft_rate": 0.3, "total_per_game": 150.0, "opp_net": 1.0}  # noqa: E731
+    return {"teams": {"1": t(0.52, 0.15), "2": t(0.50, 0.16)}, "league": {"pace": 72, "ortg": 105, "efg": 0.51, "total_per_game": 150}}
+
+
+def test_shooting_lines_name_cold_shooting_against_the_teams_norms_and_say_the_sample_is_small():
+    g = {"home": "H", "away": "A", "home_id": "1", "away_id": "2", "possessions": 14.7,
+         "home_box": {"fgm": 5, "fga": 20, "tpm": 1, "tpa": 8, "ftm": 2, "fta": 3, "orb": 2, "tov": 3}, "away_box": {"fgm": 4, "fga": 19, "tpm": 1, "tpa": 7, "ftm": 4, "fta": 6, "orb": 3, "tov": 3}}
+    out = OR.shooting_lines(g, _profile())
+    txt = " ".join(out)
+    assert "cold shooting" in txt and "small sample" in txt and "5 of 20 shots" in txt
+    assert OR.shooting_lines({k: v for k, v in g.items() if k != "home_box"}, _profile()) == []        # no live team box: nothing invented
+
+
+def test_team_lines_compare_the_pace_so_far_with_the_two_teams_norms():
+    g = {"home": "H", "away": "A", "home_id": "1", "away_id": "2"}
+    out = OR.team_lines(g, _profile(), 9.0, 14.7)
+    assert any("slower" in x for x in out) and any("not in our box scores" in x for x in out)
+    assert OR.team_lines({"home": "H", "away": "A", "home_id": "9", "away_id": "2"}, _profile(), 9.0, 14.7)[0].startswith("The teams: no season profile")
+
+
+def _sim_file(tmp_path, passed=True):
+    sc = tmp_path / "scenario"; sc.mkdir(exist_ok=True)
+    spots = [660, 600]
+    rows = [[160 + (i % 5), 70 + (i % 9) - 4, 24 + (i % 5) - 2, 30 + (i % 7)] for i in range(120)]       # [total, h1, score at 660, score at 600]
+    v = {"passed": passed, "spots": {"600": {"n": 900, "inside_80": 0.83, "mean_miss": -0.4}}}
+    (sc / "ncaab_similar_first_half.json").write_text(json.dumps({"spots": spots, "band_score": 4, "band_total": 8, "validation": v, "rows": rows}))
+
+
+def test_games_shaped_like_this_show_n_range_and_the_held_out_check(tmp_path):
+    _sim_file(tmp_path)
+    sim = OR.similar(tmp_path, 670, 24.0, 162.0, 71.0)
+    assert sim["n"] >= 30 and sim["p10"] <= sim["mean"] <= sim["p90"] and sim["passed"]
+    txt = " ".join(OR.similar_lines(sim, 24.0, 71.0))
+    assert "not built from" in txt and "not a bet call" in txt and "83%" in txt
+
+
+def test_a_table_that_failed_its_own_check_is_not_shown_and_no_pregame_total_means_no_picks(tmp_path):
+    _sim_file(tmp_path, passed=False)
+    assert "failed its own check" in " ".join(OR.similar_lines(OR.similar(tmp_path, 670, 24.0, 162.0), 24.0, None))
+    assert "no pregame total" in " ".join(OR.similar_lines(OR.similar(tmp_path, 670, 24.0, None), 24.0, None))
+    assert "outside the table" in " ".join(OR.similar_lines(OR.similar(tmp_path, 120, 24.0, 162.0), 24.0, None))
+
+
+def test_women_similar_table_shows_only_when_it_passed_and_says_it_has_no_pregame_total(tmp_path):
+    import json
+    from syndicate.features.scenario import our_read as OR
+    spots = [1200]
+    rows = [[0, 140 + (i % 7), 60 + (i % 5)] for i in range(100)]
+    def put(passed):
+        (tmp_path / "scenario").mkdir(exist_ok=True)
+        (tmp_path / "scenario" / "wncaab_similar_game.json").write_text(json.dumps({"spots": spots, "band_score": 5, "rows": rows, "validation": {"passed": passed, "spots": {"1200": {"n": 400, "inside_80": 0.8, "mean_miss": -0.2}}}}))
+        OR._CACHE.clear()
+    put(True)
+    sim = OR.similar_women(tmp_path, 1200, 62.0, 130.5)
+    txt = " ".join(OR.similar_lines(sim, 62.0, 130.5))
+    assert sim["n"] == 100 and "NO pregame total" in txt and "women's" in txt and "not a bet call" in txt
+    put(False)
+    assert "not shown" in OR.similar_lines(OR.similar_women(tmp_path, 1200, 62.0), 62.0, None)[0]
+    assert "outside the table" in OR.similar_women(tmp_path, 100, 62.0)["why"]
