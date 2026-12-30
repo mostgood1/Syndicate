@@ -527,9 +527,15 @@ def parse_legs(text: str, game_teams: set[str], game: dict | None = None) -> lis
             pl = find_player(re.sub(r"\banytime\b|\bany time\b|\bto score\b|\b(?:td|touchdowns?|scorer|a)\b", " ", frag, flags=re.I), game_teams)
             if pl and not any(l["kind"] == "td" and l["player"] == pl["name"] for l in legs):
                 legs.append({"kind": "td", "player": pl["name"], "team": pl["team"], "pos": pl["pos"], "stat": "td", "side": "yes", "line": None, "price": None, "book": None, "source": "named"})
-    m = re.search(r"\b(under|over)\s+" + NUM + r"\b", t, flags=re.I)
-    if m and float(m.group(2)) >= 30 and not re.search(r"yards|yds|attempts|carries|catches", t[m.end():m.end() + 12], flags=re.I):
-        legs.append({"kind": "total", "player": None, "team": None, "stat": "total", "side": m.group(1).lower(), "line": float(m.group(2)), "price": None, "book": None, "source": "named"})
+    # an "over 32.5 pass attempts" already read as a player leg above must not ALSO read as a game total (it did: a stray unpriced "total over 32.5" leg); the first
+    # over/under that is not part of a player leg and is not followed by a stat word is the game total.
+    taken = [mm.span() for mm in re.finditer(r"\b(?:over|under)\s+" + NUM + r"\s+(?:" + "|".join(w for _, w in STAT_WORDS) + r")", t, flags=re.I)]
+    for m in re.finditer(r"\b(under|over)\s+" + NUM + r"\b", t, flags=re.I):
+        if any(a <= m.start() < b for a, b in taken):
+            continue
+        if float(m.group(2)) >= 30 and not re.search(r"yards|yds|attempts|carries|catches|receptions|passing|rushing|receiving|pass\b|rush\b|\bTDs?\b|touchdown", t[m.end():m.end() + 24], flags=re.I):
+            legs.append({"kind": "total", "player": None, "team": None, "stat": "total", "side": m.group(1).lower(), "line": float(m.group(2)), "price": None, "book": None, "source": "named"})
+            break
     if game:
         for abbr, name in ((game["home_abbr"], game["home"]), (game["away_abbr"], game["away"])):
             nick = name.split()[-1]
@@ -654,6 +660,11 @@ def with_offer(leg: dict, offers: list[dict], book: str) -> dict:
         o = next((x for x in offers if x["kind"] == "spread" and x.get("side") == want and x.get("line") is not None and abs(x["line"] - leg["line"]) < 0.01), None)
     if o and leg.get("price") is None:
         leg["price"], leg["book"] = best_price(o, book)
+        if leg["book"] != book:                      # the asked book does not offer this leg at this line: say so, show the other book for comparison
+            leg["not_at"] = book
+            fo = o.get("fanatics_other_line")
+            if book == "fanatics" and isinstance(fo, dict) and fo.get("line") is not None:
+                leg["fanatics_other_line"] = fo
         stamp = (o.get("asof") or {}).get(leg["book"])
         if stamp:
             leg["asof"] = stamp                      # the price is from a saved pull: its capture time travels with it
@@ -723,7 +734,8 @@ def opening_legs(game: dict, offers: list[dict], book: str, n: int = 3, story: d
         if c["p_market"] is not None and abs(c["p_ours"] - c["p_market"]) > DISAGREE:
             continue                                    # we and the price are far apart (either way): not a leg to lead with
         cands.append((used, leg))
-    cands.sort(key=lambda x: -x[0])
+    # football reason first; among legs whose reason is as good (scores within 0.1), the leg the asked book offers goes first, then the better score
+    cands.sort(key=lambda x: (-round(x[0], 1), bool(x[1].get("not_at")), -x[0]))
     chosen: list[dict] = []
     for p, leg in cands:
         if any(l["player"] == leg["player"] for l in chosen):
@@ -1150,6 +1162,8 @@ def _talk(text: str, state: dict | None, offers: list[dict], story: dict, games:
         blocks.append(buttons(st))
         return {"state": st, "blocks": blocks}
 
+    if intent == "show" and not st["legs"]:
+        return {"state": st, "blocks": [{"type": "text", "text": "There is no ticket yet. Tell me the legs (for example \"Burrow 3+ passing TDs\") or ask me to build one, and I will price it."}]}
     if intent in ("price", "show"):
         summ = ticket_summary(st, offers)
         blocks += [{"type": "legs", "items": [leg_row(x, story, st.get("game")) for x in summ["lines"]]}] if intent == "show" else []
@@ -1304,6 +1318,8 @@ def intent_of(tl: str, named: list[dict], pp: dict) -> str:
         return "legs" if named else "set_line"
     if "price" in pp or re.search(r"\b(shows|i see|it.s)\b", tl):
         return "price"
+    if not named and re.search(r"\b(odds|prices?|pays?|payout)\b", tl):
+        return "show"                                  # "what are the odds", "what does it pay", "prices": the legs and the ticket's price
     return "fallthrough"
 
 
@@ -1412,6 +1428,20 @@ def pulled_minutes(stamp: str | None) -> int | None:
     return max(0, round((datetime.now(timezone.utc) - (d if d.tzinfo else d.replace(tzinfo=timezone.utc))).total_seconds() / 60))
 
 
+def not_at_note(l: dict) -> str:
+    """One sentence when the ticket's book does not offer this leg: name it, and show the other book as the comparison."""
+    nb = l.get("not_at")
+    if not nb:
+        return ""
+    name = {"fanatics": "Fanatics", "draftkings": "DraftKings"}.get(nb, nb)
+    other = {"fanatics": "Fanatics", "draftkings": "DraftKings"}.get(l.get("book"), l.get("book") or "")
+    fo = l.get("fanatics_other_line")
+    extra = f" Fanatics has {fo['line']:g} ({fo['price']:+d}) instead, which is a different bet." if fo and fo.get("line") is not None else ""
+    if l.get("price") is None:
+        return f" {name} does not offer this and no other book price is saved.{extra}"
+    return f" {name} does not offer this at this line; {other} {l['price']:+d} is shown for comparison.{extra}"
+
+
 def leg_row(x: dict, story: dict | None = None, game: dict | None = None) -> dict:
     l = x["leg"]
     alert = None
@@ -1421,7 +1451,7 @@ def leg_row(x: dict, story: dict | None = None, game: dict | None = None) -> dic
             alert = GS.caution_for(GS.entry(gs, game), gs, l.get("team"), l["player"])
     except Exception:  # noqa: BLE001 -- a caution must never break an answer
         alert = None
-    return {"alert": alert, "id": l["id"], "lead": lead_of(x, story, game), "text": leg_text(l), "p_ours": x["p_ours"], "p_market": x["p_market"], "p_main": used_p(x), "main": "book" if (book_first() and x["p_market"] is not None) else "ours", "price": l.get("price"), "book": l.get("book"),
+    return {"alert": alert, "id": l["id"], "lead": (lead_of(x, story, game) + not_at_note(l)), "text": leg_text(l), "p_ours": x["p_ours"], "p_market": x["p_market"], "p_main": used_p(x), "main": "book" if (book_first() and x["p_market"] is not None) else "ours", "price": l.get("price"), "book": l.get("book"),
             "pulled_min": pulled_minutes(l.get("asof")), "strength": x["strength"], "disagree": (x["p_market"] is not None and x["p_ours"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE)}
 
 

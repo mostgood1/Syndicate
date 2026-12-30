@@ -21,6 +21,19 @@ from pathlib import Path
 BOOKS = ("draftkings", "fanatics")
 
 
+def _ticket_price(legs: list[dict]) -> str:
+    """The ticket's combined American price as if every leg were taken at its shown price (legs multiplied, no correlation, no boost): '-' when a leg has no price."""
+    dec = 1.0
+    for l in legs:
+        p = l.get("price")
+        if p is None:
+            return "-"
+        dec *= (1 + p / 100) if p > 0 else (1 + 100 / -p)
+    if not legs:
+        return "-"
+    return f"{round((dec - 1) * 100):+d}" if dec >= 2 else f"{round(-100 / (dec - 1)):+d}"
+
+
 def _offline(root: Path, sport: str, date: str) -> list[dict]:
     from syndicate.features.scenario import ticket_sources as S
     from syndicate.features.scenario import ticket_talk as T
@@ -40,6 +53,8 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
             kinds[o["kind"]] = kinds.get(o["kind"], 0) + 1
         priced = sum(1 for o in offers if o.get("prices"))
         dkfd = sum(1 for l in legs if l.get("book") in BOOKS and l.get("price") is not None)
+        fan = sum(1 for l in legs if l.get("book") == "fanatics" and l.get("price") is not None)
+        tprice = _ticket_price(legs)
         types = [b.get("type") for b in res["blocks"]]
         text = " ".join(b.get("text", "") for b in res["blocks"] if b.get("type") == "text")
         built = bool(legs) and "no priced legs" not in text and any(t in ("verdict", "legs") for t in types)
@@ -55,7 +70,7 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
             notes.append("no game total")
         if by_design:
             notes.append("no leg with a real football reason: no ticket opened, by design (the price alone is never the reason)")
-        rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": len(offers), "priced_offers": priced, "legs_dk_fd": dkfd,
+        rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": len(offers), "priced_offers": priced, "legs_dk_fd": dkfd, "legs_fanatics": fan, "ticket_price": tprice,
                      "ticket": built or by_design, "by_design": bool(by_design and not built), "notes": "; ".join(notes)})
     return rows
 
@@ -177,10 +192,10 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError:
         print(f"NO CANDIDATE FILE for {a.sport} {a.date} under {root / 'most_likely'}", flush=True)
         return 2
-    print(f"{'game':<12}{'legs':>5}{'offers':>8}{'priced':>8}{'DK/FD legs':>12}  ticket  notes", flush=True)
+    print(f"{'game':<12}{'legs':>5}{'offers':>8}{'priced':>8}{'DK/FD legs':>12}{'at FD':>7}{'price':>8}  ticket  notes", flush=True)
     for r in rows:
         print(f"{r['game']:<12}{r['legs']:>5}{str(r['offers'] if r['offers'] is not None else '-'):>8}{str(r['priced_offers'] if r['priced_offers'] is not None else '-'):>8}"
-              f"{r['legs_dk_fd']:>12}  {('none*' if r.get('by_design') else 'yes') if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
+              f"{r['legs_dk_fd']:>12}{str(r.get('legs_fanatics', '-')):>7}{str(r.get('ticket_price', '-')):>8}  {('none*' if r.get('by_design') else 'yes') if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
     over = [r for r in rows if r.get("started")]            # kicked off or finished: a pregame ticket does not apply (the live round covers games in progress)
     todo = [r for r in rows if not r.get("started")]
     bad = [r for r in todo if not r["ticket"]]

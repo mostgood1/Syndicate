@@ -143,6 +143,18 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
             o["prices"][q.get("book")] = q["price"]
             if q.get("captured_at"):
                 o.setdefault("asof", {})[q.get("book")] = q["captured_at"]
+        # BOTH books' own price at this line (candidate field `book_quotes`, 2026-12-30): `dk_fanatics` holds only the better of the two.
+        bq = c.get("book_quotes")
+        if isinstance(bq, dict):
+            for bk in ("fanatics", "draftkings"):
+                v = bq.get(bk)
+                if isinstance(v, dict) and v.get("price") is not None and o["prices"].get(bk) is None:
+                    o["prices"][bk] = v["price"]
+                    if v.get("age_seconds") is not None:
+                        o.setdefault("age", {})[bk] = v["age_seconds"]
+            fo = bq.get("fanatics_other_line")
+            if isinstance(fo, dict) and fo.get("price") is not None:
+                o["fanatics_other_line"] = {"line": fo.get("line"), "price": fo["price"]}
     return list(merged.values())
 
 
