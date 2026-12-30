@@ -3,8 +3,9 @@ import subprocess, json, os, datetime as dt, sys
 B = '/home/mostgood/syndicate-prod/data'; out = os.path.expanduser('~/hunt_1230/nba')
 T = lambda s: f"{dt.datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp():.1f}" if s else ''
 names = set(subprocess.run(['ssh', 'syndicate-ro', f'ls {B}/nba_source/tracking/book_quotes'], capture_output=True, text=True).stdout.split())
-Q = open(f'{out}/q3.tsv', 'w'); P = open(f'{out}/props.tsv', 'w'); d = dt.date(2026, 10, 20)
-while d <= dt.date(2026, 12, 24):
+START = dt.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 2 else dt.date(2026, 10, 20); END = dt.date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else dt.date(2026, 12, 24)
+Q = open(f'{out}/q3.tsv', 'w' if len(sys.argv) < 3 else 'a'); P = open(f'{out}/props.tsv', 'w' if len(sys.argv) < 3 else 'a'); d = START
+while d <= END:
     n = [0, 0]
     for dd in (d, d + dt.timedelta(days=1)):
         for ext in ('jsonl.gz', 'jsonl'):

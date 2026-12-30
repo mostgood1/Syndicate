@@ -2,11 +2,11 @@
 Train < 2026-12-08; held out 2026-12-08..2026-12-24; 12-25+ never read."""
 import sys, os, json, bisect, collections, random, re
 import numpy as np
-HOLD = '--holdout' in sys.argv; H = os.path.expanduser('~/hunt_1230'); S1, S2 = '2026-12-08', '2026-12-25'
+HOLD = '--holdout' in sys.argv; FWD = '--forward' in sys.argv; H = os.path.expanduser('~/hunt_1230'); S1, S2 = '2026-12-08', '2026-12-25'
 US = {'fanatics', 'draftkings', 'fanduel', 'betmgm', 'betrivers', 'caesars', 'williamhill_us', 'espnbet', 'hardrockbet'}
 LAG = float(os.environ.get('LAG', 30))
 TL = json.load(open(f'{H}/nba3_tl.json'))
-def inwin(d): return (S1 <= d < S2) if HOLD else d < S1
+def inwin(d): return (d >= S2) if FWD else (S1 <= d < S2) if HOLD else d < S1   # --forward = the registered forward records (games from 2026-12-25)
 TL = {e: g for e, g in TL.items() if inwin(g['d'])}
 ts = {e: [p[0] for p in g['plays']] for e, g in TL.items()}
 # cumulative helpers
@@ -67,7 +67,7 @@ def rec(rule, key, e, bk, side, t, rows, line0):
 def final_total(e): return sum(TL[e]['final'])
 def settle(side, line, fv): return 0.0 if fv == line else (1 if ((fv < line) == (side == 'under')) else -1)
 # season mean pts per minute (train only, from timelines of train games)
-if HOLD:
+if HOLD or FWD:
     _tl = {e: g for e, g in json.load(open(f'{H}/nba3_tl.json')).items() if g['d'] < S1}
 else: _tl = TL
 PPM = np.mean([sum(g['final']) for g in _tl.values()]) / 48.0
@@ -163,7 +163,7 @@ for rule in ('E1', 'E2', 'E3'):
                 if allg: print(f"{rule} {key:<24} entry-{mode} games {len(g):3d} (of {allg} triggers)")
                 continue
             lo, hi = boot(g); print(f"{rule} {key:<24} entry-{mode} games {len(g):3d} (of {allg}) win {np.mean([x > 0 for x in g]):.3f} return {np.mean(g):+.3f} [{lo:+.3f}, {hi:+.3f}]")
-json.dump(out, open(f'{H}/b3_{"holdout" if HOLD else "train"}.json', 'w'), default=str)
+json.dump(out, open(f'{H}/b3_{"forward" if FWD else "holdout" if HOLD else "train"}.json', 'w'), default=str)
 # freshness: of game-minutes in each rule's state window, how often was any US book's quote <= 60 s old?
 tot = fr = 0; games_ok = set(); games_in = set()
 for e in TL:
