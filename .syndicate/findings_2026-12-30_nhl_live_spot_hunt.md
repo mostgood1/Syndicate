@@ -45,3 +45,18 @@ day, roughly 15% qualify: expect ~5 weeks) or 2027-02-15. Pass = Fanatics and DK
 ## Next ideas
 Nightly clean read of the new games above (scripted from the ledger); widen to NBA/NCAAB
 "leading by a few late" over states with the same logic (end-of-game fouling).
+
+## Squared with PR 560 (coordinator ask, 16:43Z)
+PR 560 rule G (over, period 3, 1-4 min left, one OR two goals behind) pools margins. On this
+set at the 45 s line: margin 1 over loses (DK -24%, Fanatics -28%, 86/62 games, 60-240 s
+left; -26%/-6% at 180-420 s), margin 2 over wins (DK +21%, Fanatics +11% at 60-240 s, 39/34
+games; DK +29%, Fanatics +26% at 180-420 s, 50/46). Inside the last 3 minutes margin 2 is
+about zero (60-180 s: DK +13%, Fanatics -2%, 23/19). So the two agree: margin-1 games, about
+two thirds of G's pool, drag it to -20%; the rule only works for margin 2 and only by entering
+3-7 min out, before the pull. PR 560's own "lead 2+ third period under" (-15.7% held out) is
+the mirror. Still ~50 games, CI includes zero: forward only.
+
+## Recorder
+`scripts/nhl_late_lead2_forward_record.py`: stateless, rebuilds the whole CSV from the last N
+days of saved ledger + quotes each pass (read-only ssh or local data root), grades from the
+public NHL score feed. Record only, no alerts. Run it after the nightly finals.
