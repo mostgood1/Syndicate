@@ -1,0 +1,13 @@
+games with at least one qualifying book: 485
+highest qualifying book, all                       bets  485 games  485 win 0.705 px  -107 return  +32.4% [+25.1, +40.3]
+  line at or below the median of others            bets   75 games   75 win 0.627 px   -98 return  +18.9% [-1.8, +39.5]
+  line 1 to under 3 above the others               bets  307 games  307 win 0.697 px  -107 return  +30.7% [+20.3, +40.7]
+  line 3+ above the others                         bets   85 games   85 win 0.800 px  -111 return  +50.0% [+34.1, +65.6]
+  books agree (within 1)                           bets  216 games  216 win 0.681 px  -100 return  +28.5% [+16.4, +39.8]
+  lead 20-29                                       bets  309 games  309 win 0.683 px  -106 return  +28.3% [+18.2, +37.7]
+    lead 20-29, 3+ above others                    bets   56 games   56 win 0.750 px  -108 return  +41.3% [+20.5, +61.9]
+    lead 20-29, books agree (<3)                   bets  242 games  242 win 0.661 px  -105 return  +24.2% [+12.6, +35.0]
+  lead 30+                                         bets  176 games  176 win 0.744 px  -108 return  +39.7% [+27.5, +51.3]
+    lead 30+, 3+ above others                      bets   29 games   29 win 0.897 px  -116 return  +66.8% [+41.5, +85.8]
+    lead 30+, books agree (<3)                     bets  140 games  140 win 0.721 px  -106 return  +35.7% [+22.1, +49.5]
+which books were the highest: [('betmgm', 154), ('draftkings', 95), ('bovada', 81), ('fanduel', 65), ('betrivers', 60), ('fanatics', 25)]
