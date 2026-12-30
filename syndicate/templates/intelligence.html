@@ -3446,6 +3446,8 @@
   // with a line you could still take", and nothing more -- hence "MODEL ≠
   // LINE" and "model +x pts vs a 47s line", never "EDGE".
   const LIVE_EDGE_FRESH_QUOTE_SECONDS = 120;
+  // ALTERNATE-LINE TAG (display only, Amyn 2026-12-30): the card says "alternate line" only when the shown row and the market's main row are both this fresh.
+  const LIVE_RAIL_ALT_FRESH_SECONDS = 90;
   // A -110 / -110 market needs ~2.4 points over the no-vig fair just to break
   // even (52.4% vs 50%); a gap under 3 points is not an edge after the vig.
   const LIVE_EDGE_MIN_PP = 3;
@@ -4382,6 +4384,22 @@
           if (!out.tier || LIVE_RAIL_TIER_RANK[tier] > LIVE_RAIL_TIER_RANK[out.tier]
               || (tier === out.tier && basis === "sim" && out.basis !== "sim")) { out.tier = tier; out.basis = basis; }
         }
+        // ALTERNATE-LINE TAG (display only). The callout row can be an alternate number (todo #803), and the card never said so.
+        // The market's main row is `liveRailMainRow`; what is shown for it is the same side as the shown row, Fanatics first, DraftKings second.
+        // "Alternate line" is said only when both numbers are known and both quotes are fresh; otherwise the card says the main line is not known.
+        let mainInfo = null;
+        if (spec.key !== "h2h" && segment === "full") {
+          const mrow = liveRailMainRow(marketRows, spec.key);
+          const mline = mrow ? liveRailNum(mrow.line) : null;
+          const sline = liveRailNum(main.line);
+          if (mline !== null && sline !== null && mline !== sline) {
+            const sameSide = marketRows.find((r) => liveRailNum(r.line) === mline && (r.side || null) === (main.side || null)) || mrow;
+            const fresh = (r) => { const a = liveQuotePricingAgeSeconds(r); return a !== null && a <= LIVE_RAIL_ALT_FRESH_SECONDS; };
+            const q = sameSide && sameSide.quote ? sameSide.quote : null;
+            const known = Boolean(q) && q.fanatics_price !== undefined && fresh(sameSide) && fresh(main);
+            mainInfo = { known, line: mline, fan: q ? q.fanatics_price : undefined, dk: q ? q.draftkings_price : undefined };
+          }
+        }
         out.markets.push({
           key: spec.key, segment,
           label: prefix ? `${prefix} ${spec.label}` : spec.label,
@@ -4397,6 +4415,8 @@
           fanatics: main && main.quote ? main.quote.fanatics_price : undefined,
           fanaticsSide: main ? (main.side || null) : null,
           fanaticsLine: line,
+          draftkings: main && main.quote ? main.quote.draftkings_price : undefined,
+          mainInfo,
         });
       }
     }
@@ -4612,12 +4632,22 @@
     }).join("");
     // FANATICS FIRST (display only): one line per market that says what Fanatics has at the number shown, or that it has none there.
     // Fanatics's own different number is on the Bet slip and the board; this rail row carries only the price at its own line.
+    const signedPrice = (p) => `${p > 0 ? "+" : ""}${p}`;
+    const bookTxt = (name, p) => (p === undefined ? "" : p === null ? `no ${name} line` : `${name} ${signedPrice(p)}`);
     const fanLines = summary.markets.filter((m) => m.fanatics !== undefined && (m.segment === "full" || m.segment === undefined)).map((m) => {
       const side = m.fanaticsSide ? ` ${String(m.fanaticsSide)}` : "";
       const num = m.fanaticsLine === null || m.fanaticsLine === undefined ? "" : ` ${m.fanaticsLine}`;
-      return m.fanatics === null
-        ? `${m.short}${num}: no Fanatics line at this number`
-        : `${m.short}${num}${side}: Fanatics ${m.fanatics > 0 ? "+" : ""}${m.fanatics}`;
+      const dk = m.draftkings === undefined ? "" : ` · ${bookTxt("DraftKings", m.draftkings)}`;
+      let text = m.fanatics === null
+        ? `${m.short}${num}: no Fanatics line at this number${dk}`
+        : `${m.short}${num}${side}: Fanatics ${signedPrice(m.fanatics)}${dk}`;
+      const mi = m.mainInfo;
+      if (mi) {
+        text += mi.known
+          ? ` · alternate line, main is ${mi.line}: ${[bookTxt("Fanatics", mi.fan), bookTxt("DraftKings", mi.dk)].filter(Boolean).join(" · ")}`
+          : " · main line isn't known";
+      }
+      return text;
     });
     const fanRow = fanLines.length
       ? `<div class="game-mini-card__live-fan" title="Fanatics, your primary book: its price at the number shown above. It does not say how old the quote is.">${fanLines.map(escapeHtml).join(" · ")}</div>`
