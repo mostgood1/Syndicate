@@ -199,3 +199,17 @@ def test_nba_live_card_uses_twelve_minute_quarters_books_only_and_no_chance(tmp_
 def test_live_rows_carry_the_age_of_the_score_file(tmp_path):
     _write(tmp_path, {"updated": ISO(NOW - 12), "games": {"1": _live()}, "upcoming": []}, {"games": {"1": {"g": {"books": _books()}}}})
     assert SL.build("ncaamb", tmp_path, NOW)["games"][0]["score_age_s"] == 12
+
+
+def test_card_bet_rows_carry_points_still_to_come_against_the_room_the_line_allows(tmp_path):
+    from syndicate.features.scenario import slate_bet as SB
+    from syndicate.features.scenario import ncaab_totals as NT
+    g = {"home": "A", "away": "B", "home_pts": 40, "away_pts": 38, "period": 2, "clock_seconds": 600.0, "state": "in", "final": False}
+    (tmp_path / "scenario").mkdir()
+    import shutil
+    shutil.copy("syndicate/features/scenario/ncaab_totals_model_v1.json", tmp_path / "scenario" / "ncaab_totals_model.json")
+    model = NT.load_model(tmp_path)
+    r = SB.rows(g, {"g": {"line": 150.5, "over": -110, "under": -110, "age_s": 5}}, model, "g", "under", 150.5, -110, 10.0, NOW)
+    assert "to_go" in r, r
+    if True:
+        assert r["points_to_line"] == 72.5 and r["to_go"] > 0 and r["to_go_checked"] is True and "past games" in r["to_go_label"]

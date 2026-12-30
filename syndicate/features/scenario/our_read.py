@@ -129,26 +129,26 @@ def similar(root, secs_left: float, score: float, total: float | None, books_mid
     return out
 
 
-def similar_women(root, secs_left: float, score: float, books_mid: float | None = None) -> dict | None:
+def similar_women(root, secs_left: float, score: float, books_mid: float | None = None, nba: bool = False) -> dict | None:
     """Women's full game (scripts/build_wncaab_similar_table.py): past regulation games with a similar combined score at this clock. These past games carry NO pregame total, so the match is on
     score and clock only. Shown only when the table's own held-out check passed."""
-    d = _similar_file(root, "wncaab_similar_game.json")
+    d = _similar_file(root, "nba_similar_game.json" if nba else "wncaab_similar_game.json")
     if not d:
         return None
     v = d.get("validation") or {}
     spots = d.get("spots") or []
     near = min(spots, key=lambda x: abs(x - secs_left)) if spots else None
     if near is None or abs(near - secs_left) > 30:
-        return {"why": "this clock is outside the table (4:00 to 38:00 left in the game).", "women": True}
+        return {"why": f"this clock is outside the table (4:00 to {46 if nba else 38}:00 left in the game).", "women": True, "nba": nba}
     idx = spots.index(near)
     bs = d.get("band_score", 5)
     to_go = [r[1] - r[2 + idx] for r in d.get("rows") or [] if r[2 + idx] >= 0 and abs(r[2 + idx] - score) <= bs]
     if len(to_go) < 30:
-        return {"why": f"only {len(to_go)} past games look like this, too few to show.", "women": True}
+        return {"why": f"only {len(to_go)} past games look like this, too few to show.", "women": True, "nba": nba}
     xs = sorted(to_go)
     n = len(xs)
     q = lambda p: xs[min(n - 1, int(round((n - 1) * p)))]  # noqa: E731
-    out = {"n": n, "mean": sum(xs) / n, "p10": q(0.1), "p90": q(0.9), "spot": near, "total_used": None, "validation": v, "passed": bool(v.get("passed")), "women": True}
+    out = {"n": n, "mean": sum(xs) / n, "p10": q(0.1), "p90": q(0.9), "spot": near, "total_used": None, "validation": v, "passed": bool(v.get("passed")), "women": True, "nba": nba, "band": bs}
     if books_mid is not None:
         under = sum(1 for x in xs if score + x <= books_mid) / n
         se = (under * (1 - under) / n) ** 0.5 * 1.28
@@ -167,7 +167,8 @@ def similar_lines(sim: dict | None, score: float, books_mid: float | None) -> li
         return [f"Games shaped like this: not shown, the table failed its own check on games it was not built from. {chk}"]
     est = score + sim["mean"]
     if sim.get("women"):
-        out = [f"Games shaped like this (women's 2025-26 regulation games; combined score within 5 of {score:g} at about {sim['spot'] // 60}:00 left in the game; these past games have NO pregame total, so this matches on score and clock only and is less sharp than the men's table): "
+        who = "NBA 2025-26 regulation games" if sim.get("nba") else "women's 2025-26 regulation games"
+        out = [f"Games shaped like this ({who}; combined score within {sim.get('band', 5)} of {score:g} at about {sim['spot'] // 60}:00 left in the game; these past games have NO pregame total, so this matches on score and clock only and is less sharp than the men's table): "
                f"{sim['n']} games, an average of {sim['mean']:.0f} more points (the middle 80% from {sim['p10']:.0f} to {sim['p90']:.0f}), so a final total near {est:.0f}. Checked: {chk}"]
         if books_mid is not None and sim.get("share_at_or_under_books"):
             lo, hi = sim["share_at_or_under_books"]

@@ -140,3 +140,19 @@ def test_basis_does_not_call_the_break_between_periods_feed_lag():
     g = {"away": "A", "home": "B", "away_pts": 25, "home_pts": 57, "clock_seconds": 0.0, "updated": iso(now - 13), "last_play_at": iso(now - 397)}
     t = OR.basis(g, "1st half 0:00", now)
     assert "end of a period" in t and "397" not in t and "behind the real game" not in t
+
+
+def test_nba_similar_table_is_labelled_nba_and_hidden_when_it_failed(tmp_path):
+    import json
+    from syndicate.features.scenario import our_read as OR
+    rows = [[0, 225 + (i % 9), 100 + (i % 5)] for i in range(120)]
+    def put(passed):
+        (tmp_path / "scenario").mkdir(exist_ok=True)
+        (tmp_path / "scenario" / "nba_similar_game.json").write_text(json.dumps({"spots": [1440], "band_score": 7, "rows": rows, "validation": {"passed": passed, "spots": {"1440": {"n": 369, "inside_80": 0.79, "mean_miss": 0.2}}}}))
+        OR._CACHE.clear()
+    put(True)
+    sim = OR.similar_women(tmp_path, 1440, 102.0, 232.5, nba=True)
+    txt = " ".join(OR.similar_lines(sim, 102.0, 232.5))
+    assert sim["n"] == 120 and "NBA 2025-26" in txt and "within 7" in txt and "NO pregame total" in txt
+    put(False)
+    assert "not shown" in OR.similar_lines(OR.similar_women(tmp_path, 1440, 102.0, nba=True), 102.0, None)[0]
