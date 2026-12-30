@@ -390,6 +390,11 @@ def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_ga
     if role:
         if rmin:     # the stored last-five minutes replace the older usual-minutes clause
             lead = "Projected to start" if role.get("starter") else "Projected to come off the bench" if role.get("starter") is False else "Plays"
+            st5 = rmin["starts_last5"]
+            if role.get("starter") is False and st5 >= 4:
+                lead = "The starter model has him off the bench today although he started %d of his last 5" % st5
+            elif role.get("starter") is True and st5 <= 1:
+                lead = "The starter model has him starting today although he started %d of his last 5" % st5
             role = dict(role, text=lead + "; " + rmin["text"] + ".", avg_min=rmin["season_avg_min"], last5_minutes=rmin["last5_minutes"], as_of=rmin["as_of"], source=role["source"] + " + " + str(rmin["source"]))
         facts.append(role)
     elif rmin:
