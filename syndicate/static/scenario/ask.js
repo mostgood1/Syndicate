@@ -364,6 +364,30 @@
     } else d.appendChild(el("div", "cp-sub", "No fresh quotes."));
     box.appendChild(d);
   }
+  CP.mine = null; CP.saving = false; CP.savedMsg = null;
+  function cpLoadMine() {
+    return fetch("/api/ask/college_bets", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (r) { CP.saving = !!r.saving; CP.mine = r.bets || []; }).catch(function () { /* keep */ });
+  }
+  function cpSaveRow(p) {      // an explicit tap writes ONE row to Ask's ledger (record only); nothing is placed
+    var w = el("div", "cp-save");
+    var sel = el("select"); [["fanatics", "Fanatics"], ["draftkings", "DraftKings"], ["fanduel", "FanDuel"], ["betmgm", "BetMGM"], ["other", "Another book"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; sel.appendChild(op); });
+    var info = el("div", "cp-sub", "Only tap this if you really placed it. It saves the bet to your Ask record (market, line, price, stake, book, time). Saving the same bet twice keeps one row." + (p.seg === "h1" ? " First-half totals are saved but not graded yet." : ""));
+    var b = cpBtn("I placed this: save it", null, function () {
+      b.disabled = true;
+      fetch("/api/ask/card_bet/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, seg: p.seg, side: p.side, line: p.line, price: p.price, stake: p.stake, book: sel.value }) })
+        .then(function (r) { return r.json(); }).then(function (r) { CP.savedMsg = r.saved ? "Saved: " + r.selection : "Not saved: " + (r.why || "try again"); return cpLoadMine(); }).then(cpPaint)
+        .catch(function () { CP.savedMsg = "Not saved: couldn't reach the app."; b.disabled = false; cpPaint(); });
+    });
+    w.appendChild(info); w.appendChild(sel); w.appendChild(b);
+    if (CP.savedMsg) w.appendChild(el("div", "cp-sub", CP.savedMsg));
+    return w;
+  }
+  function cpPaintMine(box) {
+    if (!CP.saving || !CP.mine || !CP.mine.length) return;
+    var d = el("details", "cp-mine"); d.appendChild(el("summary", null, "My saved college bets (" + CP.mine.length + ")"));
+    CP.mine.forEach(function (m) { d.appendChild(el("div", "cp-sub", (m.selection || "") + " at " + fmtP(m.odds) + ", $" + m.stake + (m.book ? " at " + m.book : "") + ": " + m.result)); });
+    box.appendChild(d);
+  }
   function cpPaintCard(box, c) {
     box.appendChild(cpBtn("\u2190 All live games", "cp-back", function () { CP.sel = null; CP.card = null; cpPaint(); }));
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "That game is not on right now.")); return; }
@@ -437,6 +461,7 @@
         pv.appendChild(el("div", "cp-sub", (CP.pv.seg === "h1" ? "1st half " : "Full game ") + CP.pv.side + " " + CP.pv.line + (CP.pv.price != null ? " at " + fmtP(CP.pv.price) : "") + (CP.pv.stake ? ", $" + CP.pv.stake : ", no stake chosen")));
         cpRowsInto(pv, CP.pv.res);
         if (!CP.pv.stake) pv.appendChild(el("div", "cp-sub", "Pick a stake to see the cash-out and hedge."));
+        else if (CP.pv.price != null && CP.saving) pv.appendChild(cpSaveRow(CP.pv));
       }
       box.appendChild(pv);
     }
@@ -462,6 +487,7 @@
       box.appendChild(lg);
     }
     if (CP.sel) cpPaintCard(box, CP.card); else cpPaintList(box, CP.list);
+    cpPaintMine(box);
     if (wasOpen) { var nd = box.querySelector("details.cp-books"); if (nd) nd.open = true; }
   }
   function cpLoadCard() {
@@ -475,6 +501,7 @@
     var want = null; try { want = new URLSearchParams(location.search).get("game"); } catch (e) { /* no deep link */ }
     try { if (new URLSearchParams(location.search).get("league") === "ncaaw") CP.league = "ncaaw"; } catch (e) { /* no deep link */ }
     if (want && !CP.sel) { CP.sel = String(want).replace(/[^0-9A-Za-z_-]/g, ""); CP.seg = "g"; }      // /ask?game=<id>: the link in a blowout alert opens that game's card
+    cpLoadMine().then(cpPaint);
     cpLoadList();
     if (CP.timer) return;
     CP.timer = setInterval(function () {

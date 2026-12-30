@@ -819,6 +819,40 @@ def ask_card_bet():
         return jsonify({"ok": True, "enabled": True, "available": False})
 
 
+@scenario_bp.route("/api/ask/card_bet/save", methods=["POST"])
+def ask_card_bet_save():
+    """The person taps Save on a college total bet: one row in Ask's own ledger, record only. Off unless scenario/ask_log_bets.json {"on": true}. Nothing is placed."""
+    if not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import college_bets as CB
+        from syndicate.features.shared.refresh_state_store import data_root
+        b = request.get_json(silent=True) or {}
+        r = CB.save(data_root(), eid=str(b.get("id") or "")[:40], seg=str(b.get("seg") or "g"), side=str(b.get("side") or ""), line=b.get("line"), price=b.get("price"),
+                    stake=b.get("stake"), book=b.get("book") or "other")
+        return jsonify({"ok": True, "enabled": True, "saved": True, **r})
+    except ValueError as exc:
+        return jsonify({"ok": True, "enabled": True, "saved": False, "why": str(exc)})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_CARD_BET_SAVE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
+
+
+@scenario_bp.route("/api/ask/college_bets")
+def ask_college_bets():
+    """The college totals bets saved from the card, newest first, with the result when it can be graded. Read-only."""
+    if not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False, "bets": []})
+    try:
+        from syndicate.features.scenario import college_bets as CB
+        from syndicate.features.shared import ask_bets as AB
+        from syndicate.features.shared.refresh_state_store import data_root
+        return jsonify({"ok": True, "enabled": True, "saving": AB.enabled(data_root()), "bets": CB.listing(data_root())})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_COLLEGE_BETS_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "saving": False, "bets": []})
+
+
 @scenario_bp.route("/api/ask/funnel")
 def ask_funnel():
     """The betting funnel at the front of Ask, read from the shared scored list's small files. Display only; off unless scenario/ask_funnel.json {"on": true}."""
