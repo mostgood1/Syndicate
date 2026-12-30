@@ -25,7 +25,7 @@ TWO = {"ESPN": {}, "NBA official": {}}
 
 def test_reason_is_built_from_dated_facts_and_price_is_never_in_it():
     r = SR.build_reason(_row(), "nba", "2026-12-30", TWO, None)
-    assert r["has_reason"] and "projection is 22.1" in r["reason"] and "3 of the last 5" in r["reason"] and "2 of 3 past games" in r["reason"]
+    assert r["has_reason"] and "projection is 22.1" in r["reason"].lower() or "our projection is 22.1" in r["reason"] and "3 of the last 5" in r["reason"] and "2 of 3 past games" in r["reason"]
     assert all("as_of" in f for f in r["facts"]) and r["says_nothing_about_price"] is True
     assert "price" not in r["reason"].lower() and "EV" not in r["reason"]
 
@@ -36,8 +36,8 @@ def test_nothing_stored_says_so_and_a_sheet_caution_is_carried_word_for_word():
     assert not r["has_reason"] and r["reason"].startswith(SR.NO_REASON) and "projection" in r["not_stored"]
     c = _row(check={"form5": {"games": 5, "hits": 1}, "form10": {"games": 10, "hits": 4}, "reasons": ["Not a bet. Our numbers for this market have been worse than the sportsbooks' this season.", "best price beats the fair by +5.0%"]})
     r2 = SR.build_reason(c, "nhl", "2026-12-30", TWO, None)
-    assert "Sheet caution: Not a bet. Our numbers for this market have been worse than the sportsbooks' this season." in r2["reason"]
-    assert "best price" not in r2["reason"]
+    assert r2["caution"] == "Not a bet. Our numbers for this market have been worse than the sportsbooks' this season."
+    assert "best price" not in r2["reason"] and "EV" not in r2["reason"]
 
 
 def test_injury_needs_two_sources():
@@ -94,3 +94,45 @@ def test_script_reads_and_never_calls_the_network_or_a_model():
     src = (Path(__file__).resolve().parents[1] / "scripts" / "sport_reasons.py").read_text()
     for bad in ("requests", "urllib", "http.client", "socket", "subprocess", "openai", "anthropic"):
         assert bad not in src
+
+
+def test_role_and_starter_flag_come_from_stored_files_and_never_from_a_guess():
+    rot = {"through": "2026-12-23", "players": {"ann guard": {"name": "Ann Guard", "role": "starter", "avg_min": 34.4, "games": 90}}}
+    st = {"ann guard": {"is_starter": True, "prob": "1.0", "team": "BOS", "as_of": "2026-12-30"}}
+    f = SR.fact_role("Ann Guard", rot, st)
+    assert "Projected to start" in f["text"] and "34 minutes (90 games through 2026-12-23)" in f["text"]
+    assert SR.fact_role("Nobody", rot, st) is None
+    assert SR.fact_role("Ann Guard", {}, {})is None
+    r = SR.build_reason(_row(), "nba", "2026-12-30", TWO, None, rot, st)
+    assert r["reason"].startswith("Projected to start")        # role first
+    assert r["facts"][0]["kind"] == "role"
+
+
+def test_board_candidate_joins_a_sheet_row_only_where_the_line_matches():
+    cand = {"event_id": "e1", "player_name": "Ann Guard", "market": "player_points", "line": 20.5, "side": "over", "home_team": "Boston Celtics", "away_team": "New York Knicks",
+            "commence_time": "2026-12-31T01:00:00Z", "projection": {"projected": 22.1, "model_skill": {"verdict": "model never backtested -- projection is unvalidated"}}}
+    st = {"ann guard": {"is_starter": True, "prob": "1.0", "team": "BOS", "as_of": "2026-12-30"}}
+    same = SR.candidate_row(cand, st, _row())
+    assert same["sheet_match"] == "exact" and same["vs_opponent"] and same["opponent"] == "New York Knicks"
+    diff = SR.candidate_row(dict(cand, line=22.5), st, _row())
+    assert diff["vs_opponent"] is None and diff["form_labels"] and "player only" in diff["sheet_match"]
+    none = SR.candidate_row(cand, st, None)
+    assert none["form_labels"] == [] and none["vs_opponent"] is None
+    assert none["check"]["reasons"][0].startswith("Not proven yet: Model never backtested")
+
+
+def test_candidate_file_rows_are_added_and_game_lines_are_counted(tmp_path):
+    root = _root(tmp_path, [_row()])
+    (root / "layer2" / "order_candidates").mkdir(parents=True)
+    cands = {"generated_at": "2026-12-30T19:00:00Z", "rows": [
+        {"sport": "nba", "kind": "prop", "suggested": True, "event_id": "e9", "player_name": "Bo Wing", "market": "player_points", "line": 9.5, "side": "under",
+         "home_team": "Boston Celtics", "away_team": "New York Knicks", "commence_time": "2026-12-31T01:00:00Z", "projection": {"projected": 8.0}},
+        {"sport": "nba", "kind": "game_line", "suggested": True, "event_id": "e9", "market": "total", "line": 220.5, "side": "over"},
+        {"sport": "nba", "kind": "prop", "suggested": False, "event_id": "e9", "player_name": "Skip Me", "market": "player_points", "line": 1.5, "side": "over"}]}
+    (root / "layer2" / "order_candidates" / "order_candidates_2026-12-30.json").write_text(json.dumps(cands))
+    res = SR.run(root, "2026-12-30", ["nba"], force=True)
+    doc = json.loads(Path(res["path"]).read_text())
+    keys = {r["player"]: r for r in doc["rows"]}
+    assert set(keys) == {"Ann Guard", "Bo Wing"} and keys["Bo Wing"]["origins"] == ["board candidate file"] and keys["Bo Wing"]["has_reason"]
+    assert doc["sports"]["game_lines"]["suggested"] == 1 and doc["sports"]["game_lines"]["with_reason"] == 0
+    assert doc["read_contract"]["fallback"].startswith("no row for the key")

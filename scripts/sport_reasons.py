@@ -16,6 +16,15 @@ THE RULES (from the owner's standing rules, 2026-12-30):
     the NBA, the team's schedule and results (nba_source/data/raw/games_nba_api.csv). Minutes and travel are NOT stored for this season
     (boxscores_history.csv stops in June) and are never guessed.
 
+ROLE AND MINUTES (NBA). Today's starter flag comes from `nba_source/data/processed/pregame_expected_minutes_<date>.csv` (the starter model's last-5 read);
+the player's usual minutes and role come from `syndicate/features/scenario/data/nba_rotation_facts.json` (ESPN box scores, regular season, through its own
+`through` date, with the game count). A player's LAST-FIVE minutes are not stored anywhere on the fleet disk (the ESPN summary cache stops in October and
+boxscores_history.csv in June), so no minutes trend is claimed.
+
+SOURCES OF BETS. (1) every cheat-sheet row marked `suggested`; (2) every row marked `suggested` in the board's candidate file
+(`layer2/order_candidates/order_candidates_<date>.json`). A candidate row is joined to a sheet row by event, player, market, side and line; when only the line
+differs, the sheet's player-level dates (for rest) are used and its line-specific counts (form, past games against the opponent) are NOT.
+
 SWITCH. Off unless `<data root>/sport_reasons/switch.json` is {"on": true} or --force is given. Off: prints one line, writes nothing, exit 0.
 
     python scripts/sport_reasons.py --data-root ~/syndicate-prod/data --date 2026-12-30 --sports nba,nhl,ncaaf,soccer,nfl --force
@@ -71,7 +80,7 @@ def _days(a: str, b: str) -> int:
 
 
 def key_of(row: dict) -> str:
-    return "|".join([str(row.get("event_id")), norm(row.get("player")), str(row.get("market")), str(row.get("side")), str(row.get("line"))])
+    return "|".join([str(row.get("event_id")), norm(row.get("player")), str(row.get("market")).lower(), str(row.get("side")), str(row.get("line"))])
 
 
 # --------------------------------------------------------------------------- facts (pure)
@@ -167,6 +176,84 @@ def team_rest(team: str, gd: str, games: list[dict]):
             "source": "nba_source/data/raw/games_nba_api.csv"}
 
 
+
+TRI = {"ATL": "Atlanta Hawks", "BOS": "Boston Celtics", "BKN": "Brooklyn Nets", "CHA": "Charlotte Hornets", "CHI": "Chicago Bulls", "CLE": "Cleveland Cavaliers",
+       "DAL": "Dallas Mavericks", "DEN": "Denver Nuggets", "DET": "Detroit Pistons", "GSW": "Golden State Warriors", "HOU": "Houston Rockets", "IND": "Indiana Pacers",
+       "LAC": "Los Angeles Clippers", "LAL": "Los Angeles Lakers", "MEM": "Memphis Grizzlies", "MIA": "Miami Heat", "MIL": "Milwaukee Bucks", "MIN": "Minnesota Timberwolves",
+       "NOP": "New Orleans Pelicans", "NYK": "New York Knicks", "OKC": "Oklahoma City Thunder", "ORL": "Orlando Magic", "PHI": "Philadelphia 76ers", "PHX": "Phoenix Suns",
+       "POR": "Portland Trail Blazers", "SAC": "Sacramento Kings", "SAS": "San Antonio Spurs", "TOR": "Toronto Raptors", "UTA": "Utah Jazz", "WAS": "Washington Wizards"}
+
+
+def fact_role(player: str, rotation: dict, starters: dict):
+    """NBA role: today's starter flag (starter model) and the player's usual minutes (rotation facts). Either may be missing; nothing is guessed."""
+    n = norm(player)
+    st, ro = starters.get(n), (rotation.get("players") or {}).get(n)
+    if not st and not ro:
+        return None
+    parts, as_of = [], None
+    if st:
+        parts.append("Projected to start" if st["is_starter"] else "Projected to come off the bench")
+        as_of = st["as_of"]
+    if ro and ro.get("avg_min"):
+        parts.append(f"usually plays about {ro['avg_min']:.0f} minutes ({ro.get('games')} games through {rotation.get('through')})")
+        as_of = as_of or rotation.get("through")
+    elif ro and not st:
+        parts.append(f"a usual {ro.get('role')}")
+    return {"kind": "role", "text": ", ".join(parts) + ".", "starter": st["is_starter"] if st else None, "avg_min": ro.get("avg_min") if ro else None, "as_of": as_of,
+            "source": "pregame_expected_minutes csv + nba_rotation_facts.json"}
+
+
+def read_starters(root: Path, day: str) -> dict:
+    p = root / "nba_source" / "data" / "processed" / f"pregame_expected_minutes_{day}.csv"
+    out = {}
+    try:
+        with p.open(encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh):
+                out[norm(r.get("player_name"))] = {"is_starter": str(r.get("is_starter")).lower() == "true", "prob": r.get("starter_prob"), "team": r.get("team_tri"), "as_of": r.get("date") or day}
+    except OSError:
+        pass
+    return out
+
+
+ROTATION_FILE = Path(__file__).resolve().parents[1] / "syndicate" / "features" / "scenario" / "data" / "nba_rotation_facts.json"
+
+
+def read_rotation(path: Path | None = None) -> dict:
+    d = _read_json(path or ROTATION_FILE)
+    if not isinstance(d, dict):
+        return {}
+    return {"through": d.get("through"), "players": {norm(v.get("name")): v for v in (d.get("players") or {}).values() if isinstance(v, dict)}}
+
+
+def candidate_row(c: dict, starters: dict, sheet: dict | None) -> dict:
+    """A board candidate shaped like a sheet row. The sheet row (when joined) supplies the player's dates; its line-specific counts only when the line is the same."""
+    name = c.get("player_name") or c.get("player")
+    st = starters.get(norm(name)) or {}
+    team = TRI.get(st.get("team"))
+    home, away = c.get("home_team"), c.get("away_team")
+    opp = away if team == home else home if team == away else None
+    row = {"event_id": c.get("event_id"), "player": name, "team_name": team, "team": team, "opponent": opp, "market": c.get("market"), "line": c.get("line"), "side": c.get("side"),
+           "commence_time": c.get("commence_time"), "projected": (c.get("projection") or {}).get("projected"), "form_labels": [], "vs_opponent": None,
+           "check": {"reasons": []}, "matchup": None, "matchup_ratings": None, "pvp": None}
+    note = ((c.get("projection") or {}).get("model_skill") or {}).get("verdict")
+    if note:
+        row["check"]["reasons"].append("Not proven yet: " + str(note)[:1].upper() + str(note)[1:] + ".")
+    if sheet:
+        row["form_labels"] = sheet.get("form_labels") or []
+        for k in ("matchup", "matchup_ratings", "pvp"):
+            row[k] = sheet.get(k)
+        if sheet.get("line") == c.get("line") and sheet.get("side") == c.get("side"):
+            row["vs_opponent"] = sheet.get("vs_opponent")
+            row["check"]["form5"] = (sheet.get("check") or {}).get("form5")
+            row["check"]["form10"] = (sheet.get("check") or {}).get("form10")
+            row["sheet_match"] = "exact"
+        else:
+            row["sheet_match"] = "player only (line or side differs)"
+            row["team_name"] = row["team_name"] or sheet.get("team_name")
+            row["opponent"] = row["opponent"] or sheet.get("opponent")
+    return row
+
+
 # --------------------------------------------------------------------------- injuries (two sources or unconfirmed)
 def _is_out(status: str) -> bool:
     s = str(status or "").lower()
@@ -196,35 +283,59 @@ def injury_fact(player: str, sources: dict[str, dict]) -> dict:
 
 
 # --------------------------------------------------------------------------- reason (pure)
-def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_games: list[dict] | None) -> dict:
+def _low(t: str) -> str:
+    """Lower-case the first letter of a clause that follows a semicolon, unless it starts with an acronym, a number or a name in capitals."""
+    return t if len(t) < 2 or t[1].isupper() or t[0].isdigit() else t[0].lower() + t[1:]
+
+
+def _join(parts: list[str]) -> str:
+    parts = [p for p in parts if p]
+    return "; ".join([parts[0]] + [_low(p) for p in parts[1:]]) + "." if parts else ""
+
+
+def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_games: list[dict] | None, rotation: dict | None = None, starters: dict | None = None) -> dict:
+    """One or two plain sentences, matchup and role first. The long form of every fact stays in `facts`, each with its date and source."""
     facts = []
-    for fn in (fact_projection, fact_form, fact_vs_opponent, fact_matchup, fact_goalie):
+    role = fact_role(row.get("player"), rotation or {}, starters or {}) if sport == "nba" else None
+    if role:
+        facts.append(role)
+    for fn in (fact_vs_opponent, fact_matchup, fact_goalie, fact_projection, fact_form):
         f = fn(row, as_of)
         if f:
             facts.append(f)
-    r = fact_player_rest(row)
-    if r:
-        facts.append(r)
+    pr = fact_player_rest(row)
+    if pr:
+        facts.append(pr)
     gd = game_day(row)
-    if sport == "nba" and nba_games and gd:
+    tr = None
+    if sport == "nba" and nba_games and gd and (row.get("team_name") or row.get("team")):
         tr = team_rest(row.get("team_name") or row.get("team"), gd, nba_games)
         if tr:
             facts.append(tr)
     inj = injury_fact(row.get("player"), injury_sources)
     facts.append(inj)
+    kinds = {f["kind"] for f in facts}
     cautions = [c for c in ((row.get("check") or {}).get("reasons") or []) if str(c).startswith(("Not a bet", "Not proven"))]
-    real = [f for f in facts if f["kind"] != "injury" and f["kind"] not in ("player_rest", "team_rest")]
-    missing = [k for k in ("projection", "form", "vs_opponent", "matchup", "goalie") if k not in {f["kind"] for f in facts}]
+    real = bool(kinds & {"role", "vs_opponent", "matchup", "goalie", "projection", "form"})
+    missing = [k for k in ("role", "vs_opponent", "matchup", "projection", "form") if k not in kinds]
+    by = {f["kind"]: f for f in facts}
     if not real:
         text = NO_REASON
     else:
-        text = " ".join(f["text"] for f in facts if f["kind"] != "injury") + " " + inj["text"]
-    if cautions:
-        text += " Sheet caution: " + " ".join(cautions)
+        s1 = [by[k]["text"].rstrip(".") for k in ("role", "vs_opponent", "matchup", "goalie") if k in by]
+        s2 = [by[k]["text"].rstrip(".") for k in ("projection", "form") if k in by]
+        rest = tr or pr
+        if rest:
+            s2.append(rest["text"].rstrip("."))
+        if inj.get("out") or not inj.get("confirmed") or inj.get("listed"):
+            s2.append(inj["text"].rstrip("."))
+        else:
+            s2.append("Not on either injury list" if inj.get("checked") else "")
+        text = (_join(s1) + " " + _join(s2)).strip()
     return {"key": key_of(row), "sport": sport, "event_id": row.get("event_id"), "player": row.get("player"), "team": row.get("team_name") or row.get("team"),
             "opponent": row.get("opponent"), "game_day": gd, "market": row.get("market"), "side": row.get("side"), "line": row.get("line"),
-            "reason": text.strip(), "has_reason": bool(real), "facts": facts, "not_stored": missing, "cautions": cautions,
-            "says_nothing_about_price": True}
+            "reason": text.strip(), "has_reason": real, "facts": facts, "not_stored": missing, "caution": cautions[0] if cautions else None, "cautions": cautions,
+            "sheet_match": row.get("sheet_match"), "says_nothing_about_price": True}
 
 
 # --------------------------------------------------------------------------- readers (disk)
@@ -282,28 +393,62 @@ def switch_on(root: Path) -> bool:
     return isinstance(d, dict) and d.get("on") is True
 
 
-def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None = None) -> dict:
+def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None = None, rotation_path: Path | None = None) -> dict:
     if not (force or switch_on(root)):
         return {"written": False, "why": "off: sport_reasons/switch.json is not {\"on\": true} and --force was not given"}
-    rows_out, per_sport = [], {}
+    rows_out, per_sport, seen = [], {}, set()
     nba_games = read_nba_games(root, day) if "nba" in sports else None
+    rotation = read_rotation(rotation_path) if "nba" in sports else {}
+    starters = read_starters(root, day) if "nba" in sports else {}
+    cand_doc = _read_json(root / "layer2" / "order_candidates" / f"order_candidates_{day}.json")
+    cands = [c for c in ((cand_doc or {}).get("rows") or []) if c.get("suggested")]
+    sheets, by_exact, by_player = {}, {}, {}
     for sp in sports:
         sheet = _read_json(root / "cheatsheets" / sp / f"{day}.json")
-        if not isinstance(sheet, dict):
-            per_sport[sp] = {"sheet": False, "suggested": 0, "with_reason": 0}
-            continue
-        as_of = str(sheet.get("generated_at") or day)[:10]
-        inj = read_injury_sources(root, sp, day)
-        sug = [r for r in (sheet.get("rows") or []) if r.get("suggested")]
-        built = [build_reason(r, sp, as_of, inj, nba_games) for r in sug]
-        rows_out.extend(built)
-        per_sport[sp] = {"sheet": True, "sheet_generated_at": sheet.get("generated_at"), "suggested": len(sug), "with_reason": sum(1 for b in built if b["has_reason"]),
-                         "injury_sources": sorted(inj)}
-    # college basketball: no suggested bets are stored today (bet_slip picks are empty); the card's own read lives on the Syndicate page.
-    per_sport["ncaab"] = {"sheet": False, "suggested": 0, "with_reason": 0,
-                          "note": "No stored suggested college bet to attach a reason to (the college bet slip lists no picks); the card's read is built on request on the Syndicate page."}
-    doc = {"version": 1, "date": day, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sports": per_sport, "rows": rows_out,
-           "rules": "Stored facts with their date only; price is never a reason; injuries need two sources or say unconfirmed; minutes and travel are not stored."}
+        sheets[sp] = sheet if isinstance(sheet, dict) else None
+        for r in ((sheets[sp] or {}).get("rows") or []):
+            by_exact[(sp, norm(r.get("player")), str(r.get("market")).lower(), r.get("side"), r.get("line"))] = r
+            by_player.setdefault((sp, norm(r.get("player")), str(r.get("market")).lower()), r)
+    inj_cache = {sp: read_injury_sources(root, sp, day) for sp in sports}
+
+    def add(row, sp, as_of, origin):
+        built = build_reason(row, sp, as_of, inj_cache[sp], nba_games, rotation, starters)
+        if built["key"] in seen:
+            for b in rows_out:
+                if b["key"] == built["key"]:
+                    b.setdefault("origins", []).append(origin)
+            return
+        built["origins"] = [origin]
+        seen.add(built["key"])
+        rows_out.append(built)
+
+    for sp in sports:
+        sheet = sheets[sp]
+        if sheet:
+            as_of = str(sheet.get("generated_at") or day)[:10]
+            for r in (sheet.get("rows") or []):
+                if r.get("suggested"):
+                    add(r, sp, as_of, "cheat sheet")
+    for c in cands:
+        sp = c.get("sport")
+        if sp not in sports or c.get("kind") != "prop":
+            continue      # game lines are counted below: they have no player facts to write
+        k = (sp, norm(c.get("player_name")), str(c.get("market")).lower())
+        sh = by_exact.get(k + (c.get("side"), c.get("line"))) or by_player.get(k)
+        add(candidate_row(c, starters, sh), sp, str((cand_doc or {}).get("generated_at") or day)[:10], "board candidate file")
+    for sp in sports:
+        mine = [b for b in rows_out if b["sport"] == sp]
+        cs = [b for b in mine if "board candidate file" in b["origins"]]
+        per_sport[sp] = {"sheet": bool(sheets[sp]), "sheet_generated_at": (sheets[sp] or {}).get("generated_at"), "suggested": len(mine), "with_reason": sum(1 for b in mine if b["has_reason"]),
+                         "from_board_candidates": len(cs), "board_candidates_with_reason": sum(1 for b in cs if b["has_reason"]), "injury_sources": sorted(inj_cache[sp])}
+    per_sport["game_lines"] = {"suggested": sum(1 for c in cands if c.get("kind") != "prop"), "with_reason": 0,
+                               "note": "The board's candidate file marks no suggested game line today and the bet slips list no picks, so no game line has a reason to write."}
+    per_sport["ncaab"] = {"suggested": 0, "with_reason": 0,
+                          "note": "No stored suggested college bet. Team profiles and the similar-games tables (scenario/ncaab_team_profiles.json and two tables) are not on the fleet disk yet; when they are, this is where totals and spreads get their reason."}
+    doc = {"version": 2, "date": day, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sports": per_sport, "rows": rows_out,
+           "rules": "Stored facts with their date only; price is never a reason; injuries need two sources or say unconfirmed; last-five minutes and travel are not stored.",
+           "read_contract": {"file": "reports/sport_reasons/sport_reasons_<date>.json", "key": "event_id|normalised player|market|side|line (same fields as the candidate file; lower-case market, `norm` strips accents and suffixes)",
+                             "fields": ["reason", "has_reason", "caution", "facts[].text/as_of/source", "not_stored", "origins"], "fallback": "no row for the key, or has_reason false: show 'No sport reason stored'; never invent one"}}
     path = out_path or (root / "reports" / "sport_reasons" / f"sport_reasons_{day}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
