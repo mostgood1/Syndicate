@@ -109,6 +109,13 @@ def update(root, now: float | None = None) -> dict:
             alerts[a["id"]] = a
             _log(root, {"event": "alert", "at": now, **a})
             fired += 1
+            try:        # phones: only when its own switch is on (default off); counts only in the log, never an endpoint
+                from syndicate.features.scenario import webpush
+                r = webpush.broadcast(root, {"id": a["id"], "title": a["title"], "body": a["text"][:300], "link": a["link"]})
+                if not r.get("skipped") or r["skipped"] != "off":
+                    _log(root, {"event": "push", "at": now, "id": a["id"], **r})
+            except Exception as exc:  # noqa: BLE001
+                _log(root, {"event": "push_failed", "at": now, "id": a["id"], "error": type(exc).__name__})
         elif have.get("primary") != "Fanatics" and a["primary"] == "Fanatics" and not have.get("fanatics_later"):
             have["fanatics_later"] = {"at": now, **(a["fanatics"] or {})}
             _log(root, {"event": "fanatics_later", "at": now, "id": a["id"], "fanatics": a["fanatics"]})
@@ -141,4 +148,12 @@ def current(root, now: float | None = None) -> dict:
     st = _load(Path(root) / "scenario" / STATE)
     rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
     rows.sort(key=lambda a: -float(a.get("fired_at") or 0))
-    return {"on": True, "alerts": rows[:10], "updated": st.get("updated")}
+    out = {"on": True, "alerts": rows[:10], "updated": st.get("updated")}
+    try:
+        from syndicate.features.scenario import webpush
+        key = webpush.public_key(root)
+        if key and webpush.enabled(root):
+            out["push"] = {"on": True, "key": key}
+    except Exception:  # noqa: BLE001
+        pass
+    return out
