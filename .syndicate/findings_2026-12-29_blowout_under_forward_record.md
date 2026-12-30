@@ -36,9 +36,10 @@ Fanatics: 6-1, +5.26 units on 7 (+75%).
 | Michigan State-Penn | 30+ | FanDuel | 178.5 | -114 | 175 | W | +0.877 |
 | Oklahoma State-Houston Christian | 30+ | BetRivers | 136.5 | -122 | 139 | L | -1.000 |
 | Arizona State-Southern Illinois | 20-29 | FanDuel | 171.5 | -112 | 163 | W | +0.893 |
-| UC Irvine-Fresno State | 30+ | FanDuel | 151.5 | -106 | 142 (0:00 left, not yet final in feed) | W | +0.943 |
+| UC Irvine-Fresno State | 30+ | FanDuel | 151.5 | -106 | 142 | W | +0.943 |
+| Nevada-South Dakota State | 20-29 | BetMGM | 152.5 | -115 | 150 | W | +0.870 |
 
-Other books: 13-2, +11.17 units on 15 (+74%).
+Other books: 14-2, +12.04 units on 16 (+75%). Together 20-3, +17.3 units on 23 (+75%).
 
 ## Not counted
 - "Check screen" (60-90 s old line, other books agree): Georgia-North Florida 30+, 174.5 -110 Fanatics (75 s), final 167, W.
@@ -46,4 +47,4 @@ Other books: 13-2, +11.17 units on 15 (+74%).
 - No qualifying book: Kansas State-Omaha (final 135, would have won), Iowa-South Dakota (final 117, would have won), Utah State-Pacific (final 134, would have lost).
 - Earlier, not in the rule: Ole Miss-Jackson State W6 under (12-28, Fanatics 141.5, loss).
 
-Games after 11 PM CT not yet in this table: see the appended section below, if any.
+Final: no 20+ lead reached the window after Nevada (UCLA, Utah, LMU, San Francisco, Saint Mary's and Alabama all stayed under a 20-point lead). Table closed 2026-12-30 ~05:10Z.
