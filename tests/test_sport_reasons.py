@@ -136,3 +136,12 @@ def test_candidate_file_rows_are_added_and_game_lines_are_counted(tmp_path):
     assert set(keys) == {"Ann Guard", "Bo Wing"} and keys["Bo Wing"]["origins"] == ["board candidate file"] and keys["Bo Wing"]["has_reason"]
     assert doc["sports"]["game_lines"]["suggested"] == 1 and doc["sports"]["game_lines"]["with_reason"] == 0
     assert doc["read_contract"]["fallback"].startswith("no row for the key")
+
+
+def test_a_bet_against_our_own_projection_is_marked_not_suggested():
+    against = SR.build_reason(_row(projected=18.0), "nba", "2026-12-30", TWO, None)       # over 20.5 but we project 18
+    assert against["projection_agrees"] is False and "not suggested" in against["not_suggested_reason"]
+    ok = SR.build_reason(_row(), "nba", "2026-12-30", TWO, None)
+    assert ok["projection_agrees"] is True and ok["not_suggested_reason"] is None
+    none = SR.build_reason(_row(projected=None), "nba", "2026-12-30", TWO, None)
+    assert none["projection_agrees"] is None and none["not_suggested_reason"] is None

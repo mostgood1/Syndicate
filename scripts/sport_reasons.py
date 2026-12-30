@@ -332,7 +332,11 @@ def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_ga
         else:
             s2.append("Not on either injury list" if inj.get("checked") else "")
         text = (_join(s1) + " " + _join(s2)).strip()
-    return {"key": key_of(row), "sport": sport, "event_id": row.get("event_id"), "player": row.get("player"), "team": row.get("team_name") or row.get("team"),
+    pj = by.get("projection")
+    agrees = None if pj is None else bool(pj["agrees"])
+    return {"key": key_of(row), "projection_agrees": agrees,
+            "not_suggested_reason": ("Our projection is on the other side of the line (%s against %s), so this is not suggested." % (row.get("projected"), row.get("line"))) if agrees is False else None,
+            "sport": sport, "event_id": row.get("event_id"), "player": row.get("player"), "team": row.get("team_name") or row.get("team"),
             "opponent": row.get("opponent"), "game_day": gd, "market": row.get("market"), "side": row.get("side"), "line": row.get("line"),
             "reason": text.strip(), "has_reason": real, "facts": facts, "not_stored": missing, "caution": cautions[0] if cautions else None, "cautions": cautions,
             "sheet_match": row.get("sheet_match"), "says_nothing_about_price": True}
@@ -441,6 +445,15 @@ def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None
         cs = [b for b in mine if "board candidate file" in b["origins"]]
         per_sport[sp] = {"sheet": bool(sheets[sp]), "sheet_generated_at": (sheets[sp] or {}).get("generated_at"), "suggested": len(mine), "with_reason": sum(1 for b in mine if b["has_reason"]),
                          "from_board_candidates": len(cs), "board_candidates_with_reason": sum(1 for b in cs if b["has_reason"]), "injury_sources": sorted(inj_cache[sp])}
+    dis = {}
+    for b in rows_out:
+        k = "%s|%s" % (b["sport"], str(b["market"]).lower())
+        d = dis.setdefault(k, {"agrees": 0, "against": 0, "no_projection": 0})
+        d["no_projection" if b["projection_agrees"] is None else "agrees" if b["projection_agrees"] else "against"] += 1
+    per_sport["projection_check"] = {"by_sport_market": dis,
+                                     "against_total": sum(v["against"] for v in dis.values()), "agrees_total": sum(v["agrees"] for v in dis.values()),
+                                     "no_projection_total": sum(v["no_projection"] for v in dis.values()),
+                                     "note": "A bet is 'against' when our projection is on the other side of the line from the bet's side. Such a bet carries not_suggested_reason."}
     per_sport["game_lines"] = {"suggested": sum(1 for c in cands if c.get("kind") != "prop"), "with_reason": 0,
                                "note": "The board's candidate file marks no suggested game line today and the bet slips list no picks, so no game line has a reason to write."}
     per_sport["ncaab"] = {"suggested": 0, "with_reason": 0,
@@ -448,7 +461,7 @@ def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None
     doc = {"version": 2, "date": day, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sports": per_sport, "rows": rows_out,
            "rules": "Stored facts with their date only; price is never a reason; injuries need two sources or say unconfirmed; last-five minutes and travel are not stored.",
            "read_contract": {"file": "reports/sport_reasons/sport_reasons_<date>.json", "key": "event_id|normalised player|market|side|line (same fields as the candidate file; lower-case market, `norm` strips accents and suffixes)",
-                             "fields": ["reason", "has_reason", "caution", "facts[].text/as_of/source", "not_stored", "origins"], "fallback": "no row for the key, or has_reason false: show 'No sport reason stored'; never invent one"}}
+                             "fields": ["reason", "has_reason", "projection_agrees", "not_suggested_reason", "caution", "facts[].text/as_of/source", "not_stored", "origins"], "fallback": "no row for the key, or has_reason false: show 'No sport reason stored'; never invent one"}}
     path = out_path or (root / "reports" / "sport_reasons" / f"sport_reasons_{day}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
