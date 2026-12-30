@@ -77,7 +77,8 @@ def fetch(base_url: str, date_str: str, *, timeout: int = 60) -> dict[str, Any]:
     # With the whole-site sign-in on (`SYNDICATE_SITE_AUTH`), web answers 302/401 to a caller with no session; the ops token
     # in a HEADER is how a script proves it is the owner. Absent token: unchanged request.
     token = (os.environ.get("ADMIN_TOKEN") or os.environ.get("SYNDICATE_ADMIN_TOKEN") or "").strip()
-    if token:
+    host = urllib.parse.urlsplit(url)
+    if token and (host.scheme == "https" or host.hostname in {"127.0.0.1", "localhost", "::1"}):   # never over plain http off-box
         headers["X-Admin-Token"] = token
     request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:

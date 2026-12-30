@@ -113,6 +113,10 @@ _reported: set[str] = set()
 _file_cache: dict[str, Any] = {"key": None, "data": {}, "at": 0.0}
 
 
+def _armed_path() -> Path:
+    return _store_path().parent.parent.parent / ".site_auth_armed"
+
+
 def _config_path() -> Path:
     return _store_path().with_name("config.json")
 
@@ -131,7 +135,11 @@ def _file_config() -> dict[str, Any]:
         if not isinstance(data, dict):
             data = broken
     except FileNotFoundError:
-        data = {}
+        # Missing is "off" -- unless the box was ARMED (`public_web.sh` writes a marker next to the data root, outside
+        # `site_auth/`). Then a deleted file or directory, an unmounted disk or a restore that left it out answers 503.
+        data = broken if _armed_path().exists() else {}
+        if data:
+            data = {**data, "_broken": "config_missing_but_armed"}
     except OSError:
         data = _file_cache["data"] if _file_cache["key"] == str(path) and _file_cache["data"] else broken
     except ValueError:
@@ -224,6 +232,13 @@ def _signing_key() -> str:
             os.link(tmp, path)  # atomic and exclusive: the other worker's copy wins or loses cleanly
         except FileExistsError:
             pass
+        except OSError:  # a filesystem without hard links: fall back to an exclusive create
+            try:
+                fd2 = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd2, "w") as fh2:
+                    fh2.write(tmp.read_text())
+            except FileExistsError:
+                pass
         finally:
             os.unlink(tmp)
     value = path.read_text(encoding="utf-8").strip()
@@ -270,23 +285,39 @@ def _store_path() -> Path:
 def _read_store() -> dict[str, Any]:
     path = _store_path()
     try:
-        mtime = path.stat().st_mtime_ns
+        st = path.stat()
     except OSError:
         return {"users": {}, "invites": {}}
+    key = (str(path), st.st_mtime_ns, st.st_ino, st.st_size)
     with _lock:
-        if _users_cache["mtime"] == (str(path), mtime):
+        if _users_cache["mtime"] == key:
             return _users_cache["data"]
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("not an object")
     except (OSError, ValueError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
+        # A failed read is NOT cached and is not "empty": keep serving the last good copy (or nothing).
+        with _lock:
+            return _users_cache["data"] if _users_cache["mtime"] else {"users": {}, "invites": {}}
     data.setdefault("users", {})
     data.setdefault("invites", {})
     with _lock:
-        _users_cache["mtime"] = (str(path), mtime)
+        _users_cache["mtime"] = key
         _users_cache["data"] = data
+    return data
+
+
+def _read_store_strict() -> dict[str, Any]:
+    """For writers: a missing file is an empty store, an unreadable or malformed one RAISES (never wipe guests)."""
+    path = _store_path()
+    if not path.exists():
+        return {"users": {}, "invites": {}}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("users.json is not an object")
+    data.setdefault("users", {})
+    data.setdefault("invites", {})
     return data
 
 
@@ -313,7 +344,7 @@ def _mutate(fn: Any) -> Any:
         try:
             with _lock:
                 _users_cache["mtime"] = None
-            data = json.loads(json.dumps(_read_store()))
+            data = _read_store_strict()
             result = fn(data)
             _write_store(data)
             return result
@@ -522,7 +553,7 @@ def _same_origin(request: Any) -> bool:
     except ValueError:
         return False
     # The Host a tunnel passes on, or a name we were told to answer to (survives a Host rewrite).
-    return netloc == str(request.host or "").lower() or netloc.split(":")[0] in allowed_hosts()
+    return netloc == str(request.host or "").lower() or netloc in allowed_hosts()
 
 
 def _cross_site_refusal(request: Any, path: str) -> str | None:
@@ -556,7 +587,8 @@ def _guest_rate_limited(user: str) -> bool:
 
 def client_key(request: Any) -> str:
     cf = str(request.headers.get("CF-Connecting-IP") or "").strip()
-    if cf:
+    # Cloudflare overwrites this header; Tailscale Funnel and anything else would pass a client's own value through.
+    if cf and _env("SYNDICATE_SITE_TRUST_CF").lower() in {"1", "true", "yes", "on"}:
         return cf
     forwarded = [p.strip() for p in str(request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
     return forwarded[-1] if forwarded else str(getattr(request, "remote_addr", None) or "unknown")
@@ -587,27 +619,33 @@ def _apply_unlock_file() -> None:
             _failures.clear()
 
 
-def throttled(client: str, username: str = "", now: float | None = None, known_device: bool = False) -> bool:
+DEVICE_MAX_FAILURES = 20
+
+
+def throttled(client: str, username: str = "", now: float | None = None, device: str | None = None) -> bool:
     """Too many failures? The per-address limit always applies. The per-username and everyone-together limits exist to
     stop guessing from many addresses, and they apply only to a device that has NOT signed in as this user before:
     a stranger failing on purpose cannot lock out the person's own phone or laptop."""
     now = time.time() if now is None else now
     _apply_unlock_file()
     with _lock:
+        if device:
+            # A device that has signed in as this user before: its own budget, not the shared address or username ones,
+            # so a stranger (or an address everyone shares) cannot lock it out, and a stolen cookie still gets only 20 tries.
+            return len(_recent("d:" + device, now)) >= DEVICE_MAX_FAILURES
         if len(_recent("c:" + client, now)) >= MAX_FAILURES_PER_CLIENT:
             return True
-        if known_device:
-            return False
         return (
             (bool(username) and len(_recent("u:" + normalise_username(username), now)) >= MAX_FAILURES_PER_USER)
             or len(_recent("*", now)) >= MAX_FAILURES_GLOBAL
         )
 
 
-def note_failure(client: str, username: str = "", now: float | None = None) -> None:
+def note_failure(client: str, username: str = "", now: float | None = None, device: str | None = None) -> None:
     now = time.time() if now is None else now
     with _lock:
-        for key in ("c:" + client, "*") + (("u:" + normalise_username(username),) if username else ()):
+        extra = ("d:" + device,) if device else ()
+        for key in ("c:" + client, "*") + extra + (("u:" + normalise_username(username),) if username else ()):
             _failures.setdefault(key, []).append(now)
         if len(_failures) > 10_000:
             for stale in [k for k in list(_failures) if k != "*"]:
@@ -685,20 +723,36 @@ DEVICE_COOKIE = "syndicate_dev"
 _DEVICE_SALT = _SALT + "-device"
 
 
-def known_device(request: Any, username: str) -> bool:
-    """True when this browser has signed in as `username` before (a signed, long-lived cookie)."""
+def _device_version(username: str) -> str | None:
+    """What a device cookie must still match: the owner session version (new password or sign-out-everywhere ends it),
+    or the guest's own session version (removing the guest ends it)."""
+    name = normalise_username(username)
+    if name == owner_credentials()[0].strip().lower():
+        return owner_session_version()
+    rec = _read_store()["users"].get(name)
+    return rec.get("sv") if rec else None
+
+
+def known_device(request: Any, username: str) -> str | None:
+    """The device id when this browser has signed in as `username` before and the cookie is still current, else None."""
     raw = request.cookies.get(DEVICE_COOKIE)
     if not raw or config_problem():
-        return False
+        return None
     try:
         data = URLSafeTimedSerializer(_signing_key(), salt=_DEVICE_SALT).loads(str(raw), max_age=400 * 86400)
     except Exception:  # noqa: BLE001
-        return False
-    return isinstance(data, dict) and data.get("u") == normalise_username(username)
+        return None
+    if not isinstance(data, dict) or data.get("u") != normalise_username(username):
+        return None
+    current = _device_version(username)
+    if not current or data.get("s") != current or not isinstance(data.get("n"), str):
+        return None
+    return data["n"]
 
 
 def _remember_device(response: Any, request: Any, username: str) -> None:
-    value = URLSafeTimedSerializer(_signing_key(), salt=_DEVICE_SALT).dumps({"u": normalise_username(username)})
+    value = URLSafeTimedSerializer(_signing_key(), salt=_DEVICE_SALT).dumps(
+        {"u": normalise_username(username), "n": secrets.token_hex(8), "s": _device_version(username) or ""})
     public = _env("SYNDICATE_SITE_PUBLIC_URL")
     public_host = urlsplit(public).netloc.lower() if public.startswith("https://") else ""
     secure = (request.is_secure or str(request.headers.get("X-Forwarded-Proto") or "").lower() == "https"
@@ -825,14 +879,15 @@ def install_site_auth(app: Any) -> None:
             return _page("Sign in to Syndicate", _login_form(next_target, "The form expired. Try again.", _pre_login_csrf(request)), 400)
         client = client_key(request)
         name = normalise_username(request.form.get("username"))
-        if throttled(client, name, known_device=known_device(request, name)):
+        device = known_device(request, name)
+        if throttled(client, name, device=device):
             print("[site_auth] LOGIN_THROTTLED", flush=True)
             r = make_response(_page("Sign in to Syndicate", _login_form(next_target, "Too many attempts. Wait ten minutes.", _pre_login_csrf(request)), 429))
             r.headers["Retry-After"] = str(FAILURE_WINDOW_SECONDS)
             return r
         found = check_login(name, str(request.form.get("password") or ""))
         if not found:
-            note_failure(client, name)
+            note_failure(client, name, device=device)
             print("[site_auth] LOGIN_FAILED", flush=True)  # never the attempted name
             return _page("Sign in to Syndicate", _login_form(next_target, "That username and password don't match.", _pre_login_csrf(request), name), 401)
         user, role, sv = found

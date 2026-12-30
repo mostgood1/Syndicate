@@ -14,10 +14,10 @@ SAME = {"Sec-Fetch-Site": "same-origin"}
 
 @pytest.fixture()
 def make_app(monkeypatch, tmp_path):
-    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "data"))
     for k in ("SYNDICATE_PORTFOLIO_USERNAME", "SYNDICATE_PORTFOLIO_PASSWORD", "SYNDICATE_PORTFOLIO_PASSWORD_HASH",
               "SYNDICATE_SITE_OWNER_USERNAME", "SYNDICATE_SITE_OWNER_PASSWORD_HASH", "SYNDICATE_SITE_SESSION_SECRET",
-              "SYNDICATE_SITE_ALLOWED_HOSTS", "SYNDICATE_SITE_GUEST_EXTRA_GET", "ADMIN_TOKEN", "SYNDICATE_ADMIN_TOKEN"):
+              "SYNDICATE_SITE_ALLOWED_HOSTS", "SYNDICATE_SITE_GUEST_EXTRA_GET", "ADMIN_TOKEN", "SYNDICATE_ADMIN_TOKEN", "SYNDICATE_SITE_TRUST_CF"):
         monkeypatch.delenv(k, raising=False)
     sa.reset_throttle()
     sa.reset_config_cache()
@@ -189,8 +189,8 @@ def test_file_config_switches_the_gate_without_env(make_app, tmp_path):
     app = make_app(mode=None, owner=False)
     c = app.test_client()
     assert c.get("/mlb").status_code != 302            # off: the site is open as before
-    cfg = tmp_path / "site_auth"
-    cfg.mkdir(exist_ok=True)
+    cfg = tmp_path / "data" / "site_auth"
+    cfg.mkdir(parents=True, exist_ok=True)
     (cfg / "config.json").write_text(json.dumps({
         "SYNDICATE_SITE_AUTH": "required", "SYNDICATE_SITE_OWNER_USERNAME": "amyn",
         "SYNDICATE_SITE_OWNER_PASSWORD_HASH": generate_password_hash(OWNER_PW)}))
@@ -257,7 +257,8 @@ def test_f3_cookie_cannot_be_forged_from_the_password_hash(make_app, monkeypatch
     assert key.exists() and stat.S_IMODE(os.stat(key).st_mode) == 0o600
 
 
-def test_f4_padded_and_cased_usernames_share_one_throttle(make_app):
+def test_f4_padded_and_cased_usernames_share_one_throttle(make_app, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SITE_TRUST_CF", "1")
     c = make_app().test_client()
     for i in range(sa.MAX_FAILURES_PER_USER):
         r = c.post("/site/login", data={"username": " AMYN" + " " * i, "password": "bad", "csrf": _form_token(c, "/site/login")},
@@ -274,7 +275,7 @@ def test_f4_unlock_file_lets_the_owner_back_in(make_app, tmp_path):
     for _ in range(sa.MAX_FAILURES_PER_CLIENT):
         _login(c, pw="bad")
     assert _login(c).status_code == 429
-    f = tmp_path / "site_auth" / "unlock"
+    f = tmp_path / "data" / "site_auth" / "unlock"
     f.write_text("x"); os.utime(f, (time.time() + 5, time.time() + 5))
     assert _login(c).status_code == 303
 
@@ -307,8 +308,8 @@ def test_f8_guests_are_rate_limited(make_app, monkeypatch):
 
 def test_f9_a_broken_config_file_closes_the_site_rather_than_opening_it(make_app, tmp_path):
     app = make_app(mode=None, owner=False)
-    cfg = tmp_path / "site_auth"
-    cfg.mkdir(exist_ok=True)
+    cfg = tmp_path / "data" / "site_auth"
+    cfg.mkdir(parents=True, exist_ok=True)
     (cfg / "config.json").write_text("{ this is not json")
     sa.reset_config_cache()
     c = app.test_client()
@@ -319,7 +320,8 @@ def test_f9_a_broken_config_file_closes_the_site_rather_than_opening_it(make_app
     assert c.get("/mlb").status_code != 503      # file gone entirely = off, as shipped
 
 
-def test_a_device_that_signed_in_before_is_not_locked_out_by_strangers(make_app):
+def test_a_device_that_signed_in_before_is_not_locked_out_by_strangers(make_app, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SITE_TRUST_CF", "1")
     app = make_app()
     mine = app.test_client()
     assert _login(mine).status_code == 303          # the owner's own laptop: gets the device cookie
@@ -337,3 +339,73 @@ def test_a_device_that_signed_in_before_is_not_locked_out_by_strangers(make_app)
     r = mine2.post("/site/login", data={"username": "amyn", "password": OWNER_PW, "csrf": _form_token(mine2, "/site/login")},
                    headers={**SAME, "CF-Connecting-IP": "8.8.8.8"})
     assert r.status_code == 303                      # ...the owner's own device is not
+
+
+def test_second_review_cf_header_is_not_trusted_unless_cloudflare_fronts_the_site(make_app):
+    c = make_app().test_client()
+    hits = []
+    for i in range(sa.MAX_FAILURES_PER_CLIENT):
+        hits.append(c.post("/site/login", data={"username": f"nobody{i}", "password": "bad", "csrf": _form_token(c, "/site/login")},
+                           headers={**SAME, "CF-Connecting-IP": f"5.5.5.{i}"}).status_code)
+    assert hits == [401] * sa.MAX_FAILURES_PER_CLIENT
+    r = c.post("/site/login", data={"username": "nobody99", "password": "bad", "csrf": _form_token(c, "/site/login")},
+               headers={**SAME, "CF-Connecting-IP": "5.5.5.200"})
+    assert r.status_code == 429            # rotating the header bought nothing: one real address, one budget
+
+
+def test_second_review_a_known_device_has_its_own_budget_not_an_unlimited_one(make_app):
+    app = make_app()
+    mine = app.test_client()
+    _login(mine)
+    cookie = mine.get_cookie("syndicate_dev").value
+    thief = app.test_client()
+    thief.set_cookie("syndicate_dev", cookie)
+    codes = [thief.post("/site/login", data={"username": "amyn", "password": "bad", "csrf": _form_token(thief, "/site/login")},
+                        headers=SAME).status_code for _ in range(sa.DEVICE_MAX_FAILURES + 2)]
+    assert codes[:sa.DEVICE_MAX_FAILURES] == [401] * sa.DEVICE_MAX_FAILURES and codes[-1] == 429
+
+
+def test_second_review_sign_out_everywhere_also_retires_device_cookies(make_app):
+    app = make_app()
+    a = app.test_client()
+    _login(a)
+    old = a.get_cookie("syndicate_dev").value
+    csrf = re.search(r'name="csrf" value="([^"]+)"', a.get("/site/admin").get_data(as_text=True)).group(1)
+    a.post("/site/admin", data={"action": "logout_all", "csrf": csrf}, headers=SAME)
+    b = app.test_client()
+    b.set_cookie("syndicate_dev", old)
+    with app.test_request_context("/", headers={"Cookie": f"syndicate_dev={old}"}):
+        from flask import request
+        assert sa.known_device(request, "amyn") is None
+
+
+def test_second_review_deleting_the_config_while_armed_closes_the_site(make_app, tmp_path):
+    import json, shutil
+    app = make_app(mode=None, owner=False)
+    cfg = tmp_path / "data" / "site_auth"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "config.json").write_text(json.dumps({
+        "SYNDICATE_SITE_AUTH": "required", "SYNDICATE_SITE_OWNER_USERNAME": "amyn",
+        "SYNDICATE_SITE_OWNER_PASSWORD_HASH": generate_password_hash(OWNER_PW)}))
+    (tmp_path / ".site_auth_armed").write_text("armed")
+    sa.reset_config_cache()
+    c = app.test_client()
+    assert c.get("/mlb").status_code == 302
+    shutil.rmtree(cfg)
+    sa.reset_config_cache()
+    assert c.get("/mlb").status_code == 503 and c.get("/healthz").status_code == 200
+    (tmp_path / ".site_auth_armed").unlink()
+    sa.reset_config_cache()
+    assert c.get("/mlb").status_code != 503      # disarmed (rollback) and no file = off again
+
+
+def test_second_review_a_malformed_users_file_is_never_overwritten_by_a_login(make_app, tmp_path):
+    app = make_app()
+    tok = sa.create_invite("x")
+    assert sa.accept_invite(tok, "dave", "a long enough pass") is None
+    store = tmp_path / "data" / "site_auth" / "users.json"
+    store.write_text("{ garbage")
+    c = app.test_client()
+    with pytest.raises(Exception):
+        sa.create_invite("y")
+    assert store.read_text() == "{ garbage"      # still there to repair by hand; nothing was wiped

@@ -31,9 +31,11 @@ typed() { local want=$1 ans; read -r -p "$2" ans; [ "$(printf '%s' "$ans" | tr -
 cfg_set() {   # usage: cfg_set KEY VALUE [KEY VALUE ...]
   mkdir -p "$DATA/site_auth" && chmod 700 "$DATA/site_auth"
   [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-  "$PY" -I - "$CFG" "$@" <<'PYEOF'
+  # key/value pairs go in on stdin, NUL-separated: a hash never appears in `ps` or /proc/<pid>/cmdline
+  printf '%s\0' "$@" | "$PY" -I -c '
 import json, os, sys
-path, kv = sys.argv[1], sys.argv[2:]
+path = sys.argv[1]
+kv = [x.decode() for x in sys.stdin.buffer.read().split(b"\0")[:-1]]
 try: cur = json.load(open(path))
 except Exception: cur = {}
 for i in range(0, len(kv), 2): cur[kv[i]] = kv[i + 1]
@@ -41,7 +43,13 @@ tmp = path + ".new"
 fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as fh: json.dump(cur, fh, indent=1)
 os.replace(tmp, path)
-PYEOF
+' "$CFG"
+}
+ARMED=$(dirname "$DATA")/.site_auth_armed
+exposed() {   # is the public address up right now? (Funnel on any port, or cloudflared running in any way)
+  tailscale funnel status 2>/dev/null | grep -q 'Funnel on' && return 0
+  pgrep -x cloudflared >/dev/null 2>&1 && return 0
+  return 1
 }
 pages_code() { curl -s -m 15 -o /dev/null -w '%{http_code}' "$@"; }
 
@@ -62,7 +70,8 @@ local_checks() {   # the gate must be closed to a stranger and open to the owner
 token_present() {   # present/missing ONLY, never the value. Reads the running process's own environment.
   local pat=$1 pid; pid=$(pgrep -u "$(id -u)" -f "$pat" | head -1)
   [ -n "$pid" ] || { echo "not-running"; return; }
-  if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -qE '^(ADMIN_TOKEN|SYNDICATE_ADMIN_TOKEN)=.+'; then echo present; else echo missing; fi
+  local n; n=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -cE '^(ADMIN_TOKEN|SYNDICATE_ADMIN_TOKEN)=.+' || true)
+  if [ "${n:-0}" -gt 0 ]; then echo present; else echo missing; fi
 }
 tokens_ok() {   # scripts and workers prove themselves to the web with the ops token once the sign-in is on
   local bad=0 r
@@ -74,6 +83,7 @@ tokens_ok() {   # scripts and workers prove themselves to the web with the ops t
 
 case "${1:-}" in
 sitting)
+  exposed && die "the public address is UP. Run '$0 rollback' first; this step must never run with the address up"
   echo "=== STEP 1: loader check ==="
   if ! echo "$TOOL_SHA  $INSTALLED" | sha256sum -c - >/dev/null 2>&1; then
     ( cd "$HOME/load_repo" && git fetch -q origin main && git show "$TOOL_COMMIT:scripts/laptop_load_manifest.py" > "$HOME/bin/.load2.new" ) || die "could not fetch the loader"
@@ -104,13 +114,15 @@ sitting)
   HASH=$(printf '%s\n' "$PW1" | "$PY" -I -c 'import sys;from werkzeug.security import generate_password_hash as g;print(g(sys.stdin.readline().rstrip("\n")))') || die "could not hash the password"
   echo; echo "=== STEP 3b: the ops token must be in the web and both workers ==="
   tokens_ok || die "the ops token is missing in a running role (see above), so scripts and the workers could not reach the site once the sign-in is on. Nothing was switched on. Tell Claude"
-  echo "Settings now: $( [ -f "$CFG" ] && "$PY" -I -c 'import json,sys;print({k:("<set>" if "HASH" in k else v) for k,v in json.load(open(sys.argv[1])).items()})' "$CFG" || echo none)"
+  echo "Settings now: $( [ -f "$CFG" ] && "$PY" -I -c 'import json,sys;print({k:("<set>" if any(w in k.upper() for w in ("HASH","SECRET","TOKEN","KEY")) else v) for k,v in json.load(open(sys.argv[1])).items()})' "$CFG" || echo none)"
   typed SIGNINON "Type SIGN IN ON to switch the sign-in on for the Tailscale address too (anything else leaves it off): " || { echo "RESULT: left off, nothing changed."; exit 0; }
   cfg_set SYNDICATE_SITE_OWNER_USERNAME "$OWNER" SYNDICATE_SITE_OWNER_PASSWORD_HASH "$HASH" SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,127.0.0.1,localhost" SYNDICATE_SITE_AUTH required || die "could not write the settings"
+  # A marker OUTSIDE site_auth/: if the settings file is ever deleted while this is present, the site answers 503, not open.
+  touch "$ARMED" || die "could not write the armed marker"
   sleep 4
   echo; echo "=== STEP 4: checks (this laptop) ==="
   if ! local_checks; then
-    echo "A check failed: switching the sign-in back OFF."; cfg_set SYNDICATE_SITE_AUTH off; echo "RESULT: ROLLED BACK (sign-in off, site as before). Tell Claude with the log $LOGDIR"; exit 1
+    echo "A check failed: switching the sign-in back OFF."; cfg_set SYNDICATE_SITE_AUTH off; rm -f "$ARMED"; echo "RESULT: ROLLED BACK (sign-in off, site as before). Tell Claude with the log $LOGDIR"; exit 1
   fi
   printf '%s\n%s\n%s\n' "$OWNER" "$PW1" "$BASE" | "$PY" -I -c '
 import re,sys,urllib.request,urllib.parse,http.cookiejar
@@ -120,7 +132,7 @@ page=o.open(b+"/site/login",timeout=20).read().decode()
 csrf=re.search(r"name=\"csrf\" value=\"([^\"]+)\"",page).group(1)
 r=o.open(urllib.request.Request(b+"/site/login",urllib.parse.urlencode({"username":u,"password":p,"csrf":csrf,"next":"/mlb"}).encode(),headers={"Origin":b}),timeout=30)
 print("  - owner sign-in then /mlb:",r.status,"cookie" if any(c.name=="syndicate_site" for c in cj) else "NO COOKIE")
-sys.exit(0 if r.status==200 and any(c.name=="syndicate_site" for c in cj) else 1)' || { echo "Owner sign-in check failed: switching OFF."; cfg_set SYNDICATE_SITE_AUTH off; echo "RESULT: ROLLED BACK"; exit 1; }
+sys.exit(0 if r.status==200 and any(c.name=="syndicate_site" for c in cj) else 1)' || { echo "Owner sign-in check failed: switching OFF."; cfg_set SYNDICATE_SITE_AUTH off; rm -f "$ARMED"; echo "RESULT: ROLLED BACK"; exit 1; }
   echo "RESULT: sign-in is ON for the Tailscale address. Open https://$TAILNET_HOST/ and sign in with the username and password you just typed."
   echo "UNDO (one line): $0 rollback    (or by hand: edit $CFG and set \"SYNDICATE_SITE_AUTH\": \"off\")"
   ;;
@@ -129,14 +141,14 @@ expose)
   grep -q '"required"' "$CFG" 2>/dev/null || die "the sign-in is not switched on. Run: $0 sitting"
   local_checks >/dev/null || die "the local sign-in checks fail right now; nothing exposed. Run $0 sitting again or tell Claude"
   case "$MODE" in
-    funnel) HOST=$TAILNET_HOST; PLAN="Tailscale Funnel: anyone on the internet can reach https://$HOST/ (the sign-in page). Needs Funnel enabled for this machine in the Tailscale admin console (Access controls; the command prints the link if it is not)." ;;
-    cloudflare) [ -n "$HOST" ] || die "usage: $0 expose cloudflare <hostname, e.g. syndicate.yourdomain.com>"; command -v cloudflared >/dev/null || die "cloudflared is not installed (see docs/ai_context/public_web_access.md, Cloudflare steps 1-3)"
+    funnel) TRUSTCF=0; HOST=$TAILNET_HOST; PLAN="Tailscale Funnel: anyone on the internet can reach https://$HOST/ (the sign-in page). Needs Funnel enabled for this machine in the Tailscale admin console (Access controls; the command prints the link if it is not)." ;;
+    cloudflare) TRUSTCF=1; [ -n "$HOST" ] || die "usage: $0 expose cloudflare <hostname, e.g. syndicate.yourdomain.com>"; command -v cloudflared >/dev/null || die "cloudflared is not installed (see docs/ai_context/public_web_access.md, Cloudflare steps 1-3)"
       PLAN="Cloudflare Tunnel: https://$HOST/ reaches the sign-in page through Cloudflare. In Cloudflare's dashboard the tunnel's public hostname must point to http://localhost:10000." ;;
     *) die "usage: $0 expose funnel   |   $0 expose cloudflare <hostname>" ;;
   esac
   echo "$PLAN"; echo "Sign-in: ON. Guests: none yet. Undo: $0 rollback"
   typed GOPUBLIC "Type GO PUBLIC and press Enter (anything else changes nothing): " || { echo "RESULT: not exposed, nothing changed."; exit 0; }
-  cfg_set SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,$HOST,127.0.0.1,localhost" SYNDICATE_SITE_PUBLIC_URL "https://$HOST" || die "could not write the settings"
+  cfg_set SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,$HOST,127.0.0.1,localhost" SYNDICATE_SITE_PUBLIC_URL "https://$HOST" SYNDICATE_SITE_TRUST_CF "$TRUSTCF" || die "could not write the settings"
   if [ "$MODE" = funnel ]; then
     tailscale funnel --bg "http://127.0.0.1:10000" || { echo "Funnel did not start; nothing is public."; exit 1; }
   else
@@ -173,16 +185,24 @@ unlock)
   ;;
 rollback)
   echo "=== 1. take the public address down FIRST ==="
-  down=1
+  PUB=$("$PY" -I -c 'import json,sys;print(json.load(open(sys.argv[1])).get("SYNDICATE_SITE_PUBLIC_URL",""))' "$CFG" 2>/dev/null || true)
   if command -v tailscale >/dev/null; then
-    tailscale funnel status 2>&1 | grep -q 'Funnel on' && { tailscale funnel --https=443 off 2>&1 || tailscale funnel reset 2>&1; }
-    if tailscale funnel status 2>&1 | grep -q 'Funnel on'; then down=0; note "Funnel is STILL ON"; else note "Funnel is off"; fi
+    tailscale funnel --https=443 off >/dev/null 2>&1 || true
+    tailscale funnel status 2>&1 | grep -q 'Funnel on' && tailscale funnel reset >/dev/null 2>&1 || true   # any port, any leftover
   fi
-  if systemctl is-active --quiet cloudflared 2>/dev/null; then sudo systemctl stop cloudflared && sudo systemctl disable cloudflared >/dev/null 2>&1; systemctl is-active --quiet cloudflared && { down=0; note "cloudflared still running"; } || note "cloudflared stopped"; fi
+  if systemctl is-active --quiet cloudflared 2>/dev/null; then sudo systemctl stop cloudflared; sudo systemctl disable cloudflared >/dev/null 2>&1; fi
+  pgrep -x cloudflared >/dev/null 2>&1 && { sudo pkill -x cloudflared || true; sleep 2; }
+  down=1
+  exposed && { down=0; note "something is STILL exposing the site (Funnel or cloudflared)"; } || note "Funnel and cloudflared are off"
+  if [ -n "$PUB" ]; then
+    c=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "$PUB/healthz" || true)
+    [ "$c" = 200 ] && { down=0; note "$PUB still answers 200 from outside"; } || note "$PUB does not answer 200 any more ($c)"
+  fi
   [ $down = 1 ] || die "the public address is still up, so the sign-in was LEFT ON. Fix the line above first"
   echo "=== 2. then the sign-in settings ==="
-  last=$(ls -1t "$CFG".bak-* 2>/dev/null | tail -1)   # the OLDEST backup = the settings before this whole project
-  if [ -n "$last" ]; then cp -p "$last" "$CFG" && note "restored $last"; else cfg_set SYNDICATE_SITE_AUTH off; note "no earlier settings; sign-in switched off"; fi
+  last=$(ls -1t "$CFG".bak-* 2>/dev/null | tail -1)   # the OLDEST backup = the settings before this whole project, if there were any
+  if [ -n "$last" ] && ! grep -q '"required"' "$last"; then cp -p "$last" "$CFG" && note "restored $last"; else cfg_set SYNDICATE_SITE_AUTH off; note "sign-in switched off (nothing earlier to restore)"; fi
+  grep -q '"required"' "$CFG" 2>/dev/null || { rm -f "$ARMED"; note "armed marker removed"; }
   sleep 4; echo "healthz: $(pages_code "$BASE/healthz")   sign-in page: $(pages_code "$BASE/site/login") (404 = off)"
   echo "RESULT: rolled back. The code stays loaded but inert."
   ;;
