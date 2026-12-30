@@ -201,6 +201,10 @@ def basis(g: dict, clock: str | None, now: float) -> str:
         return f"Based on YOUR SCREEN, as you typed it: {g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}" + (f", {clock}" if clock else "") + ". Pace, possessions and shooting from our feed are left out (they belong to the feed's moment); the book lines are the latest we saved and show their own ages."
     t = f"Based on: {g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}" + (f", {clock}" if clock else "")
     feed, play = ago(g.get("updated")), ago(g.get("last_play_at"))
+    if g.get("clock_seconds") is not None and float(g.get("clock_seconds") or 0) <= 0 and not g.get("final"):
+        play = None      # the clock sits at 0:00 between periods: no plays are logged, so an old last play is not feed lag
+        t0 = f"Based on: {g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}" + (f", {clock}" if clock else "")
+        return t0 + f" (feed read {feed} s ago; end of a period, so no plays are logged until play resumes). If your screen shows a different score or clock, trust your screen." if feed is not None else t0 + " (end of a period)."
     bits = []
     if feed is not None:
         bits.append(f"feed read {feed} s ago")

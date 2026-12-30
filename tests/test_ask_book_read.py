@@ -130,3 +130,13 @@ def test_women_similar_table_shows_only_when_it_passed_and_says_it_has_no_pregam
     put(False)
     assert "not shown" in OR.similar_lines(OR.similar_women(tmp_path, 1200, 62.0), 62.0, None)[0]
     assert "outside the table" in OR.similar_women(tmp_path, 100, 62.0)["why"]
+
+
+def test_basis_does_not_call_the_break_between_periods_feed_lag():
+    from datetime import datetime, timezone
+    from syndicate.features.scenario import our_read as OR
+    now = 1_800_000_000.0
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat()  # noqa: E731
+    g = {"away": "A", "home": "B", "away_pts": 25, "home_pts": 57, "clock_seconds": 0.0, "updated": iso(now - 13), "last_play_at": iso(now - 397)}
+    t = OR.basis(g, "1st half 0:00", now)
+    assert "end of a period" in t and "397" not in t and "behind the real game" not in t

@@ -295,7 +295,7 @@
   }
   function cpPaintList(box, r) {
     var live = r.games.filter(function (g) { return g.status === "live"; }), pre = r.games.filter(function (g) { return g.status !== "live"; });
-    if (!live.length) box.appendChild(el("div", "cp-empty", "No " + (CP.league === "ncaaw" ? "women's" : "men's") + " college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
+    if (!live.length) box.appendChild(el("div", "cp-empty", "No " + (CP.league === "nbalive" ? "NBA" : CP.league === "ncaaw" ? "women's college" : "men's college") + " game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
     live.sort(function (a, b) { var ra = a.flag ? CP_FLAG_RANK[a.flag.state] - (a.flag.alt ? 0.5 : 0) : 9, rb = b.flag ? CP_FLAG_RANK[b.flag.state] - (b.flag.alt ? 0.5 : 0) : 9; return ra - rb; });
     live.forEach(function (g) {
       var row = el("div", "cp-game");
@@ -398,7 +398,7 @@
     w.appendChild(el("div", "cp-h", "My screen shows" + (CP.scr ? " (card recalculated from what you typed)" : " (the feed runs behind: type what you see)")));
     function inp(ph, v, wd) { var i = document.createElement("input"); i.type = "text"; i.inputMode = "numeric"; i.placeholder = ph; i.value = v == null ? "" : v; i.style.width = wd; i.style.marginRight = "6px"; return i; }
     var ia = inp(c.away, sc.a, "4.5em"), ih = inp(c.home, sc.h, "4.5em"), ic = inp("clock 12:34", sc.clock, "6em");
-    var ip = document.createElement("select"); [["1", "1st half"], ["2", "2nd half"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; ip.appendChild(op); }); ip.value = sc.p || "1";
+    var ip = document.createElement("select"); (CP.league === "ncaamb" ? [["1", "1st half"], ["2", "2nd half"]] : [["1", "Q1"], ["2", "Q2"], ["3", "Q3"], ["4", "Q4"]]).forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; ip.appendChild(op); }); ip.value = sc.p || "1";
     [ia, ih, ic, ip].forEach(function (x) { w.appendChild(x); });
     w.appendChild(cpBtn("Recalculate", "on", function () {
       var a = ia.value.trim(), h = ih.value.trim(), k = ic.value.trim();
@@ -452,7 +452,7 @@
     s.read.forEach(function (x) { rd.appendChild(el("p", null, x)); });
     box.appendChild(rd);
     // bet buttons: tapping only PREVIEWS (nothing is saved or logged); saving to the Ask ledger comes later
-    if (CP.league === "ncaaw") { box.appendChild(el("div", "cp-sub", "Women's games: Fanatics has no women's lines in our feed, and bet previews are not built for women's games yet. This card is the pace read and the books' totals only.")); var wd = el("details", "cp-books"); wd.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")")); s.books.forEach(function (b) { wd.appendChild(el("div", "cp-sub", b.book + ": " + b.line + " (over " + fmtP(b.over) + ", under " + fmtP(b.under) + "), " + (b.gone ? "not offering" : cpAge(b)))); }); box.appendChild(wd); return; }
+    if (CP.league === "ncaaw" || CP.league === "nbalive") { box.appendChild(el("div", "cp-sub", (CP.league === "nbalive" ? "NBA games: " : "Women's games: ") + "a Fanatics line is shown only when it is in our feed (it may still be offered on your screen), and bet previews are not built for these games yet. This card is the pace read and the books' totals only.")); var wd = el("details", "cp-books"); wd.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")")); s.books.forEach(function (b) { wd.appendChild(el("div", "cp-sub", b.book + ": " + b.line + " (over " + fmtP(b.over) + ", under " + fmtP(b.under) + "), " + (b.gone ? "not offering" : cpAge(b)))); }); box.appendChild(wd); return; }
     var bet = el("div", "cp-bet"); bet.appendChild(el("div", "cp-h", fan ? "Bet on this total" : "What does Fanatics show you?"));
     var line = fan ? fan.line : null;
     function stakeRow() {
@@ -583,7 +583,7 @@
     box.appendChild(el("h2", "cp-head", isBd ? "Games and lines" : "Live college totals" + (CP.list && CP.list.live ? " (" + CP.list.live + " live)" : "")));
     if (!CP.sel) {      // men's and women's lists (women's: the blowout-under flag only, any sportsbook, no bet preview yet)
       var lg = el("div", "chips cp-tabs");
-      var tabs = [["ncaamb", "Men's"], ["ncaaw", "Women's"]];
+      var tabs = [["ncaamb", "Men's"], ["ncaaw", "Women's"], ["nbalive", "NBA live"]];
       if (CP.tabs) [["nba", "NBA"], ["nhl", "NHL"], ["ncaaf", "College football"], ["nfl", "NFL"], ["soccer", "Soccer"]].forEach(function (o) { var t = CP.tabs[o[0]]; if (t && t.have_file) tabs.push([o[0], o[1] + (t.games ? " (" + t.games + ")" : "")]); });
       tabs.forEach(function (o) { lg.appendChild(cpBtn(o[1], CP.league === o[0] ? "on" : null, function () { CP.league = o[0]; CP.list = null; cpLoadList(); })); });
       box.appendChild(lg);
@@ -606,7 +606,7 @@
   }
   function cpStart() {
     var want = null; try { want = new URLSearchParams(location.search).get("game"); } catch (e) { /* no deep link */ }
-    try { var lq = new URLSearchParams(location.search).get("league"); if (lq === "ncaaw" || BD[lq]) CP.league = lq; } catch (e) { /* no deep link */ }
+    try { var lq = new URLSearchParams(location.search).get("league"); if (lq === "ncaaw" || lq === "nbalive" || BD[lq]) CP.league = lq; } catch (e) { /* no deep link */ }
     if (want && !CP.sel) { CP.sel = String(want).replace(/[^0-9A-Za-z_-]/g, ""); CP.seg = "g"; }      // /ask?game=<id>: the link in a blowout alert opens that game's card
     cpLoadMine().then(cpPaint);
     cpLoadList();
@@ -736,4 +736,6 @@
     var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
   }, true);
   $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
+  // Hook for the live desk (static/desk/live_desk.js): open one live game's card in place.
+  window.SyndicateAsk = { open: function (league, id) { CP.league = league; CP.sel = String(id); CP.seg = "g"; CP.pv = null; CP.card = null; CP.scr = null; cpLoadCard(); } };
 })();

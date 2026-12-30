@@ -742,7 +742,7 @@ def _funnel_root():
 def ask_slate():
     """Ask's opening list of today's games for a league (men's college first). Display only: two small files, no network. Off with the league's Ask switch."""
     league = str(request.args.get("league") or "ncaamb")
-    if league not in ("ncaamb", "ncaaw") or not ncaab_enabled():
+    if league not in ("ncaamb", "ncaaw", "nbalive") or not ncaab_enabled():
         return jsonify({"ok": True, "enabled": False, "games": []})
     try:
         from syndicate.features.scenario import slate as SL
@@ -782,7 +782,7 @@ def ask_push_subscribe():
 def ask_card():
     """One live game's card for Ask's college panel: score, clock, Fanatics total, the books table per segment and a plain read. Display only: two small files, no network."""
     league = str(request.args.get("league") or "ncaamb")
-    if league not in ("ncaamb", "ncaaw") or not ncaab_enabled():
+    if league not in ("ncaamb", "ncaaw", "nbalive") or not ncaab_enabled():
         return jsonify({"ok": True, "enabled": False})
     try:
         from syndicate.features.scenario import slate as SL
@@ -791,7 +791,7 @@ def ask_card():
         if request.args.get("a") is not None and request.args.get("h") is not None and request.args.get("clock"):
             m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(request.args.get("clock")))
             if m and int(m.group(2)) < 60:
-                screen = {"period": 2 if str(request.args.get("p")) == "2" else 1, "away_pts": max(0, min(250, int(float(request.args.get("a"))))), "home_pts": max(0, min(250, int(float(request.args.get("h"))))), "clock_seconds": float(int(m.group(1)) * 60 + int(m.group(2)))}
+                screen = {"period": int(request.args.get("p")) if str(request.args.get("p")) in ("1", "2", "3", "4") else 1, "away_pts": max(0, min(250, int(float(request.args.get("a"))))), "home_pts": max(0, min(250, int(float(request.args.get("h"))))), "clock_seconds": float(int(m.group(1)) * 60 + int(m.group(2)))}
         return jsonify({"ok": True, "enabled": True, **SL.card(league, data_root(), str(request.args.get("id") or ""), screen=screen)})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
