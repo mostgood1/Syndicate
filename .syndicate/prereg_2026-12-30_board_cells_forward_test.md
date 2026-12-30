@@ -1,5 +1,5 @@
 # Pre-registration: forward test of six board-record leads
-Written 2026-12-30T19:45Z (1:45 PM CST), before any game of the 12-30 night slate is graded and before any row dated 12-30 or later was read. Owner: Evaluation. Status: registered, nothing loaded, no betting change (display and grading only).
+Written 2026-12-30T19:41Z (1:41 PM CST; commit 06fb5c2e7), before any game of the 12-30 night slate is graded and before any row dated 12-30 or later was read. Owner: Evaluation. Status: registered, nothing loaded, no betting change (display and grading only).
 
 ## Where the leads came from (and why the bar is high)
 The suggested-set record for board dates 12-02..12-29 (held-back slates excluded) was cut into 74 cells (sport x market x phase, 30+ games each): `data_2026-12-30_board_record_cells.csv`. The whole set is -1.84% [-2.91, -0.85] over 87,654 bets and 1,990 games. No cell had a lower 95% bound above 0 (about 2 of 74 would by luck). Six cells were positive in BOTH halves of the month (split 12-15):

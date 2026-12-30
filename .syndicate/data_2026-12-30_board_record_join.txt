@@ -1,0 +1,70 @@
+rows joined: 83641 {'nba': 65075, 'ncaab': 7088, 'ncaaf': 376, 'nfl': 5161, 'nhl': 2458, 'soccer': 2931, 'wncaab': 552}
+
+=== A. Started-game check ===
+nba      with a start time 65075/65075; pregame rows sighted AT/AFTER the start: 73/12727; live rows sighted BEFORE the start: 0/52348
+ncaab    with a start time 7088/7088; pregame rows sighted AT/AFTER the start: 13/497; live rows sighted BEFORE the start: 0/6591
+ncaaf    with a start time 376/376; pregame rows sighted AT/AFTER the start: 0/140; live rows sighted BEFORE the start: 2/236
+nfl      with a start time 5161/5161; pregame rows sighted AT/AFTER the start: 8/1581; live rows sighted BEFORE the start: 0/3580
+nhl      with a start time 2458/2458; pregame rows sighted AT/AFTER the start: 6/1410; live rows sighted BEFORE the start: 5/1048
+soccer   with a start time 2931/2931; pregame rows sighted AT/AFTER the start: 6/948; live rows sighted BEFORE the start: 0/1983
+wncaab   with a start time 552/552; pregame rows sighted AT/AFTER the start: 7/89; live rows sighted BEFORE the start: 0/463
+pregame, sighted before the start                              bets  17279 games  1182 return  -2.11% [ -4.88,  +0.54]
+pregame, sighted at/after the start (leak)                     bets    113 games    43 return  -8.80% [-24.33,  +9.92]
+live, sighted after the start                                  bets  66242 games  1928 return  -1.52% [ -2.66,  -0.46]
+live, sighted before the start (mislabelled)                   bets      7 games     6 return -26.11% [-81.91, +31.25]
+
+=== B. Was the price there? (row's own book, line in force at the sighting) ===
+rows with a quote at the row's book at/before the sighting: 77786/83641
+coverage by sport|market (rows with a quote / rows), only <50% shown: {'nba|player_double_double': '0/743', 'nfl|anytime td': '0/220', 'nfl|passing tds': '0/230', 'nfl|receiving yards': '0/651', 'nfl|receptions': '0/1468', 'nfl|rushing attempts': '0/415', 'nfl|rushing yards': '0/294', 'nhl|assists': '0/506', 'nhl|points': '0/386', 'nhl|sog': '0/487'}
+price in force == row price: 75976/77786 = 97.7%
+all rows with a quote                                          bets  77786 games  1982 return  -1.59% [ -2.61,  -0.57]
+  price in force equals the row price                          bets  75976 games  1975 return  -1.57% [ -2.56,  -0.57]
+  price in force DIFFERS from the row price (graded at the row price) bets   1810 games   482 return  -2.47% [ -8.64,  +4.78]
+  ...the same rows graded at the price in force                bets   1810 games   482 return  -6.96% [-13.24,  +0.50]
+  in force, line age <=30 s                                    bets   1033 games   391 return  -4.44% [-13.19,  +5.62]
+  in force, line age 30-60 s                                   bets   4168 games   898 return  -2.88% [ -6.88,  +1.46]
+  in force, line age 60-120 s                                  bets  13508 games  1373 return  -2.84% [ -5.55,  -0.13]
+  in force, line age >120 s                                    bets  57267 games  1870 return  -1.12% [ -2.30,  +0.05]
+  pregame: in force and age <=120 s                            bets   1579 games   363 return  +0.10% [ -8.80,  +9.65]
+  live: in force and age <=120 s                               bets  17378 games  1575 return  -3.40% [ -5.58,  -1.02]
+
+=== C. Re-cut at Fanatics' own price (Fanatics quoted the same bet at the sighting) ===
+rows where Fanatics had a quote at/before the sighting: 32271/83641  by sport: {'nba': 24211, 'ncaab': 5500, 'ncaaf': 276, 'nfl': 970, 'nhl': 666, 'soccer': 648}
+Fanatics quoted: graded at the ORIGINAL book price             bets  32271 games  1639 return  -1.02% [ -2.40,  +0.36]
+Fanatics quoted: graded at FANATICS price                      bets  32271 games  1639 return  -9.41% [-10.59,  -8.17]
+Fanatics quote age <=120 s: at the original price              bets   6833 games  1270 return  -3.95% [ -6.72,  -1.26]
+Fanatics quote age <=120 s: at FANATICS price                  bets   6833 games  1270 return -10.75% [-13.26,  -8.27]
+rows whose own book IS Fanatics (age <=120 s)                  bets   1796 games   773 return  -8.99% [-14.49,  -2.97]
+Fanatics price better than the row price 142, equal 1829, worse 4862
+  Fanatics price at or better than the row: at FANATICS price  bets   1971 games   809 return  -7.70% [-13.07,  -2.44]
+  Fanatics price worse than the row: at FANATICS price         bets   4862 games  1052 return -11.99% [-14.78,  -9.08]
+  pregame: at FANATICS price                                   bets    625 games   187 return -11.65% [-24.60,  +1.40]
+  live: at FANATICS price                                      bets   6208 games  1251 return -10.66% [-13.06,  -8.20]
+
+by sport (Fanatics price, age <=120 s):
+  nba                                                          bets   4152 games   173 return -10.56% [-13.96,  -7.17]
+  ncaab                                                        bets   1820 games   744 return  -9.87% [-13.91,  -5.67]
+  ncaaf                                                        bets     56 games    17 return  -8.55% [-27.98, +16.99]
+  nfl                                                          bets    245 games    53 return -11.35% [-22.62,  -1.72]
+  nhl                                                          bets    391 games   156 return -10.72% [-20.83,  -1.16]
+  soccer                                                       bets    169 games   127 return -25.07% [-40.99,  -6.78]
+
+the six leads at Fanatics (age <=120 s):
+nba|h2h|pregame: rows 186, Fanatics-quoted 25
+   all rows at their own price                                 bets    186 games   110 return +12.62% [ -3.65, +29.75]
+   Fanatics-quoted rows at Fanatics price                      bets     25 games    21 return +19.18% [-18.27, +58.82]
+nhl|h2h|live: rows 166, Fanatics-quoted 87
+   all rows at their own price                                 bets    166 games   114 return  +7.61% [-10.76, +28.56]
+   Fanatics-quoted rows at Fanatics price                      bets     87 games    73 return  -3.92% [-26.31, +20.06]
+nfl|passing tds|pregame: rows 86, Fanatics-quoted 0
+   all rows at their own price                                 bets     86 games    48 return  +8.80% [-11.88, +30.11]
+   Fanatics-quoted rows at Fanatics price                      none
+ncaab|spreads|pregame: rows 142, Fanatics-quoted 4
+   all rows at their own price                                 bets    142 games   130 return  +8.13% [ -8.07, +24.00]
+   Fanatics-quoted rows at Fanatics price                      bets      4 games     4 return +51.31% [  +nan,   +nan]
+nba|player_rebounds_assists|pregame: rows 530, Fanatics-quoted 0
+   all rows at their own price                                 bets    530 games   167 return  +5.05% [ -3.00, +13.39]
+   Fanatics-quoted rows at Fanatics price                      none
+nba|h2h|live: rows 1038, Fanatics-quoted 364
+   all rows at their own price                                 bets   1038 games   167 return  +3.17% [ -2.56,  +9.41]
+   Fanatics-quoted rows at Fanatics price                      bets    364 games   144 return -14.22% [-23.18,  -5.36]
