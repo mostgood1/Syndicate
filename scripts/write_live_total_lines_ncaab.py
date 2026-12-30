@@ -23,6 +23,8 @@ from pathlib import Path
 
 PREFER = ("fanatics", "draftkings")
 SEG = {"h1": "h1", "full": "g"}
+SPREAD_SEG = {"full": "g", "h1": "h1", "h2": "h2"}
+NOT_BOOKS = ("kalshi", "polymarket")      # exchanges are not sportsbooks: never in the spread table
 LIVE_WINDOW_S = 120.0
 TAIL_BYTES = 6_000_000
 PROBE_TAIL_BYTES = 8_000_000
@@ -118,6 +120,66 @@ def fleet_quotes(lines: list[str]):
             yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SEG[r["segment"]], str(r["bookmaker"]).lower(), r["selection"], float(r["line"]), r["price"], _ts(r["book_updated_at"]), "fleet")
         except (KeyError, ValueError):
             continue
+
+
+def spread_quotes(lines: list[str]):
+    """Yield (home, away, commence_ts, segment, book, side, line, price, at_ts) for the SPREAD rows of the quote log (sides home/away; each side's line is its own handicap). Sportsbooks only."""
+    for ln in lines:
+        if '"market":"spreads"' not in ln:
+            continue
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        book = str(r.get("bookmaker") or "").lower()
+        if r.get("kind") != "game" or r.get("segment") not in SPREAD_SEG or r.get("selection") not in ("home", "away") or any(x in book for x in NOT_BOOKS):
+            continue
+        if r.get("line") is None or r.get("price") is None:
+            continue
+        try:
+            yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SPREAD_SEG[r["segment"]], book, r["selection"], float(r["line"]), r["price"], _ts(r["book_updated_at"]))
+        except (KeyError, ValueError):
+            continue
+
+
+def build_spreads(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
+    """Pure. {espn id: {segment: {"books": [{book, home_line, home_price, away_price, at, live, seen?, gone?}], "checked"?}}}. A book's row needs both sides at opposite handicaps
+    (home +3.5 with away -3.5); a book whose two sides disagree is skipped, never guessed. `live` = within LIVE_WINDOW_S of the freshest book on that game and segment."""
+    last: dict = {}
+    for home, away, ct, seg, book, side, line, price, at in quotes:
+        eid = names.get((keyfn(home), keyfn(away)))
+        if eid is None or at < ct:
+            continue
+        k = (eid, seg, book, side)
+        if k not in last or at >= last[k][0]:
+            last[k] = (at, line, price)
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
+    per: dict = {}
+    for (eid, seg, book, side), v in last.items():
+        per.setdefault((eid, seg), {}).setdefault(book, {})[side] = v
+    out: dict = {}
+    for (eid, seg), bks in per.items():
+        rows = []
+        for book, d in bks.items():
+            if "home" not in d or "away" not in d or abs(d["home"][1] + d["away"][1]) > 1e-9:
+                continue
+            rows.append({"book": book, "home_line": d["home"][1], "home_price": d["home"][2], "away_price": d["away"][2], "at": max(d["home"][0], d["away"][0])})
+        if not rows:
+            continue
+        newest = max(r["at"] for r in rows)
+        sn = {r["book"]: (seen or {}).get((eid, seg, r["book"])) for r in rows}
+        newest_seen = max([t for t in sn.values() if t] or [0])
+        built = []
+        for r in sorted(rows, key=lambda r: r["book"]):
+            d = {**r, "at": iso(r["at"]), "live": newest - r["at"] <= LIVE_WINDOW_S}
+            if sn.get(r["book"]):
+                d["seen"] = iso(sn[r["book"]]); d["gone"] = newest_seen - sn[r["book"]] > GONE_S
+            built.append(d)
+        entry = {"books": built}
+        if newest_seen:
+            entry["checked"] = iso(newest_seen)
+        out.setdefault(eid, {})[seg] = entry
+    return out
 
 
 def probe_quotes(lines: list[str]):
@@ -235,7 +297,7 @@ def event_names(lines: list[str]) -> dict:
     """{odds event id: (home, away)} from quote-log rows (the state file keys only carry the odds event id)."""
     out: dict = {}
     for ln in lines:
-        if '"market":"totals"' not in ln:
+        if '"market":"totals"' not in ln and '"market":"spreads"' not in ln:
             continue
         try:
             r = json.loads(ln)
@@ -246,14 +308,14 @@ def event_names(lines: list[str]) -> dict:
     return out
 
 
-def seen_map(states: list[dict], ev_names: dict, names: dict, keyfn=key) -> dict:
+def seen_map(states: list[dict], ev_names: dict, names: dict, keyfn=key, market: str = "totals", segs: dict | None = None) -> dict:
     """{(espn id, segment, book): newest time WE LOOKED} from the quote log's state files. Their third slot is the last-seen time, written every pull whether or not the price moved,
     so a quiet market (seen now, moved long ago) and a book that dropped the line (seen long ago) can be told apart. Keys: ncaab|game|<event>|<book>|<segment>|totals|<side>||<line>."""
     out: dict = {}
     for st in states:
         for k, v in st.items():
             parts = k.split("|")
-            if len(parts) < 9 or parts[1] != "game" or parts[5] != "totals" or parts[4] not in SEG or len(v) < 3 or not v[2]:
+            if len(parts) < 9 or parts[1] != "game" or parts[5] != market or parts[4] not in (segs or SEG) or len(v) < 3 or not v[2]:
                 continue
             hn = ev_names.get(parts[2])
             eid = names.get((keyfn(hn[0]), keyfn(hn[1]))) if hn else None
@@ -263,7 +325,7 @@ def seen_map(states: list[dict], ev_names: dict, names: dict, keyfn=key) -> dict
                 t = _ts(v[2])
             except ValueError:
                 continue
-            kk = (eid, SEG[parts[4]], parts[3].lower())
+            kk = (eid, (segs or SEG)[parts[4]], parts[3].lower())
             if t > out.get(kk, 0):
                 out[kk] = t
     return out
@@ -315,8 +377,10 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
             pass
     seen = seen_map(states, event_names(fleet_lines), names, keyfn) if states else {}
     games, skipped = build(quotes, names, time.time(), keyfn, seen)
+    spreads = {} if NBA else build_spreads(list(spread_quotes(fleet_lines)), names, time.time(), keyfn,
+                                           seen_map(states, event_names(fleet_lines), names, keyfn, "spreads", SPREAD_SEG) if states else {})
     doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped,
-           "pre": build_pre(quotes, names, time.time(), keyfn)}
+           "pre": build_pre(quotes, names, time.time(), keyfn), "spreads": spreads}
     out = root / "scenario" / OUTNAME
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
