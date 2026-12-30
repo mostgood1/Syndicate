@@ -110,6 +110,100 @@ def board_cards_from_overlay(date_str: str) -> tuple[list[dict[str, Any]], dict[
     return [dict(item) for item in promoted.get("top_opportunities") or [] if isinstance(item, Mapping)], report
 
 
+# BOOK LINES (display only, Amyn 2026-12-30: "Fanatics now shows 157.5 -135"). The rail row carries one price per book at the row's OWN number,
+# so it cannot say which number a book is showing now or how recently we saw it. The grid has that per book (`cells[book][side]`: line, price,
+# `seen_age_seconds`, `stale`). WEB-SIDE and bounded: only sports that have a live overlay card, only live full-game totals and spreads, only
+# Fanatics and DraftKings, only cells that are not stale and were seen within 10 minutes of the grid's build; one small index per sport, rebuilt
+# only when the grid file changes AND the last build is older than BOOK_LINES_MIN_REBUILD_SECONDS. Off: SYNDICATE_LIVE_RAIL_BOOK_LINES=off.
+BOOK_LINES_BOOKS = ("fanatics", "draftkings")
+BOOK_LINES_MIN_REBUILD_SECONDS = 20.0
+BOOK_LINES_MAX_SEEN_SECONDS = 600.0
+_BOOK_LINES_CACHE: dict[str, tuple[Any, float, dict[str, Any], str | None]] = {}
+
+
+def book_lines_enabled(env: Mapping[str, str] | None = None) -> bool:
+    source = os.environ if env is None else env
+    return str(source.get("SYNDICATE_LIVE_RAIL_BOOK_LINES") or "").strip().lower() not in {"off", "0", "false", "no", "disabled"}
+
+
+def compact_book_lines(grid: Mapping[str, Any]) -> dict[str, Any]:
+    """{event_id: {market: {book: [{"line": grid row line, "sides": {side: {"p": price, "l": that side's line, "s": seen seconds at build}}}]}}}"""
+    out: dict[str, Any] = {}
+    for row in grid.get("rows") or []:
+        if not isinstance(row, Mapping) or row.get("segment") != "full" or row.get("market") not in ("totals", "spreads"):
+            continue
+        if str(((row.get("game") or {}).get("state")) or "").strip().lower() != "live":
+            continue
+        event_id = str(row.get("event_id") or "")
+        cells = row.get("cells") or {}
+        if not event_id or not isinstance(cells, Mapping):
+            continue
+        for book in BOOK_LINES_BOOKS:
+            sides: dict[str, Any] = {}
+            for side, cell in (cells.get(book) or {}).items():
+                if not isinstance(cell, Mapping) or cell.get("stale") or cell.get("price") is None:
+                    continue
+                try:
+                    seen = float(cell.get("seen_age_seconds"))
+                    price = int(round(float(cell["price"])))
+                except (TypeError, ValueError):
+                    continue
+                if seen > BOOK_LINES_MAX_SEEN_SECONDS:
+                    continue
+                sides[str(side)] = {"p": price, "l": cell.get("line"), "s": round(seen, 1)}
+            if sides:
+                out.setdefault(event_id, {}).setdefault(str(row["market"]), {}).setdefault(book, []).append({"line": row.get("line"), "sides": sides})
+    return out
+
+
+def _book_lines_for_sport(sport: str, date_str: str) -> tuple[dict[str, Any], str | None]:
+    from syndicate.features.shared.book_grid_artifact import book_grid_artifact_path, read_book_grid_artifact
+
+    path = book_grid_artifact_path(sport, date_str)
+    try:
+        stat = path.stat()
+    except OSError:
+        return {}, None
+    key = f"{sport}|{date_str}"
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    cached = _BOOK_LINES_CACHE.get(key)
+    now = time.monotonic()
+    if cached and (cached[0] == stamp or now - cached[1] < BOOK_LINES_MIN_REBUILD_SECONDS):
+        return cached[2], cached[3]
+    grid = read_book_grid_artifact(sport, date_str)
+    if not grid:
+        return (cached[2], cached[3]) if cached else ({}, None)
+    index = compact_book_lines(grid)
+    generated = grid.get("generated_at")
+    _BOOK_LINES_CACHE[key] = (stamp, now, index, str(generated) if generated else None)
+    return index, (str(generated) if generated else None)
+
+
+def book_lines_for_rows(rows: list[Mapping[str, Any]], date_str: str, *, now: datetime | None = None) -> dict[str, Any]:
+    """`{"book_lines": {event_id: ...}, "book_lines_read_at": ...}` for the sports these rows are in; seen seconds are moved to `now`."""
+    now = now or datetime.now(timezone.utc)
+    sports = sorted({str(r.get("sport_slug") or r.get("sport") or "").strip().lower() for r in rows} - {""})
+    wanted = {str(r.get("event_id") or "") for r in rows} - {""}
+    merged: dict[str, Any] = {}
+    for sport in sports:
+        index, generated = _book_lines_for_sport(sport, date_str)
+        try:
+            lag = max(0.0, (now - datetime.fromisoformat(str(generated).replace("Z", "+00:00"))).total_seconds()) if generated else 0.0
+        except ValueError:
+            lag = 0.0
+        for event_id, markets in index.items():
+            if event_id not in wanted:
+                continue
+            moved: dict[str, Any] = {}
+            for market, books in markets.items():
+                moved[market] = {
+                    book: [{"line": e["line"], "sides": {sd: {**c, "s": round(c["s"] + lag, 1)} for sd, c in e["sides"].items()}} for e in entries]
+                    for book, entries in books.items()
+                }
+            merged[event_id] = moved
+    return merged
+
+
 def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The endpoint's body. Never raises."""
     started = time.perf_counter()
@@ -131,6 +225,11 @@ def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) ->
         from syndicate.features.shared.live_stale_hold import apply_holds
 
         body["stale_hold"] = apply_holds(body["rows"])
+        if book_lines_enabled(env):
+            try:
+                body["book_lines"] = book_lines_for_rows(body["rows"], date_str)
+            except Exception:  # noqa: BLE001 -- display only: the card falls back to the consensus main
+                body["book_lines"] = None
         body["newest_written_at"] = report.get("newest_written_at")
         body["sports"] = report.get("sports")
     except Exception as exc:  # noqa: BLE001 -- the rail keeps the board's rows
