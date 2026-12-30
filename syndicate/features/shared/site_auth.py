@@ -587,13 +587,19 @@ def _apply_unlock_file() -> None:
             _failures.clear()
 
 
-def throttled(client: str, username: str = "", now: float | None = None) -> bool:
+def throttled(client: str, username: str = "", now: float | None = None, known_device: bool = False) -> bool:
+    """Too many failures? The per-address limit always applies. The per-username and everyone-together limits exist to
+    stop guessing from many addresses, and they apply only to a device that has NOT signed in as this user before:
+    a stranger failing on purpose cannot lock out the person's own phone or laptop."""
     now = time.time() if now is None else now
     _apply_unlock_file()
     with _lock:
+        if len(_recent("c:" + client, now)) >= MAX_FAILURES_PER_CLIENT:
+            return True
+        if known_device:
+            return False
         return (
-            len(_recent("c:" + client, now)) >= MAX_FAILURES_PER_CLIENT
-            or (bool(username) and len(_recent("u:" + normalise_username(username), now)) >= MAX_FAILURES_PER_USER)
+            (bool(username) and len(_recent("u:" + normalise_username(username), now)) >= MAX_FAILURES_PER_USER)
             or len(_recent("*", now)) >= MAX_FAILURES_GLOBAL
         )
 
@@ -673,6 +679,31 @@ def _pre_login_csrf_ok(token: Any) -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+DEVICE_COOKIE = "syndicate_dev"
+_DEVICE_SALT = _SALT + "-device"
+
+
+def known_device(request: Any, username: str) -> bool:
+    """True when this browser has signed in as `username` before (a signed, long-lived cookie)."""
+    raw = request.cookies.get(DEVICE_COOKIE)
+    if not raw or config_problem():
+        return False
+    try:
+        data = URLSafeTimedSerializer(_signing_key(), salt=_DEVICE_SALT).loads(str(raw), max_age=400 * 86400)
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(data, dict) and data.get("u") == normalise_username(username)
+
+
+def _remember_device(response: Any, request: Any, username: str) -> None:
+    value = URLSafeTimedSerializer(_signing_key(), salt=_DEVICE_SALT).dumps({"u": normalise_username(username)})
+    public = _env("SYNDICATE_SITE_PUBLIC_URL")
+    public_host = urlsplit(public).netloc.lower() if public.startswith("https://") else ""
+    secure = (request.is_secure or str(request.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+              or (bool(public_host) and str(request.host or "").lower() == public_host))
+    response.set_cookie(DEVICE_COOKIE, value, max_age=400 * 86400, httponly=True, samesite="Lax", secure=secure, path="/")
 
 
 def _set_cookie(response: Any, request: Any, value: str, role: str) -> None:
@@ -794,7 +825,7 @@ def install_site_auth(app: Any) -> None:
             return _page("Sign in to Syndicate", _login_form(next_target, "The form expired. Try again.", _pre_login_csrf(request)), 400)
         client = client_key(request)
         name = normalise_username(request.form.get("username"))
-        if throttled(client, name):
+        if throttled(client, name, known_device=known_device(request, name)):
             print("[site_auth] LOGIN_THROTTLED", flush=True)
             r = make_response(_page("Sign in to Syndicate", _login_form(next_target, "Too many attempts. Wait ten minutes.", _pre_login_csrf(request)), 429))
             r.headers["Retry-After"] = str(FAILURE_WINDOW_SECONDS)
@@ -808,6 +839,7 @@ def install_site_auth(app: Any) -> None:
         print(f"[site_auth] LOGIN_OK role={role}", flush=True)
         response = redirect(next_target if role == "owner" or guest_may("GET", urlsplit(next_target).path) else "/", code=303)
         _set_cookie(response, request, issue_cookie_value(user, role, sv), role)
+        _remember_device(response, request, name)
         return response
 
     def logout_view() -> Any:
@@ -848,6 +880,7 @@ def install_site_auth(app: Any) -> None:
         response = redirect("/", code=303)
         if found:
             _set_cookie(response, request, issue_cookie_value(*found), found[1])
+            _remember_device(response, request, name)
         print("[site_auth] INVITE_ACCEPTED", flush=True)
         return response
 

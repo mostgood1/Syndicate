@@ -317,3 +317,23 @@ def test_f9_a_broken_config_file_closes_the_site_rather_than_opening_it(make_app
     (cfg / "config.json").unlink()
     sa.reset_config_cache()
     assert c.get("/mlb").status_code != 503      # file gone entirely = off, as shipped
+
+
+def test_a_device_that_signed_in_before_is_not_locked_out_by_strangers(make_app):
+    app = make_app()
+    mine = app.test_client()
+    assert _login(mine).status_code == 303          # the owner's own laptop: gets the device cookie
+    mine.get("/site/logout")
+    attacker = app.test_client()
+    for i in range(sa.MAX_FAILURES_PER_USER):
+        attacker.post("/site/login", data={"username": "amyn", "password": "bad", "csrf": _form_token(attacker, "/site/login")},
+                      headers={**SAME, "CF-Connecting-IP": f"7.7.7.{i}"})
+    stranger = app.test_client()
+    r = stranger.post("/site/login", data={"username": "amyn", "password": OWNER_PW, "csrf": _form_token(stranger, "/site/login")},
+                      headers={**SAME, "CF-Connecting-IP": "7.7.7.99"})
+    assert r.status_code == 429                      # an unknown device is slowed down...
+    mine2 = mine.application.test_client()
+    mine2.set_cookie("syndicate_dev", mine.get_cookie("syndicate_dev").value)
+    r = mine2.post("/site/login", data={"username": "amyn", "password": OWNER_PW, "csrf": _form_token(mine2, "/site/login")},
+                   headers={**SAME, "CF-Connecting-IP": "8.8.8.8"})
+    assert r.status_code == 303                      # ...the owner's own device is not

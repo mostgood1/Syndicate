@@ -59,6 +59,19 @@ local_checks() {   # the gate must be closed to a stranger and open to the owner
   return $fails
 }
 
+token_present() {   # present/missing ONLY, never the value. Reads the running process's own environment.
+  local pat=$1 pid; pid=$(pgrep -u "$(id -u)" -f "$pat" | head -1)
+  [ -n "$pid" ] || { echo "not-running"; return; }
+  if tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -qE '^(ADMIN_TOKEN|SYNDICATE_ADMIN_TOKEN)=.+'; then echo present; else echo missing; fi
+}
+tokens_ok() {   # scripts and workers prove themselves to the web with the ops token once the sign-in is on
+  local bad=0 r
+  for pair in "web:gunicorn wsgi:application" "refresh-worker:run_refresh_worker.py" "live-odds-worker:run_live_odds_refresh_worker.py"; do
+    r=$(token_present "${pair#*:}"); note "ops token in ${pair%%:*}: $r"; [ "$r" = present ] || bad=1
+  done
+  return $bad
+}
+
 case "${1:-}" in
 sitting)
   echo "=== STEP 1: loader check ==="
@@ -89,6 +102,8 @@ sitting)
   [ "$PW1" = "$PW2" ] || die "the two passwords differ; nothing changed"
   [ ${#PW1} -ge 14 ] || die "use at least 14 characters; nothing changed"
   HASH=$(printf '%s\n' "$PW1" | "$PY" -I -c 'import sys;from werkzeug.security import generate_password_hash as g;print(g(sys.stdin.readline().rstrip("\n")))') || die "could not hash the password"
+  echo; echo "=== STEP 3b: the ops token must be in the web and both workers ==="
+  tokens_ok || die "the ops token is missing in a running role (see above), so scripts and the workers could not reach the site once the sign-in is on. Nothing was switched on. Tell Claude"
   echo "Settings now: $( [ -f "$CFG" ] && "$PY" -I -c 'import json,sys;print({k:("<set>" if "HASH" in k else v) for k,v in json.load(open(sys.argv[1])).items()})' "$CFG" || echo none)"
   typed SIGNINON "Type SIGN IN ON to switch the sign-in on for the Tailscale address too (anything else leaves it off): " || { echo "RESULT: left off, nothing changed."; exit 0; }
   cfg_set SYNDICATE_SITE_OWNER_USERNAME "$OWNER" SYNDICATE_SITE_OWNER_PASSWORD_HASH "$HASH" SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,127.0.0.1,localhost" SYNDICATE_SITE_AUTH required || die "could not write the settings"
