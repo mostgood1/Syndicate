@@ -2610,6 +2610,69 @@ def pick_model_track(pick: Mapping[str, Any]) -> dict[str, str] | None:
     return {"text": text, "tone": "against" if hi < 0 else "ctx"}
 
 
+# SUGGESTED NEEDS A LIVE PRICE (2026-12-30, lane cheat-sheets, coordinator after the main-page audit). The 12-30 sheets
+# built 11:30 AM CT carried 16 props marked suggested ("Value"): 4 with no book quoting them, 8 priced WORSE than the fair
+# (EV -3.4% to -13.1%), 2 whose own market line says "Not a bet". The board's flag was stamped at one moment and the sheet's
+# price is the book's quote at another, so a stale flag outlives its price. Readers of the row's flag/verdict checked:
+# the bet slip re-prices from the grid and filters only one_sided/suspect, automatic bets read the board; only the cards
+# (`play_cards.eligible`) and the page's chip/section use it. So this is a READ-TIME display gate: a row that fails stays on
+# the sheet, loses the mark, and says why. Nothing is rebuilt, regraded or hidden; the stored sheet is unchanged.
+# A row posted on a graphic keeps its posted copy. Absent key = ON; `off` turns it off.
+SUGGESTION_GATE_ENV = "SYNDICATE_CHEATSHEET_SUGGESTION_GATE"
+
+
+def suggestion_gate_reason(row: Mapping[str, Any]) -> str | None:
+    """Why a row the board marked suggested should NOT carry the mark, in plain words, else None.
+
+    All of: a real current book price, not worse than the fair, and no "Not a bet" line of our own. Names the book,
+    Fanatics first where it quotes the same line.
+    """
+    import os
+
+    if str(os.environ.get(SUGGESTION_GATE_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    check = row.get("check")
+    if not isinstance(check, Mapping) or check.get("verdict") != "value":
+        return None
+    prices = row.get("book_prices") if isinstance(row.get("book_prices"), Mapping) else {}
+    price, book = check.get("price"), check.get("book")
+    if price is None or not book:
+        return "No book is quoting this line right now, so there is no price to bet."
+    ev = check.get("ev_market")
+    if isinstance(ev, (int, float)) and ev < 0:
+        use_book, use_price = book, price
+        if "fanatics" in prices and prices["fanatics"] is not None:
+            use_book, use_price = "fanatics", prices["fanatics"]
+        p_fair = check.get("p_market")
+        shown = ev_pct(p_fair, use_price) if isinstance(p_fair, (int, float)) and use_book != book else ev
+        sign = "+" if float(use_price) > 0 else ""
+        return (f"Priced worse than fair: {book_name(use_book)} pays {sign}{int(use_price)}, "
+                f"{shown:+.1f}% against the fair price.")
+    reasons = check.get("reasons") or []
+    if reasons and str(reasons[0]).startswith("Not a bet"):
+        return "Our own numbers for this market are marked Not a bet."
+    return None
+
+
+def _gate_suggestion(src: dict[str, Any]) -> dict[str, Any]:
+    """`src` without the suggested mark when `suggestion_gate_reason` says so (a copy; the stored sheet is untouched)."""
+    try:
+        why = suggestion_gate_reason(src)
+        if why is None:
+            return src
+        check = dict(src["check"])
+        kept = [r for r in check.get("reasons") or []
+                if r != "the board suggests it" and not str(r).startswith("best price beats the fair")]
+        check["verdict"] = "neutral"
+        note = f"Not marked as suggested. {why}"
+        # a trust note ("Not a bet" / "Not proven yet") stays FIRST: the page's chip and dimming read reasons[0]
+        lead = 1 if kept and str(kept[0]).startswith(("Not a bet", "Not proven yet.")) else 0
+        check["reasons"] = [*kept[:lead], note, *kept[lead:]]
+        return dict(src, suggested=False, check=check, suggested_withheld=why)
+    except Exception:  # noqa: BLE001
+        return src
+
+
 def _stamp_pick_model_track(picks: list[dict[str, Any]], sport: str) -> None:
     """READ-TIME, so a sheet built before this shipped carries it. Display only; never raises into the page."""
     try:
@@ -2680,6 +2743,8 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             # Jones SOG o1.5 was posted at -115 DraftKings, the last build showed -105 BetOnline; live too from
             # 2026-10-23, "Freeze + separate block"). Same bet -- the card id is the bet.
             src = dict(r, **{k: v for k, v in as_posted[cid].items() if k not in ("event_id",)}) if cid in as_posted else r
+            if cid not in as_posted:
+                src = _gate_suggestion(src)
             row = {k: v for k, v in src.items() if k not in _ROW_DROP and (faces or k not in brand_kit.FACE_FIELDS)}
             row["card_id"] = cid
             row["card_ok"] = pc.eligible(src)
