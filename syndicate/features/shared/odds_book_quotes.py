@@ -867,9 +867,23 @@ def heartbeat_path(sport: str, date_str: str) -> Path:
     return book_quotes_path(sport, date_str).parent.parent / HEARTBEAT_DIRNAME / f"{str(date_str).strip()}.jsonl"
 
 
-def _heartbeat_note(heartbeat: dict[str, set], row: Mapping[str, Any]) -> None:
+_HEARTBEAT_OFFERED_LAST: dict[tuple[str, str, str], tuple[str, float]] = {}
+_HEARTBEAT_OFFERED_REFRESH_SECONDS = 900.0
+
+
+def heartbeat_markets_enabled() -> bool:
+    """`SYNDICATE_HEARTBEAT_MARKETS=1` adds the `offered` map to each heartbeat line. Default OFF: absent means off."""
+    return os.environ.get("SYNDICATE_HEARTBEAT_MARKETS", "").strip().lower() in ("1", "true", "on", "yes")
+
+
+def _heartbeat_note(heartbeat: dict[str, Any], row: Mapping[str, Any]) -> None:
     event = str(row.get("event_id") or "")
     book = str(row.get("bookmaker") or "")
+    market = str(row.get("market") or "")
+    if event and book and market and isinstance(heartbeat.get("offered"), dict):
+        # The quote log is change-only, so a market a book PULLED looks the same as one that did not move. This records,
+        # per fetch, which market:segment each book still offered for each event: absent from a later fetch = closed.
+        heartbeat["offered"].setdefault(event, {}).setdefault(book, set()).add(f"{market}:{row.get('segment') or 'full'}")
     if event:
         heartbeat["events"].add(event)
     if book:
@@ -878,13 +892,27 @@ def _heartbeat_note(heartbeat: dict[str, set], row: Mapping[str, Any]) -> None:
         heartbeat["pinnacle_events"].add(event)
 
 
-def _append_heartbeat(*, sport: str, date_str: str, captured_at: str, heartbeat: Mapping[str, set]) -> None:
+def _append_heartbeat(*, sport: str, date_str: str, captured_at: str, heartbeat: Mapping[str, Any]) -> None:
     try:
         path = heartbeat_path(sport, date_str)
         path.parent.mkdir(parents=True, exist_ok=True)
-        line = json.dumps({"captured_at": captured_at, "sport": sport, "date": date_str,
-                           "events": sorted(heartbeat["events"]), "books": sorted(heartbeat["books"]),
-                           "pinnacle_events": sorted(heartbeat["pinnacle_events"])}, separators=(",", ":"))
+        payload: dict[str, Any] = {"captured_at": captured_at, "sport": sport, "date": date_str,
+                                   "events": sorted(heartbeat["events"]), "books": sorted(heartbeat["books"]),
+                                   "pinnacle_events": sorted(heartbeat["pinnacle_events"])}
+        if isinstance(heartbeat.get("offered"), dict):
+            # Size guard: an event is written only when its offered set changed or 15 minutes have passed; a fetch line
+            # without an event in `offered` means "same as the last line that carried it".
+            now_s = time.time()
+            offered: dict[str, Any] = {}
+            for e, bs in sorted(heartbeat["offered"].items()):
+                body = {b: sorted(m) for b, m in sorted(bs.items())}
+                sig = json.dumps(body, separators=(",", ":"), sort_keys=True)
+                last = _HEARTBEAT_OFFERED_LAST.get((sport, date_str, e))
+                if last is None or last[0] != sig or now_s - last[1] >= _HEARTBEAT_OFFERED_REFRESH_SECONDS:
+                    offered[e] = body
+                    _HEARTBEAT_OFFERED_LAST[(sport, date_str, e)] = (sig, now_s)
+            payload["offered"] = offered
+        line = json.dumps(payload, separators=(",", ":"))
         with shard_append_lock(path):
             with path.open("a", encoding="utf-8") as handle:
                 handle.write(line + "\n")
@@ -935,7 +963,9 @@ def append_book_quotes(
 
         observations: list[tuple[str, dict[str, Any]]] = []
         seen_this_call: set[str] = set()
-        heartbeat: dict[str, set] = {"events": set(), "books": set(), "pinnacle_events": set()}
+        heartbeat: dict[str, Any] = {"events": set(), "books": set(), "pinnacle_events": set()}
+        if heartbeat_markets_enabled():
+            heartbeat["offered"] = {}
         considered = 0
         for raw in rows or ():
             if not isinstance(raw, Mapping):
