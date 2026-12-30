@@ -1,0 +1,73 @@
+sport ncaab; events with a final and quotes: 1973; split 2026-12-15; lag 0s
+
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): ALL dates ===
+  trigger moment                                           games  585 win 0.706 return  +33.1% 90% [+27.1, +38.8] 95% [+26.1, +40.2]  [miss 5]
+  EXECUTABLE (45 s later)                                  games  580 win 0.681 return  +27.3% 90% [+21.1, +33.2] 95% [+20.0, +34.5]  [miss 5]
+  line unchanged at 45 s: 0.44; MISS share 0.01
+  executable, ONLY where the line is unchanged             games  253 win 0.684 return  +28.0% 90% [+18.6, +37.0] 95% [+16.9, +38.5]  [miss 0]
+  executable, where the line CHANGED                       games  327 win 0.679 return  +26.8% 90% [+18.9, +34.9] 95% [+17.7, +36.4]  [miss 0]
+  executable, lead 20-29                                   games  338 win 0.672 return  +25.2% 90% [+17.2, +32.8] 95% [+15.7, +34.0]  [miss 2]
+  executable, lead 30+                                     games  242 win 0.694 return  +30.3% 90% [+21.1, +39.5] 95% [+19.0, +40.9]  [miss 3]
+
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): TRAIN ===
+  trigger moment                                           games  463 win 0.702 return  +32.4% 90% [+25.8, +38.7] 95% [+24.4, +40.1]  [miss 3]
+  EXECUTABLE (45 s later)                                  games  460 win 0.678 return  +26.6% 90% [+20.2, +33.3] 95% [+19.0, +34.7]  [miss 3]
+  line unchanged at 45 s: 0.43; MISS share 0.01
+  executable, ONLY where the line is unchanged             games  198 win 0.682 return  +27.9% 90% [+17.8, +37.7] 95% [+15.7, +39.5]  [miss 0]
+  executable, where the line CHANGED                       games  262 win 0.676 return  +25.7% 90% [+16.6, +34.7] 95% [+15.0, +36.0]  [miss 0]
+  executable, lead 20-29                                   games  273 win 0.678 return  +26.1% 90% [+17.6, +34.7] 95% [+15.6, +36.5]  [miss 1]
+  executable, lead 30+                                     games  187 win 0.679 return  +27.4% 90% [+16.5, +38.3] 95% [+14.2, +40.2]  [miss 2]
+
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): HELD OUT (>= split) ===
+  trigger moment                                           games  122 win 0.721 return  +36.0% 90% [+22.4, +48.3] 95% [+19.5, +50.2]  [miss 2]
+  EXECUTABLE (45 s later)                                  games  120 win 0.692 return  +30.0% 90% [+16.5, +43.1] 95% [+14.2, +45.9]  [miss 2]
+  line unchanged at 45 s: 0.46; MISS share 0.02
+  executable, ONLY where the line is unchanged             games   55 win 0.691 return  +28.7% 90% [+9.1, +48.0] 95% [+6.3, +51.6]  [miss 0]
+  executable, where the line CHANGED                       games   65 win 0.692 return  +31.1% 90% [+13.2, +48.9] 95% [+9.7, +51.6]  [miss 0]
+  executable, lead 20-29                                   games   65 win 0.646 return  +21.3% 90% [+3.2, +40.0] 95% [-1.3, +43.6]  [miss 1]
+  executable, lead 30+                                     games   55 win 0.745 return  +40.1% 90% [+21.1, +57.6] 95% [+17.6, +61.1]  [miss 1]
+
+=== By how far the chosen book sat above the others (executable, ALL dates) ===
+  under 1 above, trigger                                   games  121 win 0.702 return  +33.8% 90% [+21.1, +46.8] 95% [+18.0, +49.3]  [miss 1]
+  under 1 above, EXECUTABLE                                games  120 win 0.692 return  +29.8% 90% [+16.3, +42.7] 95% [+13.8, +45.3]  [miss 1]
+  under 1 above, executable, lead 20-29                    games   63 win 0.603 return  +12.9% 90% [-5.8, +32.4] 95% [-9.4, +35.5]  [miss 0]
+  under 1 above, executable, lead 30+                      games   57 win 0.789 return  +48.4% 90% [+31.6, +65.1] 95% [+27.4, +67.8]  [miss 1]
+      line unchanged at 45 s: 0.44; mean change in line by 45 s: -0.47; mean price change -14.6
+  1 to under 3 above, trigger                              games  316 win 0.715 return  +34.6% 90% [+26.5, +42.4] 95% [+24.9, +43.7]  [miss 2]
+  1 to under 3 above, EXECUTABLE                           games  314 win 0.685 return  +27.8% 90% [+19.3, +35.9] 95% [+17.7, +37.2]  [miss 2]
+  1 to under 3 above, executable, lead 20-29               games  178 win 0.708 return  +31.6% 90% [+21.0, +42.2] 95% [+19.3, +43.7]  [miss 1]
+  1 to under 3 above, executable, lead 30+                 games  136 win 0.654 return  +22.8% 90% [+10.0, +35.0] 95% [+7.8, +37.1]  [miss 1]
+      line unchanged at 45 s: 0.45; mean change in line by 45 s: -0.31; mean price change -0.9
+  3 or more above, trigger                                 games  101 win 0.683 return  +28.1% 90% [+13.3, +41.5] 95% [+11.2, +44.6]  [miss 2]
+  3 or more above, EXECUTABLE                              games   99 win 0.667 return  +24.4% 90% [+9.6, +38.5] 95% [+7.0, +40.9]  [miss 2]
+  3 or more above, executable, lead 20-29                  games   68 win 0.647 return  +20.9% 90% [+4.0, +38.7] 95% [-0.2, +42.4]  [miss 1]
+  3 or more above, executable, lead 30+                    games   31 win 0.710 return  +32.1% 90% [+7.5, +56.6] 95% [+2.0, +61.7]  [miss 1]
+      line unchanged at 45 s: 0.43; mean change in line by 45 s: -0.79; mean price change -4.2
+
+=== Which book was the highest qualifying line (ALL dates) ===
+  betmgm (n=299), executable                               games  296 win 0.706 return  +32.4% 90% [+24.2, +40.5] 95% [+22.6, +42.4]  [miss 3]
+      line unchanged at 45 s: 0.44
+  draftkings (n=72), executable                            games   72 win 0.681 return  +28.4% 90% [+10.7, +45.1] 95% [+7.2, +47.4]  [miss 0]
+      line unchanged at 45 s: 0.36
+  fanduel (n=67), executable                               games   67 win 0.642 return  +21.6% 90% [+3.1, +39.4] 95% [-0.8, +42.5]  [miss 0]
+      line unchanged at 45 s: 0.33
+  betrivers (n=65), executable                             games   63 win 0.635 return  +14.2% 90% [-2.6, +32.3] 95% [-7.2, +35.1]  [miss 2]
+      line unchanged at 45 s: 0.40
+  fanatics (n=37), executable                              games   37 win 0.730 return  +34.8% 90% [+12.1, +57.1] 95% [+8.0, +61.1]  [miss 0]
+      line unchanged at 45 s: 0.32
+  bovada (n=29), executable                                games   29 win 0.724 return  +36.6% 90% [+10.2, +62.8] 95% [+3.8, +68.3]  [miss 0]
+      line unchanged at 45 s: 0.86
+  caesars (n=16), executable                               games   16 win 0.375 return  -29.6% 90% [-64.7, +7.2] 95% [-66.8, +18.1]  [miss 0]
+      line unchanged at 45 s: 0.81
+
+=== FANATICS separate: first poll where Fanatics itself qualifies ===
+  ALL, trigger                                             games  275 win 0.662 return  +25.4% 90% [+16.5, +34.3] 95% [+14.6, +35.9]  [miss 2]
+  ALL, EXECUTABLE                                          games  273 win 0.608 return  +13.9% 90% [+4.2, +23.2] 95% [+2.2, +24.8]  [miss 2]
+  ALL, executable lead 20-29                               games  151 win 0.596 return  +11.4% 90% [-0.9, +23.8] 95% [-3.4, +26.4]  [miss 1]
+  ALL, executable lead 30+                                 games  122 win 0.623 return  +17.1% 90% [+2.4, +30.8] 95% [+0.4, +32.7]  [miss 1]
+      line unchanged at 45 s: 0.45
+  HELD OUT, trigger                                        games   68 win 0.721 return  +36.4% 90% [+19.5, +52.9] 95% [+16.6, +56.2]  [miss 1]
+  HELD OUT, EXECUTABLE                                     games   67 win 0.672 return  +24.5% 90% [+6.6, +41.3] 95% [+2.7, +45.1]  [miss 1]
+  HELD OUT, executable lead 20-29                          games   35 win 0.600 return   +8.9% 90% [-16.6, +34.3] 95% [-21.4, +38.9]  [miss 0]
+  HELD OUT, executable lead 30+                            games   32 win 0.750 return  +41.5% 90% [+16.6, +65.3] 95% [+11.3, +68.5]  [miss 1]
+      line unchanged at 45 s: 0.40

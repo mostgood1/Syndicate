@@ -10,22 +10,6 @@ ap = argparse.ArgumentParser(); ap.add_argument('sport'); ap.add_argument('work'
 W = a.work; QLEN = {'nba': 720, 'wncaab': 600, 'ncaab': 1200}[a.sport]; NPER = 2 if a.sport == 'ncaab' else 4
 dec = lambda p: 1 + p / 100 if p > 0 else 1 + 100 / -p
 EV = json.load(open(f'{W}/ev.json')); E = json.load(open(f'{W}/espn.json')); MATCH = E['match']
-Q = collections.defaultdict(lambda: {'Over': [], 'Under': []})
-for l in open(f'{W}/q.tsv'):
-    t, ev, bk, sel, line, px, bua = l.rstrip('\n').split('\t'); s = sel.capitalize()
-    if ev in MATCH and s in ('Over', 'Under'): Q[(ev, bk)][s].append((float(t), float(line), float(px), float(bua) if bua else None))
-for v in Q.values():
-    for s in v.values(): s.sort()
-QT = {k: {s: [x[0] for x in r] for s, r in v.items()} for k, v in Q.items()}
-POLL = collections.defaultdict(list)
-for l in open(f'{W}/hb.tsv'):
-    t, ev, bk = l.rstrip('\n').split('\t'); bs = frozenset(bk.split(','))
-    for e in ev.split(','):
-        if e in MATCH: POLL[e].append((float(t), bs))
-for v in POLL.values(): v.sort(key=lambda x: x[0])
-PT = {e: [x[0] for x in v] for e, v in POLL.items()}
-
-
 def clk(c):
     m, s = c.split(':') if ':' in c else ('0', c); return int(m) * 60 + float(s)
 
@@ -37,6 +21,27 @@ for ev, plays in E['pbp'].items():
         if hs is None or as_ is None or not wc: continue
         L.append((dt.datetime.fromisoformat(wc.replace('Z', '+00:00')).timestamp(), per, (NPER - per) * QLEN + clk(c) if per <= NPER else -1, hs, as_))
     L.sort(key=lambda x: x[0]); TL[ev] = (L, [x[0] for x in L])
+
+LO = {}   # keep only quote rows from shortly before the late game (men's has ~2,000 games; the rule only needs the last 10 minutes)
+if a.sport == 'ncaab':
+    for ev, (L, ts) in TL.items():
+        w = [x[0] for x in L if 0 <= x[2] <= 700]
+        if w: LO[ev] = min(w) - 180
+Q = collections.defaultdict(lambda: {'Over': [], 'Under': []})
+for l in open(f'{W}/q.tsv'):
+    t, ev, bk, sel, line, px, bua = l.rstrip('\n').split('\t'); s = sel.capitalize()
+    if ev in MATCH and s in ('Over', 'Under') and (a.sport != 'ncaab' or (ev in LO and float(t) >= LO[ev])): Q[(ev, bk)][s].append((float(t), float(line), float(px), float(bua) if bua else None))
+for v in Q.values():
+    for s in v.values(): s.sort()
+QT = {k: {s: [x[0] for x in r] for s, r in v.items()} for k, v in Q.items()}
+POLL = collections.defaultdict(list)
+for l in open(f'{W}/hb.tsv'):
+    t, ev, bk = l.rstrip('\n').split('\t'); bs = frozenset(bk.split(','))
+    for e in ev.split(','):
+        if e in MATCH and (a.sport != 'ncaab' or (e in LO and float(t) >= LO[e])): POLL[e].append((float(t), bs))
+for v in POLL.values(): v.sort(key=lambda x: x[0])
+POLL = {e: v for e, v in POLL.items() if v}
+PT = {e: [x[0] for x in v] for e, v in POLL.items()}
 
 
 def state(ev, P):
