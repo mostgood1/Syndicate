@@ -37,21 +37,29 @@ Caveat on A6 and A7: the "+4.9 points over the book's number" in `live_edge_accu
 - Day's total staked beside the desk (sums saved bets).
 - Ask quick questions and a "my screen shows" form (line, price, score, clock) with the break-even chance.
 
-## Build plan for layout A (plan only; waits for Amyn's pick)
+## Build plan, rework 2026-12-30 (two pages; Amyn chose layout B)
 
-Standing rules for every piece: display-only or default-off, no betting change; Fanatics first; our data before the books; a play needs a sport reason; say what is tested; no manual entry on open.
+`[user Amyn, 12-30: "this becomes the SYNDICATE page not the main page"; "the main page needs an audit and revamp too ... a central location for ALL games for ALL sports for ALL suggested opps"; "the rail needs to still exist - so does the board of plays i just need it revamped"; "pretty sure I want option B"]`
+Mock-ups (private to Amyn, no balances): The Syndicate page https://claude.ai/artifact/Dhrx2K17oXEeLvVW6vfvvF (layout B = desk list plus a side read panel on a computer; on a phone the read opens in place). Main page https://claude.ai/artifact/ASM1ZbiyxfpMesqrZapwAS (rail and board kept, before and after, coverage check).
 
-Order, fastest value first:
+Rules for every piece: display-only or default-off; Fanatics first among books; our data before the books; a play needs a sport reason; say what is tested; no manual entry on open; every sport. Loads stay Amyn's yes.
 
-1. **Honest basics (A1, A4, A5, B1)**. Reuses the existing rail and Top plays code. Owner: Live (rail, `intelligence.html`, `live_rail_rows.py`, `layer1_board.html`, `board_cards.css`) for the files it holds; Ask and pages for `home.py` and templates it holds. Load: one small web-only bundle (no worker restart), like `rail-book-lines-1230`.
-2. **Live desk list (new top section)**. Data: the existing game-card feed and the live rail rows, filtered to games on now and ordered by what needs a decision (rule fired, then line gap, then clock). Owner: Live. Load: web-only bundle behind a switch whose absent value is off.
-3. **In-place game read**. Reuse Ask's live college card (`syndicate/features/scenario/our_read.py`, the question engine's OUR READ and THE BOOKS panels, `/scenario`, `/api/scenario/*`). Owner: Ask and pages (question engine); the desk only embeds the panel. Needs the engine's four parts (this game, teams, similar games, our range against the books) and its price-at-Fanatics step. Load: web-only bundle, default-off.
-4. **My live bets strip**. Reuse the saved bets the Bet slip already writes (`POST /api/bet-slip/placed` -> manual-portfolio ledger, `bet_slip.record_placed`) and the live rules' states in `rail_watch`. Needs a read endpoint per open bet: chance, points still allowed against points normally still to come, fair cash-out, next check. Owner: Bet scoring (Bet slip) with Betting accounts for the ledger read. Account balances stay out. Load: web-only, default-off.
-5. **Alerts at the top**. Reuse the live rail's rule states (`rail_watch`, `bet_slip` live rules) and the slip picks (book, line, price, stake). Owner: Live + Bet scoring. A stake appears only when a tested rule fires. Load: web-only, default-off.
-6. **Props the same way**. Owner: Basketball (NBA, WNBA live), then others as data arrives. Show which sports have live data today.
-7. **Pregame below, everything else behind a tap**. Reuse today's board. Owner: Ask and pages.
-8. **Phone pass (390 px) and weight cut (B5)**. Owner: Ask and pages with Platform.
+### What The Syndicate page (`/ask`) already has (read from bundle `ask-fix-1231c`, PR 584; loaded code differs from main)
+- A per-league live list with tabs Men's, Women's, NBA, NHL, College football, NFL, Soccer (`ask.js` `cpPaintList`, `bdPaintList`; data `/api/ask/slate?league=ncaamb|ncaaw`, `/api/ask/board?league=...`, `/api/ask/board_tabs`), polled every 8 s.
+- The game card opens in place (`cpLoadCard`, `/api/ask/card`, `/api/ask/board_card`): our read, books read, Fanatics number to look for, a "my screen shows" box (1231c), similar games, team profiles, saved bets (`cpLoadMine`), deep link `/ask?league=..&game=<id>` (alert links).
+- Blowout-under alerts (`blowout_alerts.py`, `alerts.js`, default off).
+So the desk is NOT a rebuild. The gaps are: one list across all sports (today one league at a time), the desk on top with a side read panel on a computer, a "what is tested" line, the alerts and saved bets strip at the top, and links in from the main page.
 
-Fastest live path: steps 1, 2 and 3 as three small web-only bundles, in that order; 4 and 5 next. None changes which bets are placed, sized, held or exited, so none needs a betting-change window. A load is still Amyn's yes, and an ff ships all of main.
+### The Syndicate desk, in order (owner: Ask and pages / question engine; Live for rail data)
+1. **Live desk, all sports (new files only).** `static/scenario/live_desk.js` and `live_desk.css`: reads the same endpoints, merges every league's live games into one list ordered by flag, then clock, shows score, clock, data age and the quote line, and on a computer places the existing game card in a side panel (layout B), on a phone opens it under the tapped row. Needs two small hooks in files the question engine holds: a script tag in `templates/scenario/ask.html`, and `window.SyndicateAsk.open(league, id)` in `ask.js` (set `CP.league`, `CP.sel`, call `cpLoadList`/`cpLoadCard`). Display-only, no server code (no worker import), one web-only bundle.
+2. **Saved bets strip above the desk.** Reuse `cpLoadMine`/`cpPaintMine` and `ask_ledger.json`; add chance now, points still allowed against normal, fair cash-out, next check from the existing card fields. Owner: question engine.
+3. **Alerts at the top.** Reuse `blowout_alerts.py` states (already default off) and the slip picks. Owner: question engine + Live.
+4. **What is tested line.** Static text from the evaluation records (blowout under passed; women's live totals unproven; men's live totals and spreads no proven edge). Owner: question engine; numbers from Evaluation.
+5. **Props.** Owner: Basketball for NBA/WNBA live data.
 
-Open before building: Amyn's A or B; the live rail thread's fixes for A1-A3 and A8 landing first (they hold the files steps 1 and 2 touch).
+### The main page (`/`), built by Live from its PR 585 (rail) and Ask and pages (board)
+1. **Rail revamp (PR 585):** equal-size cards, live first then start time, label "Today's games 113", sport and day filters, hide zero-count filters, each card links to `/ask?league=<l>&game=<id>`. Every one of today's 113 games stays reachable (12 live, 99 not started, 2 final), finals and later days one tap away. Files: `intelligence.html`, `live_rail_rows.py`, `board_cards.css` (Live).
+2. **Board of plays as one ranked list** across sports, live and pregame, games and props, merged from Top plays, the rail, the Bet slip and cheat-sheet Value, one row per bet. Row = sport reason, then book and price (Fanatics first), then the record for that kind of bet; unproven labelled; never the model's claimed edge as the headline. Drop rows priced below fair (8 of 16 today), with no book (4), or marked "Not a bet" by their own verdict (2); list them under "Not shown" with the reason. Files: `intelligence.html` (Live holds it open; a merge key for "the same bet from two places" lives in a new `board_ranked.py`), cheat-sheet data from `cheat_sheets.py`. Owner: Ask and pages with Live; records from Evaluation.
+3. **Coverage check as a test:** per sport, games and suggested bets in the data (counted from the chip feed by start time on the Central day, and the cheat-sheet files) against what the page renders; fail on a drop. Owner: Ask and pages.
+
+Open: Evaluation's split of the board's -1.8% (12-02 to 12-29, 87,778 bets, claimed +3.4%) and the month-old cheat-sheet records (through 11-29) before any record is shown as a label.
