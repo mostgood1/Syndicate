@@ -1,0 +1,66 @@
+{
+ "name": "rail-book-lines-1230",
+ "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+ "overlays": {},
+ "betting_change": false,
+ "files": [
+  {
+   "path": "syndicate/templates/bet_slip.html",
+   "new_sha256": "68670ad4dc3e2d2098e077293755ceef8c3bcad6a4cc00b42be99434b3edefa7",
+   "live_sha256": "296f1bb53f3e9e4de53926df0d92593bfe22d4ee0fcf4b0c1ef029f575b9d529",
+   "after_bundles": [
+    "rail-alt-line-1230",
+    "fanatics-first-1230",
+    "ask-fix-1229h",
+    "site-login-1230",
+    "ask-fix-1230b",
+    "ask-fix-1230c"
+   ]
+  },
+  {
+   "path": "syndicate/templates/shared/layer1_board.html",
+   "new_sha256": "9ab7c7a37c60801fb47566558e2287c20f162ffa50ee0ec98491a396263834f4",
+   "live_sha256": "f11104f9df3776925e8420416c2f2f99c64171612a8765b188a18f27fe21f0d4",
+   "after_bundles": [
+    "rail-alt-line-1230",
+    "fanatics-first-1230"
+   ]
+  },
+  {
+   "path": "syndicate/templates/intelligence.html",
+   "new_sha256": "3ad4f6d75db31314ac8c836e7d020cde3df71637c343ed81ca21343586166a5a",
+   "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
+   "after_bundles": [
+    "rail-alt-line-1230",
+    "fanatics-first-1230",
+    "rail-real-prices-1225b",
+    "warnings-1225"
+   ]
+  },
+  {
+   "path": "syndicate/static/shared/board_cards.css",
+   "new_sha256": "185513673c0fb0de09ef5b1b64da878f9e15fb693fb0f424aba4d2c44faf4c91",
+   "live_sha256": "61051cfb5914addaf1b2203ae956eb25f886d82d808f147ad92515ecb82e482c",
+   "after_bundles": [
+    "rail-alt-line-1230",
+    "fanatics-first-1230"
+   ]
+  },
+  {
+   "path": "syndicate/features/shared/live_rail_rows.py",
+   "new_sha256": "674a8c658019b3227aa63d61ab56c930482557f52218cd4583a4f6bb8c694e5c",
+   "live_sha256": "68aaf3cc7a6dd0186bf66081bb08ef21fa2c7078e48bfa5d7b98e731e0598862",
+   "worker_imported": true,
+   "worker_roles": [
+    "scripts/run_live_odds_refresh_worker.py",
+    "scripts/run_refresh_worker.py"
+   ],
+   "worker_reason": "Reached only because workers import syndicate.app, which registers blueprints/intelligence.py, the only caller. The change adds read-only helpers that run only while serving /api/board/live-rail; no worker-reachable code outside the blueprints mentions them, so a worker running the new copy behaves exactly as before.",
+   "worker_test": "tests/test_load_rail_book_lines_worker_safety.py::test_no_worker_code_outside_the_one_file_mentions_a_changed_name",
+   "after_bundles": [
+    "rail-alt-line-1230",
+    "fanatics-first-1230"
+   ]
+  }
+ ]
+}
