@@ -96,7 +96,9 @@ def world(tmp_path, monkeypatch):
     (state / "serve").write_text("http://127.0.0.1:10000")      # the daily tailnet-only mapping
     site_auth_sha = hashlib.sha256((REPO / "syndicate/features/shared/site_auth.py").read_bytes()).hexdigest()
     tool_sha = hashlib.sha256((home / "bin" / "syndicate-load2").read_bytes()).hexdigest()
-    text = (TEMPLATE.read_text().replace("@@MERGE@@", "0000000").replace("@@BUNDLE@@", "test").replace("@@SHA_SITE_AUTH@@", site_auth_sha))
+    text = (TEMPLATE.read_text().replace("@@MERGE@@", "0000000").replace("@@BUNDLE@@", "test").replace("@@SHA_SITE_AUTH@@", site_auth_sha)
+            .replace("@@SHA_ALERTS@@", hashlib.sha256((REPO / "syndicate/features/scenario/blowout_alerts.py").read_bytes()).hexdigest())
+            .replace("@@TOOL_COMMIT@@", "0000000").replace("@@TOOL_SHA@@", "0"))
     import re as _re
     text = _re.sub(r"^TOOL_SHA=[0-9a-f]*", f"TOOL_SHA={tool_sha}", text, flags=_re.M)
     script = tmp_path / "pw.sh"; script.write_text(text); script.chmod(0o755)
@@ -285,3 +287,10 @@ def test_a_failed_funnel_start_restores_the_mapping_and_exposes_nothing(world):
     r = world.run("expose", "funnel", stdin="GO PUBLIC\n")
     assert r.returncode != 0 and world.funnel() == "off"
     assert _serve(world) == "http://127.0.0.1:10000"
+
+
+def test_sitting_refuses_when_the_alerts_load_is_not_on_the_laptop_yet(world):
+    world.script.write_text(world.script.read_text().replace("SHA_ALERTS=", "SHA_ALERTS=deadbeef", 1))
+    r = world.run("sitting", stdin=SITTING_IN)
+    assert r.returncode != 0 and "alerts load (ask-fix-1229h) is not on this laptop yet" in r.stdout
+    assert not world.cfg.exists() and not world.armed.exists()
