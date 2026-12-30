@@ -4400,6 +4400,34 @@
             mainInfo = { known, line: mline, fan: q ? q.fanatics_price : undefined, dk: q ? q.draftkings_price : undefined };
           }
         }
+        // EACH BOOK'S OWN MAIN NUMBER NOW (display only, Amyn 2026-12-30: "Fanatics now shows 157.5 -135"). The row's quote has one price per
+        // book at the row's own number, so the live-rail payload also carries `book_lines`: per book, the numbers it quotes now with how
+        // recently WE last saw each side (not how long the price has stood). A book's own main = the number whose two sides price closest to
+        // even; it counts only when both sides were seen within LIVE_RAIL_ALT_FRESH_SECONDS of now. Fanatics first, DraftKings second.
+        let bookMains = null;
+        if (spec.key !== "h2h" && segment === "full" && response && response.book_lines && main && main.event_id) {
+          const entry = (response.book_lines[String(main.event_id)] || {})[spec.key] || {};
+          const readMs = Date.parse(response.read_at || "");
+          const elapsed = Number.isFinite(readMs) && Number.isFinite(nowMs) ? Math.max(0, (nowMs - readMs) / 1000) : 0;
+          const sideKey = spec.key === "totals" ? (String(main.side || "").toLowerCase() === "under" ? "under" : "over")
+            : (String(main.side || "").toLowerCase() === "away" ? "away" : "home");
+          const pairKeys = spec.key === "totals" ? ["over", "under"] : ["home", "away"];
+          const dec = (a) => (a > 0 ? 1 + a / 100 : 1 + 100 / Math.abs(a));
+          const own = (book) => {
+            let best = null;
+            for (const e of entry[book] || []) {
+              const a = (e.sides || {})[pairKeys[0]];
+              const b = (e.sides || {})[pairKeys[1]];
+              if (!a || !b || a.s + elapsed > LIVE_RAIL_ALT_FRESH_SECONDS || b.s + elapsed > LIVE_RAIL_ALT_FRESH_SECONDS) continue;
+              const off = Math.abs(dec(a.p) - dec(b.p));
+              if (!best || off < best.off) best = { off, e, shown: e.sides[sideKey] };
+            }
+            if (!best || !best.shown) return null;
+            const num = liveRailNum(best.shown.l);
+            return num === null ? null : { line: num, price: best.shown.p, seen: Math.round(best.shown.s + elapsed) };
+          };
+          bookMains = { fanatics: own("fanatics"), draftkings: own("draftkings"), known: true };
+        }
         out.markets.push({
           key: spec.key, segment,
           label: prefix ? `${prefix} ${spec.label}` : spec.label,
@@ -4417,6 +4445,7 @@
           fanaticsLine: line,
           draftkings: main && main.quote ? main.quote.draftkings_price : undefined,
           mainInfo,
+          bookMains,
         });
       }
     }
@@ -4641,8 +4670,19 @@
       let text = m.fanatics === null
         ? `${m.short}${num}: no Fanatics line at this number${dk}`
         : `${m.short}${num}${side}: Fanatics ${signedPrice(m.fanatics)}${dk}`;
+      const bm = m.bookMains;
       const mi = m.mainInfo;
-      if (mi) {
+      if (bm) {
+        // Each book's OWN main number now, only where it differs from the number shown; "alternate line" only when the shown number is none of them.
+        const shownLine = m.fanaticsLine;
+        const same = (a, b) => (m.key === "spreads" ? Math.abs(a) === Math.abs(b) : a === b);
+        const parts = [["Fanatics", bm.fanatics], ["DraftKings", bm.draftkings]]
+          .filter(([, v]) => v && !same(v.line, shownLine))
+          .map(([name, v]) => `${name} ${v.line}${m.fanaticsSide ? ` ${m.fanaticsSide}` : ""} ${signedPrice(v.price)}`);
+        const matches = [bm.fanatics, bm.draftkings].some((v) => v && same(v.line, shownLine));
+        if (parts.length) text += ` · ${matches ? "" : "alternate line, "}their main now: ${parts.join(" · ")}`;
+        else if (!bm.fanatics && !bm.draftkings) text += " · main line isn't known";
+      } else if (mi) {
         text += mi.known
           ? ` · alternate line, main is ${mi.line}: ${[bookTxt("Fanatics", mi.fan), bookTxt("DraftKings", mi.dk)].filter(Boolean).join(" · ")}`
           : " · main line isn't known";

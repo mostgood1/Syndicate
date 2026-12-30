@@ -1,0 +1,2677 @@
+/* Shared card/badge/bet-slip visual language, extracted 2026-07-24 from
+   intelligence.html (the curated Betting Board) so the Layer 1 market
+   board can look and feel identical rather than maintaining a second,
+   drifting copy. Anything under .board-*/.bet-slip__* here is generic --
+   no page-specific coupling -- see syndicate/static/shared/bet_slip.js
+   for the matching generic bet-slip/portfolio JS. */
+
+body.syndicate-body .cards-shell {
+  max-width: 1400px;
+}
+
+.board-toolbar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.board-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.board-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The bet-type row is built from the markets PRESENT, so its length is the
+   slate's, not a designer's -- MLB alone can put a dozen prop markets here. The
+   base .board-tabs already wraps; this only stops a long row from pushing every
+   other control out of view, and scrolls instead. */
+.board-tabs--wrap {
+  max-height: 5.6rem;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.board-date-input {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--cards-line-strong);
+  background: rgba(7, 19, 29, 0.9);
+  color: var(--cards-text);
+  font-size: 12px;
+}
+
+.board-refresh-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--cards-line);
+  color: var(--cards-text-soft);
+}
+
+.board-refresh-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--cards-accent-strong);
+}
+
+.board-refresh-status[aria-busy="true"]::before {
+  background: #f1c40f;
+}
+
+.board-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--cards-line);
+  background: rgba(8, 18, 30, 0.72);
+  margin-bottom: 16px;
+}
+
+.board-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--cards-line);
+  color: var(--cards-text-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.board-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 18px;
+  align-items: start;
+}
+
+.board-main,
+.board-rail {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+
+/* Grid items default to a content-based min-width (not 0), so a wide
+   child (the blotter table, the horizontally-scrolling opportunities
+   strip) was forcing these bare <section> wrappers -- and the whole
+   page body -- wider than the viewport instead of scrolling within
+   their own overflow-x:auto containers. */
+.board-main > section,
+.board-rail > section {
+  min-width: 0;
+}
+
+.board-section-title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+/* `#563`. The scoreboard-frozen badge on the "Games" heading.
+   AMBER, NOT RED, and the distinction is the point: red on this board already
+   means a bet went the wrong way (.board-sparkline--down) or a market is
+   broken. A frozen scoreboard is neither -- the data on screen was correct
+   when it was published and has simply stopped advancing. Amber is the
+   "trust this less than it looks" register, and reusing red would put a
+   producer outage in the same visual bucket as a losing position.
+   Rendered only when the artifact is over the threshold, so this selector
+   is absent from the DOM on a healthy board. */
+.board-stale-badge {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: help;
+}
+
+/* THE TWO HORIZONTAL STRIPS SCROLL ON A DARK BOARD, and without a colour
+   they take the browser's LIGHT native scrollbar. Reported 2026-09-16 (lane
+   `layer2-chip-rail-duplicate`): a bright white bar under the Games rail.
+   Measured on the served page: `scrollbar-color: auto` and root
+   `color-scheme: normal` on both strips. The thumb reuses the board's own
+   strong line colour; the track stays transparent. */
+.board-strip,
+.game-card-strip {
+  scrollbar-color: var(--cards-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.board-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.board-strip-card {
+  min-width: 168px;
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--cards-line);
+  background: rgba(10, 21, 34, 0.9);
+}
+
+.board-strip-card__title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.board-strip-card__edge {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.board-strip-card__pick {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--cards-text-dim);
+}
+
+/* The Games section spans the full page width ABOVE `.board-layout`, whose
+   second column is the bet-slip rail. Both are plain blocks, so the rail's
+   handle started on the exact pixel the strip ended -- measured 2026-09-16 at
+   1600px, handle top 745.40 == strip bottom 745.40 -- and the expanded
+   "Hide bet slip & more" box sat glued to the strip's scrollbar, reading as a
+   button floating over the board. Scoped to the Layer 2 page's own section;
+   the other boards sharing this sheet are untouched. */
+.board-games-section {
+  margin-bottom: 16px;
+}
+
+.game-card-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.game-mini-card {
+  min-width: 150px;
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--cards-line);
+  background: rgba(10, 21, 34, 0.9);
+  cursor: pointer;
+  text-align: left;
+  appearance: none;
+  font: inherit;
+  color: inherit;
+}
+
+.game-mini-card[aria-pressed="true"] {
+  border-color: var(--cards-accent, #4ecdc4);
+  background: rgba(78, 205, 196, 0.1);
+}
+
+/* A game on the slate with nothing to bet. The rail is seeded from the
+   scoreboard (not from board rows) so every game appears, which makes
+   "no opportunity" a normal state rather than an impossible one --
+   dimmed so it reads as present-but-empty, and still clickable, because
+   the scoreline is worth seeing. Kept above the aria-pressed rule's
+   specificity deliberately: selecting an empty game must still show the
+   selection ring. */
+.game-mini-card--empty {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.game-mini-card--empty[aria-pressed="true"] {
+  opacity: 1;
+}
+
+/* `layer2-board-chip-race`. Shown for the strip's first paint while the
+   scoreboard chip fetch is still in flight, sized to the real card so
+   nothing jumps when it is replaced. Reuses .board-pulse (defined above)
+   rather than a second animation, so the strip and the main board's own
+   loading skeleton read as one system. */
+.game-mini-card--skeleton {
+  min-width: 150px;
+  height: 78px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  border: 1px solid var(--cards-line);
+  background: rgba(255, 255, 255, 0.05);
+  animation: board-pulse 1.4s ease-in-out infinite;
+}
+
+/* The ranking disclosure. Quiet by design -- it is a standing statement
+   about how the score is built, not an alert, and an alarm-coloured
+   banner on every page load is one people stop reading. */
+.board-disclosure {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--cards-line);
+  border-left: 3px solid var(--cards-accent, #4ecdc4);
+  border-radius: 10px;
+  background: rgba(10, 21, 34, 0.6);
+  color: var(--cards-text-soft, #9fb0c4);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.board-disclosure strong {
+  color: var(--cards-text, #e8eef7);
+}
+
+.board-disclosure__chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(231, 76, 60, 0.22);
+  color: #ffd9d3;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.game-mini-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cards-text-dim);
+}
+
+.game-mini-card__head .live-dot {
+  color: #6bd88f;
+}
+
+.game-mini-card__matchup {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--cards-text);
+}
+
+.game-mini-card__meta {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--cards-text-dim);
+}
+
+.game-mini-card__team {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--cards-text);
+}
+
+.game-mini-card__team--leader {
+  font-weight: 700;
+}
+
+.game-mini-card__team-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+/* Layer 1 market-board addition: one section per game, each with its own
+   header + board-grid of that game's rows. */
+.board-game-group + .board-game-group {
+  margin-top: 22px;
+}
+
+.board-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--cards-line);
+  background: linear-gradient(180deg, rgba(13, 27, 43, 0.94), rgba(7, 16, 26, 0.98));
+  box-shadow: var(--cards-shadow);
+}
+
+.board-card--tier-high { border-color: rgba(46, 204, 113, 0.5); }
+.board-card--tier-medium { border-color: rgba(241, 196, 15, 0.5); }
+.board-card--tier-low { border-color: var(--cards-line); }
+/* "alert" tier: Layer 1 market-board addition for unmatched_needs_resim
+   rows (the sim modeled a different entity for this market/slot -- e.g. a
+   probable-pitcher swap the model hasn't re-run against yet). */
+.board-card--tier-alert { border-color: rgba(231, 76, 60, 0.55); }
+
+.board-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.board-card__head-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.board-card__title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.board-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-card__headshot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--cards-surface-alt, #1c2230);
+}
+
+.board-blotter__headshot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 6px;
+  background: var(--cards-surface-alt, #1c2230);
+}
+
+.board-game-group__logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin: 0 6px;
+}
+
+.board-card__subtitle {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--cards-text-dim);
+}
+
+.board-card__edge {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.board-card--tier-high .board-card__edge { color: #2ecc71; }
+.board-card--tier-medium .board-card__edge { color: #f1c40f; }
+.board-card--tier-low .board-card__edge { color: var(--cards-text-dim); }
+.board-card--tier-alert .board-card__edge { color: #e74c3c; }
+
+.board-card__prop-line {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cards-accent-strong);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(78, 205, 196, 0.08);
+  border: 1px solid rgba(78, 205, 196, 0.2);
+}
+
+/* #215 -- per-book price context. The row contract carried no price, no book
+   and no timestamp, so none of this could be shown at all before. */
+.board-card__prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.price-chip {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: var(--cards-text-muted, #94a3b8);
+  white-space: nowrap;
+}
+
+.price-chip--book {
+  color: var(--cards-text-strong, #e2e8f0);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.price-chip--best {
+  color: #4ecdc4;
+  border-color: rgba(78, 205, 196, 0.45);
+  background: rgba(78, 205, 196, 0.1);
+}
+
+/* Deliberately the loudest chip on the card. It means real money is being left
+   on the table on THIS bet -- #211 measured 2.79 ROI points from taking the
+   best price instead of an arbitrary book. */
+.price-chip--better {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.5);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.board-card__freshness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--cards-text-muted, #94a3b8);
+}
+
+/* A price whose book has not moved in over an hour, however recently we
+   polled. Coloured because it reads as fresh otherwise -- which is exactly the
+   failure the separate book clock exists to expose. */
+.board-card__clock--stale {
+  color: #f97316;
+  font-weight: 700;
+}
+
+.board-card__clock--unknown {
+  opacity: 0.65;
+  font-style: italic;
+}
+
+.board-card__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px 10px;
+  font-size: 12px;
+}
+
+.board-card__fact-label {
+  color: var(--cards-text-dim);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.board-card__fact-value {
+  color: var(--cards-text);
+  font-weight: 700;
+}
+
+.board-card__movement {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--cards-line);
+}
+
+.board-card__movement-arrow--up { color: #2ecc71; }
+.board-card__movement-arrow--down { color: #e74c3c; }
+.board-card__movement-arrow--flat { color: var(--cards-text-dim); }
+
+.board-card__bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.board-card__bar-fill {
+  height: 100%;
+  width: var(--fill-pct, 0%);
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.board-card--tier-high .board-card__bar-fill { color: #2ecc71; }
+.board-card--tier-medium .board-card__bar-fill { color: #f1c40f; }
+.board-card--tier-low .board-card__bar-fill { color: var(--cards-text-dim); }
+.board-card--tier-alert .board-card__bar-fill { color: #e74c3c; }
+
+.board-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.board-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cards-text-soft);
+  border: 1px solid var(--cards-line);
+}
+
+.board-badge--live { background: rgba(59, 130, 246, 0.16); color: #d7e9ff; border-color: rgba(59, 130, 246, 0.38); }
+.board-badge--pregame { background: rgba(168, 85, 247, 0.16); color: #efe0ff; border-color: rgba(168, 85, 247, 0.38); }
+/* Slate phase on a sport tab: the sport's first game is within ~3h. */
+.board-badge--starting-soon { background: rgba(255, 149, 0, 0.16); color: #ffe0b3; border-color: rgba(255, 149, 0, 0.42); }
+.board-badge--tab { margin-left: 6px; padding: 1px 6px; vertical-align: middle; }
+.board-badge--confidence { background: rgba(46, 204, 113, 0.16); color: #d6ffe4; border-color: rgba(46, 204, 113, 0.38); }
+/* #861 step 3b: the live buyer's verdict (`live_verdict`). Bought/buying read as action; passed/pending stay quiet. */
+.board-badge--buyer { text-transform: none; letter-spacing: 0.02em; cursor: help; }
+.board-badge--buyer-bought, .board-badge--buyer-ordered { background: rgba(46, 204, 113, 0.22); color: #d6ffe4; border-color: rgba(46, 204, 113, 0.55); }
+.board-badge--buyer-buying { background: rgba(250, 204, 21, 0.16); color: #fff3c4; border-color: rgba(250, 204, 21, 0.45); }
+.board-badge--buyer-not_bought, .board-badge--buyer-pending { background: transparent; color: var(--cards-text-soft); border-style: dashed; }
+/* PRICE EDGE on a live prop (2026-12-04): the Games rail's teal dashed price-edge look. */
+.board-badge--price-edge { color: #2dd4bf; background: rgba(45, 212, 191, 0.18); border-color: #2dd4bf; border-style: dashed; text-transform: none; cursor: help; }
+/* Layer 1 market-board additions: join_status badges (matched/no
+   coverage/needs resim), distinct from the Layer 2 live/pregame/
+   confidence badges above but sharing the same .board-badge base. */
+.board-badge--matched { background: rgba(46, 204, 113, 0.16); color: #d6ffe4; border-color: rgba(46, 204, 113, 0.38); }
+.board-badge--no-coverage { background: rgba(255, 255, 255, 0.06); color: var(--cards-text-dim); border-color: var(--cards-line); }
+.board-badge--alert { background: rgba(231, 76, 60, 0.16); color: #ffd4d4; border-color: rgba(231, 76, 60, 0.38); }
+.board-badge--steam { background: rgba(255, 149, 0, 0.18); color: #ffe0b3; border-color: rgba(255, 149, 0, 0.45); }
+
+/* Our own simulation rates this side WORSE than its price implies
+   (`sim_view === "disagrees"`, 32 of 108 served rows on 2026-08-16).
+   Distinct from --model-favored above, which says which side the sim
+   points AT; this one says the sim points away from the row we are
+   showing. Red-tinted because it is a caution on a row we are still
+   recommending on EV grounds -- not a hard warning, because the sim
+   carries no weight in the score and has never been graded. */
+.board-badge--sim-disagrees { background: rgba(231, 76, 60, 0.2); color: #ffd9d3; border-color: rgba(231, 76, 60, 0.45); }
+/* A LIVE dissent must not read as the pregame one at a glance. Same red family
+   -- it is the same kind of warning -- but brighter and outlined, so a reader
+   scanning a board of mostly-pregame rows can see which verdicts are being made
+   by the re-sim watching the game right now. */
+.board-badge--sim-disagrees-live { background: rgba(231, 76, 60, 0.34); color: #fff1ee; border-color: rgba(231, 76, 60, 0.85); font-weight: 600; }
+/* DIRECTION, NOT RATING. Amber rather than red, and that is a deliberate
+   ranking of the two warnings: `sim disagrees` is a PRICED disagreement, this
+   one is the sim's raw projection landing the wrong side of the line with no
+   price attached to it. Same caution family so it reads as a sibling, one step
+   quieter so it cannot be mistaken for the measured one. */
+.board-badge--sim-contradicts { background: rgba(243, 156, 18, 0.18); color: #ffe9c2; border-color: rgba(243, 156, 18, 0.45); }
+/* AN INSTRUMENT OFF-SCALE, not an opinion. Purple keeps it out of the
+   agree/disagree colour axis entirely, because it is on neither end of it. */
+.board-badge--sim-railed { background: rgba(155, 89, 182, 0.2); color: #ecd9f5; border-color: rgba(155, 89, 182, 0.5); }
+/* ABSENT IS NOT AGREEMENT -- but it is also the unremarkable case, and a loud
+   chip on the majority of rows is a chip nobody reads. Grey, low contrast,
+   present. The point is that a reader can SEE the difference between "the model
+   looked and approved" and "the model never looked", which a blank cannot say. */
+.board-badge--sim-noview { background: rgba(127, 140, 141, 0.14); color: #b9c2c4; border-color: rgba(127, 140, 141, 0.32); }
+
+/* WHICH SLICE OF THE GAME a line is for. `8.5 · totals_alt` sat beside
+   `11.5 · totals` with nothing saying the first was FIRST FIVE INNINGS --
+   30 of 102 served rows on 2026-08-16 carried a non-full segment
+   (first5, first1, first3, h1, q4). A 8.5 total over five innings and
+   over nine are different bets that read identically. Rendered next to
+   the line rather than the market, because the line is the number that
+   changes meaning. */
+.board-segment-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(120, 170, 255, 0.42);
+  background: rgba(120, 170, 255, 0.16);
+  color: #d6e6ff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Which side (Over/Under, home/away) the sim's own probability actually
+   favors for a two-sided market (row.model_side === row.side) -- distinct
+   from the join_status badges above, which only say whether a model read
+   exists at all, not which side it points to. */
+.board-badge--model-favored { background: rgba(241, 196, 15, 0.16); color: #fff2c2; border-color: rgba(241, 196, 15, 0.4); }
+.board-card__edge--favored { color: #f1c40f; }
+.board-blotter__model-cell--favored { color: #f1c40f; font-weight: 700; }
+
+.board-card__reasoning {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--cards-line);
+  padding: 4px 10px;
+}
+
+.board-card__reasoning summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cards-text-soft);
+  padding: 6px 0;
+  list-style: none;
+}
+
+.board-card__reasoning summary::-webkit-details-marker {
+  display: none;
+}
+
+.board-card__reasoning summary::before {
+  content: "▸ ";
+}
+
+.board-card__reasoning[open] summary::before {
+  content: "▾ ";
+}
+
+.board-card__reasoning p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--cards-text-soft);
+}
+
+.board-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.board-card__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.board-action-button {
+  appearance: none;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.board-action-button--add {
+  border: none;
+  background: rgba(37, 99, 235, 0.18);
+  color: #dbeafe;
+}
+
+.board-action-button--remove {
+  border: 1px solid var(--cards-line-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cards-text);
+}
+
+.board-card__updated {
+  font-size: 10px;
+  color: var(--cards-text-dim);
+}
+
+.board-empty,
+.board-error {
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--cards-line);
+  background: rgba(8, 18, 30, 0.72);
+  color: var(--cards-text-soft);
+}
+
+.board-error {
+  border-color: rgba(231, 76, 60, 0.4);
+  background: rgba(60, 20, 20, 0.5);
+  color: #ffd4d4;
+}
+
+.board-skeleton-card {
+  height: 110px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  animation: board-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes board-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+
+.board-portfolio-card,
+.board-parlay-card {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--cards-line);
+  background: rgba(8, 18, 30, 0.72);
+}
+
+.board-portfolio-card__row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.board-parlay-card + .board-parlay-card {
+  margin-top: 10px;
+}
+
+.board-parlay-card__leg {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--cards-line);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.board-blotter-wrap {
+  border: 1px solid var(--cards-line);
+  border-radius: 16px;
+  overflow-x: auto;
+  background: rgba(8, 18, 30, 0.72);
+}
+
+table.board-blotter {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 880px;
+}
+
+table.board-blotter th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cards-text-dim);
+  border-bottom: 1px solid var(--cards-line-strong);
+  background: rgba(15, 30, 47, 0.9);
+}
+
+table.board-blotter th.board-blotter__sortable {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+table.board-blotter th.board-blotter__sortable:hover {
+  color: var(--cards-text-soft);
+}
+
+table.board-blotter th.board-blotter__sortable--active {
+  color: var(--cards-text);
+}
+
+.board-blotter__sort-arrow {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 9px;
+}
+
+table.board-blotter td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--cards-line);
+  color: var(--cards-text-soft);
+  vertical-align: middle;
+}
+
+table.board-blotter tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.board-blotter__primary {
+  color: var(--cards-text);
+  font-weight: 600;
+}
+
+.board-blotter__meta {
+  font-size: 11px;
+  color: var(--cards-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.board-blotter__edge {
+  font-weight: 700;
+}
+
+.board-blotter__edge--high { color: #2ecc71; }
+.board-blotter__edge--medium { color: #f1c40f; }
+.board-blotter__edge--low { color: var(--cards-text-dim); }
+
+.board-blotter__reason-row td {
+  padding: 0 12px 12px;
+  color: var(--cards-text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Rail collapse (bet slip / watchlist / portfolio / parlays), any width.
+   board_rail_toggle.js sets data-rail-state on .board-rail at page load
+   (defaults to "collapsed" under 1080px, "expanded" at/above it) and
+   toggles it on click -- one shared mechanism, breakpoint-specific
+   presentation below. Universal so a mid-session resize across the
+   breakpoint doesn't leave a stale collapse rule from the other one
+   applied. */
+.board-rail[data-rail-state="collapsed"] > section {
+  display: none;
+}
+
+.board-rail-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--cards-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Desktop/tablet (>1080px): .board-rail stays a normal static grid
+   column (never fixed) -- shrinking it just means hiding its sections,
+   no viewport-docked sheet needed. Added 2026-08-04: reported live that
+   the rail (all 5 sections stacked) had no way to shrink here either,
+   pushing it well down the page on a short window. */
+@media (min-width: 1081px) {
+  .board-rail-handle {
+    padding: 10px 12px;
+    margin: 0 0 12px;
+    border: 1px solid var(--cards-line-strong);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  /* Requested live 2026-08-04: collapsing the rail hid its content but
+     the two-column grid stayed put, so .board-main never gained any
+     width back -- the board stayed squeezed into the same column next
+     to an empty one.
+
+     THAT FIX WENT ONE STEP TOO FAR, reported live 2026-08-16: dropping
+     to `1fr` removes the rail's column entirely, and DOM order
+     (.board-main before .board-rail) then pushes the handle BELOW the
+     whole board -- hundreds of rows down. The slip did not collapse
+     beside the board, it collapsed to the bottom of the page, which is
+     the mobile behaviour leaking onto desktop.
+
+     Layer 1 already solved this and is the reference: `.l1-rail` keeps
+     its column and shrinks to a 34px strip
+     (`layer1_board.html:143`), so the toggle stays where the eye left
+     it. Same shape here -- a narrow second column rather than none --
+     which still returns almost the full width to the board. */
+  .board-layout[data-rail-state="collapsed"] {
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+
+  /* The collapsed strip: a vertical arrow beside the board, with the
+     staged-pick count still legible. A collapse that hides the fact
+     that the slip HAS picks in it is why the old one was reported --
+     the user could not tell an empty slip from a full hidden one. */
+  .board-rail[data-rail-state="collapsed"] {
+    position: sticky;
+    top: 10px;
+  }
+
+  .board-rail[data-rail-state="collapsed"] .board-rail-handle {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 36px;
+    padding: 10px 0;
+    margin: 0;
+    /* The label is rotated rather than truncated: 36px of horizontal
+       space cannot hold a word, and an icon alone does not say what the
+       strip opens. */
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  /* Staged-pick count, mirrored onto the HANDLE by bet_slip.js.
+     Deliberately on the handle and not on `.board-rail`: `attr()` reads
+     only the pseudo-element's own host, so keying the selector off the
+     rail while reading `attr()` on the handle renders an empty badge --
+     the selector matches and the content resolves to nothing. Hidden at
+     zero, because a "0" chip reads as a broken counter rather than an
+     empty slip. */
+  .board-rail[data-rail-state="collapsed"]
+    .board-rail-handle[data-slip-count]:not([data-slip-count="0"])::after {
+    content: attr(data-slip-count);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    padding: 3px 0;
+    border-radius: 999px;
+    background: rgba(46, 204, 113, 0.28);
+    color: #d6ffe4;
+    font-size: 11px;
+    font-weight: 800;
+    writing-mode: horizontal-tb;
+  }
+}
+
+@media (max-width: 1080px) {
+  .board-layout {
+    grid-template-columns: 1fr;
+  }
+
+  /* The rail sits AFTER .board-main in source order, so collapsing to
+     one column drops the slip below the entire board -- hundreds of
+     rows down, with no indication it holds anything. Pin it to the
+     bottom of the viewport instead, collapsed to its header until
+     tapped.
+
+     Root-caused 2026-08-03: this comment described the intended
+     behavior, but the actual collapse (max-height clamp + handle + JS
+     toggle) was never implemented -- .board-rail rendered permanently
+     at max-height: 62vh, fixed to the bottom, with no way to collapse
+     it, on every phone since this shipped. .board-rail-handle above and
+     shared/board_rail_toggle.js actually implement it. */
+  .board-rail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    max-height: 48px;
+    overflow: hidden;
+    margin: 0;
+    padding: 0 10px env(safe-area-inset-bottom, 0px);
+    background: rgba(6, 14, 24, 0.97);
+    border-top: 1px solid var(--cards-line-strong);
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.45);
+    transition: max-height 0.2s ease;
+  }
+
+  .board-rail[data-rail-state="expanded"] {
+    max-height: 62vh;
+    overflow-y: auto;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .board-rail-handle {
+    height: 48px;
+  }
+
+  /* Keep the last rows reachable above the docked, collapsed rail. */
+  .board-main {
+    padding-bottom: 64px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* An 11-column, 880px-min table inside overflow-x:auto is a 2.3x
+     horizontal scroll on a 390px phone, with Edge and the action buttons
+     off-screen. Stack each row into a labelled block instead -- the
+     data-label values come from the blotter's own column headers. */
+  .board-blotter-wrap {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  table.board-blotter,
+  table.board-blotter tbody,
+  table.board-blotter tr,
+  table.board-blotter td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  table.board-blotter thead {
+    display: none;
+  }
+
+  table.board-blotter tr {
+    margin-bottom: 10px;
+    border: 1px solid var(--cards-line);
+    border-radius: 14px;
+    background: rgba(8, 18, 30, 0.72);
+    padding: 6px 2px;
+  }
+
+  table.board-blotter td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 12px;
+    border: 0;
+    text-align: right;
+  }
+
+  table.board-blotter td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    text-align: left;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cards-text-dim);
+  }
+
+  /* The identity cell reads as a heading, not a labelled field. */
+  table.board-blotter td.board-blotter__cell--primary {
+    display: block;
+    text-align: left;
+    padding-top: 10px;
+  }
+
+  table.board-blotter td.board-blotter__cell--primary::before {
+    content: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .board-toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* The toolbar was still 55% of a phone viewport even with the secondary
+     filters folded away, because each pill rail WRAPS -- 9 sport pills
+     become three stacked lines before any content. Scroll them sideways
+     instead, the standard mobile pattern: one line each, everything still
+     reachable, and the rail edge-fades so it reads as scrollable rather
+     than truncated. */
+  .board-toolbar .board-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    /* Bleed to the card edge so the fade sits at the true boundary. */
+    margin-inline: -12px;
+    padding-inline: 12px;
+    mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%);
+  }
+
+  .board-toolbar .board-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .board-toolbar .board-tabs > * {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+
+  /* Secondary chrome, not worth a line of its own on a phone. */
+  .board-toolbar-row .cards-nav-pill[href="/intelligence/status"] {
+    display: none;
+  }
+
+  .board-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Comfortable one-handed targets; the board is read standing up. */
+  .board-action-button,
+  .cards-tab {
+    min-height: 40px;
+  }
+}
+
+/* Collapsible secondary filters. Market family, min-edge, view and steam
+   were four always-on rails; folded away they stop pushing content below
+   the fold, and the count badge means a narrowed board still announces
+   itself. */
+.board-more-filters {
+  width: 100%;
+}
+
+.board-more-filters__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  padding: 7px 12px;
+  min-height: 36px;
+  border: 1px solid var(--cards-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  color: var(--cards-text-soft);
+}
+
+.board-more-filters__summary:hover {
+  color: var(--cards-text);
+  border-color: var(--cards-line-strong);
+}
+
+.board-more-filters__summary::-webkit-details-marker {
+  display: none;
+}
+
+.board-more-filters__summary::before {
+  content: "▸";
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.board-more-filters[open] > .board-more-filters__summary::before {
+  content: "▾";
+}
+
+.board-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.28);
+  color: #dbeafe;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.board-more-filters__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding-top: 10px;
+}
+
+.board-clear-filters {
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .board-more-filters__body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .board-clear-filters {
+    margin-left: 0;
+  }
+}
+
+/* THE BLOTTER ON A PHONE (`#526`).
+   
+   `table.board-blotter` has `min-width: 880px` inside an `overflow-x: auto`
+   wrapper, and there was no mobile rule of any kind. On a 390px viewport that
+   is a table 2.25x the screen: every row has to be panned sideways to read,
+   and the columns a reader actually wants -- odds, edge, model -- sit off the
+   right edge on arrival. The horizontal scroll made it *reachable*, which is
+   why it never read as broken; it was never usable.
+
+   So below 720px the table stops being a table. Each row becomes a card and
+   each cell a labelled line, which is the standard answer for a wide data
+   table on a narrow screen and the only one that keeps all twelve columns
+   without a horizontal pan.
+
+   Semantics are untouched -- it stays a real <table> with real headers, so
+   sorting, the slip buttons and assistive tech all keep working. Only the
+   display changes. */
+@media (max-width: 720px) {
+  .board-blotter-wrap {
+    /* The pan is what we are removing; leaving it would keep a stray 1-2px
+       horizontal scroll on a layout that no longer overflows. */
+    overflow-x: visible;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  table.board-blotter,
+  table.board-blotter tbody,
+  table.board-blotter tr,
+  table.board-blotter td {
+    display: block;
+    width: auto;
+  }
+
+  table.board-blotter {
+    /* The whole point: no more 880px floor. */
+    min-width: 0;
+  }
+
+  /* The headings live on each cell now (`data-label`). Hidden accessibly
+     rather than removed, so the table keeps its header semantics. */
+  table.board-blotter thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  table.board-blotter tr {
+    border: 1px solid var(--cards-line);
+    border-radius: 14px;
+    background: rgba(8, 18, 30, 0.72);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    /* The state badge and the slip button are positioned against this. */
+    position: relative;
+  }
+
+  table.board-blotter td {
+    padding: 5px 0;
+    border-bottom: 1px solid var(--cards-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+
+  table.board-blotter td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    text-align: left;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cards-text-dim);
+  }
+
+  table.board-blotter tr td:last-child,
+  table.board-blotter tbody tr td:last-child {
+    border-bottom: none;
+  }
+
+  /* A CARD OF NINE "CLOSING —" LINES IS WORSE THAN NO CARD. Most rows carry a
+     value for two or three of the ten data columns; rendered as labelled lines
+     the placeholders would trible the card's height to say nothing. The dash
+     earns its place in a grid, where the column has to line up. Here it does
+     not. */
+  table.board-blotter td.board-blotter__cell--empty {
+    display: none;
+  }
+
+  /* The two columns that are not label/value pairs. State is a badge and the
+     slip is a button; both belong on the card's top line, not in the list. */
+  table.board-blotter td.board-blotter__cell--state,
+  table.board-blotter td.board-blotter__cell--slip {
+    display: inline-flex;
+    border-bottom: none;
+    padding: 0;
+  }
+
+  table.board-blotter td.board-blotter__cell--state::before,
+  table.board-blotter td.board-blotter__cell--slip::before {
+    content: none;
+  }
+
+  table.board-blotter td.board-blotter__cell--slip {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+  }
+
+  /* The row's identity leads the card, full width, with no label -- "Player /
+     Market" beside a player's name is noise. Padded right so a long name does
+     not run under the slip button. */
+  table.board-blotter td.board-blotter__cell--entity {
+    display: block;
+    text-align: left;
+    padding-right: 52px;
+    padding-top: 6px;
+  }
+
+  table.board-blotter td.board-blotter__cell--entity::before {
+    content: none;
+  }
+
+  /* Never hidden, even with no matchup text: it is the only thing that says
+     WHICH bet this card is. */
+  table.board-blotter td.board-blotter__cell--entity.board-blotter__cell--empty {
+    display: block;
+  }
+
+  table.board-blotter .board-blotter__primary {
+    font-size: 14px;
+  }
+
+  /* One-handed target, matching the rule the action buttons already follow. */
+  table.board-blotter .board-action-button--slip {
+    min-height: 34px;
+    min-width: 40px;
+  }
+}
+
+/* Line/odds movement sparkline. Colour carries direction, matching the
+   arrow that precedes it, so the shape and the text agree at a glance.
+   GREEN = the market moved TOWARD the pick (it now prices this side as more
+   likely); RED = away. --flat is a series with no known orientation against
+   the pick (a legacy line-only history), drawn without a colour claim. */
+.board-sparkline {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  overflow: visible;
+}
+
+.board-sparkline--up {
+  color: #4ade80;
+}
+
+.board-sparkline--down {
+  color: #f87171;
+}
+
+.board-sparkline--flat {
+  color: var(--cards-text-dim);
+}
+
+.board-action-button--slip {
+  border: 1px solid rgba(46, 204, 113, 0.38);
+  background: rgba(46, 204, 113, 0.14);
+  color: #d6ffe4;
+}
+
+.board-action-button--slip[data-in-slip="true"] {
+  background: rgba(46, 204, 113, 0.32);
+}
+
+#bet-slip-panel {
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 18, 30, 0.72);
+  border: 1px solid var(--cards-line);
+  border-radius: 16px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.bet-slip__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--cards-line);
+}
+
+#bet-slip-panel[data-empty="true"] .bet-slip__header {
+  cursor: default;
+  border-bottom: none;
+}
+
+#bet-slip-panel[data-collapsed="true"] .bet-slip__header {
+  border-bottom: none;
+}
+
+.bet-slip__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--cards-text);
+}
+
+.bet-slip__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(46, 204, 113, 0.28);
+  color: #d6ffe4;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bet-slip__toggle {
+  color: var(--cards-text-soft);
+  font-size: 12px;
+  transform: rotate(0deg);
+  transition: transform 0.15s ease;
+}
+
+#bet-slip-panel[data-collapsed="true"] .bet-slip__toggle {
+  transform: rotate(180deg);
+}
+
+.bet-slip__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#bet-slip-panel[data-collapsed="true"] .bet-slip__body {
+  display: none;
+}
+
+.bet-slip__legs {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.bet-slip__leg {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--cards-line);
+}
+
+.bet-slip__leg-name {
+  font-weight: 700;
+  color: var(--cards-text);
+  font-size: 12px;
+  grid-column: 1;
+}
+
+.bet-slip__leg-remove {
+  grid-column: 2;
+  justify-self: end;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--cards-text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.bet-slip__leg-remove:hover {
+  color: #ff8f8f;
+}
+
+.bet-slip__leg-meta {
+  grid-column: 1 / -1;
+  color: var(--cards-text-soft);
+  font-size: 11px;
+}
+
+.bet-slip__leg-stake {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bet-slip__leg-stake label {
+  color: var(--cards-text-dim);
+  font-size: 11px;
+}
+
+.bet-slip__leg-stake input {
+  width: 72px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--cards-line-strong);
+  border-radius: 6px;
+  color: var(--cards-text);
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.bet-slip__leg-payout {
+  margin-left: auto;
+  color: #d6ffe4;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.bet-slip__empty {
+  padding: 18px 14px;
+  color: var(--cards-text-soft);
+  font-size: 12px;
+  text-align: center;
+}
+
+.bet-slip__mode {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px 0;
+}
+
+.bet-slip__mode-btn {
+  flex: 1;
+  appearance: none;
+  border-radius: 8px;
+  border: 1px solid var(--cards-line-strong);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--cards-text-soft);
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bet-slip__mode-btn[aria-pressed="true"] {
+  background: rgba(46, 204, 113, 0.2);
+  border-color: rgba(46, 204, 113, 0.6);
+  color: var(--cards-text);
+}
+
+.bet-slip__leg--parlay {
+  grid-template-columns: 1fr auto;
+}
+
+.bet-slip__parlay-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px 0;
+  flex-wrap: wrap;
+}
+
+.bet-slip__parlay-odds {
+  color: var(--cards-text);
+  font-size: 12px;
+}
+
+.bet-slip__parlay-summary label {
+  color: var(--cards-text-dim);
+  font-size: 11px;
+}
+
+.bet-slip__parlay-summary input {
+  width: 72px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--cards-line-strong);
+  border-radius: 6px;
+  color: var(--cards-text);
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.bet-slip__totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--cards-line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.bet-slip__totals-label {
+  color: var(--cards-text-dim);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bet-slip__totals-value {
+  color: var(--cards-text);
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bet-slip__actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 14px;
+}
+
+.bet-slip__actions button {
+  flex: 1;
+  appearance: none;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bet-slip__commit {
+  border: none;
+  background: rgba(46, 204, 113, 0.85);
+  color: #04170c;
+}
+
+.bet-slip__commit:disabled {
+  background: rgba(46, 204, 113, 0.25);
+  color: var(--cards-text-dim);
+  cursor: not-allowed;
+}
+
+.bet-slip__clear {
+  border: 1px solid var(--cards-line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cards-text-soft);
+}
+
+/* Watchlist + alerts, added 2026-08-03 -- same visual language as the bet
+   slip block above, kept as its own block since a watched item has no
+   stake/payout fields. */
+.board-action-button--watch {
+  border: 1px solid rgba(241, 196, 15, 0.38);
+  background: rgba(241, 196, 15, 0.14);
+  color: #fff2c2;
+}
+
+.board-action-button--watch[data-watched="true"] {
+  background: rgba(241, 196, 15, 0.32);
+}
+
+#watchlist-panel {
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 18, 30, 0.72);
+  border: 1px solid var(--cards-line);
+  border-radius: 16px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.watchlist__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--cards-line);
+}
+
+#watchlist-panel[data-empty="true"] .watchlist__header {
+  border-bottom: none;
+}
+
+.watchlist__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--cards-text);
+}
+
+.watchlist__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(241, 196, 15, 0.28);
+  color: #fff2c2;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.watchlist__alerts-toggle {
+  appearance: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--cards-line-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--cards-text-soft);
+  white-space: nowrap;
+}
+
+.watchlist__alerts-toggle[data-alerts-enabled="true"] {
+  border-color: rgba(46, 204, 113, 0.38);
+  background: rgba(46, 204, 113, 0.16);
+  color: #d6ffe4;
+}
+
+.watchlist__items {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.watchlist__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--cards-line);
+}
+
+.watchlist__item-main {
+  min-width: 0;
+}
+
+.watchlist__item-name {
+  font-weight: 700;
+  color: var(--cards-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watchlist__item-meta {
+  font-size: 11px;
+  color: var(--cards-text-dim);
+}
+
+.watchlist__item-remove {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--cards-text-dim);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.watchlist__item-remove:hover {
+  color: var(--cards-text);
+}
+
+.watchlist__empty {
+  padding: 12px;
+  color: var(--cards-text-soft);
+  font-size: 12px;
+}
+
+/* Ask-the-Syndicate board embed, added 2026-08-03. */
+.board-action-button--ask {
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  background: rgba(139, 92, 246, 0.14);
+  color: #e4d9ff;
+}
+
+#ask-bar-panel {
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 18, 30, 0.72);
+  border: 1px solid var(--cards-line);
+  border-radius: 16px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.ask-bar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--cards-line);
+}
+
+#ask-bar-panel[data-collapsed="true"] .ask-bar__header {
+  border-bottom: none;
+}
+
+.ask-bar__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--cards-text);
+}
+
+.ask-bar__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.28);
+  color: #e4d9ff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ask-bar__toggle {
+  color: var(--cards-text-soft);
+  font-size: 12px;
+  transition: transform 0.15s ease;
+}
+
+#ask-bar-panel[data-collapsed="true"] .ask-bar__toggle {
+  transform: rotate(180deg);
+}
+
+.ask-bar__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+#ask-bar-panel[data-collapsed="true"] .ask-bar__body {
+  display: none;
+}
+
+.ask-bar__form {
+  display: flex;
+  gap: 6px;
+}
+
+.ask-bar__input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--cards-line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cards-text);
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.ask-bar__send {
+  appearance: none;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 12.5px;
+  background: rgba(139, 92, 246, 0.3);
+  color: #e4d9ff;
+  cursor: pointer;
+}
+
+.ask-bar__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ask-bar__briefing-btn,
+.ask-bar__clear-btn {
+  appearance: none;
+  border: 1px solid var(--cards-line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cards-text-soft);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.ask-bar__status {
+  font-size: 11px;
+  color: var(--cards-text-dim);
+}
+
+.ask-bar__transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.ask-bar__entry {
+  border: 1px solid var(--cards-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ask-bar__question {
+  font-weight: 700;
+  color: var(--cards-text);
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+
+.ask-bar__question-context {
+  font-weight: 400;
+  color: var(--cards-text-dim);
+  font-size: 11px;
+}
+
+.ask-bar__answer-headline {
+  font-weight: 700;
+  color: var(--cards-text);
+  margin-bottom: 2px;
+}
+
+.ask-bar__answer-verdict {
+  color: #d6c8ff;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.ask-bar__answer-narrative {
+  color: var(--cards-text-soft);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.ask-bar__answer-narrative--empty {
+  font-style: italic;
+  color: var(--cards-text-dim);
+}
+
+.ask-bar__answer-error {
+  color: #ffd4d4;
+  font-size: 12.5px;
+}
+
+.ask-bar__answer-picks {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ask-bar__answer-pick {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+
+.ask-bar__answer-pick-name {
+  font-weight: 700;
+  color: var(--cards-text);
+}
+
+.ask-bar__answer-pick-why {
+  color: var(--cards-text-dim);
+  font-size: 11px;
+}
+
+.ask-bar__answer-pick-detail {
+  color: var(--cards-text-soft);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.ask-bar__empty {
+  color: var(--cards-text-soft);
+  font-size: 12px;
+  padding: 8px 0;
+}
+
+/* The pick row's numbers/flag and the answer's evidence. These sat inline in
+   `ask_bar.js` while this file was claimed by lane `layer2-board-quality`
+   (released 2026-08-18). Every table and chart the answer carries is a
+   collapsible section -- the first two tables open, the rest one click away. */
+.ask-bar__answer-pick-numbers {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* #861 step 3b: the live buyer's chip in Ask, beside the "model unvalidated" flag. */
+.ask-bar__answer-pick-buyer { text-transform: none; cursor: help; }
+.ask-bar__answer-pick-buyer--bought, .ask-bar__answer-pick-buyer--ordered { color: #d6ffe4; border-color: rgba(46, 204, 113, 0.55); }
+.ask-bar__answer-pick-buyer--buying { color: #fff3c4; border-color: rgba(250, 204, 21, 0.45); }
+.ask-bar__answer-pick-flag {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 196, 120, 0.45);
+  background: rgba(255, 176, 80, 0.12);
+  color: #ffd9a8;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.ask-bar__answer-evidence {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ask-bar__answer-table-title {
+  cursor: pointer;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cards-text-dim);
+  margin-bottom: 2px;
+}
+
+.ask-bar__answer-section[open] > .ask-bar__answer-table-title {
+  color: var(--cards-text-soft);
+}
+
+/* A 7-column starter projection is wider than the rail; it scrolls, the rail
+   does not. */
+.ask-bar__answer-table-scroll {
+  overflow-x: auto;
+}
+
+.ask-bar__answer-table table {
+  border-collapse: collapse;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ask-bar__answer-table th {
+  padding: 2px 6px 2px 0;
+  text-align: left;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.ask-bar__answer-table td {
+  padding: 2px 6px 2px 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.ask-bar__chart {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 96px;
+  padding-top: 4px;
+}
+
+.ask-bar__chart-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ask-bar__chart-value {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--cards-text);
+  white-space: nowrap;
+}
+
+.ask-bar__chart-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.ask-bar__chart-bar {
+  width: 70%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.95), rgba(139, 92, 246, 0.55));
+}
+
+.ask-bar__chart-label {
+  max-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  color: var(--cards-text-dim);
+}
+
+.ask-bar__chart-axes {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: var(--cards-text-dim);
+}
+
+
+/* A row whose own price beats every book we hold a quote for. Impossible for
+   the same wager, so the join is on a different line or a stale snapshot --
+   shown as unverified rather than silently badged "best". */
+.price-chip--unverified {
+  color: #94a3b8;
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+/* #240: the blotter's price columns. The blotter is the DEFAULT view above
+   900px, and until now it showed no book, no fair price and no book clock --
+   so every price signal built in #215-#239 was rendered only on the card view
+   nobody lands on. Styled tighter than the card's .price-chip family on
+   purpose: this is a dense table, not a card. */
+.board-blotter__book {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--cards-text-strong, #e2e8f0);
+  white-space: nowrap;
+}
+
+/* Same yellow, and the same reason, as .price-chip--better: this is money
+   being left on the table on THIS bet. */
+.board-blotter__better {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.board-blotter__field {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--cards-text-dim, #64748b);
+  white-space: nowrap;
+}
+
+.board-blotter__fair {
+  font-weight: 700;
+  font-size: 12px;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.board-blotter__ev {
+  font-weight: 800;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Positive EV against the NO-VIG fair price is the single most valuable thing
+   on the row, so it is the only green here. */
+.board-blotter__ev--pos { color: #2ecc71; }
+.board-blotter__ev--neg { color: var(--cards-text-muted, #94a3b8); }
+.board-blotter__ev--flat { color: var(--cards-text-dim, #64748b); }
+
+.board-blotter__age {
+  font-size: 12px;
+  color: var(--cards-text-muted, #94a3b8);
+  white-space: nowrap;
+}
+
+/* An hour-old book price is dead, and on a live slate that is the difference
+   between a real number and a fossil. Loud on purpose -- the user spotted
+   7-hour-old odds on the board before any instrument did. */
+.board-blotter__age--stale {
+  color: #f97316;
+  font-weight: 700;
+}
+
+/* Row window (SYNDICATE_BOARD_ROW_WINDOW, default off): the "Show more" bar under a capped blotter. */
+.board-blotter__more {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem;
+  color: var(--cards-text-dim, #64748b);
+  font-size: 0.85rem;
+}
+
+.board-blotter__more-btn {
+  cursor: pointer;
+  padding: 0.35rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--cards-border, #334155);
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+.board-blotter__muted {
+  color: var(--cards-text-dim, #64748b);
+}
+
+/* #242: negative hold is not a smaller positive hold -- it means the best
+   prices across books sum to under 100%, which is beatable. Coloured like the
+   better-price chip because it is the same kind of finding. */
+.board-blotter__field--edge {
+  color: #4ecdc4;
+}
+
+/* #243: the blended board score -- the default sort. */
+.board-blotter__score {
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.board-blotter__score--pos { color: #2ecc71; }
+.board-blotter__score--neg { color: var(--cards-text-muted, #94a3b8); }
+.board-blotter__score--flat { color: var(--cards-text-dim, #64748b); }
+
+/* #244: a suspended in-play market. Louder than merely stale -- the play it
+   names may already be decided. */
+.board-blotter__age--dead {
+  color: #ef4444;
+  font-weight: 800;
+}
+
+/* ---- Layer 2 filter grid + results bar `[user 2026-10-08, lane layer2-board-ui-redesign]` ----
+   Every filter visible (no fold, no odds slider), each in a labelled group, each
+   option carrying the number of rows it would leave. A zero option is dimmed,
+   never hidden. */
+.board-filter-grid { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.board-filter-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.board-filter-group--wide { flex-basis: 100%; }
+.board-filter-group--wide .cards-tabs { border-radius: 18px; padding: 6px 8px; }
+.board-filter-label { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--cards-text-dim); }
+.board-tab-count { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 999px; background: rgba(132, 166, 196, .16); color: var(--cards-text-dim); font-size: 10px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.cards-tab.is-active .board-tab-count { background: rgba(6, 18, 28, .16); color: var(--cards-bg); }
+.cards-tab.is-empty { opacity: .45; }
+.board-filter-grid .board-clear-filters { margin-left: auto; }
+
+.board-results-bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; margin-bottom: 10px; border-radius: 16px; border: 1px solid rgba(78, 205, 196, .35); background: rgba(15, 30, 47, .96); }
+.board-results-bar__head { font-size: 15px; color: var(--cards-text); }
+.board-results-bar__head strong { color: var(--cards-accent-strong); }
+.board-results-bar__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.board-results-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(78, 205, 196, .5); background: rgba(78, 205, 196, .1); color: var(--cards-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.board-results-chip:hover { border-color: var(--cards-accent-strong); }
+.board-results-chip__n { color: var(--cards-text-dim); font-variant-numeric: tabular-nums; }
+.board-results-bar__facts { font-size: 12px; color: var(--cards-text-dim); line-height: 1.5; }
+.board-freshness-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin-bottom: 14px; }
+
+@media (max-width: 720px) {
+  .board-filter-grid { flex-direction: column; align-items: stretch; gap: 8px; }
+  .board-filter-group { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .board-filter-group .board-tabs { width: 100%; }
+  .board-filter-grid .board-clear-filters { margin-left: 0; }
+  .board-freshness-row .cards-nav-pill[href="/intelligence/status"] { display: none; }
+}
+
+/* ---- Layer 2: research rail + bet slip tray `[user 2026-10-08, lane layer2-board-ui-redesign]` ----
+   Ask the Syndicate docks on the right and is never covered; the slip is a pill
+   that opens a tray from the bottom, left of the rail, so no board column is
+   ever hidden. Breakpoints match the approved mockups:
+     >=1280  340px rail          1024-1279  260px rail
+     768-1023  rail is a right-edge pull-out over the board
+     <768  Ask and Slip are bottom sheets opened from a pinned two-button bar. */
+.board-layout--research { grid-template-columns: minmax(0, 1fr) 340px; }
+.board-layout--research[data-research-state="closed"] { grid-template-columns: minmax(0, 1fr) 44px; }
+.board-research {
+  position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; box-sizing: border-box;
+  border-radius: 18px; border: 1px solid rgba(124, 108, 240, .5); background: var(--cards-surface-strong);
+}
+.board-layout--research[data-research-state="closed"] .board-research { display: none; }
+.board-research__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.board-research__head .board-section-title { margin: 0; }
+.board-research__close, .board-slip-tray__close {
+  min-height: 36px; min-width: 36px; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--cards-line-strong); background: transparent; color: var(--cards-text); font: inherit; font-size: 13px;
+}
+/* Inside the rail the Ask panel is always open: the rail's own toggle replaces its header. */
+.board-research__ask .ask-bar__header { display: none; }
+.board-research__ask[data-collapsed="true"] .ask-bar__body { display: block; }
+.board-research__tabs { display: flex; gap: 6px; border-top: 1px solid var(--cards-line); padding-top: 10px; }
+.board-research-tab { display: none; }
+.board-layout--research[data-research-state="closed"] .board-research-tab {
+  display: flex; align-items: center; justify-content: center; position: sticky; top: 12px;
+  width: 44px; height: 220px; padding: 0; border-radius: 14px; cursor: pointer;
+  border: 1px solid rgba(124, 108, 240, .55); background: var(--cards-surface-strong); color: #c9c1ff;
+  writing-mode: vertical-rl; font: 600 12px/1 "Space Grotesk", sans-serif; letter-spacing: .1em; text-transform: uppercase;
+}
+
+.board-slip-pill {
+  position: fixed; left: 16px; bottom: 16px; z-index: 45; display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 8px 10px 8px 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: #f3cf8a; color: #06121c; font: 700 13px/1 "IBM Plex Sans", sans-serif; box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+}
+.board-slip-pill__open { background: #06121c; color: #f3cf8a; border-radius: 999px; padding: 7px 10px; }
+.board-slip-dock[data-slip-count="0"] .board-slip-pill { opacity: .8; }
+.board-slip-dock[data-slip-state="open"] .board-slip-pill { display: none; }
+.board-slip-tray {
+  position: fixed; left: 16px; bottom: 0; z-index: 46; box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px - 360px)); max-height: 60vh; overflow-y: auto;
+  padding: 12px 14px; border-radius: 18px 18px 0 0; border: 1px solid #f3cf8a; border-bottom: 0;
+  background: #0f1e2f; box-shadow: 0 -16px 40px rgba(0, 0, 0, .5);
+  transform: translateY(105%); visibility: hidden; transition: transform .2s ease, visibility .2s;
+}
+.board-slip-dock[data-slip-state="open"] .board-slip-tray { transform: none; visibility: visible; }
+.board-slip-tray__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.board-slip-tray__head .board-section-title { margin: 0; color: #f3cf8a; }
+/* In the tray the slip is always expanded: the pill is its collapsed form. */
+.board-slip-tray #bet-slip-panel .bet-slip__toggle { display: none; }
+.board-slip-tray #bet-slip-panel[data-collapsed="true"] .bet-slip__body { display: flex; }
+.board-mobile-bar { display: none; }
+.board-sheet-scrim { position: fixed; inset: 0; z-index: 52; background: rgba(0, 0, 0, .45); }
+.board-sheet-scrim[hidden] { display: none; }
+/* Room for the floating pill below the last row. */
+.board-layout--research .board-main { padding-bottom: 72px; }
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .board-layout--research { grid-template-columns: minmax(0, 1fr) 260px; }
+  .board-slip-tray { width: min(760px, calc(100vw - 32px - 280px)); }
+}
+
+@media (max-width: 1023px) {
+  .board-layout--research, .board-layout--research[data-research-state="closed"] { grid-template-columns: minmax(0, 1fr); }
+  .board-research {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(400px, 92vw); max-height: none;
+    border-radius: 18px 0 0 18px; transform: translateX(105%); visibility: hidden; transition: transform .2s ease, visibility .2s;
+  }
+  .board-layout--research[data-research-state="closed"] .board-research { display: flex; }
+  .board-layout--research[data-research-state="open"] .board-research { transform: none; visibility: visible; }
+  .board-layout--research[data-research-state="closed"] .board-research-tab {
+    position: fixed; right: 0; top: 40%; z-index: 44; width: 40px; height: 150px; border-radius: 14px 0 0 14px; border-right: 0;
+  }
+  .board-slip-tray { width: calc(100vw - 32px); }
+}
+
+@media (max-width: 767px) {
+  .board-research {
+    top: auto; left: 0; width: auto; height: 82vh; border-radius: 22px 22px 0 0;
+    transform: translateY(105%);
+  }
+  .board-layout--research[data-research-state="closed"] .board-research-tab { display: none; }
+  .board-slip-pill { display: none; }
+  .board-slip-tray { left: 0; width: 100vw; max-height: 82vh; z-index: 60; border-radius: 22px 22px 0 0; border-left: 0; border-right: 0; }
+  .board-mobile-bar {
+    display: flex; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(8, 19, 31, 0), #08131f 35%);
+  }
+  .board-mobile-bar button {
+    flex: 1; min-height: 48px; border-radius: 14px; cursor: pointer; font: 700 14px/1 "IBM Plex Sans", sans-serif;
+  }
+  .board-mobile-bar__ask { border: 0; background: #4c3fb8; color: #fff; }
+  .board-mobile-bar__slip { border: 0; background: #f3cf8a; color: #06121c; }
+  .board-layout--research .board-main { padding-bottom: 88px; }
+  /* iOS zooms any focused input under 16px. */
+  .board-research .ask-bar__input { font-size: 16px; }
+}
+
+/* ---- Layer 2 compact blotter: 9 columns that fit beside the research rail ---- */
+.board-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.board-layout--research table.board-blotter { min-width: 760px; }
+.board-blotter__pick { display: flex; gap: 10px; align-items: center; min-width: 200px; }
+.board-blotter__pick-text { min-width: 0; }
+.board-blotter__line { color: var(--cards-accent-strong); font-weight: 600; font-size: 13px; }
+.board-blotter__sim { min-width: 96px; }
+.board-blotter__sim .board-badge { margin-top: 4px; }
+.board-blotter__sim-prob { font-weight: 700; }
+.board-blotter__actions { display: grid; grid-template-columns: repeat(2, auto); gap: 4px; justify-content: start; }
+.board-blotter__actions .board-action-button { min-width: 36px; min-height: 32px; padding: 4px 8px; }
+
+/* ---- toolbar day row + phone filter sheet (approved mockup 2026-10-08) ---- */
+.board-toolbar-day { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; max-width: 100%; }
+.board-toolbar-row > * { min-width: 0; max-width: 100%; }
+/* A grid item's min-width is its content, so one unwrapped pill rail widened the whole page on a phone (measured 1,560px at a 390px viewport). */
+.board-toolbar { grid-template-columns: minmax(0, 1fr); }
+.board-toolbar > * { min-width: 0; }
+.board-filter-sheet-open, .board-filter-sheet-head, .board-filter-sheet-done { display: none; }
+
+/* ---- the filter grid folds (todo #806): the toolbar's first row stays, the rail can lead ---- */
+.board-filter-fold { justify-self: start; align-self: center; margin-left: auto; cursor: pointer; }
+@media (min-width: 768px) {
+  .board-toolbar--folded .board-filter-grid { display: none; }
+}
+/* A phone already folds the grid into the bottom sheet behind "Filters". */
+@media (max-width: 767px) {
+  .board-filter-fold { display: none; }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  /* iPad landscape: 7 columns beside a 260px rail; Move is in the row's tooltip trail. */
+  .board-layout--research table.board-blotter { min-width: 0; }
+  .board-layout--research table.board-blotter th[data-sort-key="move"],
+  .board-layout--research table.board-blotter td[data-label="Move"] { display: none; }
+}
+
+@media (max-width: 767px) {
+  .board-toolbar-day { width: 100%; }
+  .board-toolbar-day .board-tabs { flex: 1 1 100%; }
+  .board-filter-sheet-open {
+    display: block; width: 100%; min-height: 48px; border-radius: 14px; cursor: pointer; text-align: left; padding: 0 14px;
+    border: 1px solid var(--cards-line-strong); background: #0d1c2a; color: var(--cards-text); font: 600 14px/1 "IBM Plex Sans", sans-serif;
+  }
+  .board-filter-grid {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 80vh; overflow-y: auto; box-sizing: border-box;
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: 22px 22px 0 0;
+    background: #0f1e2f; border-top: 1px solid var(--cards-line-strong); box-shadow: 0 -16px 40px rgba(0, 0, 0, .5);
+    transform: translateY(105%); visibility: hidden; transition: transform .2s ease, visibility .2s;
+  }
+  #board-toolbar[data-filter-sheet="open"] .board-filter-grid { transform: none; visibility: visible; }
+  /* A column that WRAPS sends its tail into an off-screen second column. */
+  .board-filter-grid { flex-wrap: nowrap; overflow-x: hidden; }
+  .board-filter-grid > * { max-width: 100%; }
+  .board-filter-sheet-head { display: flex; align-items: center; justify-content: space-between; font: 600 17px/1 "Space Grotesk", sans-serif; }
+  .board-filter-sheet-clear { min-height: 44px; border: 0; background: none; color: var(--cards-accent-strong); font: 600 14px/1 "IBM Plex Sans", sans-serif; cursor: pointer; }
+  .board-filter-sheet-done {
+    display: block; position: sticky; bottom: 0; width: 100%; min-height: 50px; margin-top: 8px; border: 0; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(90deg, var(--cards-accent-strong), #f3cf8a); color: #06121c; font: 700 15px/1 "IBM Plex Sans", sans-serif;
+  }
+  .board-filter-grid .board-clear-filters { display: none; }
+}
+
+/* ---- Top plays rail (replaces Best opportunities) + How this board ranks ---- */
+.board-top-rail { display: flex; flex-direction: column; gap: 10px; }
+.board-top-rail__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.board-top-rail__head .board-section-title { margin: 0; }
+.board-top-rail__cards { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.board-top-rail__card {
+  flex: 0 0 200px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 5px; text-align: left; cursor: pointer;
+  padding: 10px 12px; border-radius: 14px; border: 1px solid var(--cards-line); background: var(--cards-surface-strong);
+  color: var(--cards-text); font: inherit; font-size: 12px;
+}
+.board-top-rail__card:hover { border-color: var(--cards-accent); }
+.board-top-rail__sport { font: 600 10px/1 "Space Grotesk", sans-serif; letter-spacing: .08em; color: var(--cards-text-dim); }
+.board-top-rail__who { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.board-top-rail__who img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.board-top-rail__pick { color: var(--cards-accent-strong); font-weight: 600; }
+.board-top-rail__price b { color: #7ee2a8; }
+.board-top-rail__badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.board-top-rail__badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(132, 166, 196, .16); color: var(--cards-text-soft); }
+.board-top-rail__badge--agree { background: rgba(126, 226, 168, .16); color: #7ee2a8; }
+.board-top-rail__badge--warn { background: rgba(243, 207, 138, .18); color: #f3cf8a; }
+.board-top-rail__badge--move { background: rgba(124, 196, 255, .16); color: #7cc4ff; }
+.board-top-rail__empty { font-size: 12px; color: var(--cards-text-dim); padding: 8px 2px; }
+#board-cards .is-flashed, #board-cards .is-flashed + .board-blotter__reason-row { outline: 2px solid var(--cards-accent); outline-offset: -2px; background: rgba(78, 205, 196, .08); }
+
+.board-ranks { margin: 0 0 14px; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(78, 205, 196, .35); background: var(--cards-surface); }
+.board-ranks__summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 13px; color: var(--cards-text); min-height: 28px; }
+.board-ranks__hint { color: var(--cards-text-dim); font-size: 12px; }
+.board-ranks__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.board-ranks__step { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--cards-surface-strong); border: 1px solid var(--cards-line); font-size: 12.5px; color: var(--cards-text-soft); line-height: 1.45; }
+.board-ranks__step strong { color: var(--cards-text); }
+.board-ranks__n { font: 700 20px/1 "Space Grotesk", sans-serif; color: var(--cards-accent-strong); }
+.board-ranks__key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 12px; color: var(--cards-text-soft); }
+.board-ranks__note { flex-basis: 100%; color: var(--cards-text-dim); }
+.board-badge--sim-offscale { background: rgba(243, 207, 138, .18); color: #f3cf8a; border: 1px solid rgba(243, 207, 138, .4); }
+@media (max-width: 900px) { .board-ranks__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .board-ranks__steps { grid-template-columns: minmax(0, 1fr); } }
+
+/* Games rail: logos + live situation (lane layer2-board-ui-redesign). */
+.game-mini-card__logo { width: 20px; height: 20px; object-fit: contain; flex: none; margin-right: 6px; }
+.game-mini-card__team { display: flex; align-items: center; }
+.game-mini-card__situation { margin-top: 4px; font-size: 11px; color: #ff8f8f; font-weight: 600; }
+
+/* Team crests (row image fallback when there is no headshot). */
+.board-crest { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.board-crest--single { width: 34px; height: 34px; }
+.board-crest-pair { display: inline-flex; flex-direction: column; gap: 2px; flex: none; }
+.board-top-rail__who .board-crest, .board-top-rail__who .board-crest--single { width: 22px; height: 22px; }
+.board-top-rail__who .board-crest-pair { flex-direction: row; }
+
+/* Prop charts: sim spread + recent form (approved mockup board 10). */
+.prop-charts { display: flex; flex-wrap: wrap; gap: 14px 24px; margin: 4px 0 8px; }
+.prop-chart { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.prop-chart figcaption { font-size: 11px; color: var(--cards-text-dim); }
+.prop-chart figcaption b { color: var(--cards-text); }
+/* Game lines: each team's last 10 against today's line (mockup board 11). */
+.game-form-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--cards-text-dim); min-width: 0; }
+.game-form-row__team { flex: 0 1 110px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-form-row svg { flex: 1 1 auto; max-width: 100%; height: auto; }
+.game-form-row b { color: var(--cards-text); white-space: nowrap; }
+.chart-bar { fill: #3a5a78; }
+.chart-bar--side { fill: #7ee2a8; }
+.chart-axis { fill: var(--cards-text-dim); font-size: 9px; font-family: inherit; }
+.chart-line { stroke: #f3cf8a; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.board-blotter__form { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; color: var(--cards-text-soft); }
+.prop-spark svg { display: block; }
+.board-research__charts { border-bottom: 1px solid var(--cards-line); padding-bottom: 10px; }
+.board-research__charts-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.board-research__charts .prop-charts { flex-direction: column; }
+
+/* Games rail: the tri code sits beside its logo, the score alone on the
+   right (user 2026-10-13; it used to float mid-row under space-between). */
+.game-mini-card__team { justify-content: flex-start; gap: 0; }
+.game-mini-card__team-score { margin-left: auto; padding-left: 12px; }
+
+/* Games rail line score: periods + T, or R/H/E for baseball (user 2026-10-13). */
+.game-mini-card__box {
+  display: grid;
+  grid-template-columns: minmax(52px, auto) repeat(var(--box-cols, 5), minmax(15px, auto));
+  column-gap: 6px;
+  row-gap: 2px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.game-mini-card__box-label { font-size: 9.5px; letter-spacing: 0.03em; color: var(--cards-text-dim); text-align: right; }
+.game-mini-card__box-cell { text-align: right; color: var(--cards-text-soft, #9fb0c4); }
+.game-mini-card__box-total { text-align: right; color: var(--cards-text); }
+.game-mini-card__box-team { display: flex; align-items: center; font-size: 13px; color: var(--cards-text); white-space: nowrap; }
+.game-mini-card__box-team .game-mini-card__logo { width: 18px; height: 18px; margin-right: 5px; }
+.game-mini-card__box .is-leader { font-weight: 700; color: var(--cards-text); }
+
+/* Interval projections (lane basketball-interval-projections, 2026-11-07): the sim's
+   projected points per half / quarter and the projected final, set apart from the
+   real line score by the PROJ tag, a smaller face and italics. */
+.game-mini-card__box--proj { margin-top: 3px; font-size: 11px; }
+.game-mini-card__box--proj .game-mini-card__box-team { font-size: 11px; color: var(--cards-text-dim); }
+.game-mini-card__box--proj .game-mini-card__box-cell,
+.game-mini-card__box--proj .game-mini-card__box-total { font-style: italic; }
+.game-mini-card__box--proj .is-current { color: var(--cards-text); font-weight: 600; }
+.game-mini-card__proj-tag { text-align: left; font-weight: 600; letter-spacing: 0.06em; }
+.game-mini-card__proj-line { margin-top: 2px; font-size: 11px; line-height: 1.3; color: var(--cards-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Games rail card footer (mockup 4, lane games-rail-full-detail). */
+.game-mini-card__footer { font-size: 11px; line-height: 1.3; color: var(--cards-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* Live lines on a live rail card: our live re-sim vs the book's main live line,
+   per full-game market, with the quote's age (lane layer2-live-rail-edges, #781).
+   AGE reads green only when the quote was fresh enough for an edge to count. */
+.game-mini-card__live {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  column-gap: 8px;
+  row-gap: 1px;
+  align-items: baseline;
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px dashed var(--cards-line);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.game-mini-card__live-label { font-size: 9.5px; letter-spacing: 0.04em; color: var(--cards-text-dim); }
+.game-mini-card__live-mkt { color: var(--cards-text-dim); }
+.game-mini-card__live-ours { color: var(--cards-text); font-style: italic; }
+.game-mini-card__live-book { color: var(--cards-text); }
+.game-mini-card__live-age { color: var(--cards-text-dim); text-align: right; }
+.game-mini-card__live-fan { margin-top: 2px; font-size: 10.5px; font-weight: 600; color: var(--cards-text); white-space: normal; }
+.game-mini-card__live-age.is-fresh { color: #6bd88f; }
+.game-mini-card__live-age.is-stale { color: #f3a76b; }
+.game-mini-card__live-edge { margin-top: 2px; font-size: 11px; font-weight: 600; color: #6bd88f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.game-mini-card--live-edge { border-color: #6bd88f; box-shadow: 0 0 0 1px rgba(107, 216, 143, 0.45), 0 0 12px rgba(107, 216, 143, 0.18); }
+/* Rail tiers (user 2026-12-04): yellow = borderline, red = no bet; NBA lines carry no colour (no class). */
+.game-mini-card--tier-yellow { border-color: #f5c84c; box-shadow: 0 0 0 1px rgba(245, 200, 76, 0.45); }
+.game-mini-card--tier-red { border-color: #e5484d; box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.40); }
+.game-mini-card__live-edge--yellow { color: #f5c84c; }
+.game-mini-card__live-edge--red { color: #e5484d; }
+.game-mini-card__live-edge--none { color: var(--cards-text-dim); font-weight: 500; }
+.game-mini-card__live-reason { font-size: 10px; line-height: 1.3; color: var(--cards-text-dim); white-space: normal; max-width: 100%; }
+.game-mini-card__live-reason--green { color: #6bd88f; }
+.game-mini-card__live-reason--yellow { color: #f5c84c; }
+/* Price-edge green (money at the shown price, not the sim) is TEAL and dashed, so it never reads as the sim green. */
+.game-mini-card--tier-green-price { border-color: #2dd4bf; border-style: dashed; box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.45); }
+.game-mini-card__live-edge--green-price { color: #2dd4bf; }
+.game-mini-card__live-reason--green-price, .game-mini-card__live-reason--yellow-price { color: #2dd4bf; }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--green-price { color: #2dd4bf; background: rgba(45, 212, 191, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--green { color: #6bd88f; background: rgba(107, 216, 143, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--yellow { color: #f5c84c; background: rgba(245, 200, 76, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--red { color: #e5484d; background: rgba(229, 72, 77, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--none { color: var(--cards-text-dim); background: transparent; }
+.game-mini-card__edge-badge { display: inline-block; padding: 0 5px; border-radius: 999px; background: rgba(107, 216, 143, 0.18); color: #6bd88f; font-weight: 700; letter-spacing: 0.04em; }
+
+/* Rail colour key (user 2026-12-04): swatches match the card outlines above. */
+.game-rail-key { margin: 0 0 8px; font-size: 11px; color: var(--cards-text-dim); }
+.game-rail-key > summary { cursor: pointer; width: max-content; }
+.game-rail-key__items { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.game-rail-key__item { display: flex; align-items: baseline; gap: 6px; line-height: 1.35; }
+.game-rail-key__item b { color: var(--cards-text); white-space: nowrap; }
+.game-rail-key__swatch { flex: 0 0 auto; width: 14px; height: 10px; border-radius: 3px; border: 2px solid var(--cards-line); transform: translateY(1px); }
+.game-rail-key__swatch--sim { border-color: #6bd88f; box-shadow: 0 0 6px rgba(107, 216, 143, 0.45); }
+.game-rail-key__swatch--price { border-color: #2dd4bf; border-style: dashed; }
+.game-rail-key__swatch--yellow { border-color: #f5c84c; }
+.game-rail-key__swatch--red { border-color: #e5484d; }
+.game-rail-key__swatch--none { border-color: var(--cards-line); }
+/* Rail colour filter (multiselect): each tab carries its swatch; a picked tab takes its own colour. */
+.game-rail-color { display: inline-flex; align-items: center; gap: 5px; }
+.game-rail-color .game-rail-key__swatch { width: 11px; height: 8px; transform: none; }
+.game-rail-color--green.is-active { border-color: #6bd88f; color: #6bd88f; background: rgba(107, 216, 143, 0.12); }
+.game-rail-color--price.is-active { border-color: #2dd4bf; border-style: dashed; color: #2dd4bf; background: rgba(45, 212, 191, 0.12); }
+.game-rail-color--yellow.is-active { border-color: #f5c84c; color: #f5c84c; background: rgba(245, 200, 76, 0.12); }
+.game-rail-color--red.is-active { border-color: #e5484d; color: #e5484d; background: rgba(229, 72, 77, 0.12); }
+.game-rail-color--none.is-active { border-color: var(--cards-text-dim); color: var(--cards-text); }
+/* Pregame grades (opt-in in the colour key): one line per market on a pregame card, coloured by the market's grade. */
+.game-rail-key__toggle { cursor: pointer; }
+.game-rail-key__toggle input { margin: 0; transform: translateY(1px); }
+.game-rail-pregame { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 10.5px; color: var(--cards-text-dim); }
+.game-rail-pregame__cell { padding-left: 6px; border-left: 3px solid var(--cards-line); line-height: 1.3; }
+.game-rail-pregame__cell b { color: var(--cards-text); margin-right: 3px; }
+.game-rail-pregame__cell--green { border-left-color: #6bd88f; }
+.game-rail-pregame__cell--yellow { border-left-color: #f5c84c; }
+.game-rail-pregame__cell--red { border-left-color: #e5484d; color: #e5484d; }
+.game-mini-card__live-book--off { color: var(--cards-text-dim); font-style: italic; }
+/* The rail's live-edge filter: a view over the rail, not a board filter. */
+.game-rail-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.game-rail-filter__tab { appearance: none; font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--cards-line); background: transparent; color: var(--cards-text-soft, #9fb0c4); cursor: pointer; }
+.game-rail-filter__tab.is-active { border-color: #6bd88f; color: #6bd88f; background: rgba(107, 216, 143, 0.1); }
+.game-rail-filter__tab.is-empty { opacity: 0.5; }
+.game-rail-filter__tab .board-tab-count { margin-left: 5px; }
+.game-rail-filter__empty { margin: 0 0 8px; font-size: 12px; color: var(--cards-text-dim); }
