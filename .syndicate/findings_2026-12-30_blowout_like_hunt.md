@@ -1,0 +1,40 @@
+# State-gap / blowout-like hunt, first pass (2026-12-30; read-only; betting change: no)
+Rules: `prereg_2026-12-30_blowout_like_hunt.md` (+ addenda A, B, committed before the results they cover). Scripts: `scripts/state_gap_hunt/`. Train = game dates before 12-15; held out = 12-15..12-29 (men's college 12-28/29 excluded). Held-out read once per sport. Flat 1 unit, one bet per game, US sportsbooks, quote under 60 s old by `book_updated_at`, line unchanged and book still polled 30 to 60 s later (re-run at 45 to 105 s for the leads). Ranges are 90%, game bootstrap. Trials: about 4 sport groups read on held-out x 3 families x 2 directions x 2 modes.
+
+## Data that can and cannot be tested
+| sport | live state saved | result |
+|---|---|---|
+| men's college | yes (ledger, per minute) | tested |
+| NBA | yes | tested (blowout window nearly never has a fresh priced quote: 4 games) |
+| women's college | yes | tested, small |
+| NHL | ledger has period/clock on only ~13 rows per game | too thin (373 late polls); needs ESPN play-by-play wallclock join (free) |
+| NFL | ledger has score but no quarter or clock | untestable until the join or the 01-05 load of PR 438's `game_period` |
+| college football | state yes, but only 5,700 fresh late quotes, 5 triggers | too few |
+| soccer | scores only, no minute | untestable without an ESPN minute join (free) |
+
+## Results (flat 1 unit; return, [90% range], games)
+| sport | rule in plain words | train | held out | verdict |
+|---|---|---|---|---|
+| men's college | O-under: late game, one book's total 2+ over the median of 3+ other fresh books, under there | +15.6% [+8.8, +22.6], 449 | +9.1% [-1.8, +20.2], 177 | lead |
+| same, 20+ leads removed | | +11.5% [+3.7, +19.2], 347 | +6.2% [-7.1, +19.5], 123 | lead, weaker |
+| same, Fanatics is the outlier book | | +11.9% [-7.2, +29.8], 63 | +24.3% [+3.6, +42.9], 44; 20+ leads removed +11.6% [-13.2, +36.6], 35; at 45 s +15.8% [-10.7, +40.2], 32 | lead, small |
+| men's college | O-over, Fanatics outlier | -4.0%, 95 | +18.6% [-1.9, +38.9], 45 | noise so far |
+| men's college | B: blowout under, lead 20+, 3-6 min left, -125 or better | +34.3% [+21.4, +47.7], 119 | +22.7% [-2.2, +47.8], 37 (30+ lead: +40.2%, 19) | lead (matches the forward log) |
+| men's college | B, Fanatics itself qualifies | -46.8%, 15 | +49.8% [+5.3, +92.0], 9 | too few; flips sign |
+| men's college | control C: under at the median book | +2.7%, 721 | -4.7%, 262 | the late-game under drift is not the cause |
+| NBA | O-under (outlier book) | +16.1% [+4.0, +28.2], 138 | +15.9% [-2.8, +33.8], 63; 20+ leads removed +27.4% [+9.0, +45.2], 53; at 45 s +19.4% [-0.3, +37.4], 58 | lead |
+| NBA | O-over | +8.7%, 135 | -1.3%, 75 | dead |
+| NBA | O-under, Fanatics outlier | +8.0%, 46 | +7.9% [-18.6, +32.1], 32 | too weak |
+| women's college | B: blowout under, lead 20+, 2-6 min left | +23.8% [-0.1, +48.0], 34 (30+: +44.1%, 25) | +47.3% [+21.6, +72.3], 23 (30+: +64.2%, 16) | lead, too few games; control C under is also +21.6% on 27 held out games, so the blowout part is not separated |
+| women's college | O-under | +14.3%, 24 | -17.7%, 11 | dead / too few |
+| NHL, NFL, college football, soccer | | | | not testable from saved state (above) |
+| model state gap S (our expected remaining points vs the line), men's college train | under at 0.75 sd | -1.5%, 60 | not read | no broad edge beyond the 30+ lead cell |
+
+## Reading
+- The outlier-book idea is partly a blowout effect (the held-out men's number falls from +9.1% to +6.2% with 20+ leads out and the interval widens), and it is NOT the generic late under (control C is flat). In the NBA it survives removing blowouts.
+- The 44 Fanatics games drop to 35 with a +11.6% [-13, +37] return once 20+ leads are removed. Fanatics outlier overs were also positive on held-out, which fits "the outlier book is the stale one", but train shows -4%: noise until more games.
+- Nothing here is proven: no cell has 150 held-out games with a range above zero.
+- Caveats: ledger state can trail the screen by 20 to 60 s; men's matches to finals 1,490 of 1,612 events; the quote log is change-only (checked by heartbeat); returns are at the first qualifying poll, not the best moment.
+
+## Past seasons and credits
+No saved quotes exist before 10-13 (college 11-01). Past live prices exist only from The Odds API historical snapshots at 10 credits per snapshot per market per region (the women's 24,760 uses the same unit through the W6 slot lists). For the NBA outlier under and the women's blowout under, the NBA slot list (every 5 minutes of the last quarter of each 2025-26 game, deduplicated across simultaneous games) has not been built; my planning estimate is 2,500 to 3,500 snapshots, i.e. 25,000 to 35,000 credits for the full outlier family, and the blowout-only trigger slots (lead 20+ late) about a fifth of that. The exact number needs the slot list, which I can build free from saved play-by-play. Amyn approves any spend.

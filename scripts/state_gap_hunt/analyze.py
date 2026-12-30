@@ -7,6 +7,7 @@ H = os.path.expanduser('~/hunt_1230'); SPLIT = '2026-12-15'
 CFG = {'nba': (4, 720), 'ncaab': (2, 1200), 'wncaab': (4, 600), 'nhl': (3, 1200), 'nfl': (4, 900), 'ncaaf': (4, 900)}
 LEADB = {'nba': [0, 5, 10, 15, 20, 30, 99], 'ncaab': [0, 5, 10, 15, 20, 30, 99], 'wncaab': [0, 5, 10, 15, 20, 30, 99], 'nhl': [0, 1, 2, 3, 99], 'nfl': [0, 7, 14, 21, 99], 'ncaaf': [0, 7, 14, 21, 99]}[sport]
 US = {'fanatics', 'draftkings', 'fanduel', 'betmgm', 'betrivers', 'caesars', 'williamhill_us', 'espnbet', 'hardrockbet', 'bet365'}
+STILL = float(os.environ.get('STILL', 30))
 NP, PL = CFG[sport]; GAME = NP * PL
 import difflib
 def norm(s):
@@ -91,9 +92,9 @@ def fresh(e, bk, sel, t):
     if i < 0: FN['before'] += 1; return None
     c, bu, line, price = v[i]
     if t - bu > 60 or t - bu < -5: FN['stale60'] += 1; return None
-    if i + 1 < len(v) and v[i + 1][0] < t + 30: FN['moved30'] += 1; return None       # moved inside 30 s
-    h = HB.get(e, []); j = bisect.bisect_left(h, (t + 30,), key=lambda x: (x[0],)) if False else bisect.bisect_left([x[0] for x in h], t + 30)
-    if j >= len(h) or h[j][0] > t + 90 or bk not in h[j][1]: FN['hb'] += 1; return None
+    if i + 1 < len(v) and v[i + 1][0] < t + STILL: FN['moved30'] += 1; return None       # moved inside 30 s
+    h = HB.get(e, []); j = bisect.bisect_left(h, (t + 30,), key=lambda x: (x[0],)) if False else bisect.bisect_left([x[0] for x in h], t + STILL)
+    if j >= len(h) or h[j][0] > t + STILL + 60 or bk not in h[j][1]: FN['hb'] += 1; return None
     FN['ok'] += 1
     return line, price
 books = {bk for (e, bk, s) in Q} & US
@@ -165,6 +166,10 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
     for dirn in ('under', 'over'):
         qs = fq[dirn]
         if len(qs) < 4: continue
+        meds = float(np.median([x[0] for x in qs.values()]))
+        if (e, 'C', dirn) not in done2:
+            done2.add((e, 'C', dirn)); bkc = min(qs, key=lambda b: (abs(qs[b][0] - meds), -profit(qs[b][1])))
+            fb.append(dict(fam='C', mode='any', dirn=dirn, lead=s['lead'], e=e, d=d, book=bkc, line=qs[bkc][0], price=qs[bkc][1], ret=settle(dirn, *qs[bkc]), left=s['left'], fan=False))
         for bk, q in qs.items():
             others = [x[0] for b2, x in qs.items() if b2 != bk]
             m = float(np.median(others))
@@ -177,13 +182,13 @@ for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
                 fb.append(dict(fam='O', mode=mode, dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=q[0], price=q[1], ret=settle(dirn, *q), left=s['left'], fan=bk == 'fanatics'))
 print(f'--- families B / O, {"HELD-OUT" if HOLD else "TRAIN"}; B window lead>={BW[0]} left {BW[1]}-{BW[2]} need>={1.15*ppm:.2f}/min; O d={OD}')
 def lbl(x): return f'{LEADB[lb(x)]}+'
-for fam in ('B', 'O'):
+for fam in ('B', 'O', 'C'):
     for dirn in ('under', 'over'):
         for mode in ('any', 'fanatics'):
             g = [b for b in fb if b['fam'] == fam and b['dirn'] == dirn and b['mode'] == mode]
             subs = [('all', g)]
             if fam == 'B': subs.append(('lead30+', [b for b in g if b['lead'] >= 30]))
-            if fam == 'O': subs += [(f'lead{LEADB[i]}+', [b for b in g if lb(b['lead']) >= i]) for i in (2, 4) if i < len(LEADB) - 1]
+            if fam in ('O', 'C'): subs += [(f'lead{LEADB[i]}+', [b for b in g if lb(b['lead']) >= i]) for i in (2, 4) if i < len(LEADB) - 1]
             for name, gg in subs:
                 if len(gg) < 3: continue
                 rs = [b['ret'] for b in gg]; lo, hi = boot(rs)
