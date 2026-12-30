@@ -4,7 +4,8 @@
   "overlays": {
     "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689",
     "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689",
-    "syndicate/features/nba/live_prop_label.py": "d816333b340dc8c4996f23c75ea902407236a689"
+    "syndicate/features/nba/live_prop_label.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/templates/bet_slip.html": "369d87069f9e4da026be400b3ca13a04190c0f75"
   },
   "betting_change": false,
   "files": [
@@ -1225,6 +1226,11 @@
       "path": "syndicate/templates/shared/base.html",
       "new_sha256": "db339223b0e527a376a332607c08d97d0159c9d5b803528ebf7a927d55a7afb9",
       "live_sha256": "4e047762a8cbd5abd54f09aacabe7d68da1f3b1974f47daf920b58f91f91e539"
+    },
+    {
+      "path": "syndicate/templates/bet_slip.html",
+      "new_sha256": "68670ad4dc3e2d2098e077293755ceef8c3bcad6a4cc00b42be99434b3edefa7",
+      "live_sha256": "a7e5be1ac4d0fbb6b4515f1656cf8ce2db9c9b21b7747801ddbd87ab51c36a73"
     }
   ]
 }
