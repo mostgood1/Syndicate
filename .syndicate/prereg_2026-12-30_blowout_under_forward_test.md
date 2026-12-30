@@ -1,4 +1,4 @@
-# Pre-registration: forward test of the men's blowout under — written 2026-12-30 ~04:30Z (10:30 PM CT 12-29), before any 12-30 game starts
+# Pre-registration: forward test of the men's blowout under — written 2026-12-30 ~04:08Z (10:08 PM CT 12-29), before any 12-30 game starts
 
 12-29 and earlier (including the live log of 12-29, 19-3 across books) do NOT count toward this test. It was not registered beforehand.
 Counted games: men's D1 games with ESPN US game date 2026-12-30 or later. Source: our own live quote log and ledger, ESPN play-by-play, ESPN official final (overtime included). Sportsbooks only (no Kalshi, Polymarket or other exchanges).
@@ -27,7 +27,7 @@ For every row: the book's first recorder poll at least 30 s and at least 60 s af
 ## 5. What is NOT claimed
 This is a test of the flag as Amyn will see it, in one season. A pass is not a promise; the history is last season at 5-minute snapshots.
 
-## Amendment 1 (2026-12-30 ~04:20Z, before any 12-30 game): real line age
+## Amendment 1 (2026-12-30 ~04:10Z, before any 12-30 game): real line age
 Correction: the quote log DOES carry `book_updated_at` on every sportsbook quote (Fanatics, BetMGM, DraftKings: 0 null in 12-29's file; null only for Kalshi), plus `captured_at`. The ledger also carries `quote_updated_at` and `quote_age_seconds`.
 Line age for this test = the poll's `captured_at` minus the latest `book_updated_at` recorded for that book's main line, and it must be under 60 s (the flag's own limit). This replaces the 20 s re-record / books_key stand-in written above. A line whose latest record is older than 60 s at the poll is not qualifying.
 Everything else is unchanged.
