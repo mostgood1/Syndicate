@@ -739,6 +739,11 @@ def create_app() -> Flask:
     # request the gate turns away is still counted by it.
     install_portfolio_auth(app)
 
+    # Whole-site sign-in for the public address, DEFAULT OFF (`SYNDICATE_SITE_AUTH=required`). `public-web-login`.
+    from syndicate.features.shared.site_auth import install_site_auth
+
+    install_site_auth(app)
+
     @app.teardown_request
     def _note_request_memory_end(_exc: BaseException | None = None) -> None:
         from flask import g, request

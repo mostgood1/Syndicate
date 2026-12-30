@@ -66,6 +66,10 @@ def _sign_in_refusal() -> Any:
         return None
     if auth.request_has_admin_token(request, current_app.config):
         return None
+    from flask import g
+
+    if getattr(g, "site_role", None) == "owner":  # `public-web-login`: whole-site gate proved the owner
+        return None
     if not auth.credentials().configured:
         return _no_store(Response(
             "<!doctype html><title>Dashboards</title><p>Sign-in is required on this server and no portfolio "

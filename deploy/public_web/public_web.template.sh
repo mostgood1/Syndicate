@@ -1,0 +1,171 @@
+#!/bin/bash
+# Syndicate public web: sign-in first, then (a separate, typed step) the public address.
+#   public_web.sh sitting            1) load the code bundle, 2) set YOUR sign-in and switch it on, 3) check it. Still Tailscale-only. Nothing public.
+#   public_web.sh expose funnel      the public step, Tailscale Funnel (free, address syndicate-box.tailf03b55.ts.net). Typed prompt GO PUBLIC.
+#   public_web.sh expose cloudflare <hostname>   the public step through Cloudflare Tunnel on your own domain. Typed prompt GO PUBLIC.
+#   public_web.sh check <https-url>  the checks from outside (run it from a phone-hotspot machine, or anywhere that is not this laptop). Changes nothing.
+#   public_web.sh rollback           takes the public address DOWN first, then puts the earlier sign-in settings back. Safe to run twice.
+# Everything printed is also saved to ~/syndicate-prod/logs/publicweb_<time>.log (Claude can read it). Nothing here restarts a worker or touches a bet:
+# the web reload is the same rolling reload every page load uses. The sign-in is a file switch (no restart): ~/syndicate-prod/data/site_auth/config.json
+set -uo pipefail
+MERGE=@@MERGE@@            # main commit that adds loads/@@BUNDLE@@ (filled in when main is green)
+BUNDLE=@@BUNDLE@@
+SHA_SITE_AUTH=@@SHA_SITE_AUTH@@     # syndicate/features/shared/site_auth.py at MERGE
+TOOL_COMMIT=4c059f079ef6cdb74d061314b135908c644a6175
+TOOL_SHA=ff43d321474ae548b8a922b6c6fae4702fd5ce114598b528794b27bf251d2d7d
+INSTALLED=$HOME/bin/syndicate-load2
+LOADER=${SIT_LOADER:-$INSTALLED}
+BASE=${SIT_BASE:-http://127.0.0.1:10000}
+TAILNET_HOST=syndicate-box.tailf03b55.ts.net
+DATA=${SIT_DATA:-$HOME/syndicate-prod/data}
+CFG=$DATA/site_auth/config.json
+PY=${SIT_PY:-$HOME/venv/bin/python}
+LOGDIR=$HOME/syndicate-prod/logs; mkdir -p "$LOGDIR"
+exec > >(tee -a "$LOGDIR/publicweb_$(date -u +%Y%m%dT%H%M%SZ).log") 2>&1
+die() { echo "STOP: $*"; exit 1; }
+note() { echo "  - $*"; }
+typed() { local want=$1 ans; read -r -p "$2" ans; [ "$(printf '%s' "$ans" | tr -cd 'A-Za-z' | tr 'a-z' 'A-Z')" = "$want" ]; }
+
+# --- config file helpers: merge keys, back up first, atomic, mode 600 ---------------------------------------------
+cfg_set() {   # usage: cfg_set KEY VALUE [KEY VALUE ...]
+  mkdir -p "$DATA/site_auth" && chmod 700 "$DATA/site_auth"
+  [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  "$PY" -I - "$CFG" "$@" <<'PYEOF'
+import json, os, sys
+path, kv = sys.argv[1], sys.argv[2:]
+try: cur = json.load(open(path))
+except Exception: cur = {}
+for i in range(0, len(kv), 2): cur[kv[i]] = kv[i + 1]
+tmp = path + ".new"
+fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as fh: json.dump(cur, fh, indent=1)
+os.replace(tmp, path)
+PYEOF
+}
+pages_code() { curl -s -m 15 -o /dev/null -w '%{http_code}' "$@"; }
+
+local_checks() {   # the gate must be closed to a stranger and open to the owner; run against the app on this laptop
+  local fails=0 c
+  expect() { local want=$1 got=$2 what=$3; if [ "$got" = "$want" ]; then note "OK   $what ($got)"; else note "FAIL $what: wanted $want, got $got"; fails=$((fails+1)); fi; }
+  expect 200 "$(pages_code "$BASE/healthz")" "healthz open"
+  expect 302 "$(pages_code "$BASE/mlb")" "a page, signed out, goes to sign-in"
+  expect 401 "$(pages_code "$BASE/api/portfolio/live")" "portfolio API, signed out"
+  expect 401 "$(pages_code -X POST -H 'Sec-Fetch-Site: same-origin' -H 'Content-Type: application/json' -d '{}' "$BASE/api/bet-slip/placed")" "place-a-bet record, signed out"
+  expect 401 "$(pages_code -X POST -H 'Sec-Fetch-Site: same-origin' -H 'Content-Type: application/json' -d '{}' "$BASE/api/ask/talk")" "Ask, signed out"
+  expect 302 "$(pages_code "$BASE/intelligence/run")" "the refresh trigger, signed out"
+  c=$(pages_code "$BASE/api/ops/status"); [ "$c" != 200 ] && note "OK   ops status, signed out ($c)" || { note "FAIL ops status answered 200"; fails=$((fails+1)); }
+  expect 200 "$(pages_code "$BASE/site/login")" "sign-in page"
+  return $fails
+}
+
+case "${1:-}" in
+sitting)
+  echo "=== STEP 1: loader check ==="
+  if ! echo "$TOOL_SHA  $INSTALLED" | sha256sum -c - >/dev/null 2>&1; then
+    ( cd "$HOME/load_repo" && git fetch -q origin main && git show "$TOOL_COMMIT:scripts/laptop_load_manifest.py" > "$HOME/bin/.load2.new" ) || die "could not fetch the loader"
+    echo "$TOOL_SHA  $HOME/bin/.load2.new" | sha256sum -c - >/dev/null 2>&1 || { rm -f "$HOME/bin/.load2.new"; die "the loader's hash did not match; nothing installed"; }
+    chmod +x "$HOME/bin/.load2.new" && mv "$HOME/bin/.load2.new" "$INSTALLED"
+  fi
+  note "loader hash OK"
+  echo; echo "=== STEP 2: code bundle $BUNDLE ($MERGE) ==="
+  if echo "$SHA_SITE_AUTH  $HOME/Syndicate/syndicate/features/shared/site_auth.py" | sha256sum -c - >/dev/null 2>&1; then
+    note "the sign-in code is already loaded (hash matches), skipped"
+  else
+    out=$("$LOADER" plan "$MERGE" </dev/null 2>&1); rc=$?; echo "$out"
+    if grep -qE 'is still running|found: .*running|no CI jobs at all' <<<"$out"; then note "its checks are still running, NOT loaded; run this again later"; exit 0; fi
+    { [ $rc -ne 0 ] || grep -q 'REFUSED' <<<"$out"; } && die "the plan was refused (see above). Nothing was changed"
+    echo; echo ">>> It will ask twice. Type the first 8 characters ${MERGE:0:8}, Enter; then LOAD YES, Enter."
+    "$LOADER" load "$MERGE" || die "the load did not finish (it restores its files if it fails)"
+    echo "$SHA_SITE_AUTH  $HOME/Syndicate/syndicate/features/shared/site_auth.py" | sha256sum -c - >/dev/null 2>&1 || die "loaded, but site_auth.py is not the reviewed one. Tell Claude"
+  fi
+  [ "$(pages_code "$BASE/healthz")" = 200 ] || die "the app does not answer /healthz"
+  [ "$(pages_code "$BASE/site/login")" = 404 ] || [ -f "$CFG" ] || die "the sign-in answers before it was switched on. Tell Claude"
+  note "code loaded; the sign-in is still OFF, so the site behaves as before"
+  echo; echo "=== STEP 3: your sign-in ==="
+  echo "This is the OWNER login: it sees everything. Guests you invite later see boards and sheets only."
+  read -r -p "Username [amyn]: " OWNER; OWNER=${OWNER:-amyn}
+  read -r -s -p "Password (14+ characters, not used anywhere else): " PW1; echo; read -r -s -p "Again: " PW2; echo
+  [ "$PW1" = "$PW2" ] || die "the two passwords differ; nothing changed"
+  [ ${#PW1} -ge 14 ] || die "use at least 14 characters; nothing changed"
+  HASH=$(printf '%s\n' "$PW1" | "$PY" -I -c 'import sys;from werkzeug.security import generate_password_hash as g;print(g(sys.stdin.readline().rstrip("\n")))') || die "could not hash the password"
+  echo "Settings now: $( [ -f "$CFG" ] && "$PY" -I -c 'import json,sys;print({k:("<set>" if "HASH" in k else v) for k,v in json.load(open(sys.argv[1])).items()})' "$CFG" || echo none)"
+  typed SIGNINON "Type SIGN IN ON to switch the sign-in on for the Tailscale address too (anything else leaves it off): " || { echo "RESULT: left off, nothing changed."; exit 0; }
+  cfg_set SYNDICATE_SITE_OWNER_USERNAME "$OWNER" SYNDICATE_SITE_OWNER_PASSWORD_HASH "$HASH" SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,127.0.0.1,localhost" SYNDICATE_SITE_AUTH required || die "could not write the settings"
+  sleep 4
+  echo; echo "=== STEP 4: checks (this laptop) ==="
+  if ! local_checks; then
+    echo "A check failed: switching the sign-in back OFF."; cfg_set SYNDICATE_SITE_AUTH off; echo "RESULT: ROLLED BACK (sign-in off, site as before). Tell Claude with the log $LOGDIR"; exit 1
+  fi
+  printf '%s\n%s\n%s\n' "$OWNER" "$PW1" "$BASE" | "$PY" -I -c '
+import re,sys,urllib.request,urllib.parse,http.cookiejar
+u,p,b=[l.rstrip("\n") for l in sys.stdin]
+cj=http.cookiejar.CookieJar();o=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+page=o.open(b+"/site/login",timeout=20).read().decode()
+csrf=re.search(r"name=\"csrf\" value=\"([^\"]+)\"",page).group(1)
+r=o.open(urllib.request.Request(b+"/site/login",urllib.parse.urlencode({"username":u,"password":p,"csrf":csrf,"next":"/mlb"}).encode()),timeout=30)
+print("  - owner sign-in then /mlb:",r.status,"cookie" if any(c.name=="syndicate_site" for c in cj) else "NO COOKIE")
+sys.exit(0 if r.status==200 and any(c.name=="syndicate_site" for c in cj) else 1)' || { echo "Owner sign-in check failed: switching OFF."; cfg_set SYNDICATE_SITE_AUTH off; echo "RESULT: ROLLED BACK"; exit 1; }
+  echo "RESULT: sign-in is ON for the Tailscale address. Open https://$TAILNET_HOST/ and sign in with the username and password you just typed."
+  echo "UNDO (one line): $0 rollback    (or by hand: edit $CFG and set \"SYNDICATE_SITE_AUTH\": \"off\")"
+  ;;
+expose)
+  MODE=${2:-}; HOST=${3:-}
+  grep -q '"required"' "$CFG" 2>/dev/null || die "the sign-in is not switched on. Run: $0 sitting"
+  local_checks >/dev/null || die "the local sign-in checks fail right now; nothing exposed. Run $0 sitting again or tell Claude"
+  case "$MODE" in
+    funnel) HOST=$TAILNET_HOST; PLAN="Tailscale Funnel: anyone on the internet can reach https://$HOST/ (the sign-in page). Needs Funnel enabled for this machine in the Tailscale admin console (Access controls; the command prints the link if it is not)." ;;
+    cloudflare) [ -n "$HOST" ] || die "usage: $0 expose cloudflare <hostname, e.g. syndicate.yourdomain.com>"; command -v cloudflared >/dev/null || die "cloudflared is not installed (see docs/ai_context/public_web_access.md, Cloudflare steps 1-3)"
+      PLAN="Cloudflare Tunnel: https://$HOST/ reaches the sign-in page through Cloudflare. In Cloudflare's dashboard the tunnel's public hostname must point to http://localhost:10000." ;;
+    *) die "usage: $0 expose funnel   |   $0 expose cloudflare <hostname>" ;;
+  esac
+  echo "$PLAN"; echo "Sign-in: ON. Guests: none yet. Undo: $0 rollback"
+  typed GOPUBLIC "Type GO PUBLIC and press Enter (anything else changes nothing): " || { echo "RESULT: not exposed, nothing changed."; exit 0; }
+  cfg_set SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,$HOST,127.0.0.1,localhost" SYNDICATE_SITE_PUBLIC_URL "https://$HOST" || die "could not write the settings"
+  if [ "$MODE" = funnel ]; then
+    tailscale funnel --bg "http://127.0.0.1:10000" || { echo "Funnel did not start; nothing is public."; exit 1; }
+  else
+    read -r -s -p "Paste the Cloudflare tunnel token (it is not saved by this script): " TOKEN; echo
+    [ -n "$TOKEN" ] || die "no token; nothing exposed"
+    sudo cloudflared service install "$TOKEN" || { echo "cloudflared did not install; nothing is public."; exit 1; }
+  fi
+  sleep 8
+  echo "=== check from this laptop's own route to the public address ==="
+  "$0" check "https://$HOST" || { echo "A public check FAILED: taking the address down."; "$0" rollback; exit 1; }
+  echo "RESULT: PUBLIC at https://$HOST/ . Now run '$0 check https://$HOST' from another network (phone on mobile data) too."
+  ;;
+check)
+  URL=${2:-}; case "$URL" in https://*) ;; *) die "usage: $0 check https://<address>   (https only)";; esac
+  fails=0; ok() { note "OK   $1"; }; bad() { note "FAIL $1"; fails=$((fails+1)); }
+  [ "$(pages_code "$URL/healthz")" = 200 ] && ok "healthz answers" || bad "healthz does not answer"
+  c=$(pages_code "$URL/mlb"); [ "$c" = 302 ] && ok "a page needs sign-in (302)" || bad "/mlb signed out answered $c, wanted 302"
+  [ "$(curl -s -m 15 -o /dev/null -w '%{redirect_url}' "$URL/mlb")" = "${URL}/site/login?next=/mlb" ] && ok "redirects to sign-in" || bad "redirect target unexpected"
+  for p in /portfolio /api/portfolio/live /api/portfolio/settings /bet-slip /ask /ops/status /ops/odds-refresh /api/ops/status /api/ops/artifacts/export /intelligence/run /api/home /api/board/live-rail; do
+    c=$(pages_code "$URL$p"); case "$c" in 200) bad "$p is OPEN signed out ($c)";; *) ok "$p closed signed out ($c)";; esac
+  done
+  for p in /api/bet-slip/placed /api/ask/talk /api/most-likely/placed /api/cheatsheets/posted /api/ask/funnel/log /api/intelligence/query /ops/odds-refresh/run; do
+    c=$(pages_code -X POST -H 'Content-Type: application/json' -H "Origin: $URL" -d '{}' "$URL$p"); case "$c" in 200|201|204) bad "POST $p answered $c signed out";; *) ok "POST $p refused signed out ($c)";; esac
+  done
+  c=$(pages_code "$URL/api/ops/status?admin_token=x"); [ "$c" != 200 ] && ok "token in a query string gets nowhere ($c)" || bad "ops answered 200 to a query token"
+  h=$(curl -s -m 15 -D - -o /dev/null "$URL/site/login"); grep -qi 'strict-transport-security' <<<"$h" && ok "HSTS header" || bad "no HSTS header"
+  grep -qi 'cache-control: .*no-store' <<<"$h" && ok "sign-in page not cacheable" || bad "sign-in page cacheable"
+  p=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "http://${URL#https://}/healthz"); note "plain http answered: $p (a refusal or a redirect to https is right; Cloudflare/Funnel do that)"
+  echo "CHECKS FAILED: $fails"; [ $fails -eq 0 ] && echo "RESULT: the public address shows nothing without signing in." || echo "RESULT: NOT SAFE, run: $0 rollback"
+  exit $fails
+  ;;
+rollback)
+  echo "=== 1. take the public address down FIRST ==="
+  down=1
+  if command -v tailscale >/dev/null; then
+    tailscale funnel status 2>&1 | grep -q 'Funnel on' && { tailscale funnel --https=443 off 2>&1 || tailscale funnel reset 2>&1; }
+    if tailscale funnel status 2>&1 | grep -q 'Funnel on'; then down=0; note "Funnel is STILL ON"; else note "Funnel is off"; fi
+  fi
+  if systemctl is-active --quiet cloudflared 2>/dev/null; then sudo systemctl stop cloudflared && sudo systemctl disable cloudflared >/dev/null 2>&1; systemctl is-active --quiet cloudflared && { down=0; note "cloudflared still running"; } || note "cloudflared stopped"; fi
+  [ $down = 1 ] || die "the public address is still up, so the sign-in was LEFT ON. Fix the line above first"
+  echo "=== 2. then the sign-in settings ==="
+  last=$(ls -1t "$CFG".bak-* 2>/dev/null | tail -1)   # the OLDEST backup = the settings before this whole project
+  if [ -n "$last" ]; then cp -p "$last" "$CFG" && note "restored $last"; else cfg_set SYNDICATE_SITE_AUTH off; note "no earlier settings; sign-in switched off"; fi
+  sleep 4; echo "healthz: $(pages_code "$BASE/healthz")   sign-in page: $(pages_code "$BASE/site/login") (404 = off)"
+  echo "RESULT: rolled back. The code stays loaded but inert."
+  ;;
+*) sed -n 2,9p "$0"; exit 2 ;;
+esac

@@ -1,0 +1,762 @@
+"""Whole-site sign-in for the PUBLIC web address. `[lane public-web-login, 2026-12-30]`
+
+DEFAULT OFF. Nothing here runs unless `SYNDICATE_SITE_AUTH=required`. Off means the
+site behaves exactly as before (the `/portfolio` gate in `portfolio_auth` and the
+`/api/ops` token are untouched).
+
+SWITCHED BY FILE OR ENV. The fleet builds env only at a full `down`/`up`, which kills
+in-flight jobs and comes back LIVE. So every `SYNDICATE_SITE_*` setting may instead
+live in `<data root>/site_auth/config.json` (a flat JSON object with the same key
+names), read per request (cached 2 s). Env wins when both are set. Turning the gate
+on or off is therefore a file write plus nothing else; the hooks are always installed
+and cost one cached stat when off.
+
+WHEN ON, EVERY REQUEST NEEDS A SESSION except `/healthz`, `/static/`, and the
+sign-in pages. There are two roles:
+
+  owner  full site. Credentials are `SYNDICATE_SITE_OWNER_USERNAME` +
+         `SYNDICATE_SITE_OWNER_PASSWORD_HASH` (a werkzeug hash), falling back to the
+         portfolio credentials so there is one password to keep.
+  guest  an invited person. May use ONLY the paths in `GUEST_ALLOWED_GET_PREFIXES`
+         (read-only boards and sheets). Everything else is refused on the server
+         (403), not hidden in the page: portfolio, balances, bets, ops, the bet slip,
+         every POST, and the Ask chat (it can log bets and reads live state).
+
+CLOSED WHEN MISCONFIGURED. `required` with no owner credentials, a malformed hash,
+or a too-short explicit secret answers 503 on every path but `/healthz`. It never
+falls open.
+
+SESSIONS carry no password. The cookie is an itsdangerous signature over
+(username, session version, csrf token); the ROLE is looked up from the user store
+on every request, so revoking a guest takes effect on their next click. HttpOnly,
+SameSite=Lax, Secure whenever the request came in over https.
+
+CSRF. Unsafe methods (POST/PUT/PATCH/DELETE) on a session need the browser to prove
+the request is same-origin: `Sec-Fetch-Site: same-origin|none`, else an `Origin`
+header whose host equals `Host`. A request with neither is refused. The site's own
+forms (login, invites, logout) also carry a per-session token. A request that
+authenticates with the ops token HEADER (scripts, not a browser) is not a CSRF
+target and skips the origin check; the token in a query string is refused when the
+request came through a proxy.
+
+PASSWORD GUESSING. Failures are counted per client address (last `X-Forwarded-For`
+hop, which is the one our own proxy appended), per username, and across everyone;
+over the limit is 429 with `Retry-After`. Throttles are per gunicorn worker (two),
+so the real ceiling is twice the number printed. scrypt itself costs ~50 ms a try.
+
+INVITES are made and revoked by the owner at `/site/admin`. An invite is a link with
+a one-time random token (only its sha256 is stored, 72 h expiry). The guest picks
+their own username and password (12+ characters). Revoking deletes the user.
+Users live in `<data root>/site_auth/users.json` (hashes only, mode 0600).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, urlsplit
+
+from itsdangerous import URLSafeTimedSerializer
+
+ENV_MODE = "SYNDICATE_SITE_AUTH"
+COOKIE_NAME = "syndicate_site"
+LOGIN_PATH = "/site/login"
+LOGOUT_PATH = "/site/logout"
+ADMIN_PATH = "/site/admin"
+INVITE_PREFIX = "/site/invite/"
+INVITE_TTL_SECONDS = 72 * 3600
+MIN_PASSWORD_LEN = 12
+MAX_FAILURES_PER_CLIENT = 8
+MAX_FAILURES_PER_USER = 8
+MAX_FAILURES_GLOBAL = 60
+FAILURE_WINDOW_SECONDS = 600
+_SALT = "syndicate-site-auth-v1"
+_USERNAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{2,31}")
+_WERKZEUG_HASH = re.compile(r"(?:scrypt(?::\d+){0,3}|pbkdf2:[A-Za-z0-9_]+(?::\d+)?)\$[^$\s]+\$[0-9a-f]+")
+
+# Reachable with no session at all.
+OPEN_EXACT = frozenset({"/healthz", LOGIN_PATH, LOGOUT_PATH})
+OPEN_PREFIXES = ("/static/", INVITE_PREFIX)
+
+# A guest's whole world: read-only GETs. Anything not under one of these is 403 for a guest.
+GUEST_ALLOWED_GET_PREFIXES = (
+    "/mlb", "/nba", "/nhl", "/wnba", "/ncaab", "/ncaaf", "/nfl", "/soccer", "/wncaab",
+    "/api/mlb/", "/api/nba/", "/api/nhl/", "/api/wnba/", "/api/ncaab/", "/api/ncaaf/", "/api/nfl/",
+    "/api/soccer/", "/api/wncaab/",
+    "/market-board", "/api/board/", "/api/home", "/syndicate",
+    "/cheatsheets", "/api/cheatsheets",
+    "/model-scorecard", "/api/model-scorecard", "/api/evaluation/",
+    "/most-likely", "/api/most-likely", "/parlay-builder",
+    "/rail-watch", "/api/rail-watch",
+    "/intelligence/opportunity-board", "/intelligence/api/opportunity-board",
+)
+GUEST_ALLOWED_GET_EXACT = frozenset({"/", "/api/health"})
+
+_lock = threading.Lock()
+_failures: dict[str, list[float]] = {}
+_users_cache: dict[str, Any] = {"mtime": None, "data": {"users": {}, "invites": {}}}
+_reported: set[str] = set()
+
+
+_file_cache: dict[str, Any] = {"key": None, "data": {}, "at": 0.0}
+
+
+def _config_path() -> Path:
+    return _store_path().with_name("config.json")
+
+
+def _file_config() -> dict[str, Any]:
+    now = time.monotonic()
+    with _lock:
+        if _file_cache["key"] is not None and now - _file_cache["at"] < 2.0:
+            return _file_cache["data"]
+    path = _config_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError):
+        data = {}
+    with _lock:
+        _file_cache.update(key=str(path), data=data, at=now)
+    return data
+
+
+def reset_config_cache() -> None:
+    with _lock:
+        _file_cache.update(key=None, data={}, at=0.0)
+
+
+def _env(name: str) -> str:
+    """Environment first, then `site_auth/config.json`. Stripped; empty when neither has it."""
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        raw = _file_config().get(name)
+    return str(raw if raw is not None else "").strip()
+
+
+def enabled() -> bool:
+    return _env(ENV_MODE).lower() in {"required", "on", "1", "true", "yes"}
+
+
+# ---------------------------------------------------------------- configuration
+
+
+def owner_credentials() -> tuple[str, str]:
+    """(username, werkzeug hash). Site keys first, then the portfolio's. Empty strings when unset."""
+    user = _env("SYNDICATE_SITE_OWNER_USERNAME")
+    pw_hash = _env("SYNDICATE_SITE_OWNER_PASSWORD_HASH")
+    if user and pw_hash:
+        return user, pw_hash
+    try:
+        from syndicate.features.shared import portfolio_auth as pa
+
+        c = pa.credentials()
+        if c.username and c.password_hash:
+            return c.username, c.password_hash
+        if c.username and c.password:
+            from werkzeug.security import generate_password_hash
+
+            return c.username, generate_password_hash(c.password)
+    except Exception:  # noqa: BLE001
+        pass
+    return "", ""
+
+
+def config_problem() -> str | None:
+    """A named misconfiguration (never a value), or None when the gate can run."""
+    user, pw_hash = owner_credentials()
+    if not user or not pw_hash:
+        return "owner_credentials_missing"
+    if not _WERKZEUG_HASH.fullmatch(pw_hash):
+        return "owner_password_hash_not_a_hash"
+    secret = _env("SYNDICATE_SITE_SESSION_SECRET")
+    if secret and len(secret) < 32:
+        return "session_secret_shorter_than_32"
+    return None
+
+
+def _signing_key() -> str:
+    secret = _env("SYNDICATE_SITE_SESSION_SECRET")
+    if secret:
+        return secret
+    user, pw_hash = owner_credentials()
+    return hashlib.sha256(f"site-auth|{user}|{pw_hash}".encode()).hexdigest()
+
+
+def _serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(_signing_key(), salt=_SALT)
+
+
+def _session_seconds(role: str) -> int:
+    name = "SYNDICATE_SITE_OWNER_SESSION_DAYS" if role == "owner" else "SYNDICATE_SITE_GUEST_SESSION_DAYS"
+    try:
+        days = int(_env(name) or (14 if role == "owner" else 7))
+    except ValueError:
+        days = 14 if role == "owner" else 7
+    return max(1, min(days, 90)) * 86400
+
+
+def allowed_hosts() -> set[str]:
+    return {h.strip().lower() for h in _env("SYNDICATE_SITE_ALLOWED_HOSTS").split(",") if h.strip()}
+
+
+def _extra_guest_prefixes() -> tuple[str, ...]:
+    return tuple(p.strip() for p in _env("SYNDICATE_SITE_GUEST_EXTRA_GET").split(",") if p.strip().startswith("/"))
+
+
+# ---------------------------------------------------------------- user store
+
+
+def _store_path() -> Path:
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        root = Path(data_root())
+    except Exception:  # noqa: BLE001
+        root = Path(_env("SYNDICATE_DATA_ROOT") or "data")
+    return root / "site_auth" / "users.json"
+
+
+def _read_store() -> dict[str, Any]:
+    path = _store_path()
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        return {"users": {}, "invites": {}}
+    with _lock:
+        if _users_cache["mtime"] == (str(path), mtime):
+            return _users_cache["data"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data.setdefault("users", {})
+    data.setdefault("invites", {})
+    with _lock:
+        _users_cache["mtime"] = (str(path), mtime)
+        _users_cache["data"] = data
+    return data
+
+
+def _write_store(data: dict[str, Any]) -> None:
+    path = _store_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".users.{os.getpid()}.{secrets.token_hex(4)}.tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+    with _lock:
+        _users_cache["mtime"] = None
+
+
+def _mutate(fn: Any) -> Any:
+    """Read-modify-write under a file lock, so the two gunicorn workers cannot lose an update."""
+    import fcntl
+
+    path = _store_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name("users.lock"), "a+") as lockfh:
+        fcntl.flock(lockfh, fcntl.LOCK_EX)
+        try:
+            with _lock:
+                _users_cache["mtime"] = None
+            data = json.loads(json.dumps(_read_store()))
+            result = fn(data)
+            _write_store(data)
+            return result
+        finally:
+            fcntl.flock(lockfh, fcntl.LOCK_UN)
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_invite(note: str = "", created_by: str = "owner", now: float | None = None) -> str:
+    token = secrets.token_urlsafe(32)
+    now = time.time() if now is None else now
+
+    def fn(data: dict[str, Any]) -> None:
+        # Drop expired invites while here.
+        data["invites"] = {k: v for k, v in data["invites"].items() if v.get("expires", 0) > now}
+        data["invites"][_hash_token(token)] = {
+            "role": "guest", "note": str(note)[:80], "created": now, "expires": now + INVITE_TTL_SECONDS,
+            "created_by": created_by,
+        }
+
+    _mutate(fn)
+    return token
+
+
+def invite_valid(token: str, now: float | None = None) -> bool:
+    now = time.time() if now is None else now
+    inv = _read_store()["invites"].get(_hash_token(str(token or "")))
+    return bool(inv and inv.get("expires", 0) > now)
+
+
+def accept_invite(token: str, username: str, password: str, now: float | None = None) -> str | None:
+    """None on success, else a plain-English reason. The invite is consumed in the same write."""
+    from werkzeug.security import generate_password_hash
+
+    now = time.time() if now is None else now
+    username = str(username or "").strip().lower()
+    owner_name, _ = owner_credentials()
+    if not _USERNAME_RE.fullmatch(username):
+        return "Pick a username of 3 to 32 letters, digits, dots, dashes or underscores."
+    if username == owner_name.lower():
+        return "That username is taken."
+    if len(password or "") < MIN_PASSWORD_LEN:
+        return f"Use a password of at least {MIN_PASSWORD_LEN} characters."
+    if password.lower() == username:
+        return "The password cannot be the username."
+    new_hash = generate_password_hash(password)
+
+    def fn(data: dict[str, Any]) -> str | None:
+        key = _hash_token(str(token or ""))
+        inv = data["invites"].get(key)
+        if not inv or inv.get("expires", 0) <= now:
+            return "This invite has expired or was already used."
+        if username in data["users"]:
+            return "That username is taken."
+        del data["invites"][key]
+        data["users"][username] = {"role": inv.get("role", "guest"), "hash": new_hash, "created": now,
+                                   "sv": secrets.token_hex(8), "note": inv.get("note", "")}
+        return None
+
+    return _mutate(fn)
+
+
+def revoke_user(username: str) -> bool:
+    def fn(data: dict[str, Any]) -> bool:
+        return data["users"].pop(str(username), None) is not None
+
+    return bool(_mutate(fn))
+
+
+def revoke_invite(prefix: str) -> bool:
+    def fn(data: dict[str, Any]) -> bool:
+        hit = [k for k in data["invites"] if k.startswith(str(prefix)) and len(str(prefix)) >= 8]
+        for k in hit:
+            del data["invites"][k]
+        return bool(hit)
+
+    return bool(_mutate(fn))
+
+
+# ---------------------------------------------------------------- identity
+
+
+def check_login(username: str, password: str) -> tuple[str, str, str] | None:
+    """(username, role, session_version) when the credentials are right, else None. Both branches cost a hash."""
+    from werkzeug.security import check_password_hash
+
+    name = str(username or "").strip()
+    owner_name, owner_hash = owner_credentials()
+    users = _read_store()["users"]
+    rec = users.get(name.lower())
+    # Always run one hash check so a wrong username costs what a wrong password costs.
+    if name and hmac.compare_digest(name.encode(), owner_name.encode()):
+        ok = check_password_hash(owner_hash, str(password or ""))
+        return (owner_name, "owner", "owner") if ok else None
+    if rec:
+        ok = check_password_hash(rec["hash"], str(password or ""))
+        return (name.lower(), rec.get("role", "guest"), rec.get("sv", "")) if ok else None
+    check_password_hash(owner_hash or "scrypt:32768:8:1$x$00", str(password or ""))
+    return None
+
+
+def issue_cookie_value(username: str, role: str, sv: str, csrf: str | None = None) -> str:
+    return str(_serializer().dumps({"u": username, "r": role, "v": sv, "c": csrf or secrets.token_urlsafe(24)}))
+
+
+def session_from_cookie(raw: Any) -> dict[str, str] | None:
+    """{'user','role','csrf'} for a valid, unrevoked session, else None. The role comes from the store, not the cookie."""
+    if not raw or config_problem():
+        return None
+    try:
+        data, issued = _serializer().loads(str(raw), max_age=_session_seconds("owner"), return_timestamp=True)
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(data, dict):
+        return None
+    user, role, sv, csrf = data.get("u"), data.get("r"), data.get("v"), data.get("c")
+    if not (isinstance(user, str) and isinstance(csrf, str)):
+        return None
+    if role == "owner":
+        owner_name, _ = owner_credentials()
+        if user != owner_name or sv != "owner":
+            return None
+        return {"user": user, "role": "owner", "csrf": csrf}
+    rec = _read_store()["users"].get(user)
+    if not rec or rec.get("sv") != sv or rec.get("role", "guest") != "guest":
+        return None
+    if time.time() - issued.timestamp() > _session_seconds("guest"):
+        return None
+    return {"user": user, "role": "guest", "csrf": csrf}
+
+
+# ---------------------------------------------------------------- policy
+
+
+def is_open_path(path: str) -> bool:
+    return path in OPEN_EXACT or path.startswith(OPEN_PREFIXES)
+
+
+def guest_may(method: str, path: str) -> bool:
+    """The guest allowlist. Read-only GET/HEAD under an allowed prefix; nothing else."""
+    if method not in {"GET", "HEAD"}:
+        return False
+    if path in GUEST_ALLOWED_GET_EXACT:
+        return True
+    for prefix in GUEST_ALLOWED_GET_PREFIXES + _extra_guest_prefixes():
+        base = prefix.rstrip("/")
+        # "/mlb" matches "/mlb" and "/mlb/...", never "/mlbx".
+        if path == base or path.startswith(base + "/"):
+            return True
+    return False
+
+
+def decide(role: str | None, method: str, path: str) -> str:
+    """'allow', 'login' (no session), or 'deny' (signed in but not permitted). Pure; the audit and the tests call it."""
+    method = method.upper()
+    if is_open_path(path):
+        return "allow"
+    if role == "owner":
+        return "allow"
+    if role == "guest":
+        return "allow" if guest_may(method, path) else "deny"
+    return "login"
+
+
+def _same_origin(request: Any) -> bool:
+    site = str(request.headers.get("Sec-Fetch-Site") or "").lower()
+    if site:
+        return site in {"same-origin", "none"}
+    origin = request.headers.get("Origin") or ""
+    if not origin or origin == "null":
+        return False
+    try:
+        return urlsplit(origin).netloc.lower() == str(request.host or "").lower()
+    except ValueError:
+        return False
+
+
+def client_key(request: Any) -> str:
+    forwarded = [p.strip() for p in str(request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+    return forwarded[-1] if forwarded else str(getattr(request, "remote_addr", None) or "unknown")
+
+
+def _recent(key: str, now: float) -> list[float]:
+    kept = [t for t in _failures.get(key, []) if now - t < FAILURE_WINDOW_SECONDS]
+    if kept:
+        _failures[key] = kept
+    else:
+        _failures.pop(key, None)
+    return kept
+
+
+def throttled(client: str, username: str = "", now: float | None = None) -> bool:
+    now = time.time() if now is None else now
+    with _lock:
+        return (
+            len(_recent("c:" + client, now)) >= MAX_FAILURES_PER_CLIENT
+            or (bool(username) and len(_recent("u:" + username.lower()[:64], now)) >= MAX_FAILURES_PER_USER)
+            or len(_recent("*", now)) >= MAX_FAILURES_GLOBAL
+        )
+
+
+def note_failure(client: str, username: str = "", now: float | None = None) -> None:
+    now = time.time() if now is None else now
+    with _lock:
+        for key in ("c:" + client, "*") + (("u:" + username.lower()[:64],) if username else ()):
+            _failures.setdefault(key, []).append(now)
+        if len(_failures) > 10_000:
+            for stale in [k for k in list(_failures) if k != "*"]:
+                _recent(stale, now)
+
+
+def reset_throttle() -> None:
+    with _lock:
+        _failures.clear()
+
+
+# ---------------------------------------------------------------- pages
+
+
+def _page(title: str, body: str, status: int = 200) -> Any:
+    from flask import Response
+
+    doc = (
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        f"<title>{html.escape(title)}</title>"
+        "<style>body{font:16px system-ui,sans-serif;max-width:420px;margin:12vh auto;padding:0 16px;color:#1b1f24}"
+        "input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}"
+        "button{background:#14532d;color:#fff;border:0;border-radius:6px;cursor:pointer}"
+        ".err{color:#b42318}table{width:100%;border-collapse:collapse;font-size:14px}"
+        "td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}code{word-break:break-all}"
+        "form.inline{display:inline}form.inline button{width:auto;padding:4px 10px;background:#7a1f1f}</style></head>"
+        f"<body><h1 style=\"font-size:22px\">{html.escape(title)}</h1>{body}</body></html>"
+    )
+    return Response(doc, status=status, mimetype="text/html", headers={"Cache-Control": "private, no-store"})
+
+
+def _csrf_field(token: str) -> str:
+    return f"<input type=\"hidden\" name=\"csrf\" value=\"{html.escape(token)}\">"
+
+
+def _login_form(next_target: str, error: str | None, csrf: str, username: str = "") -> str:
+    err = f"<p class=\"err\">{html.escape(error)}</p>" if error else ""
+    return (
+        f"{err}<form method=\"post\" action=\"{LOGIN_PATH}\" autocomplete=\"on\">{_csrf_field(csrf)}"
+        f"<input type=\"hidden\" name=\"next\" value=\"{html.escape(next_target)}\">"
+        f"<input name=\"username\" placeholder=\"Username\" autocomplete=\"username\" value=\"{html.escape(username)}\" required>"
+        "<input name=\"password\" type=\"password\" placeholder=\"Password\" autocomplete=\"current-password\" required>"
+        "<button>Sign in</button></form>"
+    )
+
+
+def safe_next(value: Any) -> str:
+    target = str(value or "").strip()
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
+        return "/"
+    parts = urlsplit(target)
+    if parts.scheme or parts.netloc or parts.path.startswith("/site/") or parts.path.startswith("/api/"):
+        return "/"
+    return target
+
+
+def _pre_login_csrf(request: Any) -> str:
+    """A signed, short-lived token for the logged-out forms (login, invite accept)."""
+    return str(URLSafeTimedSerializer(_signing_key(), salt=_SALT + "-form").dumps({"n": secrets.token_hex(8)}))
+
+
+def _pre_login_csrf_ok(token: Any) -> bool:
+    try:
+        URLSafeTimedSerializer(_signing_key(), salt=_SALT + "-form").loads(str(token or ""), max_age=3600)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _set_cookie(response: Any, request: Any, value: str, role: str) -> None:
+    secure = request.is_secure or str(request.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+    response.set_cookie(COOKIE_NAME, value, max_age=_session_seconds(role), httponly=True, samesite="Lax",
+                        secure=secure, path="/")
+
+
+# ---------------------------------------------------------------- install
+
+
+def install_site_auth(app: Any) -> None:
+    """Register the gate FIRST in the app's before_request list, plus the sign-in and admin routes.
+    The hooks are always installed; each one returns at once unless `enabled()`."""
+    from flask import g, jsonify, make_response, redirect, request
+
+    print(f"[site_auth] SITE_AUTH_MODE enabled={enabled()} problem={(config_problem() or 'none') if enabled() else 'n/a'}",
+          flush=True)
+
+    def session() -> dict[str, str] | None:
+        if not hasattr(g, "_site_session"):
+            g._site_session = session_from_cookie(request.cookies.get(COOKIE_NAME))
+        return g._site_session
+
+    def refuse(status: int, message: str) -> Any:
+        if request.path.startswith("/api/") or request.accept_mimetypes.best == "application/json":
+            response = jsonify({"ok": False, "error": message})
+            response.status_code = status
+            return response
+        return _page("Not available", f"<p>{html.escape(message)}</p>", status)
+
+    def gate() -> Any:
+        if not enabled():
+            return None
+        path = request.path
+        hosts = allowed_hosts()
+        if hosts and str(request.host or "").split(":")[0].lower() not in hosts:
+            return refuse(421, "Unknown host.")
+        problem = config_problem()
+        if problem:
+            if "misconfig" not in _reported:
+                _reported.add("misconfig")
+                print(f"[site_auth] SITE_AUTH_MISCONFIGURED problem={problem} -- 503 on every path but /healthz", flush=True)
+            if path == "/healthz":
+                return None
+            return refuse(503, "Sign-in is not configured on this server.")
+        if is_open_path(path):
+            return None
+        # A script holding the ops token HEADER is the owner, never over a query string through a proxy.
+        token_header = request.headers.get("X-Admin-Token")
+        if token_header:
+            from syndicate.features.shared import portfolio_auth as pa
+
+            if pa.request_has_admin_token(request, app.config):
+                g.site_role = "owner"
+                g.site_token_auth = True
+                return None
+        if request.args.get("admin_token") and request.headers.get("X-Forwarded-For"):
+            return refuse(400, "Send the token in the X-Admin-Token header.")
+        sess = session()
+        role = sess["role"] if sess else None
+        g.site_role = role
+        verdict = decide(role, request.method, path)
+        if verdict == "login":
+            if request.method in {"GET", "HEAD"} and not path.startswith("/api/"):
+                target = request.full_path[:-1] if request.full_path.endswith("?") else request.full_path
+                return redirect(f"{LOGIN_PATH}?next={quote(target, safe='/')}", code=302)
+            return refuse(401, "Sign in required.")
+        if verdict == "deny":
+            return refuse(403, "Your account cannot open this.")
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and not _same_origin(request):
+            return refuse(403, "Cross-site request refused.")
+        return None
+
+    app.before_request_funcs.setdefault(None, []).insert(0, gate)
+
+    @app.after_request
+    def _headers(response: Any) -> Any:
+        if not enabled():
+            return response
+        h = response.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("Referrer-Policy", "same-origin")
+        h.setdefault("X-Frame-Options", "SAMEORIGIN")
+        h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if request.is_secure or str(request.headers.get("X-Forwarded-Proto") or "").lower() == "https":
+            h.setdefault("Strict-Transport-Security", "max-age=15552000")
+        if not request.path.startswith("/static/"):
+            # A shared cache between us and the browser must never keep a signed-in page.
+            if "Cache-Control" not in h or "public" in h.get("Cache-Control", ""):
+                h["Cache-Control"] = "private, no-store"
+        return response
+
+    def login_view() -> Any:
+        if not enabled():
+            return _page("Not found", "<p>Not found.</p>", 404)
+        next_target = safe_next(request.values.get("next"))
+        sess = session()
+        if request.method == "GET":
+            if sess:
+                return redirect(next_target, code=302)
+            return _page("Sign in to Syndicate", _login_form(next_target, None, _pre_login_csrf(request)))
+        if not _pre_login_csrf_ok(request.form.get("csrf")):
+            return _page("Sign in to Syndicate", _login_form(next_target, "The form expired. Try again.", _pre_login_csrf(request)), 400)
+        client = client_key(request)
+        name = str(request.form.get("username") or "")
+        if throttled(client, name):
+            print("[site_auth] LOGIN_THROTTLED", flush=True)
+            r = make_response(_page("Sign in to Syndicate", _login_form(next_target, "Too many attempts. Wait ten minutes.", _pre_login_csrf(request)), 429))
+            r.headers["Retry-After"] = str(FAILURE_WINDOW_SECONDS)
+            return r
+        found = check_login(name, str(request.form.get("password") or ""))
+        if not found:
+            note_failure(client, name)
+            print("[site_auth] LOGIN_FAILED", flush=True)  # never the attempted name
+            return _page("Sign in to Syndicate", _login_form(next_target, "That username and password don't match.", _pre_login_csrf(request), name), 401)
+        user, role, sv = found
+        print(f"[site_auth] LOGIN_OK role={role}", flush=True)
+        response = redirect(next_target if role == "owner" or guest_may("GET", urlsplit(next_target).path) else "/", code=303)
+        _set_cookie(response, request, issue_cookie_value(user, role, sv), role)
+        return response
+
+    def logout_view() -> Any:
+        if not enabled():
+            return _page("Not found", "<p>Not found.</p>", 404)
+        sess = session()
+        if not sess or not hmac.compare_digest(str(request.form.get("csrf") or ""), sess["csrf"]):
+            return redirect(LOGIN_PATH, code=303)
+        response = redirect(LOGIN_PATH, code=303)
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return response
+
+    def invite_view(token: str) -> Any:
+        if not enabled():
+            return _page("Not found", "<p>Not found.</p>", 404)
+        if not invite_valid(token):
+            return _page("Invite", "<p>This invite has expired or was already used. Ask for a new one.</p>", 404)
+        form = lambda err, name="": (  # noqa: E731
+            (f"<p class=\"err\">{html.escape(err)}</p>" if err else "")
+            + f"<p>Pick a username and a password of {MIN_PASSWORD_LEN}+ characters.</p>"
+            f"<form method=\"post\">{_csrf_field(_pre_login_csrf(request))}"
+            f"<input name=\"username\" placeholder=\"Username\" autocomplete=\"username\" value=\"{html.escape(name)}\" required>"
+            "<input name=\"password\" type=\"password\" placeholder=\"Password\" autocomplete=\"new-password\" required>"
+            "<button>Create my login</button></form>")
+        if request.method == "GET":
+            return _page("Welcome to Syndicate", form(""))
+        if not _pre_login_csrf_ok(request.form.get("csrf")):
+            return _page("Welcome to Syndicate", form("The form expired. Try again."), 400)
+        client = client_key(request)
+        if throttled(client):
+            return _page("Welcome to Syndicate", form("Too many attempts. Wait ten minutes."), 429)
+        name = str(request.form.get("username") or "")
+        err = accept_invite(token, name, str(request.form.get("password") or ""))
+        if err:
+            note_failure(client)
+            return _page("Welcome to Syndicate", form(err, name), 400)
+        found = check_login(name, str(request.form.get("password") or ""))
+        response = redirect("/", code=303)
+        if found:
+            _set_cookie(response, request, issue_cookie_value(*found), found[1])
+        print("[site_auth] INVITE_ACCEPTED", flush=True)
+        return response
+
+    def admin_view() -> Any:
+        if not enabled():
+            return _page("Not found", "<p>Not found.</p>", 404)
+        sess = session()
+        if not sess or sess["role"] != "owner":
+            return refuse(403, "Owner only.")
+        link = ""
+        if request.method == "POST":
+            if not hmac.compare_digest(str(request.form.get("csrf") or ""), sess["csrf"]):
+                return refuse(403, "Form token mismatch.")
+            action = request.form.get("action")
+            if action == "invite":
+                tok = create_invite(request.form.get("note") or "", sess["user"])
+                base = _env("SYNDICATE_SITE_PUBLIC_URL").rstrip("/") or request.host_url.rstrip("/")
+                link = f"<p>One-time link (shown once, valid 72 hours):</p><p><code>{html.escape(base + INVITE_PREFIX + tok)}</code></p>"
+            elif action == "revoke_user":
+                revoke_user(request.form.get("username") or "")
+            elif action == "revoke_invite":
+                revoke_invite(request.form.get("id") or "")
+        data = _read_store()
+        now = time.time()
+        csrf = _csrf_field(sess["csrf"])
+        users = "".join(
+            f"<tr><td>{html.escape(u)}</td><td>{html.escape(r.get('note', ''))}</td><td><form class=\"inline\" method=\"post\">{csrf}"
+            f"<input type=\"hidden\" name=\"action\" value=\"revoke_user\"><input type=\"hidden\" name=\"username\" value=\"{html.escape(u)}\">"
+            "<button>Remove</button></form></td></tr>" for u, r in sorted(data["users"].items()))
+        invites = "".join(
+            f"<tr><td>{html.escape(v.get('note', '') or k[:8])}</td><td>{max(0, int((v['expires'] - now) / 3600))} h left</td><td>"
+            f"<form class=\"inline\" method=\"post\">{csrf}<input type=\"hidden\" name=\"action\" value=\"revoke_invite\">"
+            f"<input type=\"hidden\" name=\"id\" value=\"{k[:16]}\"><button>Cancel</button></form></td></tr>"
+            for k, v in sorted(data["invites"].items()) if v.get("expires", 0) > now)
+        body = (
+            f"{link}<form method=\"post\">{csrf}<input type=\"hidden\" name=\"action\" value=\"invite\">"
+            "<input name=\"note\" placeholder=\"Who is this for? (just a label)\" maxlength=\"80\"><button>Create invite link</button></form>"
+            f"<h2 style=\"font-size:17px\">Guests</h2><table>{users or '<tr><td>None yet</td></tr>'}</table>"
+            f"<h2 style=\"font-size:17px\">Open invites</h2><table>{invites or '<tr><td>None</td></tr>'}</table>"
+            f"<form method=\"post\" action=\"{LOGOUT_PATH}\">{csrf}<button style=\"margin-top:24px\">Sign out</button></form>")
+        return _page("Guests and invites", body)
+
+    app.add_url_rule(LOGIN_PATH, "site_auth_login", login_view, methods=["GET", "POST"])
+    app.add_url_rule(LOGOUT_PATH, "site_auth_logout", logout_view, methods=["POST"])
+    app.add_url_rule(INVITE_PREFIX + "<token>", "site_auth_invite", invite_view, methods=["GET", "POST"])
+    app.add_url_rule(ADMIN_PATH, "site_auth_admin", admin_view, methods=["GET", "POST"])
+
+
+__all__ = ["install_site_auth", "decide", "enabled", "config_problem", "guest_may", "create_invite",
+           "accept_invite", "revoke_user", "check_login"]
