@@ -259,7 +259,7 @@
 
   // ---- LIVE COLLEGE TOTALS: always at the top of Ask (own panel, not mixed with NFL/NBA). The list of games -> ONE game card that updates in place -> bet buttons
   // (Fanatics line and price filled in) -> the bet answer in a panel under the read. Display only; the card never makes a bet call.
-  var CP = { sel: null, seg: "g", showAll: false, manual: false, list: null, card: null, timer: null };
+  var CP = { league: "ncaamb", sel: null, seg: "g", showAll: false, manual: false, list: null, card: null, timer: null };
   var CP_PRE_SHOWN = 12; CP.tick = 0;
   function fmtP(p) { return p == null ? "-" : (p > 0 ? "+" + p : String(p)); }
   function cpBox() {
@@ -295,7 +295,7 @@
   }
   function cpPaintList(box, r) {
     var live = r.games.filter(function (g) { return g.status === "live"; }), pre = r.games.filter(function (g) { return g.status !== "live"; });
-    if (!live.length) box.appendChild(el("div", "cp-empty", "No men's college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
+    if (!live.length) box.appendChild(el("div", "cp-empty", "No " + (CP.league === "ncaaw" ? "women's" : "men's") + " college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
     live.sort(function (a, b) { var ra = a.flag ? CP_FLAG_RANK[a.flag.state] - (a.flag.alt ? 0.5 : 0) : 9, rb = b.flag ? CP_FLAG_RANK[b.flag.state] - (b.flag.alt ? 0.5 : 0) : 9; return ra - rb; });
     live.forEach(function (g) {
       var row = el("div", "cp-game");
@@ -364,6 +364,7 @@
     s.read.forEach(function (x) { rd.appendChild(el("p", null, x)); });
     box.appendChild(rd);
     // bet buttons: tapping only PREVIEWS (nothing is saved or logged); saving to the Ask ledger comes later
+    if (CP.league === "ncaaw") { box.appendChild(el("div", "cp-sub", "Women's games: Fanatics has no women's lines in our feed, and bet previews are not built for women's games yet. This card is the pace read and the books' totals only.")); var wd = el("details", "cp-books"); wd.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")")); s.books.forEach(function (b) { wd.appendChild(el("div", "cp-sub", b.book + ": " + b.line + " (over " + fmtP(b.over) + ", under " + fmtP(b.under) + "), " + (b.gone ? "not offering" : cpAge(b)))); }); box.appendChild(wd); return; }
     var bet = el("div", "cp-bet"); bet.appendChild(el("div", "cp-h", "Bet on this total"));
     var line = fan ? fan.line : null;
     function stakeRow() {
@@ -422,18 +423,24 @@
     if (!CP.list || !CP.list.enabled || !CP.list.available) { box.hidden = true; return; }
     box.hidden = false;
     box.appendChild(el("h2", "cp-head", "Live college totals" + (CP.list.live ? " (" + CP.list.live + " live)" : "")));
+    if (!CP.sel) {      // men's and women's lists (women's: the blowout-under flag only, any sportsbook, no bet preview yet)
+      var lg = el("div", "chips cp-tabs");
+      [["ncaamb", "Men's"], ["ncaaw", "Women's"]].forEach(function (o) { lg.appendChild(cpBtn(o[1], CP.league === o[0] ? "on" : null, function () { CP.league = o[0]; CP.list = null; cpLoadList(); })); });
+      box.appendChild(lg);
+    }
     if (CP.sel) cpPaintCard(box, CP.card); else cpPaintList(box, CP.list);
     if (wasOpen) { var nd = box.querySelector("details.cp-books"); if (nd) nd.open = true; }
   }
   function cpLoadCard() {
     if (!CP.sel) return Promise.resolve();
-    return fetch("/api/ask/card?league=ncaamb&id=" + encodeURIComponent(CP.sel)).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep the last card */ });
+    return fetch("/api/ask/card?league=" + CP.league + "&id=" + encodeURIComponent(CP.sel)).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep the last card */ });
   }
   function cpLoadList() {
-    return fetch("/api/ask/slate?league=ncaamb").then(function (r) { return r.json(); }).then(function (r) { CP.list = r; if (CP.sel) cpLoadCard(); else cpPaint(); }).catch(function () { /* off */ });
+    return fetch("/api/ask/slate?league=" + CP.league).then(function (r) { return r.json(); }).then(function (r) { CP.list = r; if (CP.sel) cpLoadCard(); else cpPaint(); }).catch(function () { /* off */ });
   }
   function cpStart() {
     var want = null; try { want = new URLSearchParams(location.search).get("game"); } catch (e) { /* no deep link */ }
+    try { if (new URLSearchParams(location.search).get("league") === "ncaaw") CP.league = "ncaaw"; } catch (e) { /* no deep link */ }
     if (want && !CP.sel) { CP.sel = String(want).replace(/[^0-9A-Za-z_-]/g, ""); CP.seg = "g"; }      // /ask?game=<id>: the link in a blowout alert opens that game's card
     cpLoadList();
     if (CP.timer) return;

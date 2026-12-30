@@ -21,7 +21,14 @@
   function notify(a) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     var seen = get(NOTIFIED); if (seen.indexOf(a.key || a.id) >= 0) return; seen.push(a.key || a.id); put(NOTIFIED, seen);
-    try { var n = new Notification(a.title, { body: line(a) + ". Fanatics first. Not a bet call.", tag: (a.key || a.id) }); n.onclick = function () { window.focus(); location.href = a.link; }; } catch (e) { /* some phones only allow it from a service worker */ }
+    var title = a.title, opts = { body: line(a) + (a.rule === "blowout_under_w" ? ". Fanatics has no women's lines. Not a bet call." : ". Fanatics first. Not a bet call."), tag: (a.key || a.id), data: { link: a.link } };
+    function direct() {      // desktop browsers; Chrome on Android refuses this constructor, so it ends here quietly
+      try { var n = new Notification(title, opts); n.onclick = function () { window.focus(); location.href = a.link; }; } catch (e) { /* no notification possible here: the banner still shows */ }
+    }
+    // Chrome on Android only shows a notification through a service worker registration; use that first and fall back to the constructor.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/static/shared/sw.js").then(function (reg) { return reg.showNotification(title, opts); }).catch(direct);
+    } else direct();
   }
   function paint(r) {
     var open = (r.alerts || []).filter(function (a) { return a.status === "open" && get(DISMISS).indexOf(a.key || a.id) < 0; });
