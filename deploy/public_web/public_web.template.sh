@@ -83,6 +83,23 @@ tokens_ok() {   # scripts and workers prove themselves to the web with the ops t
   return $bad
 }
 
+# A tunnel that is already running while the sign-in is OFF would publish the site open. Refuse everything but the undo.
+case "${1:-}" in rollback|unlock) ;; *)
+  if pgrep -x cloudflared >/dev/null 2>&1 && ! grep -q '"required"' "$CFG" 2>/dev/null; then
+    die "cloudflared is RUNNING while the sign-in is off, so the site may be public and open. Run '$0 rollback' now (it stops the tunnel)."
+  fi ;;
+esac
+install_cloudflared() {   # Cloudflare's own apt repository; apt checks every package against the signed-by key
+  echo "Installing cloudflared from pkg.cloudflare.com (apt verifies the package signatures against Cloudflare's key)."
+  sudo mkdir -p --mode=0755 /usr/share/keyrings || return 1
+  curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null || return 1
+  echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list >/dev/null || return 1
+  sudo apt-get update -q && sudo apt-get install -y cloudflared
+}
+cf_version_ok() {   # --token-file needs 2025.4.0 or newer
+  v=$(cloudflared --version 2>/dev/null | grep -oE '[0-9]{4}\.[0-9]+\.[0-9]+' | head -1); [ -n "$v" ] || return 1
+  [ "$(printf '%s\n' 2025.4.0 "$v" | sort -V | head -1)" = 2025.4.0 ]
+}
 case "${1:-}" in
 sitting)
   exposed && die "the public address is UP. Run '$0 rollback' first; this step must never run with the address up"
@@ -144,7 +161,8 @@ expose)
   local_checks >/dev/null || die "the local sign-in checks fail right now; nothing exposed. Run $0 sitting again or tell Claude"
   case "$MODE" in
     funnel) TRUSTCF=0; HOST=$TAILNET_HOST; PLAN="Tailscale Funnel: anyone on the internet can reach https://$HOST/ (the sign-in page). Needs Funnel enabled for this machine in the Tailscale admin console (Access controls; the command prints the link if it is not)." ;;
-    cloudflare) TRUSTCF=1; [ -n "$HOST" ] || die "usage: $0 expose cloudflare <hostname, e.g. syndicate.yourdomain.com>"; command -v cloudflared >/dev/null || die "cloudflared is not installed (see docs/ai_context/public_web_access.md, Cloudflare steps 1-3)"
+    cloudflare) TRUSTCF=1; [ -n "$HOST" ] || die "usage: $0 expose cloudflare <hostname, e.g. syndicate.yourdomain.com>"; if ! command -v cloudflared >/dev/null; then install_cloudflared || die "cloudflared did not install; nothing exposed"; fi
+      cf_version_ok || die "cloudflared is older than 2025.4.0 (needed for --token-file); run: sudo apt-get install --only-upgrade cloudflared"
       PLAN="Cloudflare Tunnel: https://$HOST/ reaches the sign-in page through Cloudflare. In Cloudflare's dashboard the tunnel's public hostname must point to http://localhost:10000." ;;
     *) die "usage: $0 expose funnel   |   $0 expose cloudflare <hostname>" ;;
   esac

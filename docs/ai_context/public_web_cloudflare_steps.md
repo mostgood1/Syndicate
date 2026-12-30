@@ -2,6 +2,8 @@
 
 Checked against Cloudflare's own documentation on 2026-12-30 (pages named at each step). Where a page did not say something, this file says "not stated" instead of guessing. Menu names change; if a name below is missing, search the dashboard for the word in bold.
 
+> **ORDER MATTERS. Until the sign-in is loaded and switched on (`public_web.sh sitting` has finished), the ONLY thing you may do is Part 1, buying the name. Do not create the tunnel, do not add a route, and do not run any install command Cloudflare shows you: a tunnel started now would publish the site with no login, and Cloudflare's command puts the token on the command line. Our script installs and starts the tunnel itself. If a tunnel is running while the login is off, every script step refuses and tells you to run `rollback`.**
+
 **Cost:** the domain (Cloudflare sells at the registry's price with no markup; the docs give no .com price, so read it at checkout, I expect about $10 to $12 a year). The tunnel and the free Zero Trust plan cost $0. The Zero Trust Free plan is listed as "$0 forever" with a 50-user limit; whether it asks for a card is not stated on the pricing page.
 
 **Nothing below opens a port on your router.** The laptop makes an outbound connection to Cloudflare. If the laptop is behind a strict firewall, it must be able to reach Cloudflare on port 7844 (the tunnel guide says to check this).
@@ -16,17 +18,9 @@ Pick something plain such as `yourname-syndicate.com`. The site will live at `sy
 ## Part 2: make the tunnel (about 10 minutes)
 Source: developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel and pkg.cloudflare.com.
 1. In the dashboard open **Networking > Tunnels** (it may first ask you to set up Zero Trust: choose the **Free** plan and a team name). Press **Create a tunnel**, name it `syndicate-box`, press **Create Tunnel**.
-2. The page shows an install command for your operating system. **Do not run it and do not paste it anywhere.** Look for the long random string (the token) in it, and keep the page open. You will paste only that string, once, into a hidden prompt on the laptop in Part 4.
-3. On the laptop, install the program (these are Cloudflare's own apt steps for Debian and Ubuntu; the page names `jammy` and `noble` variants, `any` is the generic one):
-   ```
-   sudo mkdir -p --mode=0755 /usr/share/keyrings
-   curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
-   echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list
-   sudo apt-get update && sudo apt-get install cloudflared
-   cloudflared --version
-   ```
-   The version must be 2025.4.0 or newer (the script uses `--token-file`, which needs it).
-4. Do NOT start the tunnel yet. The script in Part 4 does it, in a way that keeps the token out of `ps` and logs.
+2. The page shows an install command for your operating system. **Do not run it and do not paste it anywhere.** Look for the long random string (the token) in it, and keep the page open. You will paste only that string, once, into a hidden prompt in Part 4. (Only do this part after `sitting` has finished.)
+3. You do not install anything by hand: `expose cloudflare` installs `cloudflared` from Cloudflare's own apt repository (pkg.cloudflare.com), where apt checks every package signature against Cloudflare's key. It stops if the version is older than 2025.4.0 (needed for `--token-file`). I could not find a published key fingerprint to pin, so the trust is "Cloudflare's repository over HTTPS plus apt's signature check".
+4. The tunnel is started only by that script, in a way that keeps the token out of `ps` and logs.
 
 ## Part 3: point the name at Syndicate and set the guard rails (about 10 minutes)
 1. **Add an Access application first** (recommended for the first days; skip only if you want the app's own login alone). Zero Trust > Access controls > Applications > **Create new application** > **Self-hosted and private** > **Add public hostname**: domain = your name, subdomain = `syndicate`. Add an **Allow** policy with rule type **Include**, selector **Emails**, your own email. Do NOT use "Login Methods = One-time PIN" as the Include rule (Cloudflare lists that as a misconfiguration: it admits anyone who can receive an email). Identity provider: **One-time PIN**. Press **Create**. (Source: developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app.) When you later invite people, either add their emails here too (they then get a PIN email and then the app login) or delete this application.

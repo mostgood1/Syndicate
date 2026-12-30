@@ -35,6 +35,7 @@ fi
 exit 0
 ''',
     "cloudflared": '''#!/bin/bash
+[ "$1" = "--version" ] && { echo "cloudflared version 2025.11.1 (built stub)"; exit 0; }
 [ "$1 $2" = "service install" ] && { echo on > $STUB_STATE/cf; echo "$3" > $STUB_STATE/cf_token_seen; exit 0; }
 exit 0
 ''',
@@ -244,3 +245,12 @@ def test_rollback_leaves_the_sign_in_ON_when_the_address_will_not_go_down(world)
 def test_unlock_clears_the_attempt_counters_file(world):
     r = world.run("unlock")
     assert r.returncode == 0 and (world.data / "site_auth" / "unlock").exists()
+
+
+def test_a_running_tunnel_with_the_sign_in_off_stops_every_step_but_rollback(world):
+    (world.state / "cf").write_text("on")                         # someone ran Cloudflare's own install command
+    for args in (("sitting",), ("expose", "cloudflare", "x.example.com"), ("check", "https://x.example.com")):
+        r = world.run(*args, stdin="SIGN IN ON\n")
+        assert r.returncode != 0 and "cloudflared is RUNNING while the sign-in is off" in r.stdout + r.stderr
+    r = world.run("rollback")
+    assert world.cf() == "off"
