@@ -42,6 +42,7 @@ exit 0
     "systemctl": '''#!/bin/bash
 case "$*" in
   *"is-active"*cloudflared*) [ "$(cat $STUB_STATE/cf 2>/dev/null)" = on ] && exit 0 || exit 3;;
+  *enable*cloudflared*) echo on > $STUB_STATE/cf; exit 0;;
   *stop*cloudflared*|*disable*cloudflared*) echo off > $STUB_STATE/cf; exit 0;;
 esac
 exit 0
@@ -104,6 +105,7 @@ def world(tmp_path, monkeypatch):
 
     def run(*args, stdin="", base=None, test=True, extra_env=None, timeout=240):
         env = {"PATH": f"{stubdir}:{os.environ['PATH']}", "HOME": str(home), "STUB_STATE": str(state),
+               "SIT_CF_UNIT": str(w.tmp / "cloudflared.service"), "SIT_CF_TOKEN": str(w.tmp / "etc" / "syndicate.token"),
                "SIT_BASE": base or w.base, "SIT_DATA": str(data), "SIT_PY": sys.executable}
         if test:
             env["SIT_TEST"] = "1"
@@ -206,9 +208,21 @@ def test_expose_cloudflare_then_rollback_stops_the_tunnel(world):
                   extra_env={"SIT_PUBLIC_URL_OVERRIDE": world.base})
     assert r.returncode == 0, r.stdout + r.stderr
     assert world.cf() == "on" and world.config()["SYNDICATE_SITE_TRUST_CF"] == "1"
-    assert "TOKEN-ABC" not in r.stdout                                # the tunnel token is never echoed or logged
+    assert "TOKEN-ABC" not in r.stdout + r.stderr                     # the tunnel token is never echoed or logged
+    tok, unit = world.tmp / "etc" / "syndicate.token", world.tmp / "cloudflared.service"
+    assert tok.read_text().strip() == "TOKEN-ABC" and oct(tok.stat().st_mode & 0o777) == "0o600"
+    assert "TOKEN-ABC" not in unit.read_text() and "--token-file" in unit.read_text()   # never in the unit, so never in ps
     assert world.run("rollback").returncode == 0
     assert world.cf() == "off" and world.config()["SYNDICATE_SITE_AUTH"] == "off"
+    assert not tok.exists() and not unit.exists()                     # rollback removes the token and our service file
+
+
+def test_cloudflare_expose_refuses_to_overwrite_a_service_that_is_not_ours(world):
+    _sit(world)
+    (world.tmp / "cloudflared.service").write_text("[Service]\nExecStart=/somebody/elses/tunnel\n")
+    r = world.run("expose", "cloudflare", "syn.example.com", stdin="GO PUBLIC\nTOKEN-XYZ\n", extra_env={"SIT_PUBLIC_URL_OVERRIDE": world.base})
+    assert r.returncode != 0 and world.cf() == "off" and "not ours" in r.stdout
+    assert "somebody" in (world.tmp / "cloudflared.service").read_text()
 
 
 def test_cloudflare_expose_without_a_hostname_or_cloudflared_exposes_nothing(world):

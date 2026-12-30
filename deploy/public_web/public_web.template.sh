@@ -21,6 +21,8 @@ TAILNET_HOST=syndicate-box.tailf03b55.ts.net
 DATA=${SIT_DATA:-$HOME/syndicate-prod/data}
 CFG=$DATA/site_auth/config.json
 PY=${SIT_PY:-$HOME/venv/bin/python}
+CF_UNIT=${SIT_CF_UNIT:-/etc/systemd/system/cloudflared.service}
+CF_TOKEN=${SIT_CF_TOKEN:-/etc/cloudflared/syndicate.token}
 LOGDIR=$HOME/syndicate-prod/logs; mkdir -p "$LOGDIR"
 exec > >(tee -a "$LOGDIR/publicweb_$(date -u +%Y%m%dT%H%M%SZ).log") 2>&1
 die() { echo "STOP: $*"; exit 1; }
@@ -152,9 +154,18 @@ expose)
   if [ "$MODE" = funnel ]; then
     tailscale funnel --bg "http://127.0.0.1:10000" || { echo "Funnel did not start; nothing is public."; exit 1; }
   else
-    read -r -s -p "Paste the Cloudflare tunnel token (it is not saved by this script): " TOKEN; echo
+    read -r -s -p "Paste the Cloudflare tunnel token (kept only in a root-only file, never on a command line): " TOKEN; echo
     [ -n "$TOKEN" ] || die "no token; nothing exposed"
-    sudo cloudflared service install "$TOKEN" || { echo "cloudflared did not install; nothing is public."; exit 1; }
+    [ -e "$CF_UNIT" ] && ! grep -q '^# syndicate-public-web' "$CF_UNIT" && die "$CF_UNIT already exists and is not ours; nothing changed"
+    # The token goes to a 0600 file and the service reads it with --token-file (cloudflared 2025.4.0 or newer), so it never
+    # appears in `ps`, the unit file or this log.
+    sudo mkdir -p "$(dirname "$CF_TOKEN")" && ( umask 077; printf '%s\n' "$TOKEN" | sudo tee "$CF_TOKEN" >/dev/null ) && sudo chmod 600 "$CF_TOKEN" || { echo "could not store the token; nothing is public."; exit 1; }
+    unset TOKEN
+    CFBIN=$(command -v cloudflared)
+    printf '%s\n' "# syndicate-public-web" "[Unit]" "Description=Cloudflare Tunnel for Syndicate" "After=network-online.target" "Wants=network-online.target" \
+      "[Service]" "Type=simple" "ExecStart=$CFBIN --no-autoupdate tunnel run --token-file $CF_TOKEN" "Restart=always" "RestartSec=5" "Nice=10" \
+      "[Install]" "WantedBy=multi-user.target" | sudo tee "$CF_UNIT" >/dev/null || { echo "could not write the service; nothing is public."; exit 1; }
+    sudo systemctl daemon-reload && sudo systemctl enable --now cloudflared || { echo "the tunnel service did not start; taking it down."; "$0" rollback; exit 1; }
   fi
   sleep 8
   echo "=== check from this laptop's own route to the public address ==="
@@ -168,7 +179,8 @@ check)
   fails=0; ok() { note "OK   $1"; }; bad() { note "FAIL $1"; fails=$((fails+1)); }
   [ "$(pages_code "$URL/healthz")" = 200 ] && ok "healthz answers" || bad "healthz does not answer"
   c=$(pages_code "$URL/mlb"); [ "$c" = 302 ] && ok "a page needs sign-in (302)" || bad "/mlb signed out answered $c, wanted 302"
-  [ "$(curl -s -m 15 -o /dev/null -w '%{redirect_url}' "$URL/mlb")" = "${URL}/site/login?next=/mlb" ] && ok "redirects to sign-in" || bad "redirect target unexpected"
+  r=$(curl -s -m 15 -o /dev/null -w '%{redirect_url}' "$URL/mlb")
+  if [ "$r" = "${URL}/site/login?next=/mlb" ]; then ok "redirects to sign-in"; elif grep -q 'cloudflareaccess.com' <<<"$r"; then ok "redirects to the Cloudflare Access sign-in (the app's own sign-in is behind it)"; else bad "redirect target unexpected: $r"; fi
   for p in /portfolio /api/portfolio/live /api/portfolio/settings /bet-slip /ask /ops/status /ops/odds-refresh /api/ops/status /api/ops/artifacts/export /intelligence/run /api/home /api/board/live-rail; do
     c=$(pages_code "$URL$p"); case "$c" in 200) bad "$p is OPEN signed out ($c)";; *) ok "$p closed signed out ($c)";; esac
   done
@@ -194,6 +206,10 @@ rollback)
   fi
   if systemctl is-active --quiet cloudflared 2>/dev/null; then sudo systemctl stop cloudflared; sudo systemctl disable cloudflared >/dev/null 2>&1; fi
   pgrep -x cloudflared >/dev/null 2>&1 && { sudo pkill -x cloudflared || true; sleep 2; }
+  if ! pgrep -x cloudflared >/dev/null 2>&1; then
+    [ -f "$CF_UNIT" ] && grep -q '^# syndicate-public-web' "$CF_UNIT" && { sudo rm -f "$CF_UNIT"; sudo systemctl daemon-reload; note "removed the tunnel service"; }
+    [ -f "$CF_TOKEN" ] && { sudo rm -f "$CF_TOKEN"; note "removed the stored tunnel token"; }
+  fi
   down=1
   exposed && { down=0; note "something is STILL exposing the site (Funnel or cloudflared)"; } || note "Funnel and cloudflared are off"
   if [ -n "$PUB" ] && [ "${PUB#https://}" != "$TAILNET_HOST" ]; then
