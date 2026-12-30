@@ -35,10 +35,10 @@ Source: developers.cloudflare.com/cloudflare-one/connections/connect-networks/ge
 4. **Rate limit the sign-in page:** the zone's **Security > Security rules > Create rule > Rate limiting rules**. Free plan allows 1 rule, matching on Path only, per IP, counted over a fixed 10 seconds: name `login`, Path equals `/site/login`, more than 5 requests, action Block, Deploy. (Source: developers.cloudflare.com/waf/rate-limiting-rules.) The app has its own limits too; this just stops floods before they reach the laptop.
 
 ## Part 4: switch it on (2 minutes, one command, you type two things)
-On the laptop, as you:
+On the laptop, as you (the load prints the script's exact path; it is called here just `public_web.sh`):
 ```
-~/scout/public_web.sh sitting                       # already done if you ran it for the Tailscale address
-~/scout/public_web.sh expose cloudflare syndicate.<your name>
+public_web.sh sitting                       # already done if you ran it for the Tailscale address
+public_web.sh expose cloudflare syndicate.<your name>
 ```
 It asks for the token (hidden) and then for you to type **GO PUBLIC**. It stores the token in a root-only file `/etc/cloudflared/syndicate.token`, writes a service file that reads it, starts the tunnel, and runs the outside checks. If a check fails it takes the address down again by itself.
 Then, on your phone with Wi-Fi OFF (mobile data), open `https://syndicate.<your name>/`. You should see the sign-in page (or the Cloudflare email-PIN page first, if you did the Access step) and nothing else. Run `public_web.sh check https://syndicate.<your name>` from any machine that is not the laptop as well.
