@@ -168,3 +168,13 @@ def test_quiet_market_we_checked_stays_listed_and_a_book_our_pull_dropped_is_fla
     c = SL.card("ncaamb", tmp_path, "1", NOW)["segments"]["g"]
     by = {b["book"]: b for b in c["books"]}
     assert "Fanatics" in by and by["Fanatics"]["seen_age_s"] == 20 and by["DraftKings"]["gone"] is True and "BetMGM" not in by   # old and never re-checked: dropped from the table
+
+
+def test_my_screen_shows_replaces_feed_score_and_clock_and_drops_feed_pace(tmp_path):
+    _write(tmp_path, {"games": {"1": _live(possessions=10.0, last_play_at=ISO(NOW - 40), updated=ISO(NOW - 5))}, "upcoming": []}, {"games": {"1": {"g": {"books": _books()}}}})
+    feed = SL.card("ncaamb", tmp_path, "1", NOW)
+    me = SL.card("ncaamb", tmp_path, "1", NOW, screen={"period": 1, "away_pts": 40, "home_pts": 38, "clock_seconds": 90.0})
+    assert (feed["away_pts"], feed["home_pts"]) == (28, 30) and (me["away_pts"], me["home_pts"]) == (40, 38)
+    assert me["clock"] == "1st half 1:30" and me["points"] == 78
+    assert "YOUR SCREEN" in me["segments"]["g"]["basis"] and "feed read" not in me["segments"]["g"]["basis"]
+    assert not any("possessions each so far" in x for x in me["segments"]["g"].get("ours", []))

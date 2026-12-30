@@ -287,11 +287,27 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
     model = None if women else NT.load_model(root)
     c = CH.calc(g2, model, kind)
     books = BR.total_read(rows, g2, kind, model, left, el, score, fan)
-    ours = OR.lines(g2, seg, score, el, left, None if women else OR.pregame(root, eid, now), c, books["middle"] if books else None, women)
+    pre = None if women else OR.pregame(root, eid, now)
+    mid = books["middle"] if books else None
+    sim = OR.similar(root, left * 60, score, (pre or {}).get("calibrated_total") or (pre or {}).get("total"), mid) if (seg == "h1" and not women and left) else None
+    if women and seg == "g" and left:
+        sim = OR.similar_women(root, left * 60, score, mid)
+    ours = OR.lines(g2, seg, score, el, left, pre, c, mid, women, None if women else OR.profiles(root), sim)
     return {"ours": ours, "books_read": books, "basis": OR.basis(dict(g2, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
 
 
-def card(league: str, root, eid: str, now: float | None = None) -> dict:
+def _screen(g: dict, screen: dict | None) -> dict:
+    """"My screen shows": the score and clock Amyn types replace the feed's. The feed's possessions and team box belong to the feed's moment, so they are dropped, not mixed in."""
+    if not screen:
+        return g
+    g = dict(g)
+    for k in ("possessions", "home_box", "away_box", "home_fouls_half", "away_fouls_half", "bonus_teams"):
+        g.pop(k, None)
+    g.update(screen, screen_typed=True, last_play_at=None, updated=None)
+    return g
+
+
+def card(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
     cfg = SLATES.get(league)
     now = time.time() if now is None else now
     if not cfg:
@@ -300,6 +316,7 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
     g = (box.get("games") or {}).get(str(eid))
     if not g:
         return {"available": False, "why": "That game is not on right now."}
+    g = _screen(g, screen)
     done = bool(g.get("final")) or g.get("state") != "in"
     segs = {}
     for seg, label in (("g", "Full game"), ("h1", "1st half")):
