@@ -742,7 +742,7 @@ def _funnel_root():
 def ask_slate():
     """Ask's opening list of today's games for a league (men's college first). Display only: two small files, no network. Off with the league's Ask switch."""
     league = str(request.args.get("league") or "ncaamb")
-    if league != "ncaamb" or not ncaab_enabled():
+    if league not in ("ncaamb", "ncaaw") or not ncaab_enabled():
         return jsonify({"ok": True, "enabled": False, "games": []})
     try:
         from syndicate.features.scenario import slate as SL
@@ -782,7 +782,7 @@ def ask_push_subscribe():
 def ask_card():
     """One live game's card for Ask's college panel: score, clock, Fanatics total, the books table per segment and a plain read. Display only: two small files, no network."""
     league = str(request.args.get("league") or "ncaamb")
-    if league != "ncaamb" or not ncaab_enabled():
+    if league not in ("ncaamb", "ncaaw") or not ncaab_enabled():
         return jsonify({"ok": True, "enabled": False})
     try:
         from syndicate.features.scenario import slate as SL

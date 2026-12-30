@@ -14,6 +14,7 @@ from syndicate.features.scenario import blowout as BO
 # league -> files under <data root>/scenario and the flags the talk engine reads off a game
 SLATES = {
     "ncaamb": {"title": "Men's college basketball", "box": "live_box_ncaab.json", "lines": "live_total_lines_ncaab.json", "periods": 2},
+    "ncaaw": {"title": "Women's college basketball", "box": "live_box_wncaab.json", "lines": "live_total_lines_wncaab.json", "periods": 4},
 }
 LINE_MAX_AGE_S = 300.0          # a live quote older than this is not shown as a live total
 PRE_MAX_AGE_S = 6 * 3600.0      # a pregame quote older than this is "old", still shown with its age
@@ -91,8 +92,16 @@ def _quote(row, is_fan, now, max_age):
 def clock_label(g, periods=2):
     p = int(g.get("period") or 1)
     c = float(g.get("clock_seconds") or 0)
-    per = ("1st half" if p == 1 else "2nd half") if p <= periods else f"OT{p - periods}"
+    per = (f"Q{p}" if periods == 4 else "1st half" if p == 1 else "2nd half") if p <= periods else f"OT{p - periods}"
     return f"{per} {int(c // 60)}:{int(c % 60):02d}"
+
+
+def _flag(league, g, books, now):
+    """Men's: the Fanatics-first flag. Women's: the same spot at any sportsbook (our feed has no Fanatics women's lines)."""
+    if league == "ncaaw":
+        fan = _fan_row(books, now)
+        return BO.flag_women(g, ([{**fan, "book": "fanatics"}] if fan else []) + _other_rows(books, now), now)
+    return BO.flag(g, _fan_row(books, now), now, _other_rows(books, now))
 
 
 def build(league: str, root, now: float | None = None) -> dict:
@@ -107,7 +116,7 @@ def build(league: str, root, now: float | None = None) -> dict:
             continue
         books = (((lines.get("games") or {}).get(eid) or {}).get("g") or {}).get("books") or []
         row, is_fan = _pick([b for b in books if b.get("live", True)])
-        out.append({"id": eid, "flag": BO.flag(g, _fan_row(books, now), now, _other_rows(books, now)), "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
+        out.append({"id": eid, "flag": _flag(league, g, books, now), "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
                     "clock": clock_label(g, cfg["periods"]), "quote": _quote(row, is_fan, now, LINE_MAX_AGE_S),
                     "turn": f"{g.get('away')} {g.get('home')} what is the total"})
     out.sort(key=lambda r: r["clock"])
@@ -147,7 +156,7 @@ def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
     p = int(g.get("period") or 1)
     clock = float(g.get("clock_seconds") or 0)
     pts = int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0)
-    half = 20 * 60
+    half = 40 * 60 // max(2, periods) if periods == 4 else 20 * 60      # a period: 10 minutes in women's college, 20 in men's
     if seg == "h1":
         if p != 1:
             return ["The first half is over."]
@@ -156,7 +165,7 @@ def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
     else:
         if p > periods:
             return ["The game is in overtime, so the regulation pace read does not apply."]
-        elapsed, span, so_far = (p - 1) * half + (half - clock), 2 * half, pts
+        elapsed, span, so_far = (p - 1) * half + (half - clock), periods * half, pts
         what = "game"
     out = []
     em, left = elapsed / 60.0, (span - elapsed) / 60.0
@@ -175,9 +184,9 @@ def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
     fouls = [int(g.get("home_fouls_half") or 0), int(g.get("away_fouls_half") or 0)]
     if seg == "g" and p <= periods:
         if g.get("bonus_teams"):
-            out.append(f"{int(g.get('bonus_teams'))} team(s) are in the bonus this half, so fouls become free throws.")
+            out.append(f"{int(g.get('bonus_teams'))} team(s) are in the bonus this " + ("quarter" if periods == 4 else "half") + ", so fouls become free throws.")
         else:
-            out.append(f"Team fouls this half: {g.get('home')} {fouls[0]}, {g.get('away')} {fouls[1]}; neither is in the bonus yet.")
+            out.append(f"Team fouls this " + ("quarter" if periods == 4 else "half") + f": {g.get('home')} {fouls[0]}, {g.get('away')} {fouls[1]}; neither is in the bonus yet.")
     out.append("What to watch: lines catch up a minute or so after a stoppage, and free throws late in a half move totals fast. This is a read of the pace, not a bet call.")
     return out
 
@@ -194,7 +203,7 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
     done = bool(g.get("final")) or g.get("state") != "in"
     segs = {}
     for seg, label in (("g", "Full game"), ("h1", "1st half")):
-        if seg == "h1" and int(g.get("period") or 1) >= 2:
+        if seg == "h1" and (cfg["periods"] == 4 or int(g.get("period") or 1) >= 2):      # women's: full game only
             continue
         books = [b for b in ((((lines.get("games") or {}).get(str(eid)) or {}).get(seg) or {}).get("books") or []) if b.get("line") is not None and b.get("live", True)]
         rows = []
@@ -211,4 +220,4 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
     return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
             "points": int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0), "clock": clock_label(g, cfg["periods"]), "final": done, "segments": segs,
             "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated"),
-            "flag": None if done else BO.flag(g, _fan_row(_gb := (((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books"), now), now, _other_rows(_gb, now))}
+            "flag": None if done else _flag(league, g, ((((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books")), now)}

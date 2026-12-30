@@ -1,0 +1,79 @@
+/* Blowout-under alerts the app sends by itself: a banner at the top of the page, plus a browser notification when you allowed it.
+   Display only: it never places a bet. Off (and silent) until scenario/blowout_alerts.json says on. The server answers with one small file, so this costs almost nothing. */
+(function () {
+  "use strict";
+  var DISMISS = "syn_alert_dismissed", NOTIFIED = "syn_alert_notified", timer = null, bar = null;
+  function get(k) { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch (e) { return []; } }
+  function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v.slice(-60))); } catch (e) { /* private mode */ } }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function price(p) { return p == null ? "-" : (p > 0 ? "+" + p : String(p)); }
+  function line(a) {
+    var t = [];
+    if (a.fanatics) t.push("Fanatics " + a.fanatics.line + ", under " + price(a.fanatics.under));
+    if (a.alt) t.push(a.alt.book + " " + a.alt.line + ", under " + price(a.alt.under) + (a.alt.outlier ? " (may move soon)" : ""));
+    return t.join("  |  ");
+  }
+  function ensureBar() {
+    if (bar) return bar;
+    bar = el("div", "syn-alerts"); bar.setAttribute("role", "status"); bar.style.cssText = "position:sticky;top:0;z-index:9999;font:14px/1.35 system-ui,sans-serif";
+    document.body.insertBefore(bar, document.body.firstChild); return bar;
+  }
+  function notify(a) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    var seen = get(NOTIFIED); if (seen.indexOf(a.key || a.id) >= 0) return; seen.push(a.key || a.id); put(NOTIFIED, seen);
+    var title = a.title, opts = { body: line(a) + (a.rule === "blowout_under_w" ? ". Fanatics has no women's lines. Not a bet call." : ". Fanatics first. Not a bet call."), tag: (a.key || a.id), data: { link: a.link } };
+    function direct() {      // desktop browsers; Chrome on Android refuses this constructor, so it ends here quietly
+      try { var n = new Notification(title, opts); n.onclick = function () { window.focus(); location.href = a.link; }; } catch (e) { /* no notification possible here: the banner still shows */ }
+    }
+    // Chrome on Android only shows a notification through a service worker registration; use that first and fall back to the constructor.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/static/shared/sw.js").then(function (reg) { return reg.showNotification(title, opts); }).catch(direct);
+    } else direct();
+  }
+  function paint(r) {
+    var open = (r.alerts || []).filter(function (a) { return a.status === "open" && get(DISMISS).indexOf(a.key || a.id) < 0; });
+    if (!open.length) { if (bar) bar.textContent = ""; if (r.push && r.push.on && !pushDone && localStorage.getItem("syn_push_later") !== "1") pushOffer(r, ensureBar()); return; }
+    var b = ensureBar(); b.textContent = "";
+    open.forEach(function (a) {
+      var row = el("div", "syn-alert"); row.style.cssText = "background:#10343a;color:#e8fff8;border-bottom:2px solid #4fe0c0;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+      var t = el("div", null); t.style.flex = "1 1 260px";
+      var h = el("strong", null, a.title); t.appendChild(h); t.appendChild(el("div", null, line(a))); row.appendChild(t);
+      var open_ = el("a", null, "Open the game card"); open_.href = a.link; open_.style.cssText = "color:#8ff5dc;font-weight:700"; row.appendChild(open_);
+      var x = el("button", null, "Dismiss"); x.type = "button"; x.style.cssText = "background:none;border:1px solid #4fe0c0;color:#e8fff8;border-radius:8px;padding:4px 10px";
+      x.onclick = function () { var d = get(DISMISS); d.push(a.key || a.id); put(DISMISS, d); paint(r); }; row.appendChild(x);
+      b.appendChild(row); notify(a);
+    });
+    pushOffer(r, b);
+    if ("Notification" in window && Notification.permission === "default") {
+      var ask = el("button", null, "Turn on browser notifications for these alerts"); ask.type = "button"; ask.style.cssText = "margin:6px 12px;border-radius:8px;padding:4px 10px";
+      ask.onclick = function () { Notification.requestPermission().then(function () { paint(r); }); }; b.appendChild(ask);
+    }
+  }
+  function b64uBytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; var raw = atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+  var pushDone = false;
+  function pushOffer(r, b) {      // Web Push: alerts on the phone even when Syndicate is closed. Only when the server turned it on and gave its public key.
+    if (!r.push || !r.push.on || pushDone) return;
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+    if (ios && !standalone) { b.appendChild(el("div", null, "To get these alerts on an iPhone with Syndicate closed: tap Share, then Add to Home Screen, and open Syndicate from the new icon.")); return; }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    navigator.serviceWorker.register("/static/shared/sw.js").then(function (reg) { return reg.pushManager.getSubscription().then(function (sub) {
+      if (sub) { pushDone = true; return; }
+      var btn = el("button", null, "Get these alerts on this phone, even when Syndicate is closed"); btn.type = "button"; btn.style.cssText = "margin:6px 12px;border-radius:8px;padding:4px 10px";
+      btn.onclick = function () { Notification.requestPermission().then(function (p) { if (p !== "granted") return;
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(r.push.key) }).then(function (s) {
+          return fetch("/api/ask/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s.toJSON()) }).then(function () { pushDone = true; btn.remove(); });
+        }); }); };
+      b.appendChild(btn);
+      var later = el("button", null, "Not now"); later.type = "button"; later.style.cssText = "margin:6px 0;border-radius:8px;padding:4px 10px";
+      later.onclick = function () { try { localStorage.setItem("syn_push_later", "1"); } catch (x) { /* private mode */ } btn.remove(); later.remove(); }; b.appendChild(later);
+    }); }).catch(function () { /* push not available here */ });
+  }
+  function tick() {
+    if (document.hidden) return;
+    fetch("/api/ask/alerts", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r || !r.on) { if (timer) { clearInterval(timer); timer = null; } if (bar) bar.textContent = ""; return; }      // off: stop asking until the page is reloaded
+      paint(r);
+    }).catch(function () { /* keep the last banner */ });
+  }
+  tick(); timer = setInterval(tick, 20000);
+})();

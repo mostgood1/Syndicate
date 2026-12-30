@@ -101,10 +101,39 @@ def _blowout_settle(alert: dict, root):
     return None if g else False
 
 
+def _women_rows(root, now):
+    return [r for r in (SL.build("ncaaw", root, now).get("games") or []) if r.get("status") == "live"]
+
+
+def _women_settle(alert: dict, root):
+    box = _load(Path(root) / "scenario" / SL.SLATES["ncaaw"]["box"])
+    g = (box.get("games") or {}).get(alert["id"])
+    if g and (g.get("final") or g.get("state") == "post"):
+        return grade(alert, g.get("home_pts"), g.get("away_pts"))
+    return None if g else False
+
+
+def women_alert_for(row: dict, now: float) -> dict | None:
+    """The women's blowout-under alert for a live women's row (slate.build with ncaaw), or None. One book: the one the flag chose (never Fanatics unless Fanatics ever has women's lines)."""
+    fl = row.get("flag")
+    if not fl or fl.get("state") not in ("qualifies", "weaker") or fl.get("line") is None:
+        return None
+    score = f"{row.get('away')} {row.get('away_pts')}, {row.get('home')} {row.get('home_pts')}"
+    book = fl.get("book")
+    ls = fl.get("lines") or []
+    return {"rule": "blowout_under_w", "key": f"blowout_under_w:{row['id']}", "id": str(row["id"]), "fired_at": now, "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"),
+            "home_pts": row.get("home_pts"), "clock": row.get("clock"), "state": fl["state"], "primary": book,
+            "fanatics": {"line": fl["line"], "under": fl["under"]} if book == "Fanatics" else None, "alt": {"book": book, "line": fl["line"], "under": fl["under"], "outlier": False} if book != "Fanatics" else None,
+            "title": ("Women's blowout under: " if fl["state"] == "qualifies" else "Women's blowout under (not proven): ") + score + ", " + str(row.get("clock")),
+            "text": f"{book} total {float(fl['line']):g}, under {int(fl['under']):+d}. " + (ls[0] if ls else "") + " Fanatics has no women's lines in our feed. Display only: not a bet call.",
+            "link": f"/ask?league=ncaaw&game={row['id']}", "status": "open"}
+
+
 # A rule is {"name", "rows": (root, now) -> live rows, "alert": (row, now) -> alert dict with "rule", "key", "id", "fired_at", "title", "text", "link", "primary", ... or None,
 # "settle": (alert, root) -> result dict | None (still on) | False (gone without a result)}. A second rule or sport (another spot, another league's box) plugs in HERE with
 # its own row source, trigger and settle; the switch, the one-file store, the log, the banner and the push all stay the same.
-RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "settle": _blowout_settle}]
+RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "settle": _blowout_settle},
+         {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle}]
 
 
 def update(root, now: float | None = None) -> dict:

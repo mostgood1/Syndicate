@@ -22,6 +22,8 @@ PRICE_MIN = -125           # American price needed on the Fanatics under: -125 o
 # The lead split was found after the fact, so the 30+ sample is small; 20 to 29 is not proven at Fanatics.
 RECORD_STRONG = "At Fanatics last season, with a lead of 30+ and this rule, the under won 76% of 59 games, +45% return at the prices then (range +22% to +64%). That sample is small and the lead split was found after the fact. Past results, not a promise."
 RECORD_WEAK = "At Fanatics last season, with a lead of 20 to 29 and this rule, the under won 53% of 97 games, about break-even (-1%, range -19% to +17%): not proven at Fanatics. Past results, not a promise."
+STAKE_STRONG = "Plan size for a lead of 30+: $50."
+STAKE_WEAK = "Plan size for a lead of 20 to 29: $25, and it is not proven (see the record above)."
 CHECK = "Check that your Fanatics screen shows the same line and price before you act."
 # Second line when Fanatics fails and another SPORTSBOOK fits the same rule (never Kalshi or Polymarket). The record is the pooled non-Fanatics group from
 # .syndicate/data_2026-12-29_w6_lead_split.txt section C (rule as shown, lines under 60 s old, any price, last season), not that one book's own record.
@@ -116,7 +118,7 @@ def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
     gap = (line - pts) / mins
     lines = [f"Fits at {name}: under {line:g} at {under:+d} ({gap:.1f} points a minute above the score; the rule needs {RATE_MIN:g}; last moved {int(r['age_s'])} s ago"
              + (f", checked {int(r['seen_age_s'])} s ago" if r.get("seen_age_s") is not None else "") + ").",
-             ALT_RECORD_STRONG if lead >= STRONG_LEAD else ALT_RECORD_WEAK, ALT_RECORD_NOTE]
+             ALT_RECORD_STRONG if lead >= STRONG_LEAD else ALT_RECORD_WEAK, ALT_RECORD_NOTE, STAKE_STRONG if lead >= STRONG_LEAD else STAKE_WEAK]
     outlier = bool(others) and line - max(others) >= ALT_OUTLIER_PTS
     if outlier:
         lines.append(f"{name}'s total is {line - max(others):g} points above every other book's right now, so it may move soon. Check it before you act.")
@@ -198,4 +200,77 @@ def _flag(g: dict, fan: dict | None, now: float, others: list[dict] | None) -> d
     return {"state": "qualifies" if strong else "weaker",
             "title": "Blowout-under spot: qualifies at Fanatics" if strong else "Blowout-under spot, weaker (lead 20 to 29): not proven",
             "lines": [head, f"Fanatics total {float(line):g}, under {_int(under):+d} (last moved {int(age)} s ago" + (f", checked {int(seen)} s ago" if seen is not None else "") + f"): {gap:.1f} points a minute above the score (the rule needs {RATE_MIN:g}).",
-                      RECORD_STRONG if strong else RECORD_WEAK, CHECK, "Display only: this never places a bet."]}
+                      RECORD_STRONG if strong else RECORD_WEAK, STAKE_STRONG if strong else STAKE_WEAK, CHECK, "Display only: this never places a bet."]}
+
+
+# ---- Women's college: 4th quarter, 2:00 to 6:00 left, lead 20+, total at least 3.8 points a minute above the score, under -125 or better, line under 60 s old.
+# Pre-registered 2026-12-30 (.syndicate/prereg_2026-12-30_womens_blowout_under_forward_test.md). It was shaped on this season's games, so the record below is a DEVELOPMENT result,
+# not proof; only games from 2026-12-30 on count in the forward test. Our feed has no Fanatics women's lines, and the flag says so.
+W_RATE_MIN = 3.8
+W_LEFT_MIN_S, W_LEFT_MAX_S = 120.0, 360.0
+W_CLOSE_LEFT_S = 540.0
+W_BOOKS = ALT_BOOKS + ("espnbet", "hardrockbet", "fanatics")
+W_NAMES = {**ALT_NAMES, "espnbet": "ESPN BET", "hardrockbet": "Hard Rock Bet", "fanatics": "Fanatics"}
+W_NO_FANATICS = "Fanatics has no women's college lines in our feed, so this is not a Fanatics line: check the book named here, and never read it as Fanatics."
+W_RECORD_STRONG = "On this season's saved quotes (the rule was shaped on those games, so this is a development result, not proof), a lead of 30+ earned +46.5% over 118 games. The forward test started 2026-12-30 and has no result yet (it needs 40 games)."
+W_RECORD_WEAK = "On this season's saved quotes (shaped on those games), a lead of 20 to 29 earned +11.4% over 75 games, with a range of -5.8% to +28.9%: not proven. The forward test started 2026-12-30 and has no result yet (it needs 60 games)."
+W_STAKE_STRONG = "Plan size for a lead of 30+: $25."
+W_STAKE_WEAK = "No plan size for a lead of 20 to 29: not proven."
+
+
+def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> dict | None:
+    """The women's blowout-under flag. `rows` = every live full-game sportsbook row {book, line, over, under, age_s, seen_age_s, gone} (Fanatics included if it ever appears).
+    None when the game is not near the spot. State: qualifies (lead 30+), weaker (20 to 29, not proven), no_book (in the spot, no book fits; says why), close."""
+    now = time.time() if now is None else now
+    if int(g.get("period") or 1) != 4 or g.get("state") not in (None, "in") or g.get("final"):
+        return None
+    hide, still = clock_still(g, now)
+    if hide:
+        return None
+    home, away = _int(g.get("home_pts")), _int(g.get("away_pts"))
+    lead, left, pts = abs(home - away), float(g.get("clock_seconds") or 0), home + away
+    leader = g.get("home") if home > away else g.get("away")
+    if lead < CLOSE_LEAD or left > W_CLOSE_LEFT_S or left <= 0:
+        return None
+    mins = left / 60.0
+    head = f"{leader} lead by {lead} with {int(left // 60)}:{int(left % 60):02d} left in the 4th quarter."
+    wl = _still_line(still)
+    def done(out):
+        if wl:
+            out["still_s"] = int(still)
+            out["lines"] = out["lines"][:1] + [wl] + out["lines"][1:]
+        return out
+    if not (lead >= LEAD_MIN and W_LEFT_MIN_S <= left <= W_LEFT_MAX_S):
+        need = "a 20-point lead" if lead < LEAD_MIN else ("2:00 to 6:00 left" if left > W_LEFT_MAX_S else "more than 2:00 left")
+        return done({"state": "close", "title": "Women's game: getting close to the blowout-under spot",
+                     "lines": [f"{head} The spot needs {need}, and then a total well above the pace. Not a bet call."]})
+    fits, why = [], []
+    for r in rows or []:
+        key = str(r.get("book") or "").lower().replace(" ", "_")
+        if key not in W_BOOKS or r.get("line") is None or r.get("under") is None:
+            continue
+        nm = W_NAMES.get(key, key.title())
+        f = _fresh(r)
+        gap = (float(r["line"]) - pts) / mins
+        if f:
+            why.append(f"{nm}: {f}.")
+        elif gap < W_RATE_MIN:
+            why.append(f"{nm}: total {float(r['line']):g} is only {gap:.1f} points a minute above the score; the rule needs {W_RATE_MIN:g}.")
+        elif _int(r["under"]) < PRICE_MIN:
+            why.append(f"{nm}: under {_int(r['under']):+d}; the rule needs {PRICE_MIN} or better.")
+        else:
+            fits.append((float(r["line"]), _int(r["under"]), nm, gap, r))
+    if not fits:
+        return done({"state": "no_book", "title": "Women's game in the blowout-under spot, but no book fits",
+                     "lines": [head + " The game is in the spot, but no sportsbook passes the rule:"] + (why[:4] or ["No sportsbook has a live total for this game in our quotes right now."]) + [W_NO_FANATICS, "Not a bet call."]})
+    line, under, nm, gap, r = max(fits, key=lambda x: (x[0], x[1], x[2]))
+    strong = lead >= STRONG_LEAD
+    age = f"last moved {int(r['age_s'])} s ago" if r.get("age_s") is not None else "age unknown"
+    if r.get("seen_age_s") is not None:
+        age += f", checked {int(r['seen_age_s'])} s ago"
+    out = {"state": "qualifies" if strong else "weaker", "book": nm, "line": line, "under": under,
+           "title": f"Women's blowout-under spot: qualifies at {nm}" if strong else f"Women's blowout-under spot at {nm}, weaker (lead 20 to 29): not proven",
+           "lines": [head, f"{nm} total {line:g}, under {under:+d} ({age}): {gap:.1f} points a minute above the score; the rule needs {W_RATE_MIN:g}.",
+                     W_RECORD_STRONG if strong else W_RECORD_WEAK, W_STAKE_STRONG if strong else W_STAKE_WEAK, W_NO_FANATICS,
+                     f"Check that your {nm} screen shows the same line and price. Display only: the app places no bet."]}
+    return done(out)
