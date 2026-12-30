@@ -1319,6 +1319,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a (display fix). Verification: scripts/ask_day_check.py on the week-17 saved grids; off != on is the candidate field absent (old files still price as before).
 - Blocked by: none
 
+### syndicate-live-desk — OPEN — opened 2026-12-30 — session 486598c8-f020-5564-bee5-14be2bcba5ba
+- Area: surfaces
+- Goal: The Syndicate live desk (layout B, Amyn 12-30): one list of every live game across sports beside ask.js's own game card (in place on a phone). New files only, display only, OFF unless /ask?desk=on. Betting change: no.
+- Files: syndicate/static/desk/live_desk.js, syndicate/static/desk/live_desk.css, tests/test_live_desk_js.py
+- Hypothesis: n/a (a display)
+- Falsification test: n/a
+- Verification: node-run test of the ordering and row text; a headless render at 1280 and 390 px when a browser exists; then a web-only load bundle with the question engine thread
+- Blocked by: question engine thread holds ask.js, ask.html, scenario.css (PR 584 in CI): the two small hooks are theirs
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
