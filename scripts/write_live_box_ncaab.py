@@ -203,7 +203,7 @@ def main() -> int:
     a = ap.parse_args()
     global SB, SUM, BONUS_FOULS, DOUBLE_BONUS_FOULS
     if a.women:
-        SB = SB.replace("mens-college-basketball", "womens-college-basketball").replace("?groups=50&limit=400", "?limit=400")
+        SB = SB.replace("mens-college-basketball", "womens-college-basketball")
         SUM = SUM.replace("mens-college-basketball", "womens-college-basketball")
         BONUS_FOULS, DOUBLE_BONUS_FOULS = 5, 99
     if a.out:
