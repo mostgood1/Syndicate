@@ -165,7 +165,10 @@ def one_pass(out: Path, workers: int = 6) -> int:
         results = list(ex.map(safe, fetch))
     for e, g in zip(fetch, results):
         if g:
-            games[e["id"]] = {**g, "updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            nowiso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            p = prev.get(e["id"]) or {}
+            same = p.get("period") == g.get("period") and p.get("clock_seconds") == g.get("clock_seconds") and p.get("clock_moved_at")
+            games[e["id"]] = {**g, "updated": nowiso, "clock_moved_at": p["clock_moved_at"] if same else nowiso}   # when the game clock last CHANGED between our reads
         elif e["id"] in prev:
             games[e["id"]] = prev[e["id"]]
     doc = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": "ESPN public summary", "games": games, "upcoming": upcoming}

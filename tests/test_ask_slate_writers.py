@@ -50,3 +50,17 @@ def test_lines_carry_when_we_last_looked_and_flag_a_book_missing_from_the_latest
     assert e["checked"].startswith("2026-12-29T20:30:00") and e["seen"].startswith("2026-12-29T20:30:00")
     games2, _ = W.build(list(W.fleet_quotes(lines)), names, 0.0)          # no state files: the old shape, no seen/gone
     assert "seen" not in games2["4001"]["g"]["books"][0]
+
+
+def test_box_writer_records_when_the_clock_last_moved(tmp_path, monkeypatch):
+    import importlib.util, json
+    spec = importlib.util.spec_from_file_location("wlb", "scripts/write_live_box_ncaab.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    ev = {"id": "7", "status": {"type": {"state": "in"}}}
+    clocks = iter([{"period": 2, "clock_seconds": 270.0}, {"period": 2, "clock_seconds": 270.0}, {"period": 2, "clock_seconds": 262.0}])
+    monkeypatch.setattr(m, "_get", lambda url: {"events": [ev]})
+    monkeypatch.setattr(m, "_fetch_one", lambda e: {"state": "in", "final": False, "home_pts": 80, "away_pts": 50, **next(clocks)})
+    out = tmp_path / "scenario" / "live_box_ncaab.json"
+    stamps = []
+    for _ in range(3):
+        m.one_pass(out); stamps.append(json.loads(out.read_text())["games"]["7"]["clock_moved_at"]); import time; time.sleep(1.1)
+    assert stamps[0] == stamps[1] and stamps[2] != stamps[1]        # the second read had the same clock: carried; the third moved

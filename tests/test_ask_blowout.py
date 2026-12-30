@@ -71,3 +71,66 @@ def test_age_rule_is_last_move_within_60_s_of_our_check_and_our_check_recent_whe
     assert old["state"] == "fails_fanatics" and "last check" in " ".join(old["lines"])
     gone = BO.flag(g(), dict(fan(age=100), seen_age_s=30, gone=True))
     assert gone["state"] == "fails_fanatics" and "not offering" in " ".join(gone["lines"])
+
+
+# ---- second line: another sportsbook fits when Fanatics fails; clock stall ----
+def bk(book="betmgm", line=172.5, under=-110, age=20, seen=10, gone=False):
+    return {"book": book, "line": line, "over": -110, "under": under, "age_s": age, "seen_age_s": seen, "gone": gone}
+
+
+def test_another_book_that_fits_is_the_second_line_with_the_pooled_record_not_the_fanatics_one():
+    f = BO.flag(g(), fan(line=158.5), 0, [bk(), bk("draftkings", 165.5)])          # Fanatics fails on pace; BetMGM fits (172.5-146)/4.5 = 5.9
+    assert f["state"] == "fails_fanatics" and f["alt"]["book"] == "BetMGM"
+    assert f["alt"]["title"] == "Fits at BetMGM: under 172.5 at -110"
+    t = " ".join(f["alt"]["lines"])
+    assert "73% of 190" in t and "76% of 59" not in t and "Fanatics comes first" in t and "never places a bet" in t and "whole group of books" in t
+    assert f["lines"][0].endswith("but:") and "only" in " ".join(f["lines"])          # Fanatics' own failure still comes first
+
+
+def test_the_second_line_uses_the_20_to_29_record_for_a_smaller_lead():
+    f = BO.flag(g(home=84, away=58), fan(line=150.5), 0, [bk(line=170.5)])             # lead 26: Fanatics 4.5 below the pace needed
+    assert f["alt"] and "66% of 333" in " ".join(f["alt"]["lines"])
+
+
+def test_no_second_line_when_fanatics_qualifies_or_no_book_fits():
+    assert "alt" not in BO.flag(g(), fan(), 0, [bk()])
+    assert "alt" not in BO.flag(g(), fan(line=158.5), 0, [bk(line=158.5), bk("fanduel", 172.5, under=-135), bk("bovada", 172.5, age=90, seen=5), bk("betrivers", 172.5, gone=True)])
+
+
+def test_second_line_is_sportsbooks_only_and_the_best_total_wins():
+    rows = [bk("kalshi", 180.5), bk("polymarket", 181.5), bk("mybookie.ag", 179.5), bk("betrivers", 171.5), bk("fanduel", 174.5, under=-120)]
+    f = BO.flag(g(), fan(line=158.5), 0, rows)
+    assert f["alt"]["book"] == "FanDuel" and f["alt"]["line"] == 174.5
+
+
+def test_a_book_three_points_above_the_others_may_move_soon():
+    f = BO.flag(g(), fan(line=158.5), 0, [bk("betmgm", 175.5), bk("draftkings", 171.5)])
+    assert f["alt"]["outlier"] and "may move soon" in " ".join(f["alt"]["lines"])
+    f = BO.flag(g(), fan(line=158.5), 0, [bk("betmgm", 175.5), bk("draftkings", 173.5)])
+    assert not f["alt"]["outlier"] and "may move soon" not in " ".join(f["alt"]["lines"])
+
+
+def test_no_flag_when_the_clock_has_not_moved_between_reads():
+    import datetime as dt
+    now = 1_800_000_000.0
+    iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
+    assert BO.flag(g(clock_moved_at=iso(5)), fan(), now)["state"] == "qualifies"
+    assert BO.flag(g(clock_moved_at=iso(25)), fan(), now) is None and BO.flag(g(clock_moved_at=iso(25), home=78, away=60, left=480.0), fan(), now) is None
+    assert BO.flag(g(updated=iso(30)), fan(), now)["state"] == "qualifies"      # no clock record: only a game record older than 90 s counts
+    assert BO.flag(g(updated=iso(120)), fan(), now) is None
+
+
+def test_slate_list_and_card_carry_the_second_line_and_a_stopped_clock_hides_it(tmp_path):
+    import json, time, datetime as dt
+    from syndicate.features.scenario import slate as SL
+    now = time.time(); iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
+    sc = tmp_path / "scenario"; sc.mkdir()
+    box = {"updated": iso(2), "games": {"9": {**g(), "updated": iso(2), "clock_moved_at": iso(3)}}, "upcoming": []}
+    row = lambda b, line, u: {"book": b, "line": line, "over": -110, "under": u, "at": iso(20), "seen": iso(8), "live": True, "gone": False}
+    lines = {"games": {"9": {"g": {"books": [row("fanatics", 158.5, -115), row("betmgm", 172.5, -110), row("kalshi", 190.5, -100)]}}}}
+    (sc / "live_box_ncaab.json").write_text(json.dumps(box)); (sc / "live_total_lines_ncaab.json").write_text(json.dumps(lines))
+    r = SL.build("ncaamb", tmp_path, now)["games"][0]
+    assert r["flag"]["state"] == "fails_fanatics" and r["flag"]["alt"]["book"] == "BetMGM"
+    assert SL.card("ncaamb", tmp_path, "9", now)["flag"]["alt"]["line"] == 172.5
+    box["games"]["9"]["clock_moved_at"] = iso(40); (sc / "live_box_ncaab.json").write_text(json.dumps(box))
+    assert SL.build("ncaamb", tmp_path, now)["games"][0]["flag"] is None and SL.card("ncaamb", tmp_path, "9", now)["flag"] is None
