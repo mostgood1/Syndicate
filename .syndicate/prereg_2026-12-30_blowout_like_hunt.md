@@ -1,0 +1,35 @@
+# Prereg 2026-12-30: "state gap" hunt across sports (read-only; betting change: no)
+
+Asked 2026-12-30 (Amyn: "we need to find more opps like this for every sport"). Written BEFORE any result is read. Companion to the men's college blowout-under forward test; this file does NOT touch that rule.
+
+## Idea
+The blowout under works (6-1 Fanatics, 13-2 others on 12-29, a log not a test) because the live total line lags how a lopsided, late game really plays. Generalise: in any sport, find game states where the book's implied remaining points differ from what that state historically produces, and bet the side of the gap by hand.
+
+## Data (all saved, read through `ssh syndicate-ro`, nice 19, one day file at a time)
+- Live state per minute: `<sport>_source/data/live_gameline_ledger/` (period, clock, scores; NBA from 10-20, NHL 11-09, NFL/NCAAF 10-01, NCAAB/WNCAAB 11-02, soccer 09-30).
+- Prices: `<sport>_source/tracking/book_quotes/` + `book_quotes_heartbeat/`. Sportsbooks only (no kalshi/polymarket/betonline-type exchanges or offshore lists beyond the book list in the quote file).
+- Finals: last ledger rows with `game_state` final; ESPN scoreboard where missing.
+
+## Definitions
+- cur = home+away at the state; left = regulation minutes left (NBA 4x12, NCAAB 2x20, WNCAAB 4x10, NHL 3x20, NFL/NCAAF 4x15, soccer 90); lead = |margin|.
+- E_rem = expected remaining points for the state, fitted ONLY on TRAIN dates by OLS per sport: rem/left on lead-bucket x left-bucket dummies + pace (cur per elapsed minute). rem = final total - cur.
+- gap = (line - cur) - E_rem. sd = sd of (rem - E_rem) on train. G = 0.75 x sd (primary). Ladder 0.5 / 1.0 / 1.5 x sd is descriptive and counted as trials.
+- Rule: bet UNDER the full-game total if gap >= +G; OVER if gap <= -G. Late-game only: left <= 40% of the game and >= 1.5 minutes. Lead buckets for reporting: 0-4, 5-9, 10-14, 15-19, 20-29, 30+ (basketball points; for NHL goals 0,1,2,3+; football 0-6,7-13,14-20,21+).
+- A poll qualifies when: state age <= 75 s, book `book_updated_at` within 60 s of `captured_at`, the line and price are unchanged at the next recorded row at least 30 s later or no later change row exists within 60 s AND the heartbeat 30-60 s later still lists the event and the book (the quote log records only changes; a closed market can look open).
+- One bet per game per direction, at the FIRST qualifying poll, at Fanatics if Fanatics itself qualifies, else the best price among other fresh sportsbooks. Flat 1 unit at that price; push = 0.
+- Fanatics reported separately (only games where Fanatics itself qualified).
+
+## Split
+TRAIN (fit E_rem, sd, look at anything): game dates before 2026-12-15. HELD OUT (read once, after the rule is frozen): 2026-12-15 to 2026-12-29 US game date. Men's college 12-28 and 12-29 are excluded from the held-out read (the forward watcher already used them).
+
+## Verdict (per sport x direction x lead-bucket cell)
+- PROVEN: held-out >= 150 games AND game-bootstrap 90% interval of return above 0 AND train return > 0.
+- LEAD: held-out >= 40 games, point return > 0, train return > 0, not proven.
+- DEAD: otherwise. Cells under 40 held-out games: "too few".
+- Trials counted: 7 sport groups x 2 directions x 6 lead buckets x 4 G levels; the primary claim set is G = 0.75 sd only, so expect about 1 in 10 cells to look positive by luck at the 90% level. Report the count next to every lead.
+
+## Secondary read, same day, labelled as such
+Rail-style filters Amyn can apply by eye (lead + minutes left + "line minus score per minute left"), reported as a table for the primary cells only, no new tests.
+
+## Out of scope
+No production changes, no betting settings, no paid data. Where history is missing the reply says what is missing and what a paid pull would cost; Amyn approves any spend.
