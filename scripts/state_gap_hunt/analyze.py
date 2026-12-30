@@ -138,4 +138,55 @@ for gm in (0.75, 0.5, 1.0, 1.5):
                 rs = [b['ret'] for b in g]; lo, hi = boot(rs)
                 print(f'{gm:<5} {mode:<9} {dirn:<6} {name:<7} {len(g):4d}  {np.mean([r > 0 for r in rs]):.3f}  {np.mean(rs):+.3f}  [{lo:+.3f}, {hi:+.3f}]')
 print('funnel', dict(FN))
+
+# ---- families B (blowout under) and O (outlier book); prereg addendum A
+ppm = np.mean([final[e] for e, d in {(e, d) for e, d, _ in tr}]) / (GAME / 60.0)
+BW = {'ncaab': (20, 3, 6), 'wncaab': (20, 2, 6), 'nba': (20, 3, 8), 'nfl': (21, 2, 10), 'ncaaf': (21, 2, 10), 'nhl': (3, 3, 15)}[sport]
+OD = {'nba': 2.0, 'ncaab': 2.0, 'wncaab': 2.0, 'nfl': 3.0, 'ncaaf': 3.0, 'nhl': 0.5}[sport]
+fb = []; done2 = set()
+for e, d, s in sorted(polls, key=lambda x: x[2]['t']):
+    if (d < SPLIT) == HOLD: continue
+    if HOLD and sport == 'ncaab' and d >= '2026-12-28': continue
+    inB = s['lead'] >= BW[0] and BW[1] <= s['left'] <= BW[2]
+    fq = {sel: {} for sel in ('under', 'over')}
+    for sel in ('under', 'over'):
+        for bk in books:
+            q = fresh(e, bk, sel, s['t'])
+            if q: fq[sel][bk] = q
+    fv = final[e]
+    def settle(dirn, line, price):
+        return 0.0 if fv == line else (profit(price) if ((fv < line) == (dirn == 'under')) else -1.0)
+    if inB and (e, 'B') not in done2:
+        c = {bk: q for bk, q in fq['under'].items() if (q[0] - s['cur']) / s['left'] >= 1.15 * ppm and q[1] >= -125}
+        if c:
+            done2.add((e, 'B')); bk = 'fanatics' if 'fanatics' in c else max(c, key=lambda b: profit(c[b][1]))
+            fb.append(dict(fam='B', mode='any', dirn='under', lead=s['lead'], e=e, d=d, book=bk, line=c[bk][0], price=c[bk][1], ret=settle('under', *c[bk]), left=s['left'], fan='fanatics' in c))
+            if 'fanatics' in c: fb.append(dict(fam='B', mode='fanatics', dirn='under', lead=s['lead'], e=e, d=d, book='fanatics', line=c['fanatics'][0], price=c['fanatics'][1], ret=settle('under', *c['fanatics']), left=s['left'], fan=True))
+    for dirn in ('under', 'over'):
+        qs = fq[dirn]
+        if len(qs) < 4: continue
+        for bk, q in qs.items():
+            others = [x[0] for b2, x in qs.items() if b2 != bk]
+            m = float(np.median(others))
+            hit = (q[0] >= m + OD) if dirn == 'under' else (q[0] <= m - OD)
+            if not hit: continue
+            for mode in ('any', 'fanatics'):
+                if mode == 'fanatics' and bk != 'fanatics': continue
+                if (e, 'O', dirn, mode) in done2: continue
+                done2.add((e, 'O', dirn, mode))
+                fb.append(dict(fam='O', mode=mode, dirn=dirn, lead=s['lead'], e=e, d=d, book=bk, line=q[0], price=q[1], ret=settle(dirn, *q), left=s['left'], fan=bk == 'fanatics'))
+print(f'--- families B / O, {"HELD-OUT" if HOLD else "TRAIN"}; B window lead>={BW[0]} left {BW[1]}-{BW[2]} need>={1.15*ppm:.2f}/min; O d={OD}')
+def lbl(x): return f'{LEADB[lb(x)]}+'
+for fam in ('B', 'O'):
+    for dirn in ('under', 'over'):
+        for mode in ('any', 'fanatics'):
+            g = [b for b in fb if b['fam'] == fam and b['dirn'] == dirn and b['mode'] == mode]
+            subs = [('all', g)]
+            if fam == 'B': subs.append(('lead30+', [b for b in g if b['lead'] >= 30]))
+            if fam == 'O': subs += [(f'lead{LEADB[i]}+', [b for b in g if lb(b['lead']) >= i]) for i in (2, 4) if i < len(LEADB) - 1]
+            for name, gg in subs:
+                if len(gg) < 3: continue
+                rs = [b['ret'] for b in gg]; lo, hi = boot(rs)
+                print(f'{fam} {dirn:<6} {mode:<9} {name:<9} games {len(gg):4d}  win {np.mean([r > 0 for r in rs]):.3f}  return {np.mean(rs):+.3f}  [{lo:+.3f}, {hi:+.3f}]')
+json.dump(fb, open(f'{H}/fb_{sport}_{"holdout" if HOLD else "train"}.json', 'w'))
 json.dump(bets, open(f'{H}/bets_{sport}_{"holdout" if HOLD else "train"}.json', 'w'))
