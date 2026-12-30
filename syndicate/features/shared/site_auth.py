@@ -126,10 +126,11 @@ def _config_path() -> Path:
 
 def _file_config() -> dict[str, Any]:
     now = time.monotonic()
-    with _lock:
-        if _file_cache["key"] is not None and now - _file_cache["at"] < 2.0:
-            return _file_cache["data"]
     path = _config_path()
+    with _lock:
+        # keyed on the path: a different data root (another test, a moved disk) must never see the old answer
+        if _file_cache["key"] == str(path) and now - _file_cache["at"] < 2.0:
+            return _file_cache["data"]
     # A MISSING file is "off". A file that exists but cannot be read or parsed is NOT "off": it reads as
     # required-and-broken, so the site answers 503 instead of silently opening (review finding F9).
     broken = {"SYNDICATE_SITE_AUTH": "required", "_broken": "config_file_unreadable"}
@@ -281,7 +282,7 @@ def _store_path() -> Path:
 
         root = Path(data_root())
     except Exception:  # noqa: BLE001
-        root = Path(_env("SYNDICATE_DATA_ROOT") or "data")
+        root = Path((os.environ.get("SYNDICATE_DATA_ROOT") or "").strip() or "data")   # not _env(): that reads this very file
     return root / "site_auth" / "users.json"
 
 

@@ -466,3 +466,12 @@ def test_funnel_style_requests_throttle_on_the_last_forwarded_hop_not_a_spoofed_
         assert r.status_code == 401
     r = _login(c, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.9"})
     assert r.status_code == 429
+
+
+def test_the_file_config_cache_never_leaks_across_data_roots(make_app, tmp_path, monkeypatch):
+    make_app().test_client().get("/site/login")            # primes the cache with a "required" config under one data root
+    assert sa.enabled()
+    other = tmp_path / "other_root"; other.mkdir()
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(other))
+    monkeypatch.delenv("SYNDICATE_SITE_AUTH", raising=False)
+    assert not sa.enabled()                                 # a different root has no config file: off, at once, not after 2 s
