@@ -1,0 +1,51 @@
+Fanatics quote age (s) among quoted rows: median 284, share <=120 s 21.2%, <=600 s 64.2%
+
+== Fanatics quote any age
+game lines at FANATICS price                               bets  25448 games  1639 return  -8.99% [-10.40,  -7.55]
+game lines at original price                               bets  25448 games  1639 return  -0.82% [ -2.40,  +0.80]
+props at FANATICS price                                    bets   6823 games   219 return -10.96% [-12.95,  -8.94]
+props at original price                                    bets   6823 games   219 return  -1.79% [ -3.95,  +0.42]
+live totals (market totals, live) at FANATICS price        bets   3821 games  1170 return  -1.76% [ -4.75,  +1.11]
+live totals (market totals, live) at original price        bets   3821 games  1170 return  +0.92% [ -2.15,  +3.85]
+live game lines at FANATICS price                          bets  21357 games  1556 return  -8.76% [-10.21,  -7.23]
+live game lines at original price                          bets  21357 games  1556 return  +0.01% [ -1.66,  +1.81]
+pregame game lines at FANATICS price                       bets   4091 games   767 return -10.22% [-16.43,  -3.92]
+pregame game lines at original price                       bets   4091 games   767 return  -5.14% [-11.62,  +1.44]
+live props at FANATICS price                               bets   4997 games   205 return -12.01% [-14.38,  -9.71]
+live props at original price                               bets   4997 games   205 return  -2.84% [ -5.41,  -0.24]
+
+== Fanatics quote age <=600 s
+game lines at FANATICS price                               bets  17530 games  1548 return  -8.56% [-10.09,  -7.02]
+game lines at original price                               bets  17530 games  1548 return  -1.25% [ -2.95,  +0.33]
+props at FANATICS price                                    bets   3187 games   214 return  -8.98% [-12.08,  -5.86]
+props at original price                                    bets   3187 games   214 return  -1.32% [ -4.66,  +2.05]
+live totals (market totals, live) at FANATICS price        bets   2916 games  1095 return  -5.83% [ -9.16,  -2.42]
+live totals (market totals, live) at original price        bets   2916 games  1095 return  -0.63% [ -4.12,  +2.94]
+live game lines at FANATICS price                          bets  15557 games  1519 return  -8.11% [ -9.75,  -6.57]
+live game lines at original price                          bets  15557 games  1519 return  -0.55% [ -2.35,  +1.14]
+pregame game lines at FANATICS price                       bets   1973 games   365 return -12.15% [-20.25,  -3.52]
+pregame game lines at original price                       bets   1973 games   365 return  -6.82% [-15.23,  +2.18]
+live props at FANATICS price                               bets   2503 games   198 return  -8.90% [-12.70,  -5.65]
+live props at original price                               bets   2503 games   198 return  -1.56% [ -5.68,  +1.92]
+
+== Fanatics quote age <=120 s
+game lines at FANATICS price                               bets   6122 games  1263 return -10.26% [-12.86,  -7.63]
+game lines at original price                               bets   6122 games  1263 return  -3.47% [ -6.32,  -0.64]
+props at FANATICS price                                    bets    711 games   137 return -15.05% [-22.78,  -7.89]
+props at original price                                    bets    711 games   137 return  -8.08% [-16.62,  -0.17]
+live totals (market totals, live) at FANATICS price        bets   1107 games   710 return  -6.80% [-12.25,  -1.12]
+live totals (market totals, live) at original price        bets   1107 games   710 return  -2.17% [ -7.89,  +3.68]
+live game lines at FANATICS price                          bets   5659 games  1246 return -10.41% [-13.00,  -7.86]
+live game lines at original price                          bets   5659 games  1246 return  -3.47% [ -6.23,  -0.69]
+pregame game lines at FANATICS price                       bets    463 games   170 return  -8.32% [-24.66,  +8.06]
+pregame game lines at original price                       bets    463 games   170 return  -3.53% [-20.48, +13.36]
+live props at FANATICS price                               bets    549 games   119 return -13.24% [-21.08,  -5.71]
+live props at original price                               bets    549 games   119 return  -6.49% [-14.94,  +1.75]
+
+live totals by sport (Fanatics quoted, any age)
+  nba                                                      bets    944 games   163 return  -6.69% [-12.41,  -1.05]
+  ncaab                                                    bets   2316 games   795 return  +1.87% [ -1.82,  +5.76]
+  ncaaf                                                    bets     71 games    18 return -11.02% [-29.95,  +3.37]
+  nfl                                                      bets    240 games    53 return  -8.74% [-17.61,  +1.02]
+  nhl                                                      bets    250 games   141 return  -7.50% [-18.47,  +3.03]
+  soccer                                                   none
