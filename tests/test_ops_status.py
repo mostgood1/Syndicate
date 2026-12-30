@@ -102,9 +102,17 @@ def test_missing_sims_counts_non_final_without_a_sim_and_caches_by_published_at(
             calls["n"] += 1
             return json.dumps(self.body).encode()
 
-    monkeypatch.setattr(collect.urllib.request, "urlopen", lambda url, timeout: _Resp(payload))
+    seen = {}
+
+    def _urlopen(req, timeout):
+        seen["token"] = req.get_header("X-admin-token")      # the site sign-in answers 401 without it
+        return _Resp(payload)
+
+    monkeypatch.setenv("ADMIN_TOKEN", "tok-for-test")
+    monkeypatch.setattr(collect.urllib.request, "urlopen", _urlopen)
     cache = tmp_path / "cache.json"
     first = collect.read_missing_sims("http://x", cache)
+    assert seen["token"] == "tok-for-test"
     assert first["missing_total"] == 1 and first["per_sport"]["soccer"] == {"games": 2, "not_final": 1, "no_sim": 1}
     payload["chips"].append({"sport": "nhl", "state": "pregame", "matchup": "G @ H"})
     assert collect.read_missing_sims("http://x", cache)["missing_total"] == 1  # same published_at: cached

@@ -7,9 +7,11 @@
 > 2026-11-24 08:30:37Z (`python scripts/betting_change.py clock`); every betting change loaded in a window restarts it.
 > After 12-08, betting changes are FROZEN until the gate reads (see 1). Re-read this block against `betting_change.py window` and the item's own STATUS line before acting on it.
 
-### 0. Public web address `[2026-12-30, lane public-web-login, #886]`
+### 0. Public web address `[2026-12-30, lane public-web-login, #886]` LIVE on Tailscale Funnel since 16:12Z
 
 - Built default-off: `syndicate/features/shared/site_auth.py` (owner + invited guests, file switch, CSRF, throttle), `scripts/route_exposure_audit.py`, `deploy/public_web/public_web.template.sh`; plan, comparison and odds terms: `docs/ai_context/public_web_access.md`. STATUS: PR open, not loaded. Next: bundle build after merge, Amyn runs `sitting`, then `expose`. Finding to fix regardless: 13 state-changing or credit-spending routes have no login (listed in the plan), incl. GET `/intelligence/run`.
+- **STATUS 2026-12-30:** loaded by the user (bundle `site-login-1230`, merge `2c37a278e`, script `/home/syndicate-dev/scout/public_web.sh`); sign-in ON, Funnel ON at `https://syndicate-box.tailf03b55.ts.net/`; the user confirmed it worked from a phone. Needed one-time `sudo tailscale set --operator=mostgood`. Undo: `public_web.sh rollback`. Cloudflare path kept for later (no domain): `docs/ai_context/public_web_cloudflare_steps.md`.
+- **Open:** (a) Fleet Status collector got 401s on `/api/board/game-chips` after 16:09Z; fix in PR 564, reaches the fleet at the next ff of `~/Syndicate`. (b) Other local scripts that call web without `X-Admin-Token` (probes, `layer2_rail_monitor_probe.py`, rail_monitor diag scripts) get 401/302 now; they are operator tools, not production paths: add the header when you next touch one. (c) `capture_wnba_live_player_box.py` token header waits for the 01-05 worker restart (WNBA out of season). (d) Before the first invite: the user emails team@the-odds-api.com if unsure about terms; Kalshi/Polymarket terms unread. (e) scratch server pid 2948736 (127.0.0.1:10999) still to be stopped by someone with the deploy lock.
 
 ### 1. The 12-08 window batch (`.syndicate/window_2026-12-08_batch.md`, lane `window-1208-batch`)
 
