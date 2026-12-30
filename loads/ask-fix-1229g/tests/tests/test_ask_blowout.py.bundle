@@ -110,14 +110,31 @@ def test_a_book_three_points_above_the_others_may_move_soon():
     assert not f["alt"]["outlier"] and "may move soon" not in " ".join(f["alt"]["lines"])
 
 
-def test_no_flag_when_the_clock_has_not_moved_between_reads():
+def test_a_still_clock_warns_and_hides_the_flag_only_for_a_long_stall():
     import datetime as dt
     now = 1_800_000_000.0
     iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
-    assert BO.flag(g(clock_moved_at=iso(5)), fan(), now)["state"] == "qualifies"
-    assert BO.flag(g(clock_moved_at=iso(25)), fan(), now) is None and BO.flag(g(clock_moved_at=iso(25), home=78, away=60, left=480.0), fan(), now) is None
-    assert BO.flag(g(updated=iso(30)), fan(), now)["state"] == "qualifies"      # no clock record: only a game record older than 90 s counts
+    f = BO.flag(g(clock_moved_at=iso(5)), fan(), now)
+    assert f["state"] == "qualifies" and "still_s" not in f and "has not moved" not in " ".join(f["lines"])
+    f = BO.flag(g(clock_moved_at=iso(25)), fan(), now)                       # a foul or a free throw: keep the flag, say so
+    assert f["state"] == "qualifies" and f["still_s"] == 25 and "has not moved for 25 seconds" in f["lines"][1] and "check your screen" in f["lines"][1]
+    f = BO.flag(g(clock_moved_at=iso(200)), fan(), now)                      # a media timeout: still shown
+    assert f["state"] == "qualifies" and "3 min 20 s" in f["lines"][1]
+    assert BO.flag(g(clock_moved_at=iso(299)), fan(), now)["state"] == "qualifies"
+    assert BO.flag(g(clock_moved_at=iso(300)), fan(), now) is None and BO.flag(g(clock_moved_at=iso(900), home=78, away=60, left=480.0), fan(), now) is None
+    # the score changed 60+ s after the clock froze and the clock is still 120+ s: the feed is moving, its clock is not
+    assert BO.flag(g(clock_moved_at=iso(130), score_moved_at=iso(50)), fan(), now) is None
+    assert BO.flag(g(clock_moved_at=iso(130), score_moved_at=iso(100)), fan(), now)["state"] == "qualifies"      # free throws right after the stop
+    assert BO.flag(g(clock_moved_at=iso(100), score_moved_at=iso(10)), fan(), now)["state"] == "qualifies"       # not still long enough yet
+    assert BO.flag(g(updated=iso(30)), fan(), now)["state"] == "qualifies"      # no clock record: only a game record older than 90 s hides it
     assert BO.flag(g(updated=iso(120)), fan(), now) is None
+
+
+def test_the_second_line_carries_the_still_clock_warning_too():
+    import datetime as dt
+    now = 1_800_000_000.0
+    f = BO.flag(g(clock_moved_at=dt.datetime.fromtimestamp(now - 60, dt.timezone.utc).isoformat()), fan(line=158.5), now, [bk()])
+    assert "has not moved for 60 seconds" in f["alt"]["lines"][0]
 
 
 def test_slate_list_and_card_carry_the_second_line_and_a_stopped_clock_hides_it(tmp_path):
@@ -132,5 +149,5 @@ def test_slate_list_and_card_carry_the_second_line_and_a_stopped_clock_hides_it(
     r = SL.build("ncaamb", tmp_path, now)["games"][0]
     assert r["flag"]["state"] == "fails_fanatics" and r["flag"]["alt"]["book"] == "BetMGM"
     assert SL.card("ncaamb", tmp_path, "9", now)["flag"]["alt"]["line"] == 172.5
-    box["games"]["9"]["clock_moved_at"] = iso(40); (sc / "live_box_ncaab.json").write_text(json.dumps(box))
+    box["games"]["9"]["clock_moved_at"] = iso(400); (sc / "live_box_ncaab.json").write_text(json.dumps(box))
     assert SL.build("ncaamb", tmp_path, now)["games"][0]["flag"] is None and SL.card("ncaamb", tmp_path, "9", now)["flag"] is None

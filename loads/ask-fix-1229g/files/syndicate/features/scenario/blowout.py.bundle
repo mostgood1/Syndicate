@@ -31,8 +31,13 @@ ALT_RECORD_STRONG = "At the other sportsbooks pooled (not Fanatics) last season,
 ALT_RECORD_WEAK = "At the other sportsbooks pooled (not Fanatics) last season, with a lead of 20 to 29 and this rule, the under won 66% of 333 games, +22% return at the prices then (range +12% to +32%)."
 ALT_RECORD_NOTE = "That record is the whole group of books, at any price (about -111 on average), not this one book's own; the lead split was found after the fact. Past results, not a promise."
 ALT_OUTLIER_PTS = 3.0       # a book this far above every other book's total may be about to move
-CLOCK_STALL_S = 20.0        # the game clock has not moved for this long between our reads: the game is stopped or our box is not updating, so no flag
-BOX_STALE_S = 90.0          # no record of when the clock last moved (older box writer): a game record not refreshed for this long is treated the same way
+# Stoppages (measured on 52,537 play-to-play gaps in the 3:00-7:00 window of last season's 20+ point second halves, .syndicate/data_2026-12-30_clock_stoppages.txt): the clock sits still more than
+# 20 s in 12% of gaps, 60 s in 4%, 180 s in 0.7%, 300 s in 0.2%; media timeouts run to about 4 minutes. So a still clock is a WARNING from 20 s and hides the flag only at 5 minutes.
+CLOCK_WARN_S = 20.0         # the clock has been still this long between our reads: keep the flag, say so, and ask for a look at the screen
+CLOCK_HIDE_S = 300.0        # still this long: not a normal stoppage (media timeouts end by about 4 minutes), most likely a stalled feed: no flag
+CLOCK_SCORE_HIDE_S = 120.0  # still this long AND the score changed this long after the clock froze (free throws come in the first seconds): the feed is moving but its clock is not
+SCORE_AFTER_S = 60.0
+BOX_STALE_S = 90.0          # no record of when the clock last moved (older box writer): a game record not refreshed for this long is hidden
 
 
 def _int(v, d=0):
@@ -49,14 +54,24 @@ def _t(s):
         return None
 
 
-def clock_stalled(g: dict, now: float) -> bool:
-    """True when the game clock has not moved between our reads for CLOCK_STALL_S (the box writer records `clock_moved_at`), or, without that record, when the game
-    record itself has not been refreshed for BOX_STALE_S. A stopped clock (timeout, free throws) and a dead box feed both mean we cannot say the game is where it looks."""
+def clock_still(g: dict, now: float) -> tuple[bool, float | None]:
+    """(hide, still_s): how long the game clock has sat unchanged between our box writer's reads (`clock_moved_at`) and whether that hides the flag. Without that record
+    (older box writer), only a game record not refreshed for BOX_STALE_S hides it and still_s is None."""
     moved = _t(g.get("clock_moved_at"))
-    if moved is not None:
-        return now - moved >= CLOCK_STALL_S
-    upd = _t(g.get("updated"))
-    return upd is not None and now - upd >= BOX_STALE_S
+    if moved is None:
+        upd = _t(g.get("updated"))
+        return (upd is not None and now - upd >= BOX_STALE_S), None
+    still = max(0.0, now - moved)
+    scored = _t(g.get("score_moved_at"))
+    late_score = scored is not None and scored - moved >= SCORE_AFTER_S
+    return (still >= CLOCK_HIDE_S or (still >= CLOCK_SCORE_HIDE_S and late_score)), still
+
+
+def _still_line(still: float | None) -> str | None:
+    if still is None or still < CLOCK_WARN_S:
+        return None
+    t = f"{int(still)} seconds" if still < 90 else f"{int(still // 60)} min {int(still % 60)} s"
+    return f"The game clock has not moved for {t} (a stoppage or a slow feed): check your screen before you act."
 
 
 def _fresh(row: dict) -> str | None:
@@ -112,12 +127,24 @@ def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
 def flag(g: dict, fan: dict | None, now: float | None = None, others: list[dict] | None = None) -> dict | None:
     """None when the game is not near the spot. Else {"state": "qualifies"|"fails_fanatics"|"close", "title", "lines": [...]} (a fails_fanatics flag may carry "alt": the
     second line for another sportsbook that fits). `fan` is Fanatics' live full-game row {line, over, under, age_s} or None when Fanatics has no live total;
-    `others` is the other sportsbooks' live full-game rows. No flag when the game clock has not moved between our reads."""
+    `others` is the other sportsbooks' live full-game rows. A game clock that has sat still gets a warning line; the flag hides only for a long stall."""
     now = time.time() if now is None else now
     if int(g.get("period") or 1) != 2 or g.get("state") not in (None, "in") or g.get("final"):
         return None
-    if clock_stalled(g, now):
+    hide, still = clock_still(g, now)
+    if hide:
         return None
+    out = _flag(g, fan, now, others)
+    wl = _still_line(still)
+    if out and wl:
+        out["still_s"] = int(still)
+        out["lines"] = out["lines"][:1] + [wl] + out["lines"][1:]
+        if out.get("alt"):
+            out["alt"]["lines"] = [wl] + out["alt"]["lines"]
+    return out
+
+
+def _flag(g: dict, fan: dict | None, now: float, others: list[dict] | None) -> dict | None:
     home, away = _int(g.get("home_pts")), _int(g.get("away_pts"))
     lead = abs(home - away)
     left = float(g.get("clock_seconds") or 0)

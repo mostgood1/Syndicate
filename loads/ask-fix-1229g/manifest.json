@@ -471,7 +471,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "1cca104645628ceab4eee0a5fd1410edde665c1e6aacdbe300182a3b4ab7ca43",
+      "new_sha256": "00c147186348ff8c073327c79d398e4a68990cde4b440adaebc29bfbd1f97c3c",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229f"
@@ -1164,7 +1164,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout.py",
-      "new_sha256": "dceab1f1cdfed303fae1c3f6c227b1773a60237fcedc74ef374a3a9e69624f6e",
+      "new_sha256": "92503effe23f89af0cb006abefbdd2ab3a287044cf20857a12b25d969b6a905b",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229f"
