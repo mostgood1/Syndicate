@@ -1,0 +1,48 @@
+sport wncaab; events with a final and quotes: 746; split 2026-12-15; lag 0s
+
+=== Women's blowout under (lead 20+, 2-6 min left, 3.8/min, -125 or better, highest qualifying line): ALL dates ===
+  trigger moment                                           games  194 win 0.727 return  +36.2% 90% [+26.2, +46.0] 95% [+24.7, +47.6]  [miss 1]
+  EXECUTABLE (45 s later)                                  games  193 win 0.715 return  +32.8% 90% [+22.8, +42.6] 95% [+20.5, +44.3]  [miss 1]
+  executable, lead 20-29                                   games   75 win 0.600 return  +11.4% 90% [-5.8, +28.9] 95% [-9.3, +31.7]  [miss 0]
+  executable, lead 30+                                     games  118 win 0.788 return  +46.5% 90% [+35.3, +58.2] 95% [+32.6, +59.9]  [miss 1]
+  executable, ONLY where the line is unchanged at 45 s     games   72 win 0.708 return  +31.7% 90% [+15.1, +46.9] 95% [+11.4, +50.0]  [miss 0]
+  executable, where the line CHANGED by 45 s               games  121 win 0.719 return  +33.5% 90% [+20.3, +45.7] 95% [+18.0, +47.9]  [miss 0]
+  executed rows where the line was the same: 0.37; MISS share 0.01
+
+=== Women's blowout under (lead 20+, 2-6 min left, 3.8/min, -125 or better, highest qualifying line): TRAIN ===
+  trigger moment                                           games  146 win 0.726 return  +36.0% 90% [+24.2, +46.5] 95% [+22.1, +48.4]  [miss 1]
+  EXECUTABLE (45 s later)                                  games  145 win 0.690 return  +28.3% 90% [+16.6, +39.8] 95% [+14.4, +41.8]  [miss 1]
+  executable, lead 20-29                                   games   53 win 0.566 return   +5.3% 90% [-15.3, +25.8] 95% [-19.3, +29.4]  [miss 0]
+  executable, lead 30+                                     games   92 win 0.761 return  +41.5% 90% [+27.3, +54.0] 95% [+24.8, +56.1]  [miss 1]
+  executable, ONLY where the line is unchanged at 45 s     games   58 win 0.707 return  +31.5% 90% [+12.3, +49.0] 95% [+8.4, +52.6]  [miss 0]
+  executable, where the line CHANGED by 45 s               games   87 win 0.678 return  +26.1% 90% [+11.0, +40.9] 95% [+7.7, +44.1]  [miss 0]
+  executed rows where the line was the same: 0.40; MISS share 0.01
+
+=== Women's blowout under (lead 20+, 2-6 min left, 3.8/min, -125 or better, highest qualifying line): HELD OUT ===
+  trigger moment                                           games   48 win 0.729 return  +37.0% 90% [+17.2, +56.3] 95% [+12.6, +60.2]  [miss 0]
+  EXECUTABLE (45 s later)                                  games   48 win 0.792 return  +46.6% 90% [+29.7, +64.1] 95% [+25.7, +66.8]  [miss 0]
+  executable, lead 20-29                                   games   22 win 0.682 return  +26.0% 90% [-6.3, +53.6] 95% [-9.4, +59.4]  [miss 0]
+  executable, lead 30+                                     games   26 win 0.885 return  +64.1% 90% [+42.6, +80.6] 95% [+37.2, +85.2]  [miss 0]
+  executable, ONLY where the line is unchanged at 45 s     games   14 win 0.714 return  +32.6% 90% [-6.9, +71.2] 95% [-9.3, +73.1]  [miss 0]
+  executable, where the line CHANGED by 45 s               games   34 win 0.824 return  +52.4% 90% [+30.8, +70.7] 95% [+26.5, +74.4]  [miss 0]
+  executed rows where the line was the same: 0.29; MISS share 0.00
+
+=== Separating the blowout from late unders in general (executable entry) ===
+  same poll, MEDIAN book under (blowout games), ALL        games  194 win 0.706 return  +31.4% 90% [+21.4, +41.4] 95% [+19.3, +43.4]  [miss 0]
+  same poll, MEDIAN book under (blowout games), HELD OUT   games   48 win 0.792 return  +47.3% 90% [+28.6, +65.0] 95% [+25.6, +67.2]  [miss 0]
+  blowout state, gap NOT met, median book under, ALL       games   53 win 0.604 return  +12.3% 90% [-9.3, +33.4] 95% [-13.3, +36.9]  [miss 0]
+  blowout state, gap NOT met, median book under, HELD OUT  games   20 win 0.700 return  +29.4% 90% [+0.3, +58.3] 95% [-8.0, +65.9]  [miss 0]
+  late, lead < 20, median book under, ALL                  games   79 win 0.519 return   -3.2% 90% [-21.9, +13.8] 95% [-24.8, +16.8]  [miss 1]
+  late, lead < 20, median book under, HELD OUT             games   26 win 0.500 return   -6.3% 90% [-35.8, +23.6] 95% [-42.5, +30.0]  [miss 1]
+  blowout rule minus median-book under, ALL                A +32.8% minus B +31.4% = +1.4%  90% [-3.9, +6.8]
+  blowout rule minus late non-blowout under, ALL           A +32.8% minus B -3.2% = +36.1%  90% [+16.0, +55.4]
+  blowout rule minus median-book under, HELD OUT           A +46.6% minus B +47.3% = -0.7%  90% [-12.4, +11.3]
+  blowout rule minus late non-blowout under, HELD OUT      A +46.6% minus B -6.3% = +52.9%  90% [+18.3, +87.9]
+
+HISTORY-SNAPSHOT EMULATION (marks every 5 min): qualifying games 95 of 746 games with live quotes (0.127)
+  graded at the mark price (no 45 s entry)                 games   95 win 0.684 return  +29.6% 90% [+14.3, +43.8] 95% [+11.4, +46.5]  [miss 0]
+  lead 20-29                                               games   34 win 0.559 return   +8.1% 90% [-20.2, +35.9] 95% [-25.4, +41.9]  [miss 0]
+  lead 30+                                                 games   61 win 0.754 return  +41.5% 90% [+23.8, +57.6] 95% [+20.0, +60.8]  [miss 0]
+  games where BetRivers or BetMGM qualifies: 78; DraftKings or FanDuel: 25; Fanatics: 0
+  BetRivers/BetMGM qualifying games, mark price            games   78 win 0.667 return  +26.5% 90% [+8.8, +42.5] 95% [+5.1, +45.9]  [miss 0]
+  log window 2026-11-02..2026-12-29

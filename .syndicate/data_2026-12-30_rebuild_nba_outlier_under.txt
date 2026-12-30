@@ -1,0 +1,49 @@
+sport nba; events with a final and quotes: 428; split 2026-12-15; lag 0s
+
+=== NBA outlier-book under: ALL dates ===
+  trigger moment                                           games  418 win 0.593 return   +8.6% 90% [+1.7, +15.7] 95% [+0.3, +16.9]  [miss 7]
+  EXECUTABLE (45 s later)                                  games  411 win 0.533 return   -1.5% 90% [-8.8, +6.4] 95% [-10.4, +7.8]  [miss 7]
+  trigger moment, lead < 20                                games  361 win 0.604 return  +10.6% 90% [+2.7, +18.2] 95% [+1.2, +19.5]  [miss 6]
+  trigger moment, lead >= 20                               games   57 win 0.526 return   -3.6% 90% [-23.4, +16.5] 95% [-26.3, +20.3]  [miss 1]
+  executable, lead < 20                                    games  355 win 0.546 return   +1.2% 90% [-7.0, +9.4] 95% [-8.6, +11.0]  [miss 6]
+  executable, lead >= 20                                   games   56 win 0.446 return  -18.1% 90% [-38.5, +2.0] 95% [-43.1, +6.1]  [miss 1]
+  executable, ONLY where the line is unchanged at 45 s (a real rule: bet then, only if still there) games  144 win 0.562 return   +2.8% 90% [-9.6, +15.3] 95% [-12.2, +17.5]  [miss 0]
+  executable, where the line CHANGED by 45 s               games  267 win 0.517 return   -3.7% 90% [-13.1, +5.7] 95% [-15.3, +7.7]  [miss 0]
+  executed rows where the line was the same: 0.35; MISS share 0.02
+
+=== NBA outlier-book under: TRAIN (< split) ===
+  trigger moment                                           games  317 win 0.587 return   +7.3% 90% [-1.0, +15.5] 95% [-2.9, +17.0]  [miss 6]
+  EXECUTABLE (45 s later)                                  games  311 win 0.540 return   -0.3% 90% [-8.6, +8.5] 95% [-10.5, +10.0]  [miss 6]
+  trigger moment, lead < 20                                games  276 win 0.583 return   +6.7% 90% [-2.3, +16.1] 95% [-4.2, +17.5]  [miss 6]
+  trigger moment, lead >= 20                               games   41 win 0.610 return  +11.5% 90% [-11.3, +34.7] 95% [-15.3, +38.7]  [miss 0]
+  executable, lead < 20                                    games  270 win 0.544 return   +0.6% 90% [-8.3, +9.6] 95% [-9.8, +11.2]  [miss 6]
+  executable, lead >= 20                                   games   41 win 0.512 return   -6.4% 90% [-29.7, +17.2] 95% [-33.9, +21.6]  [miss 0]
+  executable, ONLY where the line is unchanged at 45 s (a real rule: bet then, only if still there) games  116 win 0.569 return   +3.5% 90% [-10.2, +17.9] 95% [-13.5, +20.4]  [miss 0]
+  executable, where the line CHANGED by 45 s               games  195 win 0.523 return   -2.6% 90% [-13.9, +8.1] 95% [-15.6, +10.8]  [miss 0]
+  executed rows where the line was the same: 0.37; MISS share 0.02
+
+=== NBA outlier-book under: HELD OUT (>= split) ===
+  trigger moment                                           games  101 win 0.614 return  +12.7% 90% [-1.9, +27.2] 95% [-5.3, +29.6]  [miss 1]
+  EXECUTABLE (45 s later)                                  games  100 win 0.510 return   -5.0% 90% [-20.2, +11.4] 95% [-23.4, +13.7]  [miss 1]
+  trigger moment, lead < 20                                games   85 win 0.671 return  +23.1% 90% [+7.5, +38.0] 95% [+3.6, +40.8]  [miss 0]
+  trigger moment, lead >= 20                               games   16 win 0.312 return  -42.2% 90% [-77.0, -6.9] 95% [-77.2, +4.3]  [miss 1]
+  executable, lead < 20                                    games   85 win 0.553 return   +2.9% 90% [-14.3, +19.1] 95% [-17.1, +22.3]  [miss 0]
+  executable, lead >= 20                                   games   15 win 0.267 return  -49.9% 90% [-87.0, -12.2] 95% [-87.7, -10.6]  [miss 1]
+  executable, ONLY where the line is unchanged at 45 s (a real rule: bet then, only if still there) games   28 win 0.536 return   -0.5% 90% [-27.6, +26.6] 95% [-33.9, +33.2]  [miss 0]
+  executable, where the line CHANGED by 45 s               games   72 win 0.500 return   -6.8% 90% [-24.8, +11.3] 95% [-27.7, +14.2]  [miss 0]
+  executed rows where the line was the same: 0.28; MISS share 0.01
+  Fanatics is the outlier, ALL, executable                 games  258 win 0.554 return   +3.4% 90% [-6.2, +12.6] 95% [-7.9, +14.4]  [miss 1]
+  Fanatics is the outlier, ALL, trigger                    games  259 win 0.618 return  +10.0% 90% [+0.6, +18.8] 95% [-1.0, +20.1]  [miss 1]
+  Fanatics outlier, HELD OUT, executable                   games   80 win 0.550 return   +3.2% 90% [-14.4, +21.4] 95% [-17.2, +24.0]  [miss 1]
+  Fanatics outlier, HELD OUT, trigger                      games   81 win 0.605 return   +6.5% 90% [-8.9, +23.1] 95% [-11.4, +26.3]  [miss 1]
+
+=== Control: under at the MEDIAN book at the same poll (same games) vs the outlier ===
+  median-book under, ALL                                   games  412 win 0.510 return   -3.9% 90% [-11.7, +3.5] 95% [-13.2, +4.9]  [miss 6]
+  outlier minus median, ALL                                A -1.5% minus B -3.9% = +2.5%  90% [-0.4, +5.4]
+  median-book under, HELD OUT                              games  100 win 0.510 return   -3.8% 90% [-19.8, +12.2] 95% [-22.7, +15.2]  [miss 1]
+  outlier minus median, HELD OUT                           A -5.0% minus B -3.8% = -1.2%  90% [-7.6, +4.7]
+
+=== Control C: first late poll per game, under at the median book (>= 4 fresh books) ===
+  ALL                                                      games  412 win 0.524 return   -1.8% 90% [-9.6, +6.0] 95% [-11.0, +7.6]  [miss 9]
+  TRAIN                                                    games  313 win 0.518 return   -2.9% 90% [-11.3, +6.1] 95% [-12.8, +8.2]  [miss 7]
+  HELD OUT                                                 games   99 win 0.545 return   +1.6% 90% [-13.8, +16.9] 95% [-16.8, +20.1]  [miss 2]
