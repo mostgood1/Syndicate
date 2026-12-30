@@ -60,5 +60,5 @@ def test_main_page_step_one_wiring():
     assert "shownEdge > 0" in _TPL and "No pick with a positive edge under these filters." in _TPL
     assert "function plainMarket(market)" in _TPL and "plainMarket(market)" in _TPL
     assert 'bookWords(item) || "book not named"' in _TPL
-    assert "function railCountable(game, nowMs)" in _TPL and "RAIL_COUNT_HORIZON_MS = 72 * 3600 * 1000" in _TPL
+    assert 'label: "Today\'s games"' in _TPL and "railCountable" not in _TPL
     assert 'graded === "yellow" && s === "ncaab" && marketKey === "h2h"' in _TPL

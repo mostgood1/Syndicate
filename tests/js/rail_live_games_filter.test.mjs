@@ -40,7 +40,7 @@ check('button carries a live count, aria-pressed and a hook', /aria-pressed="fal
 
 // wiring in renderGameCards: composes with the other filters, selected game stays, nothing but display
 check('edge filter composes with live-only', html.includes('const edgeMatch = (game) => liveOnlyMatch(game) && liveEdgeFilterMatches('), true);
-check('sport counts and colour counts read edgeMatch (so they follow live-only)', html.includes('railSportOptions(games.filter(edgeMatch), railSport)') && html.includes('if (!railSportMatches(game, railSport) || !edgeMatch(game) || !railCountable(game, nowMs)) continue;'), true);
+check('sport counts and colour counts read edgeMatch (so they follow live-only)', html.includes('railSportOptions(games.filter(edgeMatch), railSport)') && html.includes('if (!railSportMatches(game, railSport) || !edgeMatch(game)) continue;'), true);
 check('selected game still always shown', html.includes('game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game) && colorMatch(game))'), true);
 check('plain empty message when nothing is live', html.includes('No games are live right now') && html.includes('Turn off "Live games"'), true);
 check('click handler re-renders the rail only', /data-rail-live-only\]"\)\.forEach[\s\S]{0,200}setRailLiveOnly\(!railLiveOnly\);\s*renderGameCards\(items\);/.test(html), true);

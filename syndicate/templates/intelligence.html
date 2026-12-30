@@ -4009,7 +4009,7 @@
     { key: "h2h", label: "Moneyline", short: "ML" },
   ];
   const LIVE_EDGE_FILTER_TABS = [
-    { value: "all", label: "All games" },
+    { value: "all", label: "Today's games" },
     { value: "any", label: "Model ≠ line" },
     { value: "spreads", label: "Spread" },
     { value: "totals", label: "Total" },
@@ -4651,26 +4651,9 @@
     return !railSport || railSport === "all" || railSportOf(game) === railSport;
   }
 
-  // WHAT THE RAIL'S COUNTS COUNT (display only, Amyn 2026-12-30 main-page audit): a finished game, or one more than 3 days away,
-  // is on the rail but is not counted in "All" / "Any colour" / the live count, so "113" is not mostly yesterday and next week.
-  // A game with no status stays counted (unknown is not hidden).
-  const RAIL_COUNT_HORIZON_MS = 72 * 3600 * 1000;
-  function railCountable(game, nowMs) {
-    const chip = typeof chipForGame === "function" ? chipForGame(game) : null;
-    const state = String((chip && chip.state) || "");
-    if (state === "final" || state === "postponed" || state === "cancelled") return false;
-    if (state === "pregame") {
-      const at = chipStartMs(chip.start_time_utc);
-      if (at !== null && at !== undefined && Number.isFinite(at) && at > (nowMs || Date.now()) + RAIL_COUNT_HORIZON_MS) return false;
-    }
-    return true;
-  }
   function railSportOptions(games, railSport) {
     const counts = new Map();
-    let counted = 0;
     for (const game of games || []) {
-      if (!railCountable(game)) continue;
-      counted += 1;
       const sport = railSportOf(game);
       if (sport) counts.set(sport, (counts.get(sport) || 0) + 1);
     }
@@ -4678,7 +4661,7 @@
     const sports = [...counts.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     // A picked sport with no game left on the rail stays listed, so it can be cleared.
     if (railSport && railSport !== "all" && !counts.has(railSport)) sports.push(railSport);
-    return [{ value: "all", label: "All", count: counted },
+    return [{ value: "all", label: "All", count: (games || []).length },
       ...sports.map((sport) => ({ value: sport, label: railSportLabel(sport), count: counts.get(sport) || 0 }))];
   }
 
@@ -5775,14 +5758,14 @@
     // The colour counts are taken under the sport and live-edge filters.
     const colorCounts = { all: 0 };
     for (const game of games) {
-      if (!railSportMatches(game, railSport) || !edgeMatch(game) || !railCountable(game, nowMs)) continue;
+      if (!railSportMatches(game, railSport) || !edgeMatch(game)) continue;
       const c = railColorOf(liveSummaries.get(game.key));
       colorCounts.all += 1;
       colorCounts[c] = (colorCounts[c] || 0) + 1;
     }
     const colorFilter = liveSummaries.size || railColorSelection.size ? railColorFilter(colorCounts) : "";
     // Each rail filter's counts are taken under the OTHER one (todo #806).
-    const sportGames = games.filter((game) => railSportMatches(game, railSport) && liveOnlyMatch(game) && railCountable(game, nowMs));
+    const sportGames = games.filter((game) => railSportMatches(game, railSport) && liveOnlyMatch(game));
     const edgeCounts = {};
     for (const tab of LIVE_EDGE_FILTER_TABS) {
       edgeCounts[tab.value] = tab.value === "all" ? sportGames.length
