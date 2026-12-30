@@ -33,7 +33,10 @@ def main() -> int:
             def f(k):
                 v = g["lines"][k]
                 return "yes" if v["fanatics"] else ("other book only" if v["other"] else "none")
-            print(f"  {g['id']:>10} {g['status']:<5} {g['start']} {g['away']} @ {g['home']}: Fanatics ml {f('ml')}, spread {f('spread')}, total {f('total')}, {g['lines']['ml']['others'] + (1 if g['lines']['ml']['fanatics'] else 0)} books on ml{' [board price, book not named]' if g['board_only'] else ''}")
+            def age(k):
+                v = g["lines"][k]["fanatics"]
+                return "-" if not v else f"{round(v['seen_age_s'] / 60)}m{' STOPPED?' if v['stale'] else ''} {v.get('line', '')}{'' if v.get('home_line') is None else ' ' + str(v['home_line'])}".strip()
+            print(f"  {g['id']:>10} {g['status']:<5} {g['start']} {g['away']} @ {g['home']}: Fanatics ml {f('ml')}, spread {f('spread')}, total {f('total')}, {g['lines']['ml']['others'] + (1 if g['lines']['ml']['fanatics'] else 0)} books on ml{' [board price, book not named]' if g['board_only'] else ''}; Fanatics age/main line: ml {age('ml')} | spread {age('spread')} | total {age('total')}")
         for u in raw.get("unmatched") or []:
             print(f"  NOT PLACED: {u.get('away')} @ {u.get('home')} {u.get('start')} ({u.get('odds_event')})")
         bad += 0
