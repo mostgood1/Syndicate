@@ -79,6 +79,7 @@ MAX_FAILURES_PER_CLIENT = 8
 MAX_FAILURES_PER_USER = 10
 MAX_FAILURES_GLOBAL = 200
 GUEST_REQUESTS_PER_MINUTE = 240
+GUEST_ALL_REQUESTS_PER_MINUTE = 600   # across every guest together, per web process: guests must never slow the machine that bets
 # GETs that DO something (start a worker run). A cross-site link must never reach them, even with a valid cookie.
 # Page GETs (non-/api: every /api GET already refuses a cross-site request) that launch a run or queue a recompute.
 # `tests/test_site_auth.py::test_every_get_that_queues_or_launches_is_protected` fails if a new one appears unlisted.
@@ -584,7 +585,10 @@ def _guest_rate_limited(user: str) -> bool:
         hits = [t for t in _guest_hits.get(user, []) if now - t < 60]
         hits.append(now)
         _guest_hits[user] = hits
-        return len(hits) > GUEST_REQUESTS_PER_MINUTE
+        total = [t for t in _guest_hits.get("\0all", []) if now - t < 60]
+        total.append(now)
+        _guest_hits["\0all"] = total
+        return len(hits) > GUEST_REQUESTS_PER_MINUTE or len(total) > GUEST_ALL_REQUESTS_PER_MINUTE
 
 
 def client_key(request: Any) -> str:

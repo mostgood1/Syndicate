@@ -170,7 +170,13 @@ expose)
   typed GOPUBLIC "Type GO PUBLIC and press Enter (anything else changes nothing): " || { echo "RESULT: not exposed, nothing changed."; exit 0; }
   cfg_set SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,$HOST,127.0.0.1,localhost" SYNDICATE_SITE_PUBLIC_URL "https://$HOST" SYNDICATE_SITE_TRUST_CF "$TRUSTCF" || die "could not write the settings"
   if [ "$MODE" = funnel ]; then
-    tailscale funnel --bg "http://127.0.0.1:10000" || { echo "Funnel did not start; nothing is public."; exit 1; }
+    if ! tailscale funnel --bg "http://127.0.0.1:10000"; then
+      echo "Funnel did not start; nothing is public. If Tailscale printed a link, open it. Otherwise, in the Tailscale admin console (login.tailscale.com/admin):"
+      echo "  1. DNS page: make sure 'HTTPS Certificates' is enabled."
+      echo "  2. Access controls page: the policy file needs a 'nodeAttrs' entry giving this machine the 'funnel' attribute (the page's template has one; the default for a personal tailnet usually already allows it)."
+      echo "  Then run this again. The sign-in stays on, nothing was exposed."
+      exit 1
+    fi
   else
     read -r -s -p "Paste the Cloudflare tunnel token (kept only in a root-only file, never on a command line): " TOKEN; echo
     [ -n "$TOKEN" ] || die "no token; nothing exposed"

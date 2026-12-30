@@ -43,9 +43,9 @@ def _form_token(client, path):
     return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
 
 
-def _login(client, user="amyn", pw=OWNER_PW):
+def _login(client, user="amyn", pw=OWNER_PW, headers=None):
     return client.post("/site/login", data={"username": user, "password": pw, "csrf": _form_token(client, "/site/login")},
-                       headers=SAME)
+                       headers={**SAME, **(headers or {})})
 
 
 def test_default_off_changes_nothing(make_app):
@@ -446,3 +446,23 @@ def test_intelligence_pages_that_queue_work_refuse_a_cross_site_link(make_app):
     _login(c)
     for p in ("/intelligence", "/intelligence/status", "/intelligence/run"):
         assert c.get(p, headers={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}).status_code == 403, p
+
+
+def test_guests_together_are_capped_so_they_cannot_slow_the_betting_machine(make_app, monkeypatch):
+    monkeypatch.setattr(sa, "GUEST_ALL_REQUESTS_PER_MINUTE", 6)
+    app = make_app()
+    for name in ("gina", "hal"):
+        assert sa.accept_invite(sa.create_invite(name[0]), name, "a long enough pass") is None
+    gina, hal = app.test_client(), app.test_client()
+    _login(gina, "gina", "a long enough pass"); _login(hal, "hal", "a long enough pass")
+    codes = [c.get("/mlb").status_code for _ in range(5) for c in (gina, hal)]
+    assert 429 in codes
+
+
+def test_funnel_style_requests_throttle_on_the_last_forwarded_hop_not_a_spoofed_one(make_app):
+    c = make_app().test_client()                         # Funnel sets X-Forwarded-For to the visitor; Cloudflare header is not trusted
+    for i in range(sa.MAX_FAILURES_PER_CLIENT):
+        r = _login(c, pw="bad", headers={"X-Forwarded-For": f"10.0.0.{i}, 203.0.113.9", "CF-Connecting-IP": f"1.1.1.{i}"})
+        assert r.status_code == 401
+    r = _login(c, headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.9"})
+    assert r.status_code == 429
