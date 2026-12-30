@@ -21,6 +21,11 @@ the player's usual minutes and role come from `syndicate/features/scenario/data/
 `through` date, with the game count). A player's LAST-FIVE minutes are not stored anywhere on the fleet disk (the ESPN summary cache stops in October and
 boxscores_history.csv in June), so no minutes trend is claimed.
 
+GAME LOGS (NBA). This season's logs are stored and current: `<data root>/player_logs/<sport>_player_games.csv` when the missing-data thread's tidy file exists,
+else `nba_source/data/processed/player_game_log_2026.csv` (starter, minutes, points, rebounds, assists, threes; through the day before). They give the player's
+last-five minutes and starts, the stat against THIS bet's line over the last ten games, and the days since his last game. NHL's file
+(`nhl_source/source_artifacts/data/raw/player_game_stats.csv`) names players as "B. Gallagher" with UTC dates, so it is not joined yet.
+
 SOURCES OF BETS. (1) every cheat-sheet row marked `suggested`; (2) every row marked `suggested` in the board's candidate file
 (`layer2/order_candidates/order_candidates_<date>.json`). A candidate row is joined to a sheet row by event, player, market, side and line; when only the line
 differs, the sheet's player-level dates (for rest) are used and its line-specific counts (form, past games against the opponent) are NOT.
@@ -120,7 +125,7 @@ def fact_vs_opponent(row: dict, as_of: str):
     shown = f", the latest {dates[0]}" if dates else ""
     n_shown = len(res)
     note = f" ({n_shown} listed)" if n_shown and n_shown < v["games"] else ""
-    return {"kind": "vs_opponent", "text": f"Against {row.get('opponent')}: {v['hits']} of {v['games']} past games met the {row.get('side')} {same}{note}{shown}.",
+    return {"kind": "vs_opponent", "text": f"Against {row.get('opponent') or 'this opponent'}: {v['hits']} of {v['games']} past games met the {row.get('side')} {same}{note}{shown}.",
             "as_of": dates[0] if dates else as_of, "source": "cheatsheets row `vs_opponent`"}
 
 
@@ -254,6 +259,87 @@ def candidate_row(c: dict, starters: dict, sheet: dict | None) -> dict:
     return row
 
 
+
+# --------------------------------------------------------------------------- game logs (NBA now; the tidy per-sport file when it exists)
+STAT_COLS = {"points": ("PTS",), "rebounds": ("REB",), "assists": ("AST",), "threes": ("FG3M",), "points_rebounds": ("PTS", "REB"), "points_assists": ("PTS", "AST"),
+             "rebounds_assists": ("REB", "AST"), "points_rebounds_assists": ("PTS", "REB", "AST")}
+ALIAS = {"date": ("date", "game_date"), "name": ("PLAYER_NAME", "player_name", "player", "name"), "min": ("MIN", "min", "minutes"), "starter": ("starter", "is_starter", "started"),
+         "PTS": ("PTS", "pts", "points"), "REB": ("REB", "reb", "rebounds"), "AST": ("AST", "ast", "assists"), "FG3M": ("FG3M", "fg3m", "threes", "3pm")}
+
+
+def _col(header: list[str], key: str):
+    for a in ALIAS[key]:
+        if a in header:
+            return a
+    return None
+
+
+def read_player_logs(root: Path, sport: str, path: Path | None = None) -> dict:
+    """{norm player: [ {date, min, starter, PTS, REB, AST, FG3M} newest first ]}. The tidy per-sport file wins when it parses; else the NBA season log."""
+    cands = [path] if path else [root / "player_logs" / f"{sport}_player_games.csv"] + ([root / "nba_source" / "data" / "processed" / "player_game_log_2026.csv"] if sport == "nba" else [])
+    for p in cands:
+        try:
+            with Path(p).open(encoding="utf-8", newline="") as fh:
+                rd = csv.DictReader(fh)
+                h = rd.fieldnames or []
+                cols = {k: _col(h, k) for k in ALIAS}
+                if not (cols["date"] and cols["name"] and cols["min"]):
+                    continue
+                out: dict[str, list] = {}
+                for r in rd:
+                    try:
+                        m = float(r[cols["min"]])
+                    except (TypeError, ValueError):
+                        continue
+                    row = {"date": str(r[cols["date"]])[:10], "min": m, "starter": str(r.get(cols["starter"]) if cols["starter"] else "").lower() in ("1", "true", "1.0", "yes")}
+                    for k in ("PTS", "REB", "AST", "FG3M"):
+                        try:
+                            row[k] = float(r[cols[k]]) if cols[k] else None
+                        except (TypeError, ValueError):
+                            row[k] = None
+                    out.setdefault(norm(r[cols["name"]]), []).append(row)
+            for v in out.values():
+                v.sort(key=lambda x: x["date"], reverse=True)
+            if out:
+                return {"players": out, "source": str(p.name), "newest": max(v[0]["date"] for v in out.values())}
+        except OSError:
+            continue
+    return {}
+
+
+def recent_games(logs: dict, player: str, gd: str | None, n: int = 10) -> list[dict]:
+    rows = (logs.get("players") or {}).get(norm(player)) or []
+    return [r for r in rows if gd and r["date"] < gd and r["min"] > 0][:n]
+
+
+def fact_recent(row: dict, logs: dict, rec: list[dict]):
+    """Last-five minutes and starts, and the stat against this bet's line over the last ten games, from the stored game log."""
+    if not rec:
+        return None, None
+    last5 = rec[:5]
+    mins = ", ".join(f"{g['min']:.0f}" for g in last5)
+    allg = (logs.get("players") or {}).get(norm(row.get("player"))) or []
+    season_avg = sum(g["min"] for g in allg if g["min"] > 0) / max(1, sum(1 for g in allg if g["min"] > 0))
+    starts = sum(1 for g in last5 if g["starter"])
+    role = {"kind": "recent_minutes", "text": f"played {mins} minutes in his last {len(last5)} (season average {season_avg:.0f}), started {starts} of {len(last5)}",
+            "as_of": rec[0]["date"], "source": logs.get("source"), "last5_minutes": [g["min"] for g in last5], "season_avg_min": round(season_avg, 1), "starts_last5": starts}
+    mk = str(row.get("market") or "").lower().replace("player_", "")
+    cols = STAT_COLS.get(mk)
+    form = None
+    if cols and row.get("line") is not None and row.get("side") in ("over", "under"):
+        vals = []
+        for g in rec:
+            if any(g.get(c) is None for c in cols):
+                continue
+            vals.append(sum(g[c] for c in cols))
+        if vals:
+            hit = [(v > row["line"]) if row["side"] == "over" else (v < row["line"]) for v in vals]
+            h5 = hit[:5]
+            form = {"kind": "form", "text": f"went {row['side']} {row['line']:g} in {sum(h5)} of his last {len(h5)} and {sum(hit)} of his last {len(hit)} (last five: {', '.join(f'{v:g}' for v in vals[:5])})",
+                    "as_of": rec[0]["date"], "source": logs.get("source"), "last5_values": vals[:5], "hits5": sum(h5), "hits10": sum(hit), "n10": len(hit)}
+    return role, form
+
+
 # --------------------------------------------------------------------------- injuries (two sources or unconfirmed)
 def _is_out(status: str) -> bool:
     s = str(status or "").lower()
@@ -293,20 +379,36 @@ def _join(parts: list[str]) -> str:
     return "; ".join([parts[0]] + [_low(p) for p in parts[1:]]) + "." if parts else ""
 
 
-def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_games: list[dict] | None, rotation: dict | None = None, starters: dict | None = None) -> dict:
+def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_games: list[dict] | None, rotation: dict | None = None, starters: dict | None = None, logs: dict | None = None) -> dict:
     """One or two plain sentences, matchup and role first. The long form of every fact stays in `facts`, each with its date and source."""
     facts = []
+    gd = game_day(row)
+    logs = logs or {}
+    rec = recent_games(logs, row.get("player"), gd) if logs else []
+    rmin, rform = fact_recent(row, logs, rec) if rec else (None, None)
     role = fact_role(row.get("player"), rotation or {}, starters or {}) if sport == "nba" else None
     if role:
+        if rmin:     # the stored last-five minutes replace the older usual-minutes clause
+            lead = "Projected to start" if role.get("starter") else "Projected to come off the bench" if role.get("starter") is False else "Plays"
+            role = dict(role, text=lead + "; " + rmin["text"] + ".", avg_min=rmin["season_avg_min"], last5_minutes=rmin["last5_minutes"], as_of=rmin["as_of"], source=role["source"] + " + " + str(rmin["source"]))
         facts.append(role)
-    for fn in (fact_vs_opponent, fact_matchup, fact_goalie, fact_projection, fact_form):
+    elif rmin:
+        facts.append(dict(rmin, kind="role", text=rmin["text"][:1].upper() + rmin["text"][1:] + "."))
+    for fn in (fact_vs_opponent, fact_matchup, fact_goalie, fact_projection):
         f = fn(row, as_of)
         if f:
             facts.append(f)
+    f = fact_form(row, as_of)
+    if rform:
+        facts.append(rform)
+    elif f:
+        facts.append(f)
     pr = fact_player_rest(row)
+    if rec:
+        d = _days(gd, rec[0]["date"])
+        pr = {"kind": "player_rest", "text": "Player rest: " + ("a back-to-back (played yesterday)" if d == 1 else f"{d} days since his last game ({rec[0]['date']})") + ".", "days": d, "as_of": rec[0]["date"], "source": logs.get("source")}
     if pr:
         facts.append(pr)
-    gd = game_day(row)
     tr = None
     if sport == "nba" and nba_games and gd and (row.get("team_name") or row.get("team")):
         tr = team_rest(row.get("team_name") or row.get("team"), gd, nba_games)
@@ -324,6 +426,8 @@ def build_reason(row: dict, sport: str, as_of: str, injury_sources: dict, nba_ga
     else:
         s1 = [by[k]["text"].rstrip(".") for k in ("role", "vs_opponent", "matchup", "goalie") if k in by]
         s2 = [by[k]["text"].rstrip(".") for k in ("projection", "form") if k in by]
+        if "form" in by and by["form"].get("hits5") is not None:
+            s2[-1] = "he " + by["form"]["text"].rstrip(".")
         rest = tr or pr
         if rest:
             s2.append(rest["text"].rstrip("."))
@@ -397,7 +501,7 @@ def switch_on(root: Path) -> bool:
     return isinstance(d, dict) and d.get("on") is True
 
 
-def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None = None, rotation_path: Path | None = None) -> dict:
+def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None = None, rotation_path: Path | None = None, logs_path: Path | None = None) -> dict:
     if not (force or switch_on(root)):
         return {"written": False, "why": "off: sport_reasons/switch.json is not {\"on\": true} and --force was not given"}
     rows_out, per_sport, seen = [], {}, set()
@@ -414,9 +518,10 @@ def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None
             by_exact[(sp, norm(r.get("player")), str(r.get("market")).lower(), r.get("side"), r.get("line"))] = r
             by_player.setdefault((sp, norm(r.get("player")), str(r.get("market")).lower()), r)
     inj_cache = {sp: read_injury_sources(root, sp, day) for sp in sports}
+    logs_by = {sp: read_player_logs(root, sp, logs_path) for sp in sports}
 
     def add(row, sp, as_of, origin):
-        built = build_reason(row, sp, as_of, inj_cache[sp], nba_games, rotation, starters)
+        built = build_reason(row, sp, as_of, inj_cache[sp], nba_games, rotation, starters, logs_by[sp])
         if built["key"] in seen:
             for b in rows_out:
                 if b["key"] == built["key"]:
@@ -444,7 +549,8 @@ def run(root: Path, day: str, sports, force: bool = False, out_path: Path | None
         mine = [b for b in rows_out if b["sport"] == sp]
         cs = [b for b in mine if "board candidate file" in b["origins"]]
         per_sport[sp] = {"sheet": bool(sheets[sp]), "sheet_generated_at": (sheets[sp] or {}).get("generated_at"), "suggested": len(mine), "with_reason": sum(1 for b in mine if b["has_reason"]),
-                         "from_board_candidates": len(cs), "board_candidates_with_reason": sum(1 for b in cs if b["has_reason"]), "injury_sources": sorted(inj_cache[sp])}
+                         "from_board_candidates": len(cs), "board_candidates_with_reason": sum(1 for b in cs if b["has_reason"]), "injury_sources": sorted(inj_cache[sp]),
+                         "game_log": ({"file": logs_by[sp].get("source"), "newest_game": logs_by[sp].get("newest")} if logs_by[sp] else None)}
     dis = {}
     for b in rows_out:
         k = "%s|%s" % (b["sport"], str(b["market"]).lower())

@@ -145,3 +145,39 @@ def test_a_bet_against_our_own_projection_is_marked_not_suggested():
     assert ok["projection_agrees"] is True and ok["not_suggested_reason"] is None
     none = SR.build_reason(_row(projected=None), "nba", "2026-12-30", TWO, None)
     assert none["projection_agrees"] is None and none["not_suggested_reason"] is None
+
+
+def _log_root(tmp_path: Path, rows):
+    p = tmp_path / "nba_source" / "data" / "processed"
+    p.mkdir(parents=True, exist_ok=True)
+    with (p / "player_game_log_2026.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["game_id", "date", "season", "season_type", "TEAM_ABBREVIATION", "opponent", "home_away", "PLAYER_ID", "PLAYER_NAME", "position", "starter", "MIN", "PTS", "REB", "AST", "FG3M", "STL", "BLK", "TOV", "source"])
+        for i, (d, mn, st, pts) in enumerate(rows):
+            w.writerow([i, d, 2026, "regular", "BOS", "NYK", "home", 1, "Ann Guard", "G", st, mn, pts, 4, 5, 2, 0, 0, 1, "espn"])
+    return tmp_path
+
+
+def test_game_log_gives_last_five_minutes_form_against_this_line_and_rest(tmp_path):
+    rows = [("2026-12-%02d" % d, m, s, pt) for d, m, s, pt in [(29, 32.0, 1, 24.0), (27, 30.0, 1, 18.0), (25, 28.0, 1, 22.0), (23, 0.0, 0, 0.0), (21, 35.0, 1, 30.0), (19, 33.0, 1, 12.0)]]
+    root = _log_root(tmp_path, rows)
+    logs = SR.read_player_logs(root, "nba")
+    assert logs["newest"] == "2026-12-29"
+    r = SR.build_reason(_row(), "nba", "2026-12-30", TWO, None, None, {"ann guard": {"is_starter": True, "prob": "1", "team": "BOS", "as_of": "2026-12-30"}}, logs)
+    kinds = {f["kind"]: f for f in r["facts"]}
+    assert kinds["role"]["last5_minutes"] == [32.0, 30.0, 28.0, 35.0, 33.0]          # the 0-minute game (did not play) is not counted
+    assert kinds["form"]["hits5"] == 3 and kinds["form"]["n10"] == 5                    # over 20.5: 24, 22, 30 yes; 18, 12 no
+    assert kinds["player_rest"]["days"] == 1
+    assert "played 32, 30, 28, 35, 33 minutes in his last 5" in r["reason"]
+    assert SR.read_player_logs(tmp_path / "nowhere", "nba") == {}
+
+
+def test_tidy_per_sport_file_wins_when_it_exists(tmp_path):
+    _log_root(tmp_path, [("2026-12-29", 30.0, 1, 10.0)])
+    (tmp_path / "player_logs").mkdir()
+    with (tmp_path / "player_logs" / "nba_player_games.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["date", "player_name", "minutes", "starter", "points", "rebounds", "assists", "threes"])
+        w.writerow(["2026-12-28", "Ann Guard", 20, 0, 5, 1, 1, 0])
+    logs = SR.read_player_logs(tmp_path, "nba")
+    assert logs["source"] == "nba_player_games.csv" and logs["players"]["ann guard"][0]["min"] == 20.0
