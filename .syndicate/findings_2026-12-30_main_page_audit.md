@@ -77,3 +77,23 @@ Measured 12-30: the board's candidate file (`layer2/order_candidates/order_candi
 How the board would read it: join on `event_id` + player + `market` + `side` + `line` (the same keys are in the candidate file and the cheat-sheet rows), write one plain-words `sport_reason` and its `source` onto the ranked-list row, and show "no reason stored" where the join finds nothing. Fill order by what is already complete: NBA and NHL (opponent history, form, goalie matchup), then soccer and college football, then college basketball from `our_read`. Injuries, rest and minutes need a data source first (Sports data owner). Display-only for the join; the fields themselves are worker-written, so a new field needs a worker change and the 01-05 restart. Owner: to be assigned (the sport owners hold the data; Ask and pages hold the board row).
 
 Open: Evaluation's split of the board's -1.8% (12-02 to 12-29, 87,778 bets, claimed +3.4%) and the month-old cheat-sheet records (through 11-29) before any record is shown as a label.
+
+## Sport-reasons join spec and script `[2026-12-30, coordinator ask 20:14Z]`
+`scripts/sport_reasons.py` (tests: `tests/test_sport_reasons.py`). Default off (`<data root>/sport_reasons/switch.json` {"on": true} or `--force`); reads files only (no network, no model); writes only `<data root>/reports/sport_reasons/sport_reasons_<date>.json`. Nothing reads that file yet, so no bet, rank or stake changes. Betting change: no.
+
+Join: input is every cheat-sheet row with `suggested` true (`cheatsheets/<sport>/<date>.json`); key `event_id|player|market|side|line`, the same key the candidate file uses, so the board can look a reason up by it later. Each reason is built from the row's own stored facts, each with its date and file:
+
+| Fact | NBA | NHL | NFL | College football | Soccer | Source |
+|---|---|---|---|---|---|---|
+| Our projection against the line | yes | yes | yes | yes | no (empty) | row `projected` |
+| Last 5 and last 10 games | yes | yes | yes (week labels, no dates) | week labels | dates | row `check.form5/form10`, `form_labels` |
+| Past games against this opponent | yes | yes | when stored | no | partly | row `vs_opponent` |
+| Matchup | none stored | skater against likely goalie (`pvp`) | none | opponent allowed-rank (`matchup`) | opponent xGA (`matchup_ratings`) | row |
+| Days of rest, back-to-back | free: player's last-game dates (`form_labels`) and the team schedule (`nba_source/data/raw/games_nba_api.csv`, results through yesterday) | free from player dates only; no team schedule file found | not free (week labels) | not free | player dates | worked out only from stored dates |
+| Minutes trend | not available: `boxscores_history.csv` stops in June | no | no | no | no | gap |
+| Travel | not stored | not stored | not stored | not stored | not stored | gap |
+| Injury, two sources | ESPN state + NBA official list: both stored, so "confirmed" is possible | ESPN state + the NHL's scratch list | ESPN only: never "confirmed" | none stored | none stored | `news/_state/<sport>_injuries.json`, `nba_source/data/raw/injuries.csv`, `news/nhl/gameinfo/<date>.jsonl` |
+| College basketball | no stored suggested bet today (bet slip lists no picks); the card's read exists on the Syndicate page only | | | | | gap |
+
+Rules the script keeps: price is never a reason; the sheet's own caution ("Not a bet. Our numbers for this market have been worse than the sportsbooks' this season.") is carried word for word; no stored fact means the reason says "No sport reason stored for this bet."; an injury is "confirmed" only when both stored sources list the player, and one source gives "UNCONFIRMED".
+Dry run on today's sheets (13:36Z): NBA 10 suggested, all with a reason; NHL 6 of 6; college football and soccer 0 suggested. 16 reasons in all, each with dates; none lists a player as out. Not tested on real files by the fleet: the sample root was copied from the read-only box.
