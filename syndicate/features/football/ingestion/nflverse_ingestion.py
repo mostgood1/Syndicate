@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import csv
+import os
+import time
 from functools import lru_cache
 from pathlib import Path
 from statistics import mean
@@ -46,11 +48,63 @@ def _safe_float(value: Any) -> float | None:
         return None
 
 
-def _download_csv_rows(url: str, target_path: Path) -> list[dict[str, Any]]:
+# REFRESH OF THE CURRENT-SEASON FILES [2026-12-30, default OFF]. `_download_csv_rows` used to download a file ONCE and never look again, so on the fleet
+# `player_stats_2026.csv` and `team_stats_2026.csv` stayed at weeks 1-3 from 2026-10-02 (measured 12-30: week 3 of 17). With
+# `SYNDICATE_NFLVERSE_REFRESH_HOURS=<n>` (absent, empty, 0 or not a number = OFF, exactly the old behaviour) a refreshable file older than n hours is fetched again;
+# the new file replaces the old only if it downloads whole and is not smaller than the old one, otherwise the old file stays. One attempt per file per hour,
+# so a blocked network is not hammered. This changes what the football sims read once ON, so it needs the owner's measurement and the user's yes to load.
+REFRESH_ENV = "SYNDICATE_NFLVERSE_REFRESH_HOURS"
+REFRESHABLE_KINDS = frozenset({"player_stats", "team_stats"})
+_REFRESH_RETRY_SECONDS = 3600.0
+_LAST_REFRESH_TRY: dict[str, float] = {}
+
+
+def refresh_hours() -> float | None:
+    try:
+        v = float(os.environ.get(REFRESH_ENV, "").strip())
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def _maybe_refresh(url: str, target_path: Path, now: float | None = None) -> bool:
+    """Re-fetch `target_path` when refresh is ON and the file is older than the window. True when the file was replaced."""
+    hours = refresh_hours()
+    if hours is None or not target_path.exists():
+        return False
+    now = time.time() if now is None else now
+    if now - target_path.stat().st_mtime < hours * 3600.0:
+        return False
+    key = str(target_path)
+    if now - _LAST_REFRESH_TRY.get(key, 0.0) < _REFRESH_RETRY_SECONDS:
+        return False
+    _LAST_REFRESH_TRY[key] = now
+    tmp = target_path.with_name(target_path.name + ".refresh")
+    try:
+        got = download_to_cache(url, tmp)
+        if got is None or not tmp.exists() or tmp.stat().st_size < target_path.stat().st_size:
+            tmp.unlink(missing_ok=True)
+            print(f"[nflverse_ingestion] REFRESH_KEPT_OLD file={target_path.name}", flush=True)
+            return False
+        os.replace(tmp, target_path)
+        print(f"[nflverse_ingestion] REFRESHED file={target_path.name}", flush=True)
+        return True
+    except Exception as exc:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        print(f"[nflverse_ingestion] REFRESH_FAILED file={target_path.name} error={type(exc).__name__}", flush=True)
+        return False
+
+
+def _download_csv_rows(url: str, target_path: Path, refresh: bool = False) -> list[dict[str, Any]]:
     if not target_path.exists():
         downloaded = download_to_cache(url, target_path)
         if downloaded is None:
             return []
+    elif refresh:
+        _maybe_refresh(url, target_path)
     return load_csv_rows(target_path)
 
 
@@ -67,13 +121,13 @@ def _pbp_rows(season: int) -> list[dict[str, Any]]:
 def _team_stats_rows(season: int) -> list[dict[str, Any]]:
     path = _release_cache_path("team_stats", season)
     url = f"{NFLVERSE_BASE_URL}/stats_team/stats_team_week_{season}.csv"
-    return _download_csv_rows(url, path)
+    return _download_csv_rows(url, path, refresh=True)
 
 
 def _player_stats_rows(season: int) -> list[dict[str, Any]]:
     path = _release_cache_path("player_stats", season)
     url = f"{NFLVERSE_BASE_URL}/stats_player/stats_player_week_{season}.csv"
-    return _download_csv_rows(url, path)
+    return _download_csv_rows(url, path, refresh=True)
 
 
 def _ftn_charting_rows(season: int) -> list[dict[str, Any]]:

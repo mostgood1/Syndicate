@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import time
 from functools import lru_cache
 from pathlib import Path
 from urllib.error import URLError
@@ -56,9 +57,21 @@ def _download_csv(url: str) -> list[dict[str, Any]]:
 
 
 @lru_cache(maxsize=16)
-def _load_snap_counts(season: int) -> tuple[dict[str, Any], ...]:
+def _load_snap_counts_bucket(season: int, bucket: int) -> tuple[dict[str, Any], ...]:
     url = f"{NFLVERSE_BASE_URL}/snap_counts/snap_counts_{season}.csv"
     return tuple(_download_csv(url))
+
+
+def _load_snap_counts(season: int) -> tuple[dict[str, Any], ...]:
+    """Snap counts for a season. The result used to be cached for the whole life of the process, a failed download ([]) included, so a long-lived worker kept the first read
+    until restart. With `SYNDICATE_NFLVERSE_REFRESH_HOURS` set (default OFF) the cache key carries a time bucket of that many hours, so the file is fetched again once the bucket turns."""
+    from syndicate.features.football.ingestion.nflverse_ingestion import refresh_hours
+
+    hours = refresh_hours()
+    return _load_snap_counts_bucket(season, int(time.time() // (hours * 3600.0)) if hours else 0)
+
+
+_load_snap_counts.cache_clear = _load_snap_counts_bucket.cache_clear  # keeps the old cache_clear() call shape
 
 
 def _player_key(player: dict[str, Any]) -> str:

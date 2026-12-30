@@ -89,3 +89,82 @@ class NewNflverseFetcherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NflverseRefreshTests(unittest.TestCase):
+    """The current-season refresh (SYNDICATE_NFLVERSE_REFRESH_HOURS) is OFF unless set and never loses the old file."""
+
+    def setUp(self) -> None:
+        import time as _t
+        self._t = _t
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.path = Path(self._tmp.name) / "player_stats_2026.csv"
+        self.path.write_text("week,x\n1,a\n2,b\n3,c\n", encoding="utf-8")
+        old = self._t.time() - 3 * 86400
+        os.utime(self.path, (old, old))
+        ing._LAST_REFRESH_TRY.clear()
+        self.calls = []
+
+    def _fetch(self, text):
+        def fake(url, target):
+            self.calls.append(url)
+            Path(target).write_text(text, encoding="utf-8")
+            return Path(target)
+        return fake
+
+    def test_off_by_default_never_downloads(self) -> None:
+        with patch.dict(os.environ, {}, clear=False), patch.object(ing, "download_to_cache", self._fetch("week,x\n1,a\n")):
+            os.environ.pop(ing.REFRESH_ENV, None)
+            rows = ing._download_csv_rows("u", self.path, refresh=True)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(self.calls, [])
+
+    def test_on_and_stale_replaces_the_file_with_a_bigger_one(self) -> None:
+        with patch.dict(os.environ, {ing.REFRESH_ENV: "24"}), patch.object(ing, "download_to_cache", self._fetch("week,x\n1,a\n2,b\n3,c\n4,d\n5,e\n")):
+            rows = ing._download_csv_rows("u", self.path, refresh=True)
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(self.calls), 1)
+        self.assertFalse(self.path.with_name(self.path.name + ".refresh").exists())
+
+    def test_smaller_download_keeps_the_old_file(self) -> None:
+        with patch.dict(os.environ, {ing.REFRESH_ENV: "24"}), patch.object(ing, "download_to_cache", self._fetch("week\n")):
+            rows = ing._download_csv_rows("u", self.path, refresh=True)
+        self.assertEqual(len(rows), 3)
+
+    def test_failed_download_keeps_old_and_is_not_retried_within_the_hour(self) -> None:
+        with patch.dict(os.environ, {ing.REFRESH_ENV: "24"}), patch.object(ing, "download_to_cache", return_value=None) as dl:
+            ing._download_csv_rows("u", self.path, refresh=True)
+            rows = ing._download_csv_rows("u", self.path, refresh=True)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(dl.call_count, 1)
+
+    def test_fresh_file_and_non_refreshable_callers_are_untouched(self) -> None:
+        now = self._t.time()
+        os.utime(self.path, (now, now))
+        with patch.dict(os.environ, {ing.REFRESH_ENV: "24"}), patch.object(ing, "download_to_cache", self._fetch("week,x\n1,a\n2,b\n3,c\n4,d\n")):
+            self.assertEqual(len(ing._download_csv_rows("u", self.path, refresh=True)), 3)
+            old = now - 5 * 86400
+            os.utime(self.path, (old, old))
+            self.assertEqual(len(ing._download_csv_rows("u", self.path)), 3)   # refresh=False: the roster/depth/injury callers keep the old once-only behaviour
+        self.assertEqual(self.calls, [])
+
+    def test_bad_env_values_mean_off(self) -> None:
+        for v in ("", "0", "-3", "abc"):
+            with patch.dict(os.environ, {ing.REFRESH_ENV: v}):
+                self.assertIsNone(ing.refresh_hours())
+
+    def test_snap_counts_cache_key_turns_over_only_when_on(self) -> None:
+        from syndicate.features.football.features import player_usage as pu
+        pu._load_snap_counts.cache_clear()
+        with patch.object(pu, "_download_csv", return_value=[{"a": 1}]) as dl, patch.object(pu.time, "time", return_value=1_000_000.0):
+            os.environ.pop(ing.REFRESH_ENV, None)
+            pu._load_snap_counts(2026); pu._load_snap_counts(2026)
+            self.assertEqual(dl.call_count, 1)                                  # OFF: cached for the process, as before
+            with patch.dict(os.environ, {ing.REFRESH_ENV: "1"}):
+                pu._load_snap_counts(2026)                                      # ON: a new bucket key, so one more download
+                self.assertEqual(dl.call_count, 2)
+                with patch.object(pu.time, "time", return_value=1_000_000.0 + 7200):
+                    pu._load_snap_counts(2026)
+                self.assertEqual(dl.call_count, 3)
+        pu._load_snap_counts.cache_clear()
