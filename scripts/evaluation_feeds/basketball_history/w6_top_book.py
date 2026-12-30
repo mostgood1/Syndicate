@@ -19,3 +19,4 @@ for lo, hi, nm in ((-99, 1, 'line at or below the median of others'), (1, 3, 'li
 X.rep(out, '  books agree (within 1)', lambda r: r['dev'] is not None and abs(r['dev']) <= 1)
 for nm, f in (('lead 20-29', lambda r: r['margin'] < 30), ('lead 30+', lambda r: r['margin'] >= 30)): X.rep(out, f'  {nm}', f); X.rep(out, f'    {nm}, 3+ above others', lambda r, f=f: f(r) and r['dev'] is not None and r['dev'] >= 3); X.rep(out, f'    {nm}, books agree (<3)', lambda r, f=f: f(r) and r['dev'] is not None and r['dev'] < 3)
 print('which books were the highest:', collections.Counter(r['book'] for r in out).most_common(6))
+print('rows with fewer than 2 other books to compare (dev not defined):', sum(r['dev'] is None for r in out), '; bins below are a partition: dev<1, 1<=dev<3, dev>=3 (+ the undefined rows); the "agree within 1" row OVERLAPS the first two bins')

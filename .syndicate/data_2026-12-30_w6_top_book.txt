@@ -11,3 +11,4 @@ highest qualifying book, all                       bets  485 games  485 win 0.70
     lead 30+, 3+ above others                      bets   29 games   29 win 0.897 px  -116 return  +66.8% [+41.5, +85.8]
     lead 30+, books agree (<3)                     bets  140 games  140 win 0.721 px  -106 return  +35.7% [+22.1, +49.5]
 which books were the highest: [('betmgm', 154), ('draftkings', 95), ('bovada', 81), ('fanduel', 65), ('betrivers', 60), ('fanatics', 25)]
+rows with fewer than 2 other books to compare (dev not defined): 18 ; bins below are a partition: dev<1, 1<=dev<3, dev>=3 (+ the undefined rows); the "agree within 1" row OVERLAPS the first two bins
