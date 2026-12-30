@@ -40,6 +40,39 @@
     return LEAGUES.length;
   }
 
+  // Team names for the row: the feed's own short name when it sends one, else the full name minus a trailing mascot.
+  var MASCOTS = ["Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
+    "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves"];
+  MASCOTS.sort(function (a, b) { return b.length - a.length; });
+  function shortName(full, given) {
+    if (given) return String(given);
+    var n = String(full || "").trim();
+
+    for (var i = 0; i < MASCOTS.length; i++) {
+      var m = MASCOTS[i];
+      if (n.length > m.length + 2 && n.slice(-(m.length + 1)) === " " + m) return n.slice(0, -(m.length + 1));
+    }
+    return n;
+  }
+  function shortTeam(full, given) { return shortName(full, given).replace(/^(\S.*?) University$/, "$1 U"); }
+
+  // The clock text may carry a run line ("ARMY on a 9-1 run"): the period and time stay on their own line.
+  function splitClock(text) {
+    var parts = String(text || "").split(/\s*[|;\u00b7]\s*|\.\s+|\s[-\u2013\u2014]\s/), run = [], time = [];
+    parts.forEach(function (x) { if (!x) return; (/\brun\b/i.test(x) ? run : time).push(x.trim()); });
+    return { time: time.join(" "), run: run.join(" ") };
+  }
+
+  // Age of the score in the feed, when the feed states one. Never guessed.
+  function scoreAge(g) {
+    var s = g.score_age_s != null ? g.score_age_s : g.age_s;
+    if (s == null) {
+      var t = g.as_of || g.updated || g.seen_at;
+      if (t != null) { var ms = typeof t === "number" ? (t < 1e12 ? t * 1000 : t) : Date.parse(t); if (!isNaN(ms)) s = Math.max(0, (Date.now() - ms) / 1000); }
+    }
+    return s == null || isNaN(s) ? null : s;
+  }
+
   // One row per live game. `g` is a row from /api/ask/slate or /api/ask/board.
   function deskRow(league, g) {
     var q = g.quote || null, line = "";
@@ -53,7 +86,16 @@
       line = g.has_lines ? "Lines saved: open the read for the Fanatics numbers" : "No lines saved for this game yet";
     }
     var flag = g.flag && g.flag.state ? g.flag : null;
+    var ck = splitClock(g.clock || g.detail || ""), age = scoreAge(g);
+    var awayS = shortTeam(g.away, g.away_short), homeS = shortTeam(g.home, g.home_short);
+    var hasScore = g.away_pts != null && g.home_pts != null;
     return {
+      awayShort: awayS, homeShort: homeS,
+      shortTitle: awayS + " @ " + homeS,
+      scoreText: hasScore ? awayS + " " + g.away_pts + ", " + homeS + " " + g.home_pts : "score not in our feed",
+      timeText: ck.time || "clock not in our feed: check your screen",
+      run: ck.run,
+      ageText: age == null ? "feed age not stated: the TV may be ahead" : "feed " + ago(age) + " behind: the TV may be ahead",
       league: league.key,
       sport: league.label,
       id: String(g.id),
@@ -96,7 +138,7 @@
     return out;
   }
 
-  var api = { LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  var api = { shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -187,8 +229,11 @@
       top.appendChild(el("span", "sy-desk__sport", r.sport));
       if (r.flagTitle) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--" + r.flagState, r.flagTitle));
       b.appendChild(top);
-      b.appendChild(el("span", "sy-desk__title", r.title));
-      b.appendChild(el("span", "sy-desk__score", r.score + "   " + r.clock));
+      b.appendChild(el("span", "sy-desk__title", r.shortTitle));
+      b.appendChild(el("span", "sy-desk__score", r.scoreText));
+      b.appendChild(el("span", "sy-desk__clock", r.timeText));
+      if (r.run) b.appendChild(el("span", "sy-desk__run", r.run));
+      b.appendChild(el("span", "sy-desk__age", r.ageText));
       b.appendChild(el("span", "sy-desk__line", r.line));
       b.onclick = function () { openGame(r, b); };
       list.appendChild(b);

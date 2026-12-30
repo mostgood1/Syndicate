@@ -81,3 +81,23 @@ def test_the_desk_is_off_by_default_and_writes_nothing():
     assert 'localStorage.getItem("syDesk") === "1"' in src and "if (!enabled()) return;" in src
     assert "POST" not in src and "method:" not in src  # reads only
     assert CSS.exists() and "@container" in CSS.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_row_shows_clock_labelled_score_short_names_and_feed_age():
+    g = _g("1", "Army Black Knights", "Holy Cross Crusaders", away_pts=11, home_pts=1,
+           clock="2nd half 12:34 - ARMY on a 9-1 run", score_age_s=45)
+    h = _g("2", "Boston University Terriers", "Loyola Maryland Greyhounds", clock="")
+    out = _run({"results": {"ncaamb": {"games": [g, h]}}})
+    r = {x["id"]: x for x in out["rows"]}
+    assert r["1"]["shortTitle"] == "Army @ Holy Cross"
+    assert r["1"]["scoreText"] == "Army 11, Holy Cross 1"
+    assert r["1"]["timeText"] == "2nd half 12:34" and r["1"]["run"] == "ARMY on a 9-1 run"
+    assert "45 s behind" in r["1"]["ageText"]
+    assert r["2"]["shortTitle"] == "Boston U @ Loyola Maryland"
+    assert "check your screen" in r["2"]["timeText"] and "not stated" in r["2"]["ageText"]
+
+
+def test_list_scrolls_inside_only_on_wide_screens():
+    css = CSS.read_text()
+    assert "max-height: 80vh" in css and css.index("@container (min-width: 900px) { .sy-desk__list") < css.index("max-height: 80vh")

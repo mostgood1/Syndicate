@@ -8,7 +8,8 @@
   .sy-desk__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
   .sy-desk__panel { position: sticky; top: 8px; }
 }
-.sy-desk__list { display: flex; flex-direction: column; gap: 8px; max-height: 80vh; overflow-y: auto; }
+.sy-desk__list { display: flex; flex-direction: column; gap: 8px; }
+@container (min-width: 900px) { .sy-desk__list { max-height: 80vh; overflow-y: auto; } }
 .sy-desk__head { font-size: 15px; margin: 0 0 2px; }
 .sy-desk__empty, .sy-desk__more { font-size: 13px; opacity: .75; padding: 6px 2px; }
 .sy-desk__row { display: grid; gap: 2px; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
@@ -24,3 +25,6 @@
 .sy-desk__flag--fails_fanatics { background: rgba(239,68,68,.22); }
 .sy-desk__panel { min-width: 0; }
 .sy-desk__list > #aqCollege { margin: 4px 0 6px; }
+.sy-desk__clock { font-weight: 600; }
+.sy-desk__run { font-size: 13px; color: #b45309; }
+.sy-desk__age { font-size: 12px; opacity: .65; }
