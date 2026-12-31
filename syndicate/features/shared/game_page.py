@@ -464,11 +464,11 @@ def _score_after(away: str, home: str, a: int, h: int, poss: str | None, pts: in
 
 
 # ---------------------------------------------------------------- momentum
-def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str, sport: str = "") -> dict[str, Any]:
+def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str, sport: str = "", game_status: str = "pre") -> dict[str, Any]:
     """One simple view for every sport, from play-by-play: the scoring run now, the last few scores, and the margin after each score. A DESCRIPTION of the game so far.
     Not a prediction until a test shows it predicts something (none has been run). `plays`: oldest first, each {"away", "home", "scoring": bool, "team": "away"|"home"|None, "text", "clock"}."""
     if not plays:
-        return {"available": False, "why": "Play-by-play appears once the game starts."}
+        return {"available": False, "why": "Play-by-play appears once the game starts." if (game_status or "pre") == "pre" else "Play-by-play has not reached this page yet."}
     scores = [p for p in plays if p.get("scoring")]
     if not scores:
         return {"available": True, "label": "Describes the game so far; not a prediction", "run": None, "recent": [], "margins": [], "head": "No scoring yet."}
@@ -745,7 +745,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     ours = our_numbers(g, projections)
     fan = {r["market"]: r["fanatics"] for r in table}
     cur = {"total": _num((fan.get("total") or {}).get("line")), "spread_home": _num((fan.get("spread") or {}).get("line"))}
-    mom = momentum(raw.get("plays"), g.get("away"), g.get("home"), sport)
+    mom = momentum(raw.get("plays"), g.get("away"), g.get("home"), sport, g["status"])
     g["momentum"] = mom
     pr = pregame_read(root, sport, g.get("home"), g.get("away"))
     return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": raw.get("box") or [], "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),

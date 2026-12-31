@@ -76,13 +76,13 @@
       {% else %}<div class="note">{{ g.next_drive.why }}</div>{% endif %}</div>
       {% endif %}
       {% if g.status == 'live' %}
-      <h2>Live lines <small>ours vs the book · Fanatics first · last changed = how long the price has stood</small></h2>
-      {% if not g.live_grid %}<div class="note">No live rows for this game right now.</div>{% else %}<div class="card"><table><tr><th>Market</th><th>Ours</th><th>Book</th><th>Last changed</th></tr>
+      {% if g.live_grid %}<h2>Live model numbers <small>ours vs the book · Fanatics first · last changed = how long the price has stood</small></h2>
+      <div class="card"><table><tr><th>Market</th><th>Ours</th><th>Book</th><th>Last changed</th></tr>
         {% for r in g.live_grid %}<tr><td>{{ r.market|replace('totals','Total')|replace('spreads','Spread')|replace('h2h','Moneyline') }}{% if r.segment and r.segment != 'full' %} · {{ r.segment }}{% endif %} {{ r.side or '' }}</td><td>{{ r.ours if r.ours is not none else '-' }}{% if r.ours_kind == 'win chance' and r.ours is not none %} chance{% endif %}</td><td>{% if r.book %}<span class="{{ 'fan' if r.book == 'Fanatics' }}">{{ r.book }}</span> {{ r.line if r.line is not none else '' }} {{ r.price if r.price is not none else '' }}{% else %}-{% endif %}</td><td>{{ (r.changed_age_s|int ~ 's ago') if r.changed_age_s is not none else '-' }}</td></tr>{% endfor %}
       </table></div>{% endif %}
       {% endif %}
       {% if g.status == 'pre' or g.has_lines %}
-      <h2>{{ 'Before the game' if (g.status != 'pre' or g.started_waiting) else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
+      <h2>{{ 'Live lines' if g.status == 'live' and not g.started_waiting else 'Before the game' if g.started_waiting else 'Lines' }} <small>Fanatics first · age is when we last looked{% if g.status == 'live' %} · lines older than 2 minutes are marked old{% endif %}</small></h2>
       <div class="card"><table>
         <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line{% if g.ours.sim_ran_label %}<span class="age">{{ g.ours.sim_ran_label }}</span>{% endif %}</th></tr>
         {% for r in g.lines %}
@@ -90,10 +90,11 @@
           <td>{{ r.label }}</td>
           <td>{% if r.fanatics %}<span class="fan {{ 'stale' if r.fanatics.stale }}">{{ r.fanatics.text }}</span><span class="age">{{ r.fanatics.age }} ago{{ ' · old' if r.fanatics.stale }}</span>{% else %}<span class="age">{{ r.why_not }}</span>{% endif %}</td>
           <td>{% if r.other %}{{ r.other.text }}<span class="age">{{ r.other.book }} · {{ r.other.age }} ago{{ ' · old' if r.other.stale }}</span>{% else %}<span class="age">-</span>{% endif %}</td>
-          <td>{% if g.ours[r.market] %}{{ g.ours[r.market].text }}{% else %}<span class="age">{{ g.ours.why or 'not projected' }}</span>{% endif %}</td>
+          <td>{% if g.status == 'live' %}<span class="age">no live number yet</span>{% elif g.ours[r.market] %}{{ g.ours[r.market].text }}{% else %}<span class="age">{{ g.ours.why or 'not projected' }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </table></div>
+      {% if g.status == 'live' and g.ours.available %}<div class="note">Our pregame sim (not live): {% if g.ours.spread %}{{ g.ours.spread.text }}{% endif %}{% if g.ours.total %} · total {{ g.ours.total.text }}{% endif %}{% if g.ours.ml %} · {{ g.ours.ml.text }}{% endif %}</div>{% endif %}
 
 
       {% endif %}
