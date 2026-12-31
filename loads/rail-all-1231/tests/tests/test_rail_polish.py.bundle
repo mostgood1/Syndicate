@@ -1,0 +1,62 @@
+"""Rail polish 2026-12-31 (display only): one row of filters, empty chips hidden, multi-select sport chips, the Prices row, the book named in the BOOK cell,
+the footer's goalie line. The behaviour is in the page's own code; this reads the template and CSS and runs the node harness."""
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = (ROOT / "syndicate/templates/intelligence.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+CSS = (ROOT / "syndicate/static/shared/board_cards.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
+def test_sport_chips_are_multi_select_harness():
+    r = subprocess.run(["node", str(ROOT / "tests/js/rail_sport_multi.test.mjs")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_the_filter_row_is_one_row_that_scrolls_and_hides_empty_chips():
+    assert re.search(r"\.game-rail-bar \{ flex-wrap: nowrap; overflow-x: auto;", CSS)
+    assert ".game-rail-bar .game-rail-filter__tab.is-empty:not(.is-active) { display: none; }" in CSS
+
+
+def test_the_bet_row_is_a_price_list_not_a_pick():
+    assert '<span class="game-mini-card__books-h">Prices</span>' in HTML and '>Bet</span>' not in HTML
+    assert "const BIG_PRICE = 2000;" in HTML and "rowUsable(m)" in HTML
+    assert "const sides = !best && main && main.quote" in HTML            # unflagged: every side, never the first-listed one
+
+
+def test_the_book_cell_names_its_book():
+    assert 'data-book-name="' in HTML and "attr(data-book-name)" in CSS
+
+
+def test_the_footer_draws_its_second_line():
+    assert "#board-game-cards .game-mini-card__footer { white-space: pre-line;" in CSS
+
+
+def test_the_rail_head_shows_espns_start_when_the_chip_carries_it():
+    assert "chip.status_display || chip.status_token" in HTML and HTML.count("chip.status_display ||") == 3
+
+
+def test_team_labels_prefer_espns_abbreviation_and_never_the_matching_key():
+    assert HTML.count("abbr_display") >= 5
+    assert re.search(r"const away = String\(\(chip\.away \|\| \{\}\)\.abbr \|\|", HTML)
+
+
+def test_empty_cards_are_80_percent_and_live_ones_full_strength():
+    assert ".game-mini-card--empty { opacity: 0.8; }" in CSS and ".game-mini-card--empty.game-mini-card--is-live { opacity: 1; }" in CSS
+    assert 'isLive ? " game-mini-card--is-live" : ""' in HTML
+
+
+def test_the_live_games_count_follows_the_picked_sports_and_the_run_note_uses_the_cards_label():
+    assert 'liveStatusOf.get(game.key) === "live" && railSportMatches(game, railSport)).length' in HTML
+    assert "function chipSituationText(chip)" in HTML and "escapeHtml(chipSituationText(chip))" in HTML
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
+def test_run_note_harness():
+    r = subprocess.run(["node", str(ROOT / "tests/js/rail_run_note.test.mjs")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
