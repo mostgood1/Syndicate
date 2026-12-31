@@ -335,8 +335,8 @@
         "scripts/run_live_odds_refresh_worker.py",
         "scripts/run_refresh_worker.py"
       ],
-      "worker_reason": "",
-      "worker_test": ""
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up (slate.py imports it). Pure functions that summarise already-loaded book lines for display; no file is read or written at import, no switch, display only.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
     },
     {
       "path": "syndicate/features/scenario/book_read.py",
@@ -1084,8 +1084,8 @@
         "scripts/run_live_odds_refresh_worker.py",
         "scripts/run_refresh_worker.py"
       ],
-      "worker_reason": "",
-      "worker_test": ""
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up (slate.py imports it). Short names and logo addresses for display, read lazily from the team branding files when a page asks; nothing is opened or written at import; display only.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
     },
     {
       "path": "syndicate/features/scenario/teams.py",
