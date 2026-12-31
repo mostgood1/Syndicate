@@ -2427,7 +2427,6 @@
     if (itemState === "pregame") badges.push('<span class="board-badge board-badge--pregame">Pregame</span>');
     if (isSteamCandidate(item)) badges.push('<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>');
     if (item.suggested === true) badges.push('<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>');
-    if (item.suggested === true && item.suggested_basis === "price_only") badges.push('<span class="board-badge board-badge--price-only" title="Suggested on price alone: no model edge of ours backs this side">' + escapeHtml(item.suggested_basis_label || "Better price only, no reason of ours") + '</span>');
     if (liveBuyerChip(item)) badges.push(liveBuyerChip(item));
     if (propPriceEdgeBadge(item, itemState)) badges.push(propPriceEdgeBadge(item, itemState));
     if (confidence !== null && confidence >= 0.7) badges.push('<span class="board-badge board-badge--confidence">High confidence</span>');
@@ -5967,8 +5966,6 @@
       return;
     }
     const sorted = items.slice().sort((a, b) => {
-      const po = priceOnlyRank(a) - priceOnlyRank(b);
-      if (po !== 0) return po;
       const edgeDiff = edgeValue(b) - edgeValue(a);
       if (edgeDiff !== 0) return edgeDiff;
       return (confidenceValue(b) || 0) - (confidenceValue(a) || 0);
@@ -6177,9 +6174,6 @@
   // Missing values always sort to the bottom regardless of direction --
   // a "--" row racing to the top of an ascending sort would read as broken,
   // not as "smallest value first".
-  // DISPLAY ONLY: a suggested row with no reason of ours sorts below rows that have one (never reorders feeds).
-  function priceOnlyRank(item) { return item && item.suggested === true && item.suggested_basis === "price_only" ? 1 : 0; }
-
   function compareBlotterItems(a, b, column, direction) {
     const va = column.getValue(a);
     const vb = column.getValue(b);
@@ -6353,7 +6347,7 @@
     // how old the number was -- so a single stale book could top the board.
     const activeColumn = BLOTTER_COLUMNS.find((col) => col.key === state.sortColumn) || BLOTTER_COLUMNS.find((col) => col.key === "score");
     const sortDirection = state.sortColumn ? state.sortDirection : "desc";
-    const sorted = items.slice().sort((a, b) => priceOnlyRank(a) - priceOnlyRank(b) || compareBlotterItems(a, b, activeColumn, sortDirection));
+    const sorted = items.slice().sort((a, b) => compareBlotterItems(a, b, activeColumn, sortDirection));
     const rowLimit = blotterRowLimit();
     const shownRows = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
     const anyLive = sorted.some((item) => recommendationState(item) === "live");
@@ -6412,7 +6406,6 @@
               const headshot = playerHeadshot(item);
               const steamBadge = (isSteamCandidate(item) ? '<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>' : "")
                 + (item.suggested === true ? '<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>' : "")
-                + (item.suggested === true && item.suggested_basis === "price_only" ? '<span class="board-badge board-badge--price-only" title="Suggested on price alone: no model edge of ours backs this side">' + escapeHtml(item.suggested_basis_label || "Better price only, no reason of ours") + '</span>' : "")
                 + liveBuyerChip(item)
                 + propPriceEdgeBadge(item, itemState);
               // OUR OWN SIM RATES THIS ROW WORSE THAN ITS PRICE IMPLIES.
