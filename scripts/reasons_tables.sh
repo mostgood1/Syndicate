@@ -68,6 +68,7 @@ run nice_py "$B/build_rest_travel.py" --sport nhl --nhl-box-dir "$IN/nhlbox" --e
 run nice_py "$B/build_rest_travel.py" --sport nfl --nfl-schedule "$PACK/schedules/schedules_games.csv.gz" --forecast "$FC" --out-dir "$H"
 run nice_py "$B/build_rest_travel.py" --sport ncaab --college-box "$IN/college/ncaab_team_box.csv" --out-dir "$H"
 run nice_py "$B/export_tonight.py" --date "$today" --tables-dir "$H" --rest-dir "$H" --closing-dir "$IN/closing" --injuries-dir "$OUT/injuries" --minutes-dir "$OUT/minutes" --nfl-schedule "$PACK/schedules/schedules_games.csv.gz" --out-dir "$TN"
+run nice_py "$B/export_nba_minutes_known.py" --nba-log "$IN/nba_player_logs.csv" --as-of "$today" --out-dir "$T/nba_minutes_known"
 [ -f "$B/README_tonight.md" ] && cp "$B/README_tonight.md" "$TN/"
 if [ "$rc" = 0 ]; then log "ok"; date -u +%FT%TZ > "$T/LAST_OK"; else log "finished with failures"; fi
 exit $rc
