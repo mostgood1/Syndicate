@@ -202,3 +202,31 @@ def test_cashout_and_hedge_rows_tell_the_true_result(tmp_path):
         AB.record_cashout(ref="nope", amount=10, ledger_path=path)
     AB.record_placed_ask(sport="nba", market="parlay", selection="x", price=100, stake=50, ref="t10", ledger_path=path, legs=[{"pick_id": "a"}], joint_p=0.5)
     assert AB.record_cashout(ref="t10", amount=20, ledger_path=path)["outcome"] == "loss"
+
+
+def test_rules_route_off_missing_and_present(root, monkeypatch):
+    from syndicate.app import app
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(root))
+    monkeypatch.delenv("SYNDICATE_ASK_FUNNEL", raising=False)
+    c = app.test_client()
+    assert c.get("/api/ask/funnel/rules").get_json() == {"ok": True, "enabled": False}
+    (root / "scenario" / "ask_funnel.json").write_text('{"on": true}')
+    r = c.get("/api/ask/funnel/rules").get_json()
+    assert r["enabled"] and r["available"] is False and r["message"] == "not available"
+    doc = {"version": 3, "rules": [{"id": "r1", "text": "x"}]}
+    (root / "signal_score" / "rules.json").write_text(json.dumps(doc))
+    r = c.get("/api/ask/funnel/rules").get_json()
+    assert r["available"] is True and r["rules"] == doc
+
+
+def test_watch_stage_only_when_the_files_carry_it(root):
+    ov = F.overview(root)
+    assert [f["stage"] for f in ov["funnel"]] == ["all", "opportunity", "place"]
+    cp = root / "signal_score" / "counts.json"
+    c = json.loads(cp.read_text()); c["stages"][0]["watch"] = 3; cp.write_text(json.dumps(c))
+    F._CACHE.clear()
+    ov = F.overview(root)
+    assert [f["stage"] for f in ov["funnel"]] == ["all", "opportunity", "place", "watch"]
+    assert ov["funnel"][3]["n"] == 3 and ov["lists"]["watch"] == []
+    blocks = F.bet_blocks(_line(stage="watch"))
+    assert "Watch list" in blocks[0]["text"] or "Watch" in blocks[0]["text"]

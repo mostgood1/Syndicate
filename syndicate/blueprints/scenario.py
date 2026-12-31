@@ -916,6 +916,18 @@ def ask_funnel():
     return resp
 
 
+@scenario_bp.route("/api/ask/funnel/rules")
+def ask_funnel_rules():
+    """The decision engine's rules file (signal_score/rules.json) as written, for the desk. Read-only; behind the funnel's own switch."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    resp = jsonify({**F.rules(root), "enabled": True})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @scenario_bp.route("/api/ask/funnel/bet")
 def ask_funnel_bet():
     """One bet from the list as chat bubbles: reason, signals, what is missing, what would drop it, best price with its age, exit plan."""
