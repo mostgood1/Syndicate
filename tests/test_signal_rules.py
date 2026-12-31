@@ -153,7 +153,8 @@ def test_failed_rules_and_unknown_ids_never_show_above_watch():
 
 
 def _r(**kw):
-    base = {"suggested": True, "sport": "nba", "market": "player_points", "quote": {"fair_probability": 0.50}, "model_probability": 0.55}
+    base = {"suggested": True, "sport": "nba", "market": "player_points", "quote": {"fair_probability": 0.50}, "model_probability": 0.55,
+            "projection": {"model_skill": {"verdict_class": "beats_market"}}}
     base.update(kw)
     return base
 
@@ -164,6 +165,9 @@ def test_suggested_label_needs_a_reason():
     assert sr.suggested_label(_r(model_probability=0.505)) == "Better price"      # 0.5 point is not a reason
     assert sr.suggested_label(_r(model_probability=None)) == "Better price"       # unknown is not a reason
     assert sr.suggested_label(_r(sim_view="disagrees")) == "Better price"
+    for v in ("parity", "loses_to_market", None, "insufficient"):          # a cell that tied, lost or was never graded
+        assert sr.suggested_label(_r(projection={"model_skill": {"verdict_class": v}})) == "Better price", v
+    assert sr.suggested_label(_r(projection={})) == "Better price"
     assert sr.suggested_label(_r(sport="nhl", market="spreads")) == "Better price"  # ungraded market
     # a real sport reason qualifies alone, but not against our own number
     assert sr.suggested_label(_r(model_probability=0.502, sport_reason_real=True)) == "Suggested"
