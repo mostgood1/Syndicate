@@ -45,11 +45,13 @@ def _num(value: Any) -> float | None:
         return None
 
 
-def _decimal(price: Any) -> float:
-    p = _num(price)
-    if p is None or p == 0:
-        return 0.0
-    return 1.0 + (p / 100.0 if p > 0 else 100.0 / -p)
+def _price_cost(price: Any) -> float:
+    """Lower is a better price for the bettor: the price's implied probability, from the one owner (`opportunity_signals.implied_probability`), not a
+    new american-to-decimal copy. A missing or unreadable price sorts last."""
+    from syndicate.features.shared.opportunity_signals import implied_probability
+
+    value = implied_probability(price)
+    return 1.0 if value is None else float(value)
 
 
 def select_quotes(rows: Iterable[Mapping[str, Any]], *, market: str, segment: str = "full", side: str | None = None) -> list[Mapping[str, Any]]:
@@ -117,7 +119,7 @@ def pick_line(quotes: Iterable[Mapping[str, Any]], *, max_age_s: float) -> dict[
         main = sorted(main_lines, key=lambda ln: (ln is None, abs(ln) if ln is not None else 0.0))[0]   # tie: the line nearest a pick'em
         pool = [r for r in others if _num(r.get("line")) == main]
         order = {b: i for i, b in enumerate(OTHER_BOOK_ORDER)}
-        pool.sort(key=lambda r: (-_decimal(r.get("price")), order.get(book_key(r.get("book")), 99)))
+        pool.sort(key=lambda r: (_price_cost(r.get("price")), order.get(book_key(r.get("book")), 99)))
         return _answer(pool[0], "best_other", "; ".join(skipped) or None)
     return {**empty, "why_not": "every sportsbook's quote was last checked over the limit" if by_book else "no sportsbook has quoted this line",
             "note": "; ".join(skipped) or None}
