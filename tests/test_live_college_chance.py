@@ -92,8 +92,7 @@ def test_without_the_lookup_nothing_changes():
 
 
 def test_job_is_off_without_its_switch(tmp_path):
-    script = str(Path(__file__).resolve().parents[1] / "scripts" / "run_signal_score_job.py")
-    r = subprocess.run([sys.executable, script, "--data-root", str(tmp_path)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+    r = subprocess.run([sys.executable, "-m", "syndicate.features.shared.signal_score_jobs", "lists", "--data-root", str(tmp_path)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"}, cwd=Path(__file__).resolve().parents[1])
     assert r.returncode == 0 and "switch off" in r.stdout and not (tmp_path / "signal_score").exists()
 
 

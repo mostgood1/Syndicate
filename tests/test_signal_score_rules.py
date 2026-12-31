@@ -115,8 +115,7 @@ def test_women_30_plus_at_any_book_is_opportunity_and_20_29_is_watch(tmp_path):
 
 def test_script_is_a_noop_when_off_and_writes_atomically_when_forced(tmp_path):
     _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
-    script = str(Path(__file__).resolve().parents[1] / "scripts" / "run_signal_score_rules.py")
-    off = subprocess.run([sys.executable, script, "--data-root", str(tmp_path)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+    off = subprocess.run([sys.executable, "-m", "syndicate.features.shared.signal_score_jobs", "rules", "--data-root", str(tmp_path)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"}, cwd=Path(__file__).resolve().parents[1])
     assert off.returncode == 0 and "switch off" in off.stdout and not (tmp_path / "signal_score" / ssr.FILENAME).exists()
 
 
