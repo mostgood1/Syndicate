@@ -459,8 +459,9 @@ class _AcceptEncodingHandler(urllib.request.BaseHandler):
 # feed -- and none of them had said so. This is the same choke point as the Accept-Encoding header above: every `urllib`
 # caller in the repo goes through this opener, so one handler covers them all instead of editing each script.
 #
-# NOT TOUCHED: a request that already carries its own `X-Admin-Token`; any host that is not loopback (the token is never
-# sent off the box). The token is read from the environment (`ADMIN_TOKEN`, `SYNDICATE_ADMIN_TOKEN`) or, for a scheduled
+# NOT TOUCHED: a request that already carries its own `X-Admin-Token`; any host that is not loopback AND on the app's own port
+# (the token is never sent off the box or to another local server), and a redirect: the header is an UNREDIRECTED one, so a
+# redirect to another origin does not carry it. The token is read from the environment (`ADMIN_TOKEN`, `SYNDICATE_ADMIN_TOKEN`) or, for a scheduled
 # task that exports neither, from the fleet's own env file (`SYNDICATE_FLEET_ENV_FILE`, default
 # `~/syndicate-prod/local_production.env`, the `ADMIN_TOKEN` line). It is never printed or logged.
 # `SYNDICATE_LOOPBACK_OPS_TOKEN=off` switches the handler off.
@@ -469,6 +470,24 @@ class _AcceptEncodingHandler(urllib.request.BaseHandler):
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _TOKEN_CACHE: dict[str, Any] = {"value": "", "read_at": 0.0}
 _TOKEN_RETRY_SECONDS = 60.0
+
+
+def _web_ports() -> set[int]:
+    """The port(s) the fleet's web listens on: `SYNDICATE_LOCAL_PORT` (the launcher's flag), else 10000, plus the port of any
+    loopback base URL a script was pointed at (`SYNDICATE_BASE_URL`, `SYNDICATE_OPS_BASE_URL`)."""
+    ports: set[int] = set()
+    try:
+        ports.add(int(os.environ.get("SYNDICATE_LOCAL_PORT") or 10000))
+    except ValueError:
+        ports.add(10000)
+    for key in ("SYNDICATE_BASE_URL", "SYNDICATE_OPS_BASE_URL"):
+        try:
+            parts = urlparse(str(os.environ.get(key) or ""))
+            if parts.hostname in _LOOPBACK_HOSTS and parts.port:
+                ports.add(parts.port)
+        except Exception:
+            pass
+    return ports
 
 
 def _ops_token_enabled() -> bool:
@@ -518,10 +537,12 @@ class _OpsTokenHandler(urllib.request.BaseHandler):
         if not _ops_token_enabled() or request.has_header("X-admin-token"):
             return request
         try:
-            host = urlparse(request.full_url).hostname or ""
+            parts = urlparse(request.full_url)
+            host, port = parts.hostname or "", parts.port or 80
         except Exception:
-            host = ""
-        if host not in _LOOPBACK_HOSTS:
+            return request
+        # The app's OWN host AND port only: another local server (a probe, a dev server, Redis' HTTP port) never gets the token.
+        if host not in _LOOPBACK_HOSTS or port not in _web_ports():
             return request
         token = _ops_token()
         if token:
