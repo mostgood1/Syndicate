@@ -62,7 +62,7 @@
     <div>
       <h2>{{ 'Before the game' if g.status != 'pre' else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
       <div class="card"><table>
-        <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line</th></tr>
+        <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line{% if g.ours.sim_ran_label %}<span class="age">{{ g.ours.sim_ran_label }}</span>{% endif %}</th></tr>
         {% for r in g.lines %}
         <tr>
           <td>{{ r.label }}</td>

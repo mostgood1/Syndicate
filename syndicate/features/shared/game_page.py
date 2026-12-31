@@ -142,6 +142,7 @@ def shared_projection(sport: str, home: Any, away: Any, commence: Any, slate_dat
             if total is None or margin is None:
                 return {}
             win = getattr(entry, "p_home_win", None)
+            ran = _file_time(getattr(entry, "smart_sim_path", ""))
         elif sport == "nfl":
             from syndicate.features.shared.nfl_game_projections import load_nfl_game_projections
 
@@ -154,14 +155,27 @@ def shared_projection(sport: str, home: Any, away: Any, commence: Any, slate_dat
     except Exception as exc:  # noqa: BLE001 -- an extra: the page serves without it
         print(f"GAME_PAGE_PROJECTION_FAILED {sport} {type(exc).__name__}: {exc}"[:200], flush=True)
         return {}
-    return {"h2h": {"projected": margin, "model_prob_over": win}, "spreads": {"projected": margin}, "totals": {"projected": total}}
+    out = {"h2h": {"projected": margin, "model_prob_over": win}, "spreads": {"projected": margin}, "totals": {"projected": total}}
+    if sport == "nba" and ran:
+        out["_sim_ran"] = ran
+    return out
+
+
+def _file_time(path: Any) -> str | None:
+    """When the sim file was last written (ISO UTC), or None. The sim re-runs when the line moves, so this is the run the numbers come from."""
+    try:
+        return datetime.fromtimestamp(Path(str(path)).stat().st_mtime, tz=__import__("datetime").timezone.utc).isoformat(timespec="seconds") if path else None
+    except OSError:
+        return None
 
 
 def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any]:
     """Our line from the sim's own projection, or None with the reason. `projections` is {market: {"projected", "model_prob_over"}} with `projected` the HOME margin
     for spreads and moneylines and the total for totals (the board file's own convention). Never a bookmaker's number."""
-    p = projections or {}
-    out: dict[str, Any] = {"available": bool(p), "why": None if p else "No sim projection for this game in today's board file"}
+    p = dict(projections or {})
+    ran = p.pop("_sim_ran", None)
+    out: dict[str, Any] = {"available": bool(p), "why": None if p else "No sim projection for this game yet", "sim_ran": ran,
+                           "sim_ran_label": f"sim last ran {start_label(ran).split(' ', 3)[-1]}" if ran else None}
     away, home = game.get("away") or "Away", game.get("home") or "Home"
     sp = p.get("spreads") or p.get("h2h")
     if sp and sp.get("projected") is not None:
