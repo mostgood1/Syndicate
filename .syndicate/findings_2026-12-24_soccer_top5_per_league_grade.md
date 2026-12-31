@@ -93,3 +93,15 @@ only because `fp` (one-sided de-vig) is far above reality, the 12-07 finding aga
 - **Goal level** (`totbias.py`, `tm.py`, tiny n): model over-probability below realised in La Liga (0.496 vs 0.576) and Serie A (0.443 vs 0.544),
   above in EPL (0.542 vs 0.464); first-tick model total below actual goals in all five leagues (bias -0.1..-1.3, every CI but Bundesliga spans 0).
   Lead only; needs more games (EPL 12-26..12-30, others from 01-02).
+
+## 5. EPL holiday window read (2026-12-31, `epl_window.py`, read-only)
+
+All 20 EPL fixtures 12-26..12-30 have final scores (none missing; none scheduled 12-28). Games / snapshot rows (rows are repeated ledger
+snapshots, not bets). Brier model - market, game-clustered 95% interval; no pre-registered rule for the goal-level read was found, so
+the same method as section 1 was used. Spreads graded as away-frame (home covers when H - A > L), taken from strict_live_cells.json, not re-verified.
+
+- Goal level, first live tick: window 20 games model 3.02 vs actual 2.75 (bias +0.28 [-0.49, +1.01]); earlier 10 games -0.12; all 30 games +0.14 [-0.49, +0.74]. No bias shown.
+- Live h2h: window 20 games / 1,894 rows +0.0148 [+0.0060, +0.0241] (WORSE); pooled 36 games +0.0159 [+0.0066, +0.0259].
+- Live totals: window 20 / 2,094 -0.0018 [-0.0084, +0.0063]; pooled 36 +0.0040 [-0.0071, +0.0161] (level).
+- Live spreads: window 20 / 1,885 +0.0177 [-0.0164, +0.0507]; pooled 36 +0.0150 [-0.0070, +0.0368] (not proven either way).
+- Strict rows only (quote age <= 120 s, live state not after the quote): same signs and sizes (h2h window +0.0151 [+0.0060, +0.0247], 1,403 rows).
