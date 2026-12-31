@@ -589,7 +589,7 @@ def _windows(adv: Mapping[str, Any]) -> Mapping[str, Any]:
     return h.get("windows") if isinstance(h.get("windows"), Mapping) else {}
 
 
-def nba_prop_reason(row: Mapping[str, Any], *, lines: Sequence[tuple[str, float]] | None = None, today: str = "") -> dict[str, Any]:
+def nba_prop_reason(row: Mapping[str, Any], *, lines: Sequence[tuple[str, float]] | None = None, today: str = "", tonight: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The reason for one NBA over/under prop row that carries `adv`. Same rule and fact shape as `nfl_prop_reason`.
 
     ROLE is minutes: his expected minutes (last 5 games played) and starter probability against his last-20 minutes, times his
@@ -616,9 +616,16 @@ def nba_prop_reason(row: Mapping[str, Any], *, lines: Sequence[tuple[str, float]
         mins5, mins20 = float(em["value"]), float(l20["average_usage"])
         sp = _num(em.get("starter_prob"))
         lab = f"{mins5:.1f} minutes a game over his last {int(em.get('games') or 5)} games played against {mins20:.1f} over the last {int(l20.get('games') or 20)}" + (f"; starter probability {sp:.0%}" if sp is not None else "")
-        rf = _role_fact(_NBA_AS_VOLUME, sign, line, {"exp_l5": rate * mins5, "exp_season": rate * mins20, "label": lab, "games_l5": int(em.get("games") or 0)})
         # Role means MORE work than usual (over) or less (under), or a line below his work. Minutes against the play stop it counting.
         steady = (mins5 - mins20) * sign >= 0.5
+        tn_share = ((tonight or {}).get("share") or {}).get((row.get("player"), (adv.get("identity") or {}).get("team")))
+        proj = _f(tn_share.get("minutes_projection_sim")) if tn_share else None
+        if proj is not None and (proj - mins20) * sign >= 0.5:
+            steady = True; lab += f"; our minutes projection tonight {proj:.1f}"
+        if tn_share and _f(tn_share.get("fga_share_l5")) is not None and _f(tn_share.get("fga_share_season")):
+            lab += f"; shot share {float(tn_share['fga_share_l5']):.1%} last 5 vs {float(tn_share['fga_share_season']):.1%} season"
+            rf_lab = lab
+        rf = _role_fact(_NBA_AS_VOLUME, sign, line, {"exp_l5": rate * mins5, "exp_season": rate * mins20, "label": lab, "games_l5": int(em.get("games") or 0)})
         if rf["stance"] == "for" and not steady:
             rf["stance"] = "neutral"; rf["value"] += "; his minutes are not above his usual, so the line alone is not a role reason"
         facts.append(rf)
@@ -630,6 +637,16 @@ def nba_prop_reason(row: Mapping[str, Any], *, lines: Sequence[tuple[str, float]
         unconf = any(not t.get("confirmed") for t in tm)
         facts.append(_fact("role", "neutral", "Teammates out", f"{names}" + ("; one feed, unconfirmed" if unconf else "") + "; his own minutes without them are not measured, so this is not counted", len(tm), "league injury report"))
         facts[-1]["weight_kind"] = "teammates_out"; facts[-1]["measured"] = False
+    if tonight:
+        team = (adv.get("identity") or {}).get("team")
+        ww = with_without_fact(tonight["ww"].get((row.get("player"), team)), market, line, sign)
+        if ww:
+            facts[:] = [f for f in facts if f.get("weight_kind") != "teammates_out"]
+            facts.append(ww)
+        for extra in (rest_fact(tonight["rest"].get(team), sign),
+                      blowout_fact(tonight["game"].get(team), team, tonight["bp"].get((row.get("player"), team)), sign, None)):
+            if extra:
+                facts.append(extra)
     # MATCHUP
     dv = adv.get("dvp") if isinstance(adv.get("dvp"), Mapping) else None
     if dv and dv.get("rank") and not dv.get("rank_withheld"):
@@ -798,3 +815,126 @@ def nba_line_history_fact(history: Sequence[tuple[str, float]], line: float, sig
     else:
         st = "neutral"
     return _fact("line_history", st, "Line against his last games", txt, len(prior), "saved opening quotes")
+
+
+# ---- tonight's tables: share of work, with/without a teammate, rest and travel, weather, blowout risk ------------------------
+# Files-only inputs (nothing live reads them). Each fact is "known before the game": history before the slate, injuries as of the file.
+
+BLOWOUT_MIN_SHIFT = 1.0      # minutes (NBA/NHL) a player's expected blowout shift must reach to count (starting guess)
+WITHOUT_MARGIN = 0.15        # of the line, for a with/without stat difference (same margin as role)
+_NBA_STATS = {"player_points": ("pts",), "player_rebounds": ("reb",), "player_assists": ("ast",),
+              "player_points_rebounds": ("pts", "reb"), "player_points_assists": ("pts", "ast"), "player_rebounds_assists": ("reb", "ast"),
+              "player_points_rebounds_assists": ("pts", "reb", "ast")}
+
+
+def _read(path: str) -> list[dict[str, str]]:
+    import csv, os
+    if not os.path.exists(path):
+        return []
+    with open(path, newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _f(v: Any) -> float | None:
+    try:
+        return None if v in (None, "") else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def load_tonight(dirpath: str, sport: str) -> dict[str, Any]:
+    d: dict[str, Any] = {"share": {}, "ww": {}, "rest": {}, "bp": {}, "game": {}}
+    for r in _read(f"{dirpath}/share_{sport}.csv"):
+        d["share"][(r["player"], r["team"])] = r
+    for r in _read(f"{dirpath}/ww_{sport}.csv"):
+        d["ww"].setdefault((r["player"], r["team"]), []).append(r)
+    for r in _read(f"{dirpath}/rest.csv"):
+        if r.get("sport") == sport:
+            d["rest"][r["team"]] = r
+    for r in _read(f"{dirpath}/bp.csv"):
+        if r.get("sport") == sport:
+            d["bp"][(r["player"], r["team"])] = r
+    for r in _read(f"{dirpath}/bg.csv"):
+        if r.get("sport") == sport:
+            d["game"][r["home"]] = d["game"][r["away"]] = r
+    return d
+
+
+def rest_fact(rt: Mapping[str, str] | None, sign: int, higher_is_better: bool = True) -> dict[str, Any] | None:
+    """Rest and travel: only a clear edge or a clear tax counts (back-to-back, rest advantage of a day or more). Weather: NFL only."""
+    if not rt:
+        return None
+    b2b = str(rt.get("back_to_back")).lower() == "true"
+    adv = _f(rt.get("rest_adv"))
+    tired = b2b or (adv is not None and adv <= -1)
+    rested = (not b2b) and adv is not None and adv >= 1
+    bits = [f"{int(_f(rt.get('rest_days')) or 0)} days rest", f"{int(_f(rt.get('games_in_4')) or 0)} games in 4 days", f"{int(_f(rt.get('travel_km')) or 0)} km travelled"]
+    if b2b:
+        bits.insert(0, "back-to-back")
+    if adv is not None:
+        bits.append(f"rest advantage {adv:+g} days")
+    st = "neutral" if not (tired or rested) else ("for" if (rested and sign > 0) or (tired and sign < 0) else "against")
+    return _fact("rest_travel", st, "Rest and travel", ", ".join(bits), None, "schedule")
+
+
+def weather_fact(rt: Mapping[str, str] | None, market: str, sign: int) -> dict[str, Any] | None:
+    if not rt or not rt.get("weather_source"):
+        return None
+    src, wind, temp, roof = rt.get("weather_source"), _f(rt.get("wind_mph")), _f(rt.get("temp_f")), (rt.get("roof") or "").lower()
+    if src == "indoor" or roof in ("dome", "closed"):
+        return _fact("weather", "neutral", "Weather", "indoors", None, "weather")
+    passing = any(k in market for k in ("pass", "rec", "recv", "reception"))
+    st = "neutral"
+    if passing and wind is not None and wind >= 15:
+        st = "for" if sign < 0 else "against"
+    txt = f"{temp:g}°F, wind {wind:g} mph ({src})" if temp is not None and wind is not None else str(src)
+    if passing and st != "neutral":
+        txt += "; strong wind cuts passing yards"
+    return _fact("weather", st, "Weather", txt, None, "weather")
+
+
+def blowout_fact(game: Mapping[str, str] | None, team: str, bp: Mapping[str, str] | None, sign: int, mins: float | None) -> dict[str, Any] | None:
+    """Expected minutes shift from blowout risk: P(blowout in this spread bucket) x (his mean change in a blowout his side wins/loses minus
+    his change in close games). Needs 3+ blowouts of his own. Counts only when the shift reaches BLOWOUT_MIN_SHIFT minutes."""
+    if not game or not bp:
+        return None
+    sp, br = _f(game.get("spread_home")), _f(game.get("blowout_rate"))
+    if sp is None or br is None:
+        return None
+    fav_home = sp < 0
+    is_fav = (fav_home and game.get("home") == team) or ((not fav_home) and game.get("away") == team and sp > 0) or (sp == 0)
+    if str(bp.get("ready")).lower() != "true":
+        return _fact("script", "neutral", "Blowout risk", f"spread {sp:+g}; blowout chance {br:.0%}; his own blowout games are too few to measure", _f(bp.get("n_blowouts")) and int(float(bp["n_blowouts"])), "closing lines this season")
+    chg = _f(bp.get("mean_blowout_win" if is_fav else "mean_blowout_loss"))
+    close = _f(bp.get("mean_close")) or 0.0
+    if chg is None:
+        return _fact("script", "neutral", "Blowout risk", f"spread {sp:+g}; blowout chance {br:.0%}; he has no blowout games on this side", None, "closing lines this season")
+    shift = br * (chg - close)
+    st = "for" if shift * sign >= BLOWOUT_MIN_SHIFT else "against" if shift * sign <= -BLOWOUT_MIN_SHIFT else "neutral"
+    side = "favourite" if is_fav else "underdog"
+    f = _fact("script", st, "Blowout risk", f"{side} by {abs(sp):g}; blowout chance {br:.0%}; in blowouts his side {'wins' if is_fav else 'loses'} his minutes move {chg:+.1f} against {close:+.1f} in close games, so about {shift:+.1f} minutes expected", int(float(bp.get("n_blowouts") or 0)), "closing lines this season")
+    return f
+
+
+def with_without_fact(rows: Sequence[Mapping[str, str]] | None, market: str, line: float, sign: int) -> dict[str, Any] | None:
+    """When a teammate who is OUT tonight sat before: his own minutes and the stat with vs without that teammate. Needs 3+ games both ways."""
+    out = [r for r in rows or [] if str(r.get("teammate_status")).lower() == "out"]
+    if not out:
+        return None
+    ready = [r for r in out if str(r.get("ready")).lower() == "true"]
+    if not ready:
+        names = ", ".join(r["teammate"] for r in out[:3])
+        return _fact("teammates_out", "neutral", "Teammates out", f"{names} out; fewer than 3 games with and without, so not measured", None, "box scores 2026-27")
+    r = max(ready, key=lambda x: _f(x.get("n_without")) or 0)
+    stats = _NBA_STATS.get(market)
+    if stats:
+        diff = sum(_f(r.get(f"{s}_diff")) or 0.0 for s in stats)
+        what = "+".join(stats)
+        base = line
+    else:
+        diff, what, base = _f(r.get("minutes_diff")) or 0.0, "minutes", 30.0 * WITHOUT_MARGIN / WITHOUT_MARGIN
+    md = _f(r.get("minutes_diff")) or 0.0
+    thresh = WITHOUT_MARGIN * (line if stats else 30.0)
+    st = "for" if diff * sign >= thresh else "against" if diff * sign <= -thresh else "neutral"
+    txt = f"without {r['teammate']} ({r.get('teammate_status')}): {int(float(r['n_without']))} games, {md:+.1f} minutes and {diff:+.1f} {what} against {int(float(r['n_with']))} games with him"
+    return _fact("teammates_out", st, "With and without a teammate", txt, int(float(r["n_without"])), "box scores 2026-27")

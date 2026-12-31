@@ -164,3 +164,14 @@ def test_nba_role_needs_minutes_not_down():
     row = {"side": "over", "line": 10.5, "market": "player_points", "adv": {"exp_min": {"value": 28.0, "games": 5}, "history": {"windows": {"L20": {"games": 20, "average": 14.0, "average_usage": 31.0}}}}, "check": {}}
     r = sr.nba_prop_reason(row)
     assert next(f for f in r["facts"] if f["label"] == "Usage")["stance"] == "neutral"
+
+
+def test_tonight_facts():
+    rt = {"back_to_back": "True", "rest_adv": "-1", "rest_days": "0", "games_in_4": "3", "travel_km": "800"}
+    assert sr.rest_fact(rt, +1)["stance"] == "against" and sr.rest_fact(rt, -1)["stance"] == "for"
+    bp = {"ready": "True", "mean_blowout_win": "-5.0", "mean_close": "0.0", "n_blowouts": "10"}
+    game = {"spread_home": "-10", "blowout_rate": "0.4", "home": "ATL", "away": "MIL"}
+    assert sr.blowout_fact(game, "ATL", bp, -1, None)["stance"] == "for"   # favourite loses minutes in blowouts: under helped
+    assert sr.blowout_fact(game, "ATL", {"ready": "False"}, -1, None)["stance"] == "neutral"
+    ww = [{"teammate_status": "Out", "teammate": "X", "ready": "True", "n_without": "5", "n_with": "9", "pts_diff": "4.0", "minutes_diff": "3", "reb_diff": "0", "ast_diff": "0"}]
+    assert sr.with_without_fact(ww, "player_points", 15.5, 1)["stance"] == "for"
