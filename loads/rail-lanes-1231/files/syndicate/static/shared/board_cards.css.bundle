@@ -2738,9 +2738,14 @@ table.board-blotter tbody tr:last-child td {
 .game-rail-lane { margin: 0 0 6px; }
 .game-rail-lane__head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 2px; font-size: 12px; color: var(--cards-text-dim); }
 .game-rail-lane__name { font-weight: 700; letter-spacing: 0.06em; color: var(--cards-text); }
-.game-rail-lane__expand { margin-left: auto; appearance: none; font: inherit; font-size: 11px; background: none; border: 1px solid var(--cards-line); color: var(--cards-text-dim); border-radius: 999px; padding: 1px 9px; cursor: pointer; }
-.game-rail-lane__expand[aria-pressed="true"] { color: var(--cards-text); border-color: var(--cards-line-strong); }
-#board-game-cards .game-card-strip--grid { flex-wrap: wrap; overflow-x: visible; }
+.game-rail-lane__arrows { margin-left: auto; display: inline-flex; gap: 4px; }
+.game-rail-lane__arrow { appearance: none; font: inherit; font-size: 16px; line-height: 1; width: 28px; height: 22px; padding: 0; background: none; border: 1px solid var(--cards-line-strong); color: var(--cards-text); border-radius: 6px; cursor: pointer; }
+.game-rail-lane__arrow:hover { background: rgba(255, 255, 255, 0.08); }
+/* a slim scrollbar you can see and drag with a mouse (the lane scrolls sideways; there is no "show all") */
+#board-game-cards .game-card-strip[data-rail-lane] { scrollbar-width: thin; scrollbar-color: #5b6b86 rgba(255, 255, 255, 0.06); padding-bottom: 8px; }
+#board-game-cards .game-card-strip[data-rail-lane]::-webkit-scrollbar { height: 8px; }
+#board-game-cards .game-card-strip[data-rail-lane]::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 4px; }
+#board-game-cards .game-card-strip[data-rail-lane]::-webkit-scrollbar-thumb { background: #5b6b86; border-radius: 4px; }
 @media (max-width: 600px) {
   /* narrower cards so most of a second one shows (one lane = one thin row of cards) */
   #board-game-cards .game-card-strip[data-rail-lane] { --rail-card-w: calc((100vw - 40px) * 0.56); }

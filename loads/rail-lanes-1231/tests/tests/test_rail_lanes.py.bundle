@@ -18,6 +18,6 @@ def test_rail_lanes_node_harness() -> None:
 
 def test_css_has_the_bar_lanes_and_thinner_phone_cards() -> None:
     css = (ROOT / "syndicate" / "static" / "shared" / "board_cards.css").read_text(encoding="utf-8")
-    for needle in (".game-rail-bar {", ".game-rail-lane {", ".game-rail-lane__head", "#board-game-cards .game-card-strip--grid",
+    for needle in (".game-rail-bar {", ".game-rail-lane {", ".game-rail-lane__head", ".game-rail-lane__arrow {", "#board-game-cards .game-card-strip[data-rail-lane]::-webkit-scrollbar-thumb",
                    "(100vw - 40px) * 0.56", "position: fixed; left: 8px; right: 8px"):
         assert needle in css, needle

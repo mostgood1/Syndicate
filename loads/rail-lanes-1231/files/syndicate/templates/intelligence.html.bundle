@@ -4699,7 +4699,7 @@
   // ONE RAIL PER SPORT, STACKED (Amyn 12-31: "Have a separate rail for each sport, stacked, so it's easier to see games"). Display only.
   // railLaneGroups takes the games the filters left and returns the lanes: a sport with a live game first, then the steady
   // RAIL_SPORT_ORDER (so rails do not jump while someone reads); inside a lane live games first, then flagged, then start time.
-  const railExpandedLanes = new Set();
+  // Every game stays in its lane and is reached by scrolling sideways (slim scrollbar, arrow buttons, swipe): no "show all".
   function railLaneGroups(shownGames, liveStatusOf, startMsOf, isFlagged) {
     const byLane = new Map();
     shownGames.forEach((game, index) => {
@@ -4721,13 +4721,14 @@
       return { key, games: entries.map((e) => e.game), live: liveCount(key) };
     });
   }
-  function railLaneHtml(lane, renderCard, size, expanded) {
+  function railLaneHtml(lane, renderCard, size) {
     const n = lane.games.length;
     const count = `${lane.live ? `<span class="live-dot">&#9679; ${lane.live} live</span> · ` : ""}${n} game${n === 1 ? "" : "s"}`;
-    const expand = n > 6
-      ? `<button type="button" class="game-rail-lane__expand" data-rail-expand="${escapeHtml(lane.key)}" aria-pressed="${expanded}">${expanded ? "Show as a row" : `Show all ${n}`}</button>` : "";
-    return `<section class="game-rail-lane" data-rail-lane-section="${escapeHtml(lane.key)}"><div class="game-rail-lane__head"><span class="game-rail-lane__name">${escapeHtml(railSportLabel(lane.key))}</span><span class="game-rail-lane__count">${count}</span>${expand}</div>`
-      + `<div class="game-card-strip${expanded ? " game-card-strip--grid" : ""}" data-rail-size="${size}" data-rail-lane="${escapeHtml(lane.key)}">${lane.games.map(renderCard).join("")}</div></section>`;
+    const key = escapeHtml(lane.key);
+    const label = escapeHtml(railSportLabel(lane.key));
+    const arrows = `<span class="game-rail-lane__arrows"><button type="button" class="game-rail-lane__arrow" data-rail-scroll="-1" data-rail-scroll-lane="${key}" aria-label="Scroll ${label} games left">&#8249;</button><button type="button" class="game-rail-lane__arrow" data-rail-scroll="1" data-rail-scroll-lane="${key}" aria-label="Scroll ${label} games right">&#8250;</button></span>`;
+    return `<section class="game-rail-lane" data-rail-lane-section="${key}"><div class="game-rail-lane__head"><span class="game-rail-lane__name">${label}</span><span class="game-rail-lane__count">${count}</span>${n > 1 ? arrows : ""}</div>`
+      + `<div class="game-card-strip" data-rail-size="${size}" data-rail-lane="${key}">${lane.games.map(renderCard).join("")}</div></section>`;
   }
 
   function railSportOf(game) {
@@ -5956,17 +5957,17 @@
       <h2 class="board-section-title">Games${renderChipFreshness()}</h2>
       <div class="game-rail-bar">${liveButton}${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${railSizeControl()}</div>
       ${emptyNote}
-      <div class="game-rail-lanes">${lanes.map((lane) => railLaneHtml(lane, renderCard, railSize, railExpandedLanes.has(lane.key))).join("")}</div>
+      <div class="game-rail-lanes">${lanes.map((lane) => railLaneHtml(lane, renderCard, railSize)).join("")}</div>
     `;
     container.querySelectorAll(".game-card-strip[data-rail-lane]").forEach((el) => {
       const was = priorScroll.get(el.getAttribute("data-rail-lane"));
       if (was) el.scrollLeft = was;
     });
-    container.querySelectorAll("[data-rail-expand]").forEach((button) => {
+    container.querySelectorAll("[data-rail-scroll]").forEach((button) => {
       button.addEventListener("click", () => {
-        const key = button.getAttribute("data-rail-expand");
-        if (railExpandedLanes.has(key)) railExpandedLanes.delete(key); else railExpandedLanes.add(key);
-        renderGameCards(items);
+        const lane = button.getAttribute("data-rail-scroll-lane");
+        const strip = [...container.querySelectorAll(".game-card-strip[data-rail-lane]")].find((el) => el.getAttribute("data-rail-lane") === lane);
+        if (strip) strip.scrollBy({ left: Number(button.getAttribute("data-rail-scroll")) * Math.max(120, strip.clientWidth * 0.9), behavior: "smooth" });
       });
     });
     container.querySelectorAll("[data-rail-size]").forEach((button) => {
