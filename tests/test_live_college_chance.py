@@ -95,3 +95,20 @@ def test_job_is_off_without_its_switch(tmp_path):
     script = str(Path(__file__).resolve().parents[1] / "scripts" / "run_signal_score_job.py")
     r = subprocess.run([sys.executable, script, "--data-root", str(tmp_path)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
     assert r.returncode == 0 and "switch off" in r.stdout and not (tmp_path / "signal_score").exists()
+
+
+def test_spread_sides_on_real_finished_games(tmp_path):
+    """Real 12-30 ledger rows, late in the second half, with the final score: the joined chance is high for the side that covered and low for the other, on BOTH keys.
+    (Over all 33 finished games with a clear result it was on the right side 19 of 20 times on each key.)"""
+    fx = json.loads((Path(__file__).parent / "fixtures" / "live_college_spread_sides_1230.json").read_text())
+    assert {c["covered"] for c in fx["cases"]} == {"home", "away"}
+    for c in fx["cases"]:
+        _ledger(tmp_path, [{**_row(market="spreads", line=c["line"], model_home_win_prob=c["model_home_win_prob"], event_id=c["event_id"]), "live_state_as_of": c["live_state_as_of"]}])
+        find = lcc.lookup_from(lcc.load_latest(tmp_path, "2026-12-30"))
+        L = c["line"]
+        home = find({"k": f"{c['event_id']}|spreads||full|home|{-L:g}"})["p"]
+        away = find({"k": f"{c['event_id']}|spreads||full|away|{L:g}"})["p"]
+        margin = c["final_home"] - c["final_away"]
+        assert (margin > L) == (c["covered"] == "home")                 # the fixture's own outcome
+        covered_p, other_p = (home, away) if c["covered"] == "home" else (away, home)
+        assert covered_p > 0.65 and other_p < 0.35, c
