@@ -183,3 +183,17 @@ def test_sim_backs_equals_cheat_sheet_copy():
             for pm, pk in ((0.55, 0.5), (0.505, 0.5), (0.45, 0.5), (None, 0.5), (0.6, None)):
                 pick = {"sim_view": view, "sport": sport, "market": market, "p_model": pm, "p_market": pk}
                 assert sr.sim_backs(view, sport, market, pm, pk) == cs.sim_backs_pick(pick), pick
+
+
+def test_sport_reason_plus_price_is_suggested_without_the_price_flag_and_is_labelled():
+    row = {"suggested": False, "sport_reason_real": True, "check": {"price": -130}, "projection": {"model_skill": {"verdict_class": "loses_to_market"}},
+           "sport": "nfl", "market": "Rushing Attempts"}
+    assert sr.suggested_label(row) == "Suggested"
+    assert sr.suggested_tier(row) == "Backed by our data, not proven yet"
+    assert "worse than the books" in sr.suggested_grade_note(row)
+    row2 = {**row, "projection": {"model_skill": {"verdict_class": "beats_market"}}}
+    assert sr.suggested_tier(row2) == "Proven market" and sr.suggested_grade_note(row2) is None
+    assert sr.suggested_label({**row, "check": {}}) is None                        # no price at a book: not a play yet
+    assert sr.suggested_label({**row, "suggested": True, "sport_reason_real": False, "model_probability": None, "quote": {"fair_probability": 0.5}}) == "Better price"
+    assert "tied" in sr.suggested_grade_note({**row, "projection": {"model_skill": {"verdict_class": "parity"}}})
+    assert "not been graded" in sr.suggested_grade_note({**row, "projection": {}})

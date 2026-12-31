@@ -244,8 +244,42 @@ def has_reason_of_ours(row: Mapping[str, Any]) -> bool:
     return False
 
 
+PROVEN_TEXT = "Proven market"
+BACKED_TEXT = "Backed by our data, not proven yet"
+
+
+def _has_price(row: Mapping[str, Any]) -> bool:
+    quote = row.get("quote") if isinstance(row.get("quote"), Mapping) else {}
+    check = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+    return any(_num(x) is not None for x in (quote.get("price"), check.get("price"), row.get("price")))
+
+
 def suggested_label(row: Mapping[str, Any]) -> str | None:
-    """`"Suggested"`, `"Better price"` or None, for a board row. The one place a surface asks what to call a flagged play."""
-    if row.get("suggested") is not True:
+    """`"Suggested"`, `"Better price"` or None, for a board or sheet row. The one place a surface asks what to call a play.
+
+    Suggested = a reason of ours (`has_reason_of_ours`) on a play that has a price at a book. The board's price flag is
+    no longer required: a play whose `sport_reason_real` is true and that carries a price is Suggested even if the price
+    test did not flag it. A flagged play with no reason is Better price. Display only: the flag, ranking, stakes and every
+    order or plan path still read `row["suggested"]` and never this label. Suggested never means Place this bet.
+    """
+    flagged = row.get("suggested") is True
+    if not flagged and not (row.get("sport_reason_real") and _has_price(row)):
         return None
-    return SUGGESTED if has_reason_of_ours(row) else BETTER_PRICE
+    return SUGGESTED if has_reason_of_ours(row) else (BETTER_PRICE if flagged else None)
+
+
+def suggested_tier(row: Mapping[str, Any]) -> str | None:
+    """The sub-label for a Suggested play: "Proven market" only where the cell graded as beating the market, else "Backed by our data, not proven yet"."""
+    if suggested_label(row) != SUGGESTED:
+        return None
+    return PROVEN_TEXT if cell_beats_market(row) else BACKED_TEXT
+
+
+def suggested_grade_note(row: Mapping[str, Any]) -> str | None:
+    """Plain words on how our number has graded in this market, for any Suggested play whose market did not beat the book."""
+    proj = row.get("projection") if isinstance(row.get("projection"), Mapping) else {}
+    skill = proj.get("model_skill") if isinstance(proj.get("model_skill"), Mapping) else {}
+    v = str(skill.get("verdict_class") or "").strip().lower()
+    return {"loses_to_market": "In this market our number has graded worse than the books.",
+            "parity": "In this market our number has only tied the books.",
+            "beats_market": None}.get(v, "This market has not been graded yet.")
