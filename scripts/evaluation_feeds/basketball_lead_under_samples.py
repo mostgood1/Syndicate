@@ -22,13 +22,13 @@ G = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(G)
 HOLD_FROM = "2026-12-22"
 BOOKS = ["betmgm", "betrivers", "draftkings", "fanduel", "bovada", "caesars", "fanatics", "espnbet", "hardrockbet"]
-FIELDS = ["sport", "date", "game", "x", "period", "pts", "lead", "ours", "mid", "gap", "final", "mid_ret", "mid_age", "mid_line", "line_med"] + \
+FIELDS = ["mid_over_ret", "mid_over_age", "sport", "date", "game", "x", "period", "pts", "lead", "ours", "mid", "gap", "final", "mid_ret", "mid_age", "mid_line", "line_med"] + \
          [f"{b}_{k}" for b in BOOKS for k in ("ret", "age")]
 
 
 def run():
     out = []
-    for sport in ("ncaab", "wncaab", "nba"):
+    for sport in (os.environ.get("SPORTS", "ncaab,wncaab,nba").split(",")):
         qdata, qmeta = G.load_quotes(sport)
         by_day = defaultdict(list)
         for ev, (h, a, ct) in qmeta.items():
@@ -104,6 +104,10 @@ def run():
                 rr = under_ret(ln, d["under"])
                 if rr is not None:
                     row.update(mid_ret=rr, mid_age=round(T1 - ts), mid_line=ln)
+                row["mid_over_ret"], row["mid_over_age"] = "", ""
+                xo = final - con1[mb][0]
+                if xo != 0:
+                    row["mid_over_ret"], row["mid_over_age"] = round(G.am_ret(con1[mb][1]["over"], xo > 0), 4), round(T1 - con1[mb][2])
                 for b in BOOKS:
                     row[f"{b}_ret"], row[f"{b}_age"] = "", ""
                     if b in con1:
