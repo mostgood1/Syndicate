@@ -577,3 +577,224 @@ def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: s
     if log_path and entries:
         log_passing(log_path, entries)
     return counts
+
+
+# ---- NBA player props (rows carry `adv`: dvp, exp_min, teammates_out, opp pace/def rating, history) -------------------
+
+NBA_DVP_TOP = 7                # of 30
+
+
+def _windows(adv: Mapping[str, Any]) -> Mapping[str, Any]:
+    h = adv.get("history") if isinstance(adv.get("history"), Mapping) else {}
+    return h.get("windows") if isinstance(h.get("windows"), Mapping) else {}
+
+
+def nba_prop_reason(row: Mapping[str, Any], *, lines: Sequence[tuple[str, float]] | None = None, today: str = "") -> dict[str, Any]:
+    """The reason for one NBA over/under prop row that carries `adv`. Same rule and fact shape as `nfl_prop_reason`.
+
+    ROLE is minutes: his expected minutes (last 5 games played) and starter probability against his last-20 minutes, times his
+    per-minute rate over the last 20. Teammates out are listed and never counted until his own minutes without them are measured
+    (the feed is one source, unconfirmed). Pace and defensive rating are shown as script and stay neutral until measured. No line
+    history is saved for NBA props yet, so that kind is missing. History (L5/L10/L20, vs the opponent) is shown, never counted.
+    """
+    adv = row.get("adv") if isinstance(row.get("adv"), Mapping) else {}
+    side = str(row.get("side") or "").lower()
+    sign = _side_sign(side)
+    line = _num(row.get("line"))
+    market = str(row.get("market") or "").strip().lower()
+    facts: list[dict[str, Any]] = []
+    missing: list[dict[str, str]] = []
+    if sign is None or line is None or not adv:
+        return _envelope(facts, [{"what": "play", "why": "not an over/under row with advanced data"}], side, None)
+    direction = "over" if sign > 0 else "under"
+    win = _windows(adv)
+    l20, l5, l10 = win.get("L20") or {}, win.get("L5") or {}, win.get("L10") or {}
+    em = adv.get("exp_min") if isinstance(adv.get("exp_min"), Mapping) else None
+    # ROLE
+    if em and _num(em.get("value")) and l20 and _num(l20.get("average")) is not None and _num(l20.get("average_usage")):
+        rate = float(l20["average"]) / float(l20["average_usage"])
+        mins5, mins20 = float(em["value"]), float(l20["average_usage"])
+        sp = _num(em.get("starter_prob"))
+        lab = f"{mins5:.1f} minutes a game over his last {int(em.get('games') or 5)} games played against {mins20:.1f} over the last {int(l20.get('games') or 20)}" + (f"; starter probability {sp:.0%}" if sp is not None else "")
+        rf = _role_fact(_NBA_AS_VOLUME, sign, line, {"exp_l5": rate * mins5, "exp_season": rate * mins20, "label": lab, "games_l5": int(em.get("games") or 0)})
+        # Role means MORE work than usual (over) or less (under), or a line below his work. Minutes against the play stop it counting.
+        steady = (mins5 - mins20) * sign >= 0.5
+        if rf["stance"] == "for" and not steady:
+            rf["stance"] = "neutral"; rf["value"] += "; his minutes are not above his usual, so the line alone is not a role reason"
+        facts.append(rf)
+    else:
+        missing.append({"what": "role", "why": "no expected minutes or twenty-game history saved"})
+    tm = adv.get("teammates_out") or []
+    if tm:
+        names = ", ".join(f"{t['player']} ({t.get('avg_min_l10')} min)" for t in tm[:4])
+        unconf = any(not t.get("confirmed") for t in tm)
+        facts.append(_fact("role", "neutral", "Teammates out", f"{names}" + ("; one feed, unconfirmed" if unconf else "") + "; his own minutes without them are not measured, so this is not counted", len(tm), "league injury report"))
+        facts[-1]["weight_kind"] = "teammates_out"; facts[-1]["measured"] = False
+    # MATCHUP
+    dv = adv.get("dvp") if isinstance(adv.get("dvp"), Mapping) else None
+    if dv and dv.get("rank") and not dv.get("rank_withheld"):
+        rk, of = int(dv["rank"]), int(dv.get("of") or 30)       # 1 = fewest allowed, of = most
+        if rk <= NBA_DVP_TOP:
+            st, txt = ("for" if sign < 0 else "against"), f"{rk}{_ord(rk)} fewest of {of}"
+        elif rk >= of + 1 - NBA_DVP_TOP:
+            st, txt = ("for" if sign > 0 else "against"), f"{of + 1 - rk}{_ord(of + 1 - rk)} most of {of}"
+        else:
+            st, txt = "neutral", f"middle of the league (rank {rk} of {of})"
+        facts.append(_fact("matchup", st, f"{dv.get('opponent')} allows to {dv.get('pos')}s ({dv.get('stat')})", f"{dv.get('allowed_per_game')} a game against a league average of {dv.get('league_avg')}, {txt}", int(dv.get("games") or 0) or None, "box scores 2026-27"))
+    else:
+        missing.append({"what": "matchup", "why": "no defence-vs-position number for this position and stat"})
+    # SCRIPT (shown, not counted until measured)
+    op, od = adv.get("opp_pace") or {}, adv.get("opp_def_rtg") or {}
+    if op and od:
+        facts.append(_fact("script", "neutral", "Pace and defence", f"{adv.get('identity', {}).get('opponent')} pace {op.get('value')} (league {op.get('league_avg')}, rank {op.get('rank')} of {op.get('of')}); defensive rating {od.get('value')} (league {od.get('league_avg')}, rank {od.get('rank')} of {od.get('of')}); what that does to this stat is not measured, so it is not counted", op.get("games"), "team ratings"))
+        facts[-1]["measured"] = False
+    role_st = next((f["stance"] for f in facts if f["kind"] == "role" and f["label"] == "Usage"), "neutral")
+    lh = nba_line_history_fact(lines, line, sign, role_st, today) if lines else None
+    if lh:
+        facts.append(lh)
+    else:
+        missing.append({"what": "line_history", "why": "fewer than two earlier lines for this player and stat in the saved opening quotes"})
+    # HISTORY (never counted)
+    bits = []
+    for lab, w in (("L5", l5), ("L10", l10), ("L20", l20)):
+        if w.get("games"):
+            bits.append(f"{lab} {int(w.get('hits') or 0)} of {int(w['games'])}" + (" (short)" if w.get("short") else ""))
+    vo = (adv.get("history") or {}).get("vs_opp") or {}
+    if vo.get("games"):
+        bits.append(f"vs {vo.get('opponent')} {sum(1 for m in vo.get('meetings', []) if m.get('hit'))} of {vo['games']}" + (" (small sample)" if vo.get("small_sample") else ""))
+    if bits:
+        meet = vo.get("meetings") or []
+        st = "neutral"
+        if len(meet) >= 2:        # L5/L10/L20 overlap what role already uses; only meetings with tonight's opponent add
+            h = sum(1 for m in meet if m.get("hit")) / len(meet)
+            st = "for" if h >= 0.75 else "against" if h <= 0.25 else "neutral"
+        facts.append(_fact("history", st, f"Player history on this line ({direction})", ", ".join(bits), int(l10.get("games") or 0) or None, "box scores 2026-27"))
+    # NUMBER and PRICE
+    check = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+    pm, pk = _num(check.get("p_model")), _num(check.get("p_market"))
+    grade, detail = parse_grade(check.get("reasons"))
+    if any("worse than the sportsbooks" in str(r) or "worse than the books" in str(r) for r in check.get("reasons") or []):
+        grade = GRADE_LOSES
+    if pm is not None and pk is not None:
+        st = "for" if pm - pk >= 0.01 else "against" if pm - pk <= -0.01 else "neutral"
+        if st == "for" and grade == GRADE_LOSES:
+            st = "neutral"      # a number that grades worse than the books cannot be support
+        tail = "; in this market our number has graded worse than the books" if grade == GRADE_LOSES else ("; this market has not been graded" if grade == "unmeasured" else "")
+        facts.append(_fact("number", st, "Our chance against the market", f"we make it {pm:.0%}, the market {pk:.0%}{tail}", None, "cheat sheet check"))
+    price = _num(check.get("price"))
+    if price is not None and pk is not None:
+        need = (-price / (-price + 100)) if price < 0 else (100 / (price + 100))
+        if need > pk + 1e-9:
+            facts.append(_fact("against", "against", "Price", f"at {int(price):+d} you need {need:.1%}; the market says {pk:.1%}", None, "cheat sheet check"))
+    if not any(f["stance"] == "against" for f in facts):
+        facts.append(_fact("against", "neutral", "Against it", "nothing found against it in the saved data"))
+    return _envelope(facts, missing, side, evaluate(facts))
+
+
+_NBA_AS_VOLUME = "rushing attempts"   # _role_fact only reads the volume kind for its label; the NBA expectation is already in stat units
+
+
+# ---- the score: every kind counts, weights registered before any count (starting guess, not fitted) ---------------------
+
+SCORE_WEIGHTS: dict[str, float] = {
+    "role": 1.0, "matchup": 1.0,
+    "teammates_out": 0.75, "line_history": 0.75, "script": 0.75,
+    "history": 0.5, "rest_travel": 0.5, "weather": 0.5, "one_on_one": 0.5, "number": 0.5,
+}
+WATCH_MIN = 1.0        # score at which a line is Watch
+OPPORTUNITY_MIN = 2.0  # score at which a line with a price worth taking is Opportunity
+WEIGHTS_STATUS = "starting guess; refit on a fixed schedule from past data with games held out"
+# A fact may carry `weight_kind` when its display kind differs from the scoring kind (teammates_out is shown under role).
+
+
+def _score_kind(f: Mapping[str, Any]) -> str | None:
+    k = f.get("weight_kind") or f.get("kind")
+    return k if k in SCORE_WEIGHTS else None
+
+
+def score(facts: Sequence[Mapping[str, Any]], *, price_ok: bool | None = None) -> dict[str, Any]:
+    """Score = sum over kinds of (+1 for, -1 against, 0 neutral) x weight. A kind with no fact is a gap, never zero evidence.
+    Guard: neither role nor matchup may argue against the play. Stage: watch needs score >= WATCH_MIN; opportunity needs
+    score >= OPPORTUNITY_MIN, the guard, and a price our own number says is worth taking (`price_ok`)."""
+    per: dict[str, int] = {}
+    for f in facts:
+        k = _score_kind(f)
+        if not k or f.get("measured") is False or f.get("stance") not in ("for", "against", "neutral"):
+            continue
+        v = {"for": 1, "against": -1, "neutral": 0}[f["stance"]]
+        per[k] = v if k not in per else (-1 if -1 in (per[k], v) else max(per[k], v))
+    total = round(sum(SCORE_WEIGHTS[k] * v for k, v in per.items()), 3)
+    guard = per.get("role", 0) >= 0 and per.get("matchup", 0) >= 0
+    gaps = [k for k in SCORE_WEIGHTS if k not in per]
+    stage = "all"
+    if guard and total >= WATCH_MIN:
+        stage = "watch"
+        if total >= OPPORTUNITY_MIN and price_ok:
+            stage = "opportunity"
+    return {"score": total, "stage": stage, "guard": guard, "per_kind": per, "gaps": gaps, "weights_status": WEIGHTS_STATUS}
+
+
+def price_worth_taking(check: Mapping[str, Any]) -> bool | None:
+    """Our own number must clear the price: p_model >= the win rate the price needs. None when there is no price or number."""
+    price, pm = _num(check.get("price")), _num(check.get("p_model"))
+    if price is None or pm is None:
+        return None
+    need = (-price / (-price + 100)) if price < 0 else (100 / (price + 100))
+    return pm >= need
+
+
+# ---- NBA prop line history from the saved opening quotes ------------------------------------------------------------------
+
+def nba_prop_lines(dirpath: str) -> dict[tuple[str, str], list[tuple[str, float]]]:
+    """{(player, market): [(game start, main line)...]} oldest first, from `open_<date>.csv` files (player rows of the saved opening
+    quotes). Main line per game = median over books of the line whose over price is nearest even money, at the first snapshot."""
+    import csv, glob, statistics
+    best: dict[tuple[str, str, str], dict[str, tuple[float, float]]] = {}
+    first: dict[tuple[str, str, str], str] = {}
+    for fn in sorted(glob.glob(f"{dirpath}/open_*.csv")):
+        with open(fn, newline="") as fh:
+            for rec in csv.reader(fh):
+                if len(rec) < 9 or rec[5] != "Over":
+                    continue
+                ts, ev, start, book, mkt, _o, pl, pt, px = rec[:9]
+                key = (pl, mkt, ev)
+                if key in first and first[key] != ts[:13]:
+                    continue
+                first[key] = ts[:13]
+                try:
+                    d = abs(abs(float(px)) - 110) if float(px) < 0 else abs(float(px) - 100) + 10
+                    best.setdefault(key, {}).setdefault(book, (d, float(pt)))
+                    if d < best[key][book][0]:
+                        best[key][book] = (d, float(pt))
+                except ValueError:
+                    continue
+                best[key]["_start"] = (0.0, 0.0) if "_start" not in best[key] else best[key]["_start"]
+                first[(key[0], key[1], key[2], "s")] = start  # type: ignore[index]
+    out: dict[tuple[str, str], list[tuple[str, float]]] = {}
+    for key, books in best.items():
+        lines = [v[1] for b, v in books.items() if b != "_start"]
+        if lines:
+            out.setdefault((key[0], key[1]), []).append((first.get((key[0], key[1], key[2], "s"), ""), float(statistics.median(lines))))  # type: ignore[arg-type]
+    for v in out.values():
+        v.sort()
+    return out
+
+
+def nba_line_history_fact(history: Sequence[tuple[str, float]], line: float, sign: int, role_stance: str, today: str) -> dict[str, Any] | None:
+    prior = [ln for st, ln in history if st[:10] < today][-5:]
+    if len(prior) < 2:
+        return None
+    import statistics
+    med = float(statistics.median(prior))
+    delta = line - med
+    big = abs(delta) >= max(0.5, LINE_MOVE * med) if med > 0 else False
+    txt = f"tonight's line {line:g}; his last {len(prior)} games' lines {', '.join(f'{x:g}' for x in prior)} (median {med:g})"
+    if not big:
+        st = "neutral"
+    elif delta * sign < 0 and role_stance != "against":      # line set lower than his usual for an over / higher for an under, work not down
+        st = "for"; txt += "; the line moved in the play's favour"
+    elif delta * sign > 0:
+        st = "against"; txt += "; the line moved the other way, usually because his work changed"
+    else:
+        st = "neutral"
+    return _fact("line_history", st, "Line against his last games", txt, len(prior), "saved opening quotes")
