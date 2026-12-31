@@ -218,6 +218,47 @@
     return Number.isFinite(number) ? number.toFixed(1) : raw;
   }
 
+  // DISPLAY ONLY (2026-12-31, "one brain"): OUR projection, from the server's `sim_display` (the shared smart-sim the
+  // home rail and the board read), or "No projection yet". `sim.score` falls back to the BOOK's line when the sim has
+  // none, so a number shown as "sim" must never come from it when `sim_display` is present. An older payload without
+  // `sim_display` reads `sim.score` exactly as before.
+  const NO_PROJECTION_LABEL = 'No projection yet';
+  // Quarter blocks: the server's display block when there is one (our own numbers or empty), never `sim.periods`
+  // that was filled from the book's total and margin divided by four.
+  function periodsOf(game) {
+    const shown = game && game.sim_display;
+    if (shown && typeof shown === 'object' && shown.periods && typeof shown.periods === 'object') {
+      return shown.periods;
+    }
+    return game?.sim?.periods || {};
+  }
+
+  function simDisplay(game) {
+    const shown = game && game.sim_display;
+    if (shown && typeof shown === 'object') {
+      return { ...shown, fromServer: true };
+    }
+    const score = game?.sim?.score || {};
+    const betting = game?.betting || {};
+    return {
+      available: true,
+      fromServer: false,
+      away_mean: score.away_mean,
+      home_mean: score.home_mean,
+      total_mean: score.total_mean,
+      margin_mean: score.margin_mean,
+      p_home_win: betting.p_home_win,
+      p_away_win: betting.p_away_win,
+      ev_available: true,
+    };
+  }
+  // The spread-cover and total-over chances are worked out against an old average line, not the line shown; they are
+  // not shown on this page (the decision engine prices against the real line).
+  const COVER_HIDDEN_TITLE = 'Not shown: this chance is worked out against an older average line, not the line on the card.';
+  function evOf(game, value) {
+    return game?.sim_display && game.sim_display.ev_available === false ? NaN : Number(value);
+  }
+
   function fmtPercent(value, digits = 0) {
     const number = Number(value);
     return Number.isFinite(number) ? `${(number * 100).toFixed(digits)}%` : '--';
@@ -382,9 +423,21 @@
       return 'Scheduled';
     }
 
+    // The league schedule time in Central, once ("12:10 PM CT"), whatever time zone the browser is in.
+    function fmtTimeCentral(value) {
+      const date = new Date(value);
+      if (!value || Number.isNaN(date.getTime())) {
+        return 'Time TBD';
+      }
+      const text = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit',
+      }).format(date);
+      return `${text} CT`;
+    }
+
     function tipoffText(game) {
-      const commenceTime = String(game?.odds?.commence_time || '').trim();
-      const formattedCommenceTime = fmtTime(commenceTime);
+      const commenceTime = String(game?.odds?.commence_time || game?.commence_time || '').trim();
+      const formattedCommenceTime = fmtTimeCentral(commenceTime);
       if (formattedCommenceTime !== 'Time TBD') {
         return formattedCommenceTime;
       }
@@ -688,7 +741,7 @@
   }
 
   function simPeriodMean(game, periodKey) {
-    const periods = game?.sim?.periods || {};
+    const periods = periodsOf(game);
     const direct = Number(periods?.[periodKey]?.total_mean);
     if (Number.isFinite(direct)) {
       return direct;
@@ -888,7 +941,7 @@
   }
 
   function simPeriodMargin(game, periodKey) {
-    const periods = game?.sim?.periods || {};
+    const periods = periodsOf(game);
     const direct = Number(periods?.[periodKey]?.margin_mean);
     if (Number.isFinite(direct)) {
       return direct;
@@ -2143,7 +2196,8 @@
     const liveLens = getLiveLens(game);
     const liveState = getLiveState(game);
     if (!hasStartedGame(liveState)) {
-      return scheduledStatusText(game);
+      // The tip-off time already shows once (Central); the badge only says the game has not started.
+      return 'Scheduled';
     }
     const status = liveLens?.statusLabel || String(liveState?.status || 'Live');
     const refreshedAt = liveLens?.oddsRefreshedAt;
@@ -2462,7 +2516,7 @@
     const pills = [
       sourceMetaPill(currentBoardDate()),
       sourceMetaPill(boardHasActiveLiveSlate() ? 'Live slate active' : 'Slate board', boardHasActiveLiveSlate() ? 'live' : 'soft'),
-      sourceMetaPill(`${counts.propsCount} props-ready games`, counts.propsCount ? 'accent' : 'soft'),
+      sourceMetaPill(`${counts.propsCount} games with prop lines`, counts.propsCount ? 'accent' : 'soft'),
     ];
     if (portfolio) {
       pills.push(sourceMetaPill(`Portfolio ${Number(portfolio.selected || 0)}/${Number(portfolio.candidates || 0)} selected`, 'accent'));
@@ -3724,8 +3778,8 @@
       : 'Live line pending.';
     if (marketKey === 'moneyline') {
       const candidates = [
-        { detail: `${home} ML ${fmtAmerican(betting.home_ml)}`, ev: Number(betting.home_ml_ev), probability: betting.p_home_win, tabTarget: 'game' },
-        { detail: `${away} ML ${fmtAmerican(betting.away_ml)}`, ev: Number(betting.away_ml_ev), probability: betting.p_away_win, tabTarget: 'game' },
+        { detail: `${home} ML ${fmtAmerican(betting.home_ml)}`, ev: evOf(game, betting.home_ml_ev), probability: betting.p_home_win, tabTarget: 'game' },
+        { detail: `${away} ML ${fmtAmerican(betting.away_ml)}`, ev: evOf(game, betting.away_ml_ev), probability: betting.p_away_win, tabTarget: 'game' },
       ].filter((item) => Number.isFinite(item.ev));
       const pick = candidates.sort((a, b) => b.ev - a.ev)[0] || null;
       if (pick || !isLiveGame) {
@@ -3743,8 +3797,8 @@
     if (marketKey === 'spread') {
       const spread = Number(betting.home_spread);
       const candidates = [
-        { detail: `${home} ${Number.isFinite(spread) ? fmtSigned(spread) : '--'}`, ev: Number(betting.home_spread_ev), probability: betting.p_home_cover, tabTarget: 'game' },
-        { detail: `${away} ${Number.isFinite(spread) ? fmtSigned(-spread) : '--'}`, ev: Number(betting.away_spread_ev), probability: betting.p_away_cover, tabTarget: 'game' },
+        { detail: `${home} ${Number.isFinite(spread) ? fmtSigned(spread) : '--'}`, ev: evOf(game, betting.home_spread_ev), probability: betting.p_home_cover, tabTarget: 'game' },
+        { detail: `${away} ${Number.isFinite(spread) ? fmtSigned(-spread) : '--'}`, ev: evOf(game, betting.away_spread_ev), probability: betting.p_away_cover, tabTarget: 'game' },
       ].filter((item) => Number.isFinite(item.ev));
       const pick = candidates.sort((a, b) => b.ev - a.ev)[0] || null;
       if (pick || !isLiveGame) {
@@ -3762,8 +3816,8 @@
     if (marketKey === 'total') {
       const total = Number(betting.total);
       const candidates = [
-        { detail: `Over ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: Number(betting.over_ev), probability: betting.p_total_over, tabTarget: 'game' },
-        { detail: `Under ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: Number(betting.under_ev), probability: betting.p_total_under, tabTarget: 'game' },
+        { detail: `Over ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: evOf(game, betting.over_ev), probability: betting.p_total_over, tabTarget: 'game' },
+        { detail: `Under ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: evOf(game, betting.under_ev), probability: betting.p_total_under, tabTarget: 'game' },
       ].filter((item) => Number.isFinite(item.ev));
       const pick = candidates.sort((a, b) => b.ev - a.ev)[0] || null;
       if (pick || !isLiveGame) {
@@ -4431,26 +4485,29 @@
   }
 
   function probabilityRows(game) {
-    const betting = game?.betting || {};
+    const shownSim = simDisplay(game);
+    const hidden = shownSim.fromServer; // an older payload keeps all three rows as before
     const rows = [
       {
         label: 'Moneyline win split',
-        away: Number(betting.p_away_win),
-        home: Number(betting.p_home_win),
-        meta: `${game.away_tri} ${fmtPercent(betting.p_away_win, 0)} · ${game.home_tri} ${fmtPercent(betting.p_home_win, 0)}`,
+        away: Number(shownSim.p_away_win),
+        home: Number(shownSim.p_home_win),
+        meta: `${game.away_tri} ${fmtPercent(shownSim.p_away_win, 0)} · ${game.home_tri} ${fmtPercent(shownSim.p_home_win, 0)}`,
       },
-      {
-        label: 'Spread cover split',
-        away: Number(betting.p_away_cover),
-        home: Number(betting.p_home_cover),
-        meta: `${game.away_tri} ${fmtPercent(betting.p_away_cover, 0)} · ${game.home_tri} ${fmtPercent(betting.p_home_cover, 0)}`,
-      },
-      {
-        label: 'Total split',
-        away: Number(betting.p_total_under),
-        home: Number(betting.p_total_over),
-        meta: `Under ${fmtPercent(betting.p_total_under, 0)} · Over ${fmtPercent(betting.p_total_over, 0)}`,
-      },
+      ...(hidden ? [] : [
+        {
+          label: 'Spread cover split',
+          away: Number((game?.betting || {}).p_away_cover),
+          home: Number((game?.betting || {}).p_home_cover),
+          meta: `${game.away_tri} ${fmtPercent((game?.betting || {}).p_away_cover, 0)} · ${game.home_tri} ${fmtPercent((game?.betting || {}).p_home_cover, 0)}`,
+        },
+        {
+          label: 'Total split',
+          away: Number((game?.betting || {}).p_total_under),
+          home: Number((game?.betting || {}).p_total_over),
+          meta: `Under ${fmtPercent((game?.betting || {}).p_total_under, 0)} · Over ${fmtPercent((game?.betting || {}).p_total_over, 0)}`,
+        },
+      ]),
     ];
     return rows.map((entry) => {
       const away = Number.isFinite(entry.away) ? entry.away : 0.5;
@@ -4517,7 +4574,8 @@
       );
       return normalized.first;
     }
-    return 0.5;
+    // No quarter or half moneyline is tracked: no market, so no "Market 50%" and no edge.
+    return null;
   }
 
   function liveMoneylineHomeProb(game, signal) {
@@ -4768,8 +4826,10 @@
       return liveRows;
     }
     const betting = game?.betting || {};
-    const score = game?.sim?.score || {};
-    const periods = game?.sim?.periods || {};
+    // Our projection only: the server's display block, or nothing. `sim.score` is kept for old payloads.
+    const lensSim = simDisplay(game);
+    const score = lensSim.fromServer ? (lensSim.available ? lensSim : {}) : (game?.sim?.score || {});
+    const periods = periodsOf(game);
     const periodLines = game?.lines || {};
     const livePending = hasStartedGame(getLiveState(game));
 
@@ -4833,7 +4893,9 @@
         label: 'Game',
         lineLabel: 'Full game',
         projection: segmentProjection(score?.total_mean, score?.margin_mean),
-        modelHomeWinProb: Number.isFinite(Number(betting.p_home_win)) ? Number(betting.p_home_win) : marginWinProb(score?.margin_mean, 6),
+        modelHomeWinProb: lensSim.fromServer
+          ? (Number.isFinite(Number(lensSim.p_home_win)) ? Number(lensSim.p_home_win) : null)
+          : (Number.isFinite(Number(betting.p_home_win)) ? Number(betting.p_home_win) : marginWinProb(score?.margin_mean, 6)),
         baselineHomeWinProb: baselineHomeWinProb(game, 'full'),
         totalLine: Number(betting.total),
         spreadLine: Number(betting.home_spread),
@@ -4841,12 +4903,14 @@
     ];
 
     return rows.filter((row) => row.projection).map((row) => {
-      const modelProb = Number.isFinite(Number(row.modelHomeWinProb))
-        ? Number(row.modelHomeWinProb)
-        : (Number.isFinite(Number(row.baselineHomeWinProb)) ? Number(row.baselineHomeWinProb) : null);
-      const baselineProb = Number.isFinite(Number(row.baselineHomeWinProb)) ? Number(row.baselineHomeWinProb) : null;
+      // `Number(null)` is 0, which printed "Market 0%" for periods with no market: null stays null.
+      const probOrNull = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+      const modelProb = probOrNull(row.modelHomeWinProb);
+      const baselineProb = probOrNull(row.baselineHomeWinProb);
       const homeDelta = (modelProb - baselineProb) * 100;
+      const hasMlEdge = Number.isFinite(modelProb) && Number.isFinite(baselineProb);
       const moneylinePick = homeDelta >= 0 ? game.home_tri : game.away_tri;
+      const mlEdgeForPick = Math.abs(homeDelta);
       const spreadLine = toFiniteNumber(row.spreadLine);
       const totalLine = toFiniteNumber(row.totalLine);
       const spreadEdgeRaw = Number.isFinite(spreadLine) && Number.isFinite(Number(row?.projection?.homeMargin))
@@ -4867,40 +4931,44 @@
           ? `Projected margin ${fmtSigned(row.projection.homeMargin, 2)}`
           : row.lineLabel,
         markets: {
-          moneyline: {
-            shortLabel: 'ML',
-            klass: homeDelta >= 0 ? 'BET' : 'WATCH',
-            main: `${moneylinePick} ML`,
-            sub: `Model ${fmtPercent(moneylinePick === game.home_tri ? modelProb : (1 - modelProb), 0)} | Market ${fmtPercent(moneylinePick === game.home_tri ? baselineProb : (1 - baselineProb), 0)}`,
-            note: `Edge ${fmtSigned(homeDelta, 1)}pp`,
-            edgeValue: Math.abs(homeDelta),
-            edgeText: `${fmtSigned(homeDelta, 1)}pp`,
-            edgeClass: homeDelta >= 0 ? 'is-positive' : 'is-negative',
-            isEmpty: false,
-          },
+          // NBA game lines have no tested rule: every tile here is "No pick" with our number beside the line, and no
+          // edge figure. The line is the odds feed's average and can be old; a Watch comes only from the shared registry.
+          moneyline: hasMlEdge
+            ? {
+              shortLabel: 'ML',
+              klass: '',
+              main: 'No pick',
+              sub: `Model ${game.home_tri} ${fmtPercent(modelProb, 0)} | Market ${game.home_tri} ${fmtPercent(baselineProb, 0)} (average line, may be old)`,
+              note: '',
+              edgeValue: null,
+              edgeText: '-',
+              edgeClass: '',
+              isEmpty: false,
+            }
+            : emptyLensMarket('ML', Number.isFinite(baselineProb) ? 'No pick.' : 'No market for this period.', false),
           spread: Number.isFinite(selectedSpreadLine)
             ? {
               shortLabel: 'ATS',
-              klass: spreadEdgeRaw >= 0 ? 'BET' : 'WATCH',
-              main: `${spreadPick} ${fmtSigned(selectedSpreadLine, 1)}`,
-              sub: `Proj ${fmtSigned(row.projection.homeMargin, 1)} vs ${fmtSigned(spreadLine, 1)}`,
-              note: `Edge ${fmtSigned(spreadEdgeRaw, 1)}`,
-              edgeValue: Math.abs(spreadEdgeRaw),
-              edgeText: fmtSigned(spreadEdgeRaw, 1),
-              edgeClass: spreadEdgeRaw >= 0 ? 'is-positive' : 'is-negative',
+              klass: '',
+              main: 'No pick',
+              sub: `Proj ${fmtSigned(row.projection.homeMargin, 1)} vs ${fmtSigned(spreadLine, 1)} (average line, may be old)`,
+              note: '',
+              edgeValue: null,
+              edgeText: '-',
+              edgeClass: '',
               isEmpty: false,
             }
             : emptyLensMarket('ATS', livePending ? 'Waiting for live lines.' : 'No tracked spread line.', livePending),
           total: Number.isFinite(totalEdgeRaw)
             ? {
               shortLabel: 'Total',
-              klass: totalEdgeRaw >= 0 ? 'BET' : 'WATCH',
-              main: `${totalPick} ${fmtNumber(totalLine, 1)}`,
-              sub: `Proj ${fmtNumber(row.projection.total, 1)} vs ${fmtNumber(totalLine, 1)}`,
-              note: `Edge ${fmtSigned(totalEdgeRaw, 1)}`,
-              edgeValue: Math.abs(totalEdgeRaw),
-              edgeText: fmtSigned(totalEdgeRaw, 1),
-              edgeClass: totalEdgeRaw >= 0 ? 'is-positive' : 'is-negative',
+              klass: '',
+              main: 'No pick',
+              sub: `Proj ${fmtNumber(row.projection.total, 1)} vs ${fmtNumber(totalLine, 1)} (average line, may be old)`,
+              note: '',
+              edgeValue: null,
+              edgeText: '-',
+              edgeClass: '',
               isEmpty: false,
             }
             : emptyLensMarket('Total', livePending ? 'Waiting for live lines.' : 'No tracked total line.', livePending),
@@ -4916,7 +4984,7 @@
     }
     function marketTileMarkup(market) {
       const isLiveWaiting = /waiting for live lines/i.test(String(market?.main || market?.sub || market?.note || ''));
-      const badgeText = isLiveWaiting ? 'Live' : (market?.klass || (market?.isEmpty ? 'Off card' : 'Live'));
+      const badgeText = isLiveWaiting ? 'Live' : (market?.klass || (market?.isEmpty ? 'Off card' : (market?.main === 'No pick' ? 'No pick' : 'Live')));
       const badgeClass = market?.klass === 'BET'
         ? 'cards-chip cards-chip--accent'
         : (market?.klass === 'WATCH' ? 'cards-chip cards-chip--warm' : 'cards-chip');
@@ -4968,10 +5036,11 @@
       const markets = row?.markets || {};
       const marketCards = [markets.moneyline, markets.spread, markets.total];
       const bestEdge = marketCards
-        .filter((market) => Number.isFinite(Number(market?.edgeValue)))
+        .filter((market) => market?.edgeValue !== null && market?.edgeValue !== undefined && Number.isFinite(Number(market.edgeValue)))
         .sort((left, right) => Number(right.edgeValue) - Number(left.edgeValue))[0] || null;
-      const modelProb = Number.isFinite(Number(row.modelHomeWinProb)) ? Number(row.modelHomeWinProb) : null;
-      const baselineProb = Number.isFinite(Number(row.baselineHomeWinProb)) ? Number(row.baselineHomeWinProb) : null;
+      const probOrNull = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+      const modelProb = probOrNull(row.modelHomeWinProb);
+      const baselineProb = probOrNull(row.baselineHomeWinProb);
       return `
         <div class="cards-prop-overview-card cards-live-lens-card">
           <div class="cards-lens-head">
@@ -4986,7 +5055,7 @@
             <div class="cards-data-pair"><span>Segment</span><strong>${escapeHtml(row.lineLabel || row.label)}</strong></div>
             <div class="cards-data-pair"><span>Home win</span><strong>${escapeHtml(modelProb == null ? '-' : fmtPercent(modelProb, 1))}</strong></div>
             <div class="cards-data-pair"><span>Market</span><strong>${escapeHtml(baselineProb == null ? '-' : fmtPercent(baselineProb, 1))}</strong></div>
-            <div class="cards-data-pair ${bestEdge?.edgeClass || ''}"><span>Best edge</span><strong>${escapeHtml(bestEdge?.edgeText || '-')}</strong></div>
+            ${bestEdge ? `<div class="cards-data-pair ${bestEdge.edgeClass || ''}"><span>Best edge</span><strong>${escapeHtml(bestEdge.edgeText || '-')}</strong></div>` : ''}
           </div>
           <div class="cards-live-opportunity-list cards-live-opportunity-list--segment">
             ${marketTileMarkup(markets.moneyline || emptyLensMarket('ML', 'No tracked moneyline.'))}
@@ -4999,9 +5068,9 @@
 
   function segmentProbabilityRows(game) {
     return buildGameLensRows(game).map((row) => {
-      const home = Number.isFinite(Number(row.modelHomeWinProb))
-        ? Number(row.modelHomeWinProb)
-        : (Number.isFinite(Number(row.baselineHomeWinProb)) ? Number(row.baselineHomeWinProb) : null);
+      // Our number only. A win bar never falls back to the market's number (it used to, labelled as ours).
+      const modelHome = row.modelHomeWinProb == null || row.modelHomeWinProb === '' ? null : Number(row.modelHomeWinProb);
+      const home = Number.isFinite(modelHome) ? modelHome : null;
       const away = home == null ? null : (1 - home);
       const awayPct = home == null ? 50 : Math.max(10, away * 100);
       const homePct = home == null ? 50 : Math.max(10, home * 100);
@@ -5072,12 +5141,12 @@
       ? [
         livePaceTile(game.away_tri, awayPace, liveAwayPoss, liveLens?.awayAttempts),
         livePaceTile(game.home_tri, homePace, liveHomePoss, liveLens?.homeAttempts),
-        { label: 'Official props', value: String(counts.home + counts.away), sub: `${counts.away} away · ${counts.home} home` },
+        { label: game?.props_source ? 'Top props' : 'Official props', value: String(counts.home + counts.away), sub: `${counts.away} away · ${counts.home} home` },
       ]
       : [
         { label: `${game.away_tri} pace`, value: fmtNumber(awayPace, 1), sub: 'expected possessions' },
         { label: `${game.home_tri} pace`, value: fmtNumber(homePace, 1), sub: 'expected possessions' },
-        { label: 'Official props', value: String(counts.home + counts.away), sub: `${counts.away} away · ${counts.home} home` },
+        { label: game?.props_source ? 'Top props' : 'Official props', value: String(counts.home + counts.away), sub: `${counts.away} away · ${counts.home} home` },
       ];
 
     return entries.map((entry) => `
@@ -5140,8 +5209,9 @@
     const compactDetailText = hasStarted
       ? (hasStarted ? (liveState?.status || liveLens?.signals?.total?.detail || 'Monitoring live game lens') : marketCountSummary(game))
       : marketCountSummary(game);
-    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : score.away_mean;
-    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : score.home_mean;
+    const shownSim = simDisplay(game);
+    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : shownSim.away_mean;
+    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : shownSim.home_mean;
     const stripMeta = hasStarted
       ? (hasStarted ? [
         liveLens?.compactSignals?.[0]?.detail,
@@ -5168,8 +5238,8 @@
               <strong>${escapeHtml(game.away_tri || 'AWY')}</strong>
             </div>
             <span class="cards-linescore-stat">${fmtInteger(awayScore)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_away_win, 0)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_away_cover, 0)}</span>
+            <span class="cards-linescore-stat">${fmtPercent(shownSim.p_away_win, 0)}</span>
+            <span class="cards-linescore-stat" title="${escapeHtml(COVER_HIDDEN_TITLE)}">&ndash;</span>
           </div>
           <div class="cards-linescore-row">
             <div class="cards-linescore-team">
@@ -5177,8 +5247,8 @@
               <strong>${escapeHtml(game.home_tri || 'HME')}</strong>
             </div>
             <span class="cards-linescore-stat">${fmtInteger(homeScore)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_home_win, 0)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_home_cover, 0)}</span>
+            <span class="cards-linescore-stat">${fmtPercent(shownSim.p_home_win, 0)}</span>
+            <span class="cards-linescore-stat" title="${escapeHtml(COVER_HIDDEN_TITLE)}">&ndash;</span>
           </div>
         </div>
         <div class="cards-strip-meta">${escapeHtml(stripMeta)}</div>
@@ -5206,9 +5276,16 @@
   }
 
   function renderMarketTile(title, pick, auxLine, noteText, cardIdValue) {
-    const hasMetrics = Number.isFinite(Number(pick?.probability)) || Number.isFinite(Number(pick?.ev));
+    // null / '' are "no number", not 0: `Number(null)` is 0 and used to print "Sim win 0% | Sim EV 0.0%".
+    const metric = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+    const probValue = metric(pick?.probability);
+    const evValue = metric(pick?.ev);
+    const hasMetrics = probValue !== null || evValue !== null;
+    const metricParts = [];
+    if (probValue !== null) metricParts.push(`Sim win ${fmtPercent(probValue, 0)}`);
+    if (evValue !== null) metricParts.push(`Sim EV ${fmtPercentValue(evValue)}`);
     const compactSub = pick
-      ? (hasMetrics ? `Sim win ${fmtPercent(pick.probability, 0)} | Sim EV ${fmtPercentValue(pick.ev)}` : (pick.meta || 'Off card'))
+      ? (hasMetrics ? metricParts.join(' | ') : (pick.meta || 'Off card'))
       : 'Off card';
     const compactNote = String(auxLine || noteText || '').trim();
     return `
@@ -6093,21 +6170,23 @@
     const liveState = getLiveState(game);
     const liveLens = getLiveLens(game);
     const hasStarted = hasStartedGame(liveState);
-    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : score.away_mean;
-    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : score.home_mean;
-    const simScoreLabel = `Sim score ${game.away_tri} ${fmtNumber(score.away_mean, 1)} - ${fmtNumber(score.home_mean, 1)} ${game.home_tri}`;
+    const shownSim = simDisplay(game);
+    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : shownSim.away_mean;
+    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : shownSim.home_mean;
+    const simHasNumbers = shownSim.available !== false && Number.isFinite(Number(shownSim.total_mean));
+    const simScoreLabel = simHasNumbers
+      ? `Sim score ${game.away_tri} ${fmtNumber(shownSim.away_mean, 1)} - ${fmtNumber(shownSim.home_mean, 1)} ${game.home_tri}`
+      : NO_PROJECTION_LABEL;
     const liveScoreLabel = hasStarted
       ? `Live score ${game.away_tri} ${fmtInteger(awayScore)} - ${fmtInteger(homeScore)} ${game.home_tri}`
       : simScoreLabel;
     const liveDataPending = state.liveDataLoading && !liveState;
     const liveLensPending = state.liveDataLoading && !liveLens;
-    const cardStatusDetail = hasStarted
-      ? (hasStarted ? (liveState?.status || 'Live game lens') : tipoffText(game))
-      : tipoffText(game);
+    const cardStatusDetail = hasStarted ? (liveState?.status || 'Live game lens') : '';
     const scoreMetaPrimary = liveDataPending ? 'Loading live box...' : liveScoreLabel;
     const scoreMetaSecondary = liveLensPending
       ? 'Loading live lens...'
-      : `${simScoreLabel} · Total ${fmtNumber(score.total_mean, 1)} · Margin ${fmtSigned(score.margin_mean, 1)}`;
+      : (simHasNumbers ? `${simScoreLabel} · Total ${fmtNumber(shownSim.total_mean, 1)} · Margin ${fmtSigned(shownSim.margin_mean, 1)}` : NO_PROJECTION_LABEL);
     const propsSummary = propBucketSummary(game);
     const livePropCount = liveOpportunityPropRows(game).length;
     return `
@@ -6145,9 +6224,9 @@
 
         <div class="cards-market-row">
           ${renderBoardPickTile(game)}
-          ${renderMarketTile('Moneyline', bestMarketPick(game, 'moneyline'), `${game.home_tri} ${fmtAmerican(betting.home_ml)} / ${game.away_tri} ${fmtAmerican(betting.away_ml)}`, `Home win ${fmtPercent(betting.p_home_win, 0)} · Away win ${fmtPercent(betting.p_away_win, 0)}`, id)}
-          ${renderMarketTile('Spread', bestMarketPick(game, 'spread'), `${game.home_tri} ${fmtSigned(betting.home_spread)} · ${game.away_tri} ${fmtSigned(-Number(betting.home_spread))}`, `Model margin ${fmtSigned(score.margin_mean, 1)} · Market ${fmtSigned(-Number(market.market_home_spread), 1)}`, id)}
-          ${renderMarketTile('Game Total', bestMarketPick(game, 'total'), `Total ${fmtNumber(betting.total, 1)}`, `Model total ${fmtNumber(score.total_mean, 1)} · Over ${fmtPercent(betting.p_total_over, 0)}`, id)}
+          ${renderMarketTile('Moneyline', bestMarketPick(game, 'moneyline'), `${game.home_tri} ${fmtAmerican(betting.home_ml)} / ${game.away_tri} ${fmtAmerican(betting.away_ml)}`, (simHasNumbers ? `Home win ${fmtPercent(shownSim.p_home_win, 0)} · Away win ${fmtPercent(shownSim.p_away_win, 0)}` : NO_PROJECTION_LABEL), id)}
+          ${renderMarketTile('Spread', bestMarketPick(game, 'spread'), `${game.home_tri} ${fmtSigned(betting.home_spread)} · ${game.away_tri} ${fmtSigned(-Number(betting.home_spread))}`, (simHasNumbers ? `Model margin ${fmtSigned(shownSim.margin_mean, 1)} · Market ${fmtSigned(-Number(market.market_home_spread), 1)}` : `${NO_PROJECTION_LABEL} · Market ${fmtSigned(-Number(market.market_home_spread), 1)}`), id)}
+          ${renderMarketTile('Game Total', bestMarketPick(game, 'total'), `Total ${fmtNumber(betting.total, 1)}`, (simHasNumbers ? `Model total ${fmtNumber(shownSim.total_mean, 1)}` : NO_PROJECTION_LABEL), id)}
           ${renderMarketTile('Player Props', { detail: propsSummary, probability: null, ev: null, meta: livePropCount ? `${livePropCount} live` : 'Open props board', tabTarget: 'props' }, propTileSummary(game), '', id)}
         </div>
 
