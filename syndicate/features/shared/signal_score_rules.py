@@ -42,6 +42,7 @@ SCHEMA = "signal_score_rules_v1"
 STALE_AFTER_S = 90
 MAX_SCORE_AGE_S = 90.0     # the box file must have been written this recently, or the game is not judged at all
 _ON = frozenset({"1", "true", "on", "yes"})
+DEVELOPMENT_NOTE = "This record comes from this season's development games, the ones the rule was fitted on; the forward test has not read yet."
 BASIS = "price 45 seconds after the trigger, this season's saved quotes"
 
 # group -> (label, games, return %, 90% low, 90% high, forward-test minimum games, plan size shown (display only))
@@ -155,7 +156,10 @@ def _group(rule_id: str, lead: int, fanatics: bool) -> str:
 
 def _record(group: str) -> dict[str, Any]:
     r = RECORDS[group]
-    return {"group": group, "label": r["label"], "basis": BASIS, "games": r["games"], "return_pct": r["ret"], "low_90": r["lo"], "high_90": r["hi"]}
+    out = {"group": group, "label": r["label"], "basis": BASIS, "games": r["games"], "return_pct": r["ret"], "low_90": r["lo"], "high_90": r["hi"]}
+    if group.startswith("women"):
+        out["note"] = DEVELOPMENT_NOTE
+    return out
 
 
 def _needs(group: str, stage: str, status: Mapping[str, Any], conditions_on: bool) -> dict[str, list[dict[str, Any]]]:

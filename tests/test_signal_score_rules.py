@@ -160,3 +160,11 @@ def test_every_row_carries_its_bet_key(tmp_path):
     r = ssr.build(tmp_path, NOW)["rows"][0]
     assert (r["market"], r["segment"], r["side"], r["player"]) == ("totals", "full", "under", None)
     assert r["bet_key"] == r["game_key"] + "|totals|full|under|"
+
+
+def test_stage_per_record_group_matches_the_registry_bands_and_women_carry_the_development_note():
+    expect = {"men_fanatics_30": "opportunity", "men_fanatics_20_29": "watch", "men_other_30": "opportunity", "men_other_20_29": "opportunity", "women_30": "opportunity", "women_20_29": "watch"}
+    for g, st in expect.items():
+        assert (ssr.RECORDS[g]["lo"] > 0) == (st == "opportunity"), g
+        note = ssr._record(g).get("note")
+        assert bool(note) == g.startswith("women") and (not note or "development games" in note)
