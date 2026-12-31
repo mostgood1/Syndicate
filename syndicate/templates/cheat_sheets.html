@@ -1369,8 +1369,10 @@ function daysNav() {
   document.getElementById("tabs").innerHTML = sports.map(s => `<button class="tab" role="tab" data-sport="${s}">${SPORT_NAMES[s] || s}</button>`).join("");
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => go(t.dataset.sport, null, true)));
   if (!sports.length) {
+    const last = META.last_sheet ? ` Last sheet: <a href="?date=${esc(META.last_sheet)}">${esc(dayShort(META.last_sheet))}</a>.` : "";
     document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">${META.date && META.date === META.today
-      ? "Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT." : "No cheat sheet was published for this date."}</div></section>`;
+      ? "Not published yet today. Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT; if it is later than that, the publishing job has not delivered." + last
+      : "No cheat sheet was published for this date." + last}</div></section>`;
     return;
   }
   const q = new URLSearchParams(location.search);

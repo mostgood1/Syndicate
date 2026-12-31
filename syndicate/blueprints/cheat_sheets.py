@@ -182,6 +182,11 @@ def cheat_sheets_page():
     meta = {"mode": "app", "date": day, "today": today, "beta": day < pc.OFFICIAL_START,
             "dates": sorted({d for d in dates if d <= _tomorrow(today)} | {today}, reverse=True)[:14],
             "logos": {sport: f"/static/brand/{pc.badge_name(sport)}" for sport in cs.SPORT_ORDER}}
+    if not sheets:
+        # An empty page says why (2026-12-31: the page sat blank with no word): the newest day that has a sheet.
+        earlier = sorted((d for d in dates if d < day), reverse=True)
+        if earlier:
+            meta["last_sheet"] = earlier[0]
     page = cs.render_page(template, sheets, logo_src=LOGO_SRC, meta=meta)
     # The site menu, the same header every standalone page includes. The page template itself stays plain HTML so
     # `scripts/render_cheat_sheets.py` can render the identical page without Flask (the published artifact).
