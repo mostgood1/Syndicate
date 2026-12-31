@@ -26,7 +26,8 @@ import sys
 from collections import defaultdict
 
 W = sys.argv[1] if len(sys.argv) > 1 else "."
-GAP_MIN = 5.0
+import os
+GAP_MIN = float(os.environ.get("GAP_MIN", "5"))
 DELAY = 45.0
 MAX_AGE = 300.0          # a book's latest quote must be this fresh to count (change-only log)
 STRICT_AGE = 120.0
@@ -305,6 +306,11 @@ def run():
                             side = "home" if gap > 0 else "away"
                         if abs(gap) < GAP_MIN:
                             continue
+                        plen = 720.0 if sport == "nba" else 600.0 if sport == "wncaab" else 1200.0
+                        nper = 2 if sport == "ncaab" else 4
+                        elapsed = (period - 1) * plen + (plen - clock)
+                        lo_, hi_ = {"full": (0, nper * plen), "h1": (0, nper * plen / 2), "h2": (nper * plen / 2, nper * plen)}.get(seg) or ((int(seg[1]) - 1) * plen, int(seg[1]) * plen)
+                        segleft = max(0.0, min(1.0, (hi_ - elapsed) / (hi_ - lo_)))
                         fk = (market, seg, side)
                         if fk in fired:
                             continue
@@ -359,7 +365,7 @@ def run():
                         best_o = max(others, key=lambda b: (favour(b), choices[b][1]))
                         med_o = st.median([choices[b][0] for b in others])
                         import os
-                        extra = [("book:" + b, b) for b in sorted(choices)] if os.environ.get("PERBOOK") and sport == "wncaab" else []
+                        extra = [("book:" + b, b) for b in sorted(choices)] if os.environ.get("PERBOOK") and (sport == "wncaab" or os.environ.get("PERBOOK") == "all") else []
                         for tag, bk in (("fanatics", "fanatics"), ("best_other", best_o), ("median_other", None), *extra):
                             if bk is None:
                                 # the book whose line sits nearest the other books' median (a typical book)
@@ -388,7 +394,7 @@ def run():
                                 stay45=int(l0 is not None and l45 == l0), stay90=int(l0 is not None and l90 == l0),
                                 ret90="" if ret90 is None else ret90, line0="" if l0 is None else l0,
                                 sport=sport, date=date, game=eid, market=market, segment=seg, side=side, phase=phase,
-                                book=tag, bookname=bk, gap=round(abs(gap), 2), gapband="5-7" if abs(gap) < 7 else "7-10" if abs(gap) < 10 else "10+",
+                                book=tag, bookname=bk, gap=round(abs(gap), 2), gapband=("3-5" if abs(gap) < 5 else "5-7" if abs(gap) < 7 else "7-10" if abs(gap) < 10 else "10+"), segleft=round(segleft, 3),
                                 rem=("tip" if pregame else ">75%" if rem > .75 else "50-75%" if rem > .5 else "25-50%" if rem > .25 else "<=25%"),
                                 line=line, price=price, age=round(age), better_by=round(better_by, 2),
                                 agree=int((ours < line) if (market == "totals" and side == "under") else
