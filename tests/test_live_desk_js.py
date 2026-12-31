@@ -247,3 +247,73 @@ def test_alert_button_falls_back_to_the_alert_card_and_old_ones_are_labelled():
     src = JS.read_text()
     assert "rowEl || c" in src and "Earlier, don't bet from this" in src
     assert "(" + "alertCurrent(a, !!row, now) ? cur : old)" in src
+
+
+FUN = {"ok": True, "enabled": True, "available": True, "stale": False, "unproven": True, "funnel": [
+    {"stage": "all", "label": "All possible bets", "n": 83505}, {"stage": "watch", "label": "Watch", "n": 0},
+    {"stage": "opportunity", "label": "Opportunity for betting", "n": 2}, {"stage": "place", "label": "Place this bet", "n": 0}],
+    "why_empty": {"place": "No bet has reached Opportunity."},
+    "lists": {"opportunity": [
+        {"key": "k1", "game_key": "g1", "label": "A over 5.5 assists", "price": -110, "book": "draftkings", "p": 0.52, "age_s": 30, "phase": "pregame"},
+        {"key": "k2", "game_key": "g2", "label": "B under 2.5 shots", "price": -120, "book": "fanatics", "p": 0.55, "age_s": 12, "phase": "live", "sport_reason": "Stalled clock."}]}}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_view_fanatics_first_reasons_and_empty_stages_say_why():
+    v = _node("d.funnelView(%s, 'all')" % json.dumps(FUN))
+    assert [s["stage"] for s in v["stages"]] == ["all", "watch", "opportunity", "place"]
+    opp = [s for s in v["stages"] if s["stage"] == "opportunity"][0]["rows"]
+    assert opp[0]["key"] == "k2" and opp[0]["priceText"] == "Fanatics -120" and opp[0]["reason"] == "Stalled clock."
+    assert opp[1]["priceText"] == "DraftKings (not Fanatics) -110" and opp[1]["reason"] == "No sport reason stored for this bet."
+    place = [s for s in v["stages"] if s["stage"] == "place"][0]
+    assert place["why"] == "No bet has reached Opportunity."
+    assert [s for s in v["stages"] if s["stage"] == "watch"][0]["why"]
+    assert v["unproven"] is True
+    live = _node("d.funnelView(%s, 'live')" % json.dumps(FUN))
+    assert [r["key"] for r in [s for s in live["stages"] if s["stage"] == "opportunity"][0]["rows"]] == ["k2"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_view_is_null_when_off_or_missing():
+    assert _node("d.funnelView({ok:true,enabled:false}, 'all')") is None
+    assert _node("d.funnelView({ok:true,enabled:true,available:false}, 'all')") is None
+    assert _node("d.funnelView(null, 'all')") is None
+
+
+def test_funnel_has_its_own_switch_and_only_reads():
+    src = JS.read_text()
+    assert 'localStorage.getItem("syFunnel") === "1"' in src and "/api/ask/funnel" in src
+    assert "POST" not in src and "method:" not in src
+
+
+RULES = {"schema": "signal_score_rules_v1", "updated_at": "2026-12-31T06:00:00Z", "stale_after_s": 90,
+         "counts": {"watch": 1, "opportunity": 1, "place": 0, "games_checked": 40},
+         "place_empty_because": {"code": "forward_test", "text": "Forward test not passed: 12 of 100 registered games."},
+         "rows": [
+             {"game_key": "ncaamb|2026-12-30|a@b", "box_game_id": 10, "rule_id": "r1", "league": "ncaamb", "stage": "opportunity", "away": "Army", "home": "Holy Cross", "away_pts": 11, "home_pts": 1,
+              "clock": "2nd half 12:34", "lead": 10, "bet": {"book": "fanatics", "line": 141.5, "under": -110, "line_age_s": 20},
+              "record": {"group": "men's 30+", "games": 59, "return_pct": 45, "low_90": 22, "high_90": 64},
+              "sport_reason": {"text": "Lead and time passed.", "facts": ["Bench in."], "missing": ["foul data"]}},
+             {"game_key": "ncaamb|2026-12-30|a@b", "box_game_id": 10, "rule_id": "r2", "league": "ncaamb", "stage": "opportunity", "away": "Army", "home": "Holy Cross", "bet": None},
+             {"game_key": "ncaamb|2026-12-30|c@d", "box_game_id": 11, "rule_id": "r1", "league": "ncaamb", "stage": "watch", "away": "C", "home": "D", "bet": None}]}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rules_rows_count_games_dedupe_alerts_and_merge_into_stages():
+    now = 1798696800 + 30  # 2026-12-31T06:00:30Z
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(RULES), now))
+    assert rv["n"]["opportunity"] == 1 and rv["n"]["watch"] == 1 and rv["stale"] is False
+    row = rv["rows"]["opportunity"][0]
+    assert row["priceText"].startswith("Fanatics total 141.5, under -110") and "Missing: foul data" in row["reason"]
+    assert "59 games, +45% [22, 64]" in row["record"] and row["scoreText"] == "Army 11, Holy Cross 1"
+    alerts = [{"id": "10"}, {"id": "99"}]
+    assert [a["id"] for a in _node("d.alertsNotInRules(%s, %s)" % (json.dumps(alerts), json.dumps(rv)))] == ["99"]
+    v = _node("d.funnelView(%s, 'all', %s)" % (json.dumps(FUN), json.dumps(rv)))
+    opp = [s for s in v["stages"] if s["stage"] == "opportunity"][0]
+    assert opp["n"] == 3 and opp["rows"][0]["rule"] is True
+    assert [s for s in v["stages"] if s["stage"] == "place"][0]["why"] == "Forward test not passed: 12 of 100 registered games."
+    stale = _node("d.rulesView(%s, %d)" % (json.dumps(RULES), now + 500))
+    assert stale["stale"] is True
+    v2 = _node("d.funnelView(%s, 'all', %s)" % (json.dumps(FUN), json.dumps(stale)))
+    assert [s for s in v2["stages"] if s["stage"] == "opportunity"][0]["n"] == 2
+    assert _node("d.rulesView({schema:'x'}, 1)") is None
