@@ -87,3 +87,21 @@ Split: train = game dates before 2026-12-15; held-out = 12-15 to 12-29; 12-30 on
 | F6 | Pregame NBA, second night of a back-to-back for the road team: legs, fewer points | opening quote 60 min before tip (stand-in for the trigger) | team side under (game total under if team totals are not saved) | 1 |
 
 Not run: NHL (goes to its owner), any rule needing starters' on-court status (not saved). F3 and F4/F5 are conditional on the play-by-play and keyEvents joins already built; if a join cannot reach 40 triggered games in train plus held-out, it is recorded as too few and not tuned.
+
+## Addendum G (2026-12-31): props and pregame scenarios, registered before any run
+
+Adds to addendum F. Same split, entry, Fanatics-separate and verdict rules. Pregame entry: the price at the first listed poll at least 45 s after the signal that makes the scenario known (the spread/total that defines the favourite is itself a quote, so the trigger is the poll at 60 min before start; the bet is priced at the next poll 45 s later). Props are graded on the player's box-score line from free ESPN data; a player who does not play is a void (not a loss), counted in the denominators. Running total after F and G: about 120 cells (F 8, G 12).
+
+| id | sport | scenario (field reason) | bet | cells |
+|---|---|---|---|---|
+| G1 | NBA pregame | Team favoured by 10+: starters sit early in blowouts | each starter's points under, one bet per game (the team's top scorer) | 1 |
+| G2 | NBA pregame | Same, rebounds and assists | top rebounder rebounds under; top assister assists under | 2 |
+| G3 | NBA live | Lead 20+ at the start of Q4: starters sit | the leading team's top scorer points under at the live prop line (needs a live prop quote 45 s later; else too few) | 1 |
+| G4 | NFL pregame | Team favoured by 10+: run-heavy second half | QB passing yards under; top WR receiving yards under | 2 |
+| G5 | NFL pregame | Total 50+: more possessions | QB passing yards over | 1 |
+| G6 | College football pregame | Favourite by 17+: starters out early | QB passing yards under | 1 |
+| G7 | NCAAB / WNCAAB pregame | Favourite by 15+ men, 20+ women: starters rest | top scorer's points under | 2 (men, women) |
+| G8 | Soccer pregame | Heavy favourite at home: shots and goals concentrated | anytime-scorer-type props only if the quote log holds them; else recorded as not held | 1 |
+| G9 | Every sport | Prop line moves 1+ at one book while the others sit still (outlier prop) | the side the outlier book disagrees with, fade it to the median | 1 (pooled) |
+
+If a scenario has under 40 triggered games in train plus held-out, it is reported as too few and not re-cut. NHL props and goalie pulls go to the NHL owner. MLB is out of season.
