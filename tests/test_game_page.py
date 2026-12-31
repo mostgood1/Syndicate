@@ -204,3 +204,28 @@ def test_drive_base_rate_rows_and_time_guard():
     assert facts[0].startswith("NFL rates; we have no college drive data yet.") and "past drives" in facts[0] and "Nebraska 12" in facts[1] and "line 51.5" in facts[1]
     late = gp.next_drive("nfl", {**g, "clock": "0:20", "situation": sit}, None)["facts"]
     assert "Too little time" in late[0]
+
+
+@pytest.mark.skipif(not (SAMPLES / "standings_nba.json").exists(), reason="ESPN samples live in the project folder")
+def test_real_standings_news_and_box_parse():
+    import json
+
+    st = gp.parse_standings(json.loads((SAMPLES / "standings_nba.json").read_text(encoding="utf-8")))
+    assert st["15"]["overall"] == "5-29" and st["15"]["streak"] == "L11" and st["15"]["last10"] == "0-10"
+    assert len(st) >= 28
+    for sport in ("nhl", "nfl"):
+        assert len(gp.parse_standings(json.loads((SAMPLES / f"standings_{sport}.json").read_text(encoding="utf-8")))) >= 30
+    news = gp.parse_news(json.loads((SAMPLES / "news_nba.json").read_text(encoding="utf-8")))
+    assert news and news[0]["link"].startswith("https://")
+    box = gp.parse_box(json.loads((SAMPLES / "summary_college_football_NEB_FLA_401874429.json").read_text(encoding="utf-8")))
+    assert any(r["label"] == "Total Yards" for r in box)
+
+
+def test_tv_drops_radio():
+    comp = {"broadcasts": [{"names": ["ESPN"]}], "geoBroadcasts": [{"type": {"shortName": "TV"}, "media": {"shortName": "ESPN"}}, {"type": {"shortName": "Radio"}, "media": {"shortName": "ERADM"}}]}
+    assert gp.parse_broadcasts(comp) == ["ESPN"]
+
+
+def test_reasons_missing_module_says_so_in_one_line(tmp_path):
+    r = gp.with_reason({"lead": ["Pace 1 vs 2.", "Neither team is on a back to back."], "fold": []}, {"available": False, "real": [], "context": []}, "On the season, x.")
+    assert r["lead"][0].startswith("No clear sport reason") and r["lead"][1] == "On the season, x." and "Pace 1 vs 2." not in r["lead"]

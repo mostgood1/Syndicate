@@ -60,9 +60,9 @@
   {% else %}
     <div class="meta">{{ g.title }} · {{ g.start_label }}{% if g.status == 'live' %} · <span class="live">● LIVE</span> {{ g.words }}{% elif g.status == 'final' %} · Final{% endif %}{% if g.tv %} · TV: {{ g.tv|join(', ') }}{% endif %}</div>
     <section class="hero">
-      <div class="team">{% if g.away_logo %}<img class="logo" src="{{ g.away_logo }}" alt="">{% endif %}<span class="badge" {% if g.away_logo %}hidden{% endif %}>{{ g.away_short[:3]|upper }}</span><span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
+      <div class="team">{% if g.away_logo %}<img class="logo" src="{{ g.away_logo }}" alt="">{% endif %}<span class="badge" {% if g.away_logo %}hidden{% endif %}>{{ g.away_code }}</span><span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
       <div class="at">{{ '–' if g.status != 'pre' else '@' }}</div>
-      <div class="team home">{% if g.home_logo %}<img class="logo" src="{{ g.home_logo }}" alt="">{% endif %}<span class="badge" {% if g.home_logo %}hidden{% endif %}>{{ g.home_short[:3]|upper }}</span><span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
+      <div class="team home">{% if g.home_logo %}<img class="logo" src="{{ g.home_logo }}" alt="">{% endif %}<span class="badge" {% if g.home_logo %}hidden{% endif %}>{{ g.home_code }}</span><span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
     </section>
 
     <div class="cols">
@@ -117,9 +117,12 @@
       <h2>Players <small>top players by minutes; injuries need a second source before we show them</small></h2>
       <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>
       {% endif %}
-      <h2>Game info <small>coming next</small></h2>
+      <h2>Game info</h2>
       <div class="card" style="padding:10px 16px">
-        {% for t in g.info_pending %}<div class="dash">{{ t }}</div>{% endfor %}
+        {% if g.records.away or g.records.home %}<div class="row"><div><b>Standings</b>{% for side in ['away','home'] %}{% set r = g.records[side] %}{% if r %}<span class="sub">{{ g[side + '_short'] }} {{ r.overall }}{% if r.streak %} · {{ r.streak }}{% endif %}{% if r.last10 %} · last 10: {{ r.last10 }}{% endif %}{% if r.seed %} · seed {{ r.seed }}{% endif %}</span>{% endif %}{% endfor %}</div></div>{% endif %}
+        {% if g.box %}<div class="row"><div><b>Box score</b><table style="margin-top:6px"><tr><th></th><th>{{ g.away_code }}</th><th>{{ g.home_code }}</th></tr>{% for r in g.box %}<tr><td>{{ r.label }}</td><td>{{ r.away }}</td><td>{{ r.home }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+        {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub"><a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
+        <div class="dash">Who is out (shown only when two sources agree; none yet)</div>
       </div>
       <h2>Your bets on this game</h2>
       <div class="card"><div class="note">None saved. Tap Slip on any line to track it.</div></div>

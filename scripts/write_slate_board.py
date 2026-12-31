@@ -113,7 +113,9 @@ def espn_games(paths: list[str], dates: list[str], fetch=_get) -> list[dict]:
             out.append({"id": str(e["id"]), "league": p.split("/")[-1], "start": e.get("date"), "state": state, "detail": st.get("shortDetail"), "period": (e.get("status") or {}).get("period"),
                         "clock": (e.get("status") or {}).get("displayClock"), "final": state == "post", "home": (home.get("team") or {}).get("displayName"), "away": (away.get("team") or {}).get("displayName"),
                         "home_pts": pts(home) if state != "pre" else None, "away_pts": pts(away) if state != "pre" else None,
-                        "tv": _tv(comp), "situation": _situation(comp), "espn_path": p})
+                        "tv": _tv(comp), "situation": _situation(comp), "espn_path": p,
+                        "home_id": str((home.get("team") or {}).get("id")), "away_id": str((away.get("team") or {}).get("id")),
+                        "home_abbr": (home.get("team") or {}).get("abbreviation"), "away_abbr": (away.get("team") or {}).get("abbreviation")})
     return out
 
 
@@ -133,6 +135,41 @@ def _situation(comp: dict) -> dict:
     return {"possession_team": team, "down_distance": sit.get("downDistanceText") or sit.get("shortDownDistanceText"), "is_red_zone": bool(sit.get("isRedZone"))}
 
 
+_EXTRAS: dict = {}
+STANDINGS_TTL_S, NEWS_TTL_S = 3 * 3600, 3600
+
+
+def league_extras(path: str, fetch=_get, now: float | None = None) -> dict:
+    """{"standings": {team id: record}, "news": [...]} for one ESPN league: one standings call every 3 h and one news call every hour per league (free feeds, no key). A failed call keeps the last good copy."""
+    from syndicate.features.shared.game_page import parse_news, parse_standings
+
+    now = time.time() if now is None else now
+    ex = _EXTRAS.setdefault(path, {"standings": {}, "news": [], "st_at": 0.0, "nw_at": 0.0})
+    if now - ex["st_at"] > STANDINGS_TTL_S:
+        ex["st_at"] = now
+        try:
+            ex["standings"] = parse_standings(fetch(f"https://site.api.espn.com/apis/v2/sports/{path}/standings")) or ex["standings"]
+        except Exception as exc:  # noqa: BLE001
+            print(f"BOARD_STANDINGS_FAILED {path} {type(exc).__name__}", file=sys.stderr, flush=True)
+    if now - ex["nw_at"] > NEWS_TTL_S:
+        ex["nw_at"] = now
+        try:
+            ex["news"] = parse_news(fetch(f"https://site.api.espn.com/apis/site/v2/sports/{path}/news")) or ex["news"]
+        except Exception as exc:  # noqa: BLE001
+            print(f"BOARD_NEWS_FAILED {path} {type(exc).__name__}", file=sys.stderr, flush=True)
+    return ex
+
+
+def add_extras(games: list, fetch=_get) -> None:
+    """Records (standings) for both teams and the league's newest headlines on each game; college leagues are skipped (their standings feeds are megabytes)."""
+    for path in {g["espn_path"] for g in games if g.get("espn_path") and "college" not in g["espn_path"] and not g["espn_path"].startswith("soccer")}:
+        ex = league_extras(path, fetch)
+        for g in games:
+            if g.get("espn_path") == path:
+                g["records"] = {"home": ex["standings"].get(g.get("home_id")), "away": ex["standings"].get(g.get("away_id"))}
+                g["news"] = ex["news"]
+
+
 def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
     """Play-by-play for LIVE games only (one ESPN summary request each, spaced): the page's momentum read. A failure leaves the game without plays."""
     from syndicate.features.shared.game_page import parse_plays, parse_situation
@@ -146,6 +183,8 @@ def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
             print(f"BOARD_PLAYS_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
             continue
         g["plays"] = parse_plays(d)
+        from syndicate.features.shared.game_page import parse_box
+        g["box"] = parse_box(d)
         sit = parse_situation(d)
         if sit.get("down_distance"):
             g["situation"] = sit
@@ -369,6 +408,7 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
     et = datetime.fromtimestamp(now, ZoneInfo("America/New_York")).date()
     dates = [f"{et:%Y%m%d}", f"{(et + timedelta(days=1)):%Y%m%d}"]
     games = espn_games(cfg["espn"], dates, fetch)
+    add_extras(games, fetch)
     add_plays(games, fetch)
     qdir = root / cfg["src"] / "tracking" / "book_quotes"
     sfiles = _state_files(qdir, cfg, now)
