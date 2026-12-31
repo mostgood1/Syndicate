@@ -27,6 +27,7 @@ def _share(log):
 
 
 def _hist(tmp_path, log):
+    ft.configure("nba")
     lp, sp = tmp_path / "log.csv", tmp_path / "share.csv"
     log.to_csv(lp, index=False)
     _share(log).to_csv(sp, index=False)
