@@ -177,6 +177,9 @@ def current_line(sport: str, chip: dict, root: Path, now: float) -> dict | None:
         doc = _read(Path(root) / "scenario" / f"live_total_lines_{sport}.json")
         pre = (doc.get("pre") or {}).get(str(chip.get("game_key") or "")) or {}
         markets["total"] = _fresh_rows(pre.get("books") or [], "line", now)
+        # the writer's `spreads` table ({espn id: {"g": {"books": [{book, home_line, at, seen?}]}}}); empty today for men's, absent for women's
+        full = ((doc.get("spreads") or {}).get(str(chip.get("game_key") or "")) or {}).get("g") or {}
+        markets["spread_home"] = _fresh_rows(full.get("books") or [], "home_line", now)
     else:
         return None
     markets = {k: v for k, v in markets.items() if v}
