@@ -32,7 +32,7 @@ def enabled(root) -> bool:
 
 TYPES_FILE = "alert_types.json"
 # Each alert type has its own on/off switch (`scenario/alert_types.json` {"<type>": true|false}); the master switch above still turns everything off. Absent = the type's default.
-TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
+TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_re": ("Men's blowout under: send again when Fanatics or DraftKings fits within 2 minutes", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
              "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market, full game (5+ points)", False),
              "gap_total_h": ("Our number vs the market, halves", False), "gap_total_q": ("Our number vs the market, quarters", False),
              "women_lead_under": ("Women's lead 20+, our total 3+ under the books (paper test)", False)}
@@ -113,13 +113,13 @@ def alert_for(row: dict, now: float) -> dict | None:
     primary = "Fanatics" if fan else alt["book"]
     ls = fl.get("lines") or []
     head = (ls[0].split(" The game is in the spot")[0] if ls else "").strip()
-    why = ls[1] if (not fan and len(ls) > 1) else ""
+    why = next((x for x in ls[1:] if not x.startswith(("The game clock has not moved", "Clock stopped"))), "") if not fan else ""     # the real reason Fanatics fails, never the clock note
     return {"rule": "blowout_under", "key": f"blowout_under:{row['id']}", "id": str(row["id"]), "fired_at": now, "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"), "home_pts": row.get("home_pts"),
             "clock": row.get("clock"), "state": fl["state"], "primary": primary,
-            "fanatics": fan, "alt": ({"book": alt["book"], "line": alt["line"], "under": alt["under"], "outlier": bool(alt.get("outlier"))} if alt else None),
+            "fanatics": fan, "alt": ({"book": alt["book"], "line": alt["line"], "under": alt["under"], "age_s": alt.get("age_s"), "outlier": bool(alt.get("outlier"))} if alt else None),
             "title": ("Blowout under: " if fan else "Blowout under at another book: ") + score + ", " + str(row.get("clock")),
             "text": "; ".join(parts) + ". " + head + (f" Fanatics does not fit: {why}" if why else "") + " Fanatics comes first. Display only: not a bet call.",
-            "link": f"/ask?game={row['id']}", "status": "open"}
+            "link": f"/ask?game={row['id']}", "status": "open", **({"clock_stopped": True} if fl.get("clock_stopped") else {})}
 
 
 def grade(alert: dict, home_pts, away_pts) -> dict:
@@ -288,6 +288,46 @@ def _watch(root, st: dict, row: dict, rule: str, now: float) -> None:
                 "clock": row.get("clock"), "state": fl["state"], "why": (fl.get("lines") or [])[:5]})
 
 
+RE_ALERT_S = 120.0         # a spot that fired at another book (or with the clock stopped) and then shows a qualifying Fanatics / DraftKings line within this long (2 minutes) is sent again
+RE_ALERT_BOOKS = ("Fanatics", "DraftKings")      # Fanatics first, DraftKings next in line; once per game and book
+
+
+def re_alert_on(root) -> bool:
+    return type_on(root, "blowout_under_re")
+
+
+def _re_alert(root, alerts: dict, have: dict, a: dict, now: float) -> int:
+    """The same spot, a better book: send a NEW alert with that book's own line and price. Never for the book the first alert already named; at most one per game and book."""
+    book = a.get("primary")
+    if book not in RE_ALERT_BOOKS or book == have.get("primary") or now - float(have.get("fired_at") or 0) > RE_ALERT_S:
+        return 0
+    if book == "DraftKings" and have.get("primary") == "Fanatics":
+        return 0
+    key = f"{a['key']}:{book}"
+    if key in alerts:
+        return 0
+    line = a["fanatics"] if book == "Fanatics" else a.get("alt")
+    if not line:
+        return 0
+    stopped = str(a.get("title") or "").startswith("Clock stopped, check the score: ")
+    body = str(a.get("title") or "").replace("Clock stopped, check the score: ", "", 1)
+    b = dict(a, key=key, fired_at=now, re_alert_of=have["key"],
+             title=(f"Clock stopped, check the score. {book} now fits: " if stopped else f"{book} now fits: ") + body.split(": ", 1)[-1])
+    b["priority"], b["sound"] = have.get("priority", 3), have.get("sound", "blowout")
+    age = line.get("age_s")
+    b["text"] = f"{book} now fits, {int(now - float(have.get('fired_at') or now))} s after the first alert" + (f"; this line last moved {int(age)} s before our check" if age is not None else "") + ". " + str(a.get("text") or "")
+    alerts[key] = b
+    _log(root, {"event": "alert", "at": now, **b})
+    try:
+        from syndicate.features.scenario import webpush
+        r = webpush.broadcast(root, {"id": key, "title": b["title"], "body": b["text"][:300], "link": b["link"]})
+        if r.get("skipped") != "off":
+            _log(root, {"event": "push", "at": now, "key": key, **r})
+    except Exception as exc:  # noqa: BLE001
+        _log(root, {"event": "push_failed", "at": now, "key": key, "error": type(exc).__name__})
+    return 1
+
+
 def update(root, now: float | None = None) -> dict:
     """One pass over every rule: fire new alerts (once per rule and game), note when Fanatics starts to qualify after a second-book-only alert, settle the finished games.
     Returns {"fired": n, "graded": n, "on": bool}."""
@@ -314,6 +354,8 @@ def update(root, now: float | None = None) -> dict:
             if not a:
                 _watch(root, st, row, rule["name"], now)
                 continue
+            if a.get("clock_stopped") and not str(a.get("title") or "").startswith("Clock stopped"):
+                a["title"] = "Clock stopped, check the score: " + str(a.get("title") or "")
             a.setdefault("priority", PRIORITY.get(rule["name"], 2))
             a.setdefault("sound", SOUND.get(a["priority"], "heads_up"))
             have = alerts.get(a["key"])
@@ -335,6 +377,9 @@ def update(root, now: float | None = None) -> dict:
             elif have.get("primary") != "Fanatics" and a["primary"] == "Fanatics" and not have.get("fanatics_later"):
                 have["fanatics_later"] = {"at": now, **(a["fanatics"] or {})}
                 _log(root, {"event": "fanatics_later", "at": now, "key": a["key"], "fanatics": a["fanatics"]})
+            if rule["name"] == "blowout_under" and a.get("rule") == "blowout_under" and have and re_alert_on(root):
+                n = _re_alert(root, alerts, have, a, now)
+                fired += n
     pend = [k for k in (st.get("gap_pending") or []) if k in alerts]
     if pend and now - float(st.get("gap_push_at") or 0) >= _gap().GROUP_S:      # one phone message per two minutes, listing every gap alert since the last one, biggest first
         grp = _gap().group([alerts[k] for k in pend])
@@ -407,6 +452,7 @@ def current(root, now: float | None = None) -> dict:
         key = webpush.public_key(root)
         if key and webpush.enabled(root):
             out["push"] = {"on": True, "key": key}
+        out["push_state"] = webpush.status(root)
     except Exception:  # noqa: BLE001
         pass
     return out

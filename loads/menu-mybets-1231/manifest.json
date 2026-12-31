@@ -217,7 +217,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout.py",
-      "new_sha256": "56d52656190af23508630d1e7d28598407ef8d441d418a89cd9c76f814f56e7a",
+      "new_sha256": "2499455a2f7e65c7795d978cdd6ae263bcbfef5efa3b2897d382286464cb830b",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
@@ -236,7 +236,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout_alerts.py",
-      "new_sha256": "c4f1bdaf9c195447ec62a73acf473d2718e561b83193a1c006d6ac5f843bb50c",
+      "new_sha256": "384247b70a23cfcc5a996e5988e907c3ed06647173311c3f0e0ff49d8a7186fb",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
@@ -1086,7 +1086,7 @@
     },
     {
       "path": "syndicate/features/scenario/webpush.py",
-      "new_sha256": "859b75e2a21431ea19e7c9348bef0d0062499c724af91d662cbbf11785d79e10",
+      "new_sha256": "d55d08868e9368889fb3bd8ae3be25e280536dbe00c806787041d154b039798b",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
@@ -1332,7 +1332,7 @@
     },
     {
       "path": "syndicate/static/shared/alerts.js",
-      "new_sha256": "155203e393b22c599d44da4268d22eabaf3a96a5cf89ea9af73710f8cee3fa8e",
+      "new_sha256": "db7b96dffd03e6f8f62a534f7d79317f932adc051f811a1da897dd46e99e2dd4",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",

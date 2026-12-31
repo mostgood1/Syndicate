@@ -141,6 +141,19 @@ def subscribe(root, sub: dict) -> dict:
     return {"ok": True, "count": len(subs)}
 
 
+def status(root) -> dict:
+    """Is phone push set up? {"on": bool, "text": plain words} for the alerts bar; reads three small files, counts only (no endpoint, key or contact leaves)."""
+    if not enabled(root):
+        return {"on": False, "state": "off", "text": "Phone alerts: not set up (the switch is off). Alerts show only on this page while it is open."}
+    v = _load(_dir(root) / VAPID) or {}
+    if not public_key(root) or not v.get("subject"):
+        return {"on": False, "state": "no_keys", "text": "Phone alerts: not set up (no key or contact yet). Alerts show only on this page while it is open."}
+    n = len(_load(_dir(root) / SUBS) or [])
+    if not n:
+        return {"on": False, "state": "no_phone", "text": "Phone alerts: switched on, but no phone has signed up yet. Open Syndicate on the phone and tap the sign-up button."}
+    return {"on": True, "state": "ready", "text": f"Phone alerts: on, {n} phone{'s' if n != 1 else ''} signed up."}
+
+
 def broadcast(root, message: dict) -> dict:
     """Send `message` ({title, body, link, id}) to every subscribed phone. Nothing leaves this machine unless push is switched on, keys and contact exist, and a phone subscribed.
     A subscription the push service says is gone (404 or 410) is dropped. Returns counts only."""

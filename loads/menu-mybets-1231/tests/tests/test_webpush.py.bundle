@@ -105,3 +105,27 @@ def test_subscribe_route_checks_the_switch_and_the_shape(tmp_path, monkeypatch):
     (tmp_path / "scenario").mkdir(); (tmp_path / "scenario" / WP.SWITCH).write_text(json.dumps({"on": True}))
     assert c.post("/api/ask/push/subscribe", json={"endpoint": "x"}).get_json()["why"] == "bad subscription"
     assert c.post("/api/ask/push/subscribe", json=sub).get_json() == {"ok": True, "count": 1}
+
+
+def test_status_says_why_push_is_not_set_up(tmp_path):
+    assert WP.status(tmp_path)["state"] == "off" and not WP.status(tmp_path)["on"] and "not set up" in WP.status(tmp_path)["text"]
+    (tmp_path / "scenario").mkdir(); (tmp_path / "scenario" / WP.SWITCH).write_text(json.dumps({"on": True}))
+    assert WP.status(tmp_path)["state"] == "no_keys"
+    WP.make_keys(tmp_path, "mailto:someone@example.invalid")
+    assert WP.status(tmp_path)["state"] == "no_phone" and "no phone has signed up" in WP.status(tmp_path)["text"]
+    WP.subscribe(tmp_path, phone()[2])
+    s = WP.status(tmp_path)
+    assert s["on"] and s["state"] == "ready" and "1 phone signed up" in s["text"]
+    assert "someone@example" not in json.dumps(s)
+
+
+def test_the_alerts_answer_carries_the_push_state_and_a_push_message_has_no_stake(tmp_path, monkeypatch):
+    from test_blowout_alerts import _setup
+    msgs = []
+    monkeypatch.setattr(WP, "broadcast", lambda root, m: msgs.append(m) or {"sent": 1, "failed": 0, "dropped": 0, "skipped": None})
+    now, _ = _setup(tmp_path, fan_line=170.5)
+    assert BA.current(tmp_path, now)["push_state"]["state"] == "off"
+    BA.update(tmp_path, now)
+    assert len(msgs) == 1
+    for bad in ("$", "stake", "balance", "bankroll", "account", "plan size"):
+        assert bad not in json.dumps(msgs[0]).lower()
