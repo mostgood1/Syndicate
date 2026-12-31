@@ -301,8 +301,8 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
     pre = None if women else OR.pregame(root, eid, now)
     mid = books["middle"] if books else None
     sim = OR.similar(root, left * 60, score, (pre or {}).get("calibrated_total") or (pre or {}).get("total"), mid) if (seg == "h1" and not women and left) else None
-    if league == "ncaaw" and seg == "g" and left:
-        sim = OR.similar_women(root, left * 60, score, mid)
+    if league in ("ncaaw", "nbalive") and seg == "g" and left:
+        sim = OR.similar_women(root, left * 60, score, mid, nba=nba)
     ours = OR.lines(g2, seg, score, el, left, pre, c, mid, women, None if women else OR.profiles(root), sim)
     return {"ours": ours, "books_read": books, "basis": OR.basis(dict(g2, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
 
