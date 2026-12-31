@@ -47,5 +47,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const out = { mounted: !!wrap, text: wrap ? wrap.textContent.replace(/\s+/g, " ") : "", rows: wrap ? wrap.querySelectorAll(".sy-desk__row").length : 0 };
   if (wrap && process.argv[5] === "click") { const r = wrap.querySelectorAll(".sy-desk__row")[0]; r.click(); await wait(10); out.opened = opened.slice(); out.readUnderRow = wrap.querySelectorAll(".sy-desk__list")[0].children.includes(box); out.readInPanel = box.parentNode && box.parentNode.className === "sy-desk__panel"; }
   if (wrap && process.argv[5] === "alert") { const g = wrap.querySelectorAll(".sy-desk__go")[0]; if (g) { g.click(); await wait(10); } out.opened = opened.slice(); }
+  if (wrap && process.argv[5] === "showmore") {
+    const stageBtn = wrap.querySelectorAll(".sy-desk__stage").find(b => /All possible bets/.test(b.textContent));
+    stageBtn.click(); await wait(10);
+    const rows = () => wrap.querySelectorAll(".sy-desk__fbody .sy-desk__row").length;
+    out.clicks = [];
+    for (let i = 0; i < 4; i++) {
+      const more = wrap.querySelectorAll(".sy-desk__chip").find(b => b.textContent === "Show more");
+      if (!more) break;
+      out.clicks.push({ rowsBefore: rows() }); more.click(); await wait(30);
+    }
+    out.rowsAfter = rows(); out.text = wrap.textContent.replace(/\s+/g, " ");
+  }
   process.stdout.write(JSON.stringify(out));
 })();
