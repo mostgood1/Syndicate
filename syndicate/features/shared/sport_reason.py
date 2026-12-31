@@ -938,3 +938,92 @@ def with_without_fact(rows: Sequence[Mapping[str, str]] | None, market: str, lin
     st = "for" if diff * sign >= thresh else "against" if diff * sign <= -thresh else "neutral"
     txt = f"without {r['teammate']} ({r.get('teammate_status')}): {int(float(r['n_without']))} games, {md:+.1f} minutes and {diff:+.1f} {what} against {int(float(r['n_with']))} games with him"
     return _fact("teammates_out", st, "With and without a teammate", txt, int(float(r["n_without"])), "box scores 2026-27")
+
+
+# ---- NHL player props (sheet `adv` carries history only; role comes from tonight's share-of-work table) ----------------------
+
+def _initial_last(name: str) -> str:
+    parts = [p for p in str(name or "").replace(".", ". ").split() if p.lower() not in ("jr.", "sr.", "ii", "iii")]
+    return f"{parts[0][0]}. {parts[-1]}" if len(parts) >= 2 else str(name)
+
+
+def load_tonight_nhl(dirpath: str) -> dict[str, Any]:
+    d = load_tonight(dirpath, "nhl")
+    d["share_ini"] = {(_initial_last(k[0]) if "." not in k[0][:3] else k[0], k[1]): v for k, v in d["share"].items()}
+    d["bp_ini"] = {(k[0], k[1]): v for k, v in d["bp"].items()}
+    d["ww_name"] = {}
+    for r in _read(f"{dirpath}/ww_nhl.csv"):
+        d["ww_name"].setdefault((r["player"], r["team"]), []).append(r)
+    return d
+
+
+def nhl_prop_reason(row: Mapping[str, Any], *, tonight: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    adv = row.get("adv") if isinstance(row.get("adv"), Mapping) else {}
+    side = str(row.get("side") or "").lower()
+    sign = _side_sign(side)
+    line = _num(row.get("line"))
+    market = str(row.get("market") or "").upper()
+    facts: list[dict[str, Any]] = []
+    missing: list[dict[str, str]] = []
+    if sign is None or line is None or not adv:
+        return _envelope(facts, [{"what": "play", "why": "not an over/under row with advanced data"}], side, None)
+    code = (adv.get("identity") or {}).get("team")
+    who = _initial_last(row.get("player"))
+    tn = tonight or {}
+    sh = (tn.get("share_ini") or {}).get((who, code))
+    win = _windows(adv)
+    base = win.get("L10") or win.get("L20") or {}
+    # ROLE: time on ice (and power-play share where the feed has it)
+    if sh and base.get("games") and _num(base.get("average")) is not None and _num(base.get("average_usage")):
+        m5, mss = _f(sh.get("minutes_l5")), _f(sh.get("minutes_season"))
+        rate = float(base["average"]) / float(base["average_usage"])
+        if m5 and mss:
+            lab = f"{m5:.1f} minutes on ice a game over his last 5 against {mss:.1f} this season"
+            pp5, pps = _f(sh.get("pp_share_l5")), _f(sh.get("pp_share_season"))
+            if pp5 is not None and pps is not None:
+                lab += f"; power-play share {pp5:.0%} last 5 vs {pps:.0%}"
+            rf = _role_fact(_NBA_AS_VOLUME, sign, line, {"exp_l5": rate * m5, "exp_season": rate * mss, "label": lab, "games_l5": 5})
+            if rf["stance"] == "for" and (m5 - mss) * sign < 0.5:
+                rf["stance"] = "neutral"; rf["value"] += "; his minutes are not above his usual, so the line alone is not a role reason"
+            facts.append(rf)
+    if not facts:
+        missing.append({"what": "role", "why": "no time-on-ice row for him in tonight's share-of-work table"})
+    # TEAMMATES OUT: with/without
+    ww = [r for r in (tn.get("ww_name") or {}).get((who, row.get("team")), [])]
+    outs = [r for r in ww if "out" in str(r.get("teammate_status")).lower() or "injured" in str(r.get("teammate_status")).lower()]
+    ready = [r for r in outs if str(r.get("ready")).lower() == "true"]
+    if ready:
+        r = max(ready, key=lambda x: _f(x.get("n_without")) or 0)
+        md, sd = _f(r.get("minutes_diff")) or 0.0, _f(r.get("shots_diff")) or 0.0
+        if market == "SOG":
+            d, thr, what = sd, WITHOUT_MARGIN * line, "shots"
+        else:
+            d, thr, what = md, 2.0, "minutes"
+        st = "for" if d * sign >= thr else "against" if d * sign <= -thr else "neutral"
+        facts.append(_fact("teammates_out", st, "With and without a teammate", f"without {r['teammate']} ({r.get('teammate_status')}): {int(float(r['n_without']))} games, {md:+.1f} minutes and {sd:+.1f} shots against {int(float(r['n_with']))} games with him", int(float(r["n_without"])), "box scores 2026-27"))
+    # REST, BLOWOUT
+    for extra in (rest_fact((tn.get("rest") or {}).get(code), sign), blowout_fact((tn.get("game") or {}).get(code), code, (tn.get("bp") or {}).get((row.get("player"), code)) or (tn.get("bp_ini") or {}).get((who, code)), sign, None)):
+        if extra:
+            facts.append(extra)
+    missing.append({"what": "matchup", "why": "no defence-vs-position table for NHL props"})
+    # HISTORY (only meetings with tonight's opponent)
+    vo = (adv.get("history") or {}).get("vs_opp") or {}
+    meet = vo.get("meetings") or []
+    if len(meet) >= 2:
+        h = sum(1 for m in meet if m.get("hit")) / len(meet)
+        facts.append(_fact("history", "for" if h >= 0.75 else "against" if h <= 0.25 else "neutral", "Against tonight's opponent", f"{sum(1 for m in meet if m.get('hit'))} of {len(meet)} games", len(meet), "box scores 2026-27"))
+    # NUMBER and PRICE
+    check = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+    pm, pk = _num(check.get("p_model")), _num(check.get("p_market"))
+    loses = any("worse than the sportsbooks" in str(r) or "worse than the books" in str(r) for r in check.get("reasons") or [])
+    if pm is not None and pk is not None:
+        st = "for" if pm - pk >= 0.01 else "against" if pm - pk <= -0.01 else "neutral"
+        if st == "for" and loses:
+            st = "neutral"
+        facts.append(_fact("number", st, "Our chance against the market", f"we make it {pm:.0%}, the market {pk:.0%}" + ("; in this market our number has graded worse than the books" if loses else ""), None, "cheat sheet check"))
+    price = _num(check.get("price"))
+    if price is not None and pk is not None:
+        need = (-price / (-price + 100)) if price < 0 else (100 / (price + 100))
+        if need > pk + 1e-9:
+            facts.append(_fact("against", "against", "Price", f"at {int(price):+d} you need {need:.1%}; the market says {pk:.1%}", None, "cheat sheet check"))
+    return _envelope(facts, missing, side, evaluate(facts))
