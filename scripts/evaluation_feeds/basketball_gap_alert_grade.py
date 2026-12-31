@@ -422,7 +422,7 @@ def report(rows, stats):
     P(f"splits tested {len(splits)}, with >=30 games {len(elig)}")
     good = bh([s["pg"] for s in elig])
     lose = bh([s["pl"] for s in elig])
-    P("name | bets | games | ROI | 95% | hit | verdict (BH10% over the %d splits with >=30 games)" % len(elig))
+    P(f"name | bets | games | ROI | 95% | hit | verdict (BH 10% over the {len(elig)} splits with >=30 games)")
     for i, s in enumerate(elig):
         v = "GOOD (survives correction)" if i in good else "LOSES (survives correction)" if i in lose else \
             ("lower bound >0 raw only" if s["lo"] > 0 else "upper bound <0 raw only" if s["hi"] < 0 else "")
@@ -435,12 +435,21 @@ def report(rows, stats):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[2] == "report":
+        rows = list(csv.DictReader(open(f"{W}/bets.csv")))
+        for r in rows:
+            for k in ("gap", "line", "price", "age", "better_by", "ret"):
+                r[k] = float(r[k])
+            r["agree"], r["strict"] = int(r["agree"]), int(r["strict"])
+        print(report(rows, json.load(open(f"{W}/stats.json"))))
+        sys.exit(0)
     rows, stats = run()
     if rows:
         with open(f"{W}/bets.csv", "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)
+    json.dump(stats, open(f"{W}/stats.json", "w"))
     txt = report(rows, stats)
     open(f"{W}/gap_report.txt", "w").write(txt)
     print(txt)

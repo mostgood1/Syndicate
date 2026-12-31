@@ -1,0 +1,100 @@
+bets 2606 stats {}
+splits tested 96, with >=30 games 71
+name | bets | games | ROI | 95% | hit | verdict (BH 10% over the 71 splits with >=30 games)
+[fanatics] ALL | 547 | 529 | -9.0% | [-16.8,-1.4] | 49% | upper bound <0 raw only
+[fanatics] league=nba | 66 | 64 | -9.3% | [-31.9,+14.3] | 48% | 
+[fanatics] league=ncaab | 481 | 465 | -9.0% | [-16.7,-0.5] | 49% | upper bound <0 raw only
+[fanatics] phase=live | 526 | 508 | -9.3% | [-17.2,-1.6] | 48% | upper bound <0 raw only
+[fanatics] market=totals | 546 | 528 | -8.9% | [-16.3,-1.0] | 49% | upper bound <0 raw only
+[fanatics] segment=full | 547 | 529 | -9.0% | [-16.7,-1.4] | 49% | upper bound <0 raw only
+[fanatics] gap=5-7 | 405 | 390 | -8.6% | [-17.3,+0.3] | 49% | 
+[fanatics] gap=7-10 | 118 | 117 | -9.3% | [-26.4,+7.1] | 48% | 
+[fanatics] time left=>75% | 340 | 338 | -12.3% | [-22.0,-2.3] | 47% | upper bound <0 raw only
+[fanatics] time left=50-75% | 95 | 95 | -11.9% | [-29.9,+7.8] | 47% | 
+[fanatics] time left=25-50% | 52 | 52 | -2.1% | [-27.7,+22.7] | 52% | 
+[fanatics] time left=<=25% | 39 | 39 | +13.3% | [-16.2,+41.6] | 62% | 
+[fanatics] side=over | 292 | 292 | -7.9% | [-18.8,+3.4] | 49% | 
+[fanatics] side=under | 254 | 254 | -10.0% | [-21.5,+2.0] | 48% | 
+[fanatics] nba totals live | 65 | 63 | -10.8% | [-33.3,+11.6] | 48% | 
+[fanatics] ncaab totals live | 460 | 444 | -8.9% | [-17.2,-0.6] | 49% | upper bound <0 raw only
+[fanatics] line age<=120s | 547 | 529 | -9.0% | [-16.6,-1.9] | 49% | upper bound <0 raw only
+[fanatics] book line >=2 better than others, our number agrees | 56 | 55 | +2.5% | [-21.8,+26.2] | 55% | 
+[fanatics] book line within 2 of others | 491 | 477 | -10.3% | [-18.2,-2.4] | 48% | upper bound <0 raw only
+[best_other] ALL | 894 | 757 | +5.8% | [-0.6,+12.0] | 57% | 
+[best_other] league=nba | 147 | 94 | +3.5% | [-12.2,+19.0] | 59% | 
+[best_other] league=ncaab | 658 | 578 | +2.7% | [-4.7,+9.8] | 55% | 
+[best_other] league=wncaab | 89 | 85 | +31.9% | [+13.7,+48.8] | 71% | GOOD (survives correction)
+[best_other] phase=live | 866 | 730 | +5.7% | [-0.9,+12.0] | 57% | 
+[best_other] market=totals | 891 | 754 | +5.7% | [-0.6,+12.1] | 57% | 
+[best_other] segment=full | 593 | 579 | +7.3% | [+0.2,+14.6] | 58% | lower bound >0 raw only
+[best_other] segment=half | 250 | 241 | +2.8% | [-8.6,+14.2] | 56% | 
+[best_other] segment=quarter | 51 | 44 | +2.0% | [-22.0,+25.4] | 59% | 
+[best_other] gap=5-7 | 654 | 562 | +3.2% | [-4.5,+10.1] | 56% | 
+[best_other] gap=7-10 | 193 | 186 | +15.3% | [+2.6,+27.6] | 62% | lower bound >0 raw only
+[best_other] gap=10+ | 47 | 45 | +2.2% | [-24.3,+28.5] | 55% | 
+[best_other] time left=>75% | 520 | 470 | -1.0% | [-8.8,+7.0] | 54% | 
+[best_other] time left=50-75% | 173 | 156 | +22.2% | [+8.1,+36.4] | 66% | GOOD (survives correction)
+[best_other] time left=25-50% | 118 | 112 | -1.1% | [-18.5,+16.0] | 54% | 
+[best_other] time left=<=25% | 55 | 53 | +31.4% | [+7.3,+55.0] | 71% | lower bound >0 raw only
+[best_other] side=over | 430 | 387 | +4.4% | [-5.0,+13.8] | 56% | 
+[best_other] side=under | 461 | 407 | +6.9% | [-1.3,+15.1] | 58% | 
+[best_other] nba totals live | 144 | 91 | +1.7% | [-14.0,+17.2] | 58% | 
+[best_other] ncaab totals live | 632 | 553 | +2.8% | [-5.1,+10.0] | 55% | 
+[best_other] wncaab totals live | 87 | 83 | +32.8% | [+14.3,+48.7] | 71% | GOOD (survives correction)
+[best_other] line age<=120s | 894 | 757 | +5.8% | [-0.4,+12.0] | 57% | 
+[best_other] book line >=2 better than others, our number agrees | 444 | 391 | +6.7% | [-1.6,+15.1] | 59% | 
+[best_other] book line within 2 of others | 449 | 415 | +4.6% | [-4.7,+14.3] | 56% | 
+[best_other] women's full-game UNDER, first half (Q1-Q2) | 63 | 63 | +24.5% | [+1.1,+45.3] | 67% | lower bound >0 raw only
+[median_other] ALL | 1165 | 944 | -0.9% | [-6.2,+4.6] | 53% | 
+[median_other] league=nba | 195 | 109 | +1.5% | [-11.4,+15.5] | 55% | 
+[median_other] league=ncaab | 863 | 734 | -3.7% | [-10.1,+2.8] | 52% | 
+[median_other] league=wncaab | 107 | 101 | +17.9% | [+0.1,+34.7] | 64% | lower bound >0 raw only
+[median_other] phase=tip | 32 | 31 | -0.1% | [-31.9,+33.1] | 53% | 
+[median_other] phase=live | 1133 | 917 | -0.9% | [-6.8,+4.5] | 53% | 
+[median_other] market=totals | 1161 | 940 | -1.0% | [-6.6,+4.7] | 53% | 
+[median_other] segment=full | 783 | 759 | +0.1% | [-6.3,+6.6] | 54% | 
+[median_other] segment=half | 317 | 302 | -5.3% | [-15.0,+4.7] | 51% | 
+[median_other] segment=quarter | 65 | 54 | +9.3% | [-13.9,+30.6] | 58% | 
+[median_other] gap=5-7 | 863 | 722 | -3.9% | [-10.4,+2.9] | 52% | 
+[median_other] gap=7-10 | 250 | 238 | +11.3% | [-0.1,+22.8] | 60% | 
+[median_other] gap=10+ | 52 | 48 | -9.5% | [-33.8,+14.7] | 48% | 
+[median_other] time left=tip | 32 | 31 | -0.1% | [-31.7,+30.9] | 53% | 
+[median_other] time left=>75% | 661 | 589 | -5.7% | [-13.1,+1.2] | 51% | 
+[median_other] time left=50-75% | 239 | 214 | +8.5% | [-3.3,+20.7] | 58% | 
+[median_other] time left=25-50% | 153 | 142 | -2.0% | [-17.5,+13.4] | 52% | 
+[median_other] time left=<=25% | 80 | 78 | +13.6% | [-6.8,+33.3] | 61% | 
+[median_other] side=over | 551 | 489 | -0.8% | [-9.1,+7.3] | 53% | 
+[median_other] side=under | 610 | 519 | -1.2% | [-9.3,+6.5] | 53% | 
+[median_other] nba totals live | 191 | 105 | -0.3% | [-14.7,+13.2] | 54% | 
+[median_other] ncaab totals live | 833 | 709 | -3.6% | [-10.4,+3.3] | 52% | 
+[median_other] wncaab totals live | 105 | 99 | +18.3% | [+2.1,+34.8] | 64% | lower bound >0 raw only
+[median_other] line age<=120s | 1165 | 944 | -0.9% | [-6.4,+4.8] | 53% | 
+[median_other] book line >=2 better than others, our number agrees | 41 | 40 | +16.3% | [-10.3,+42.9] | 63% | 
+[median_other] book line within 2 of others | 1124 | 916 | -1.5% | [-6.9,+4.0] | 53% | 
+[median_other] women's full-game UNDER, first half (Q1-Q2) | 77 | 77 | +8.2% | [-12.7,+27.3] | 58% | 
+-- thinner splits (<30 games), not corrected, read-only
+[fanatics] phase=tip | 21 | 21 | -1.8% | [-37.8,+42.5]
+[fanatics] market=spreads | 1 | 1 | -100.0% | [+nan,+nan]
+[fanatics] gap=10+ | 24 | 24 | -15.8% | [-53.4,+21.7]
+[fanatics] time left=tip | 21 | 21 | -1.8% | [-37.8,+42.0]
+[fanatics] side=away | 1 | 1 | -100.0% | [+nan,+nan]
+[fanatics] nba totals tip | 1 | 1 | +87.0% | [+nan,+nan]
+[fanatics] ncaab totals tip | 20 | 20 | -6.3% | [-44.1,+31.9]
+[fanatics] ncaab spreads live | 1 | 1 | -100.0% | [+nan,+nan]
+[best_other] phase=tip | 28 | 27 | +7.5% | [-27.3,+42.0]
+[best_other] market=spreads | 3 | 3 | +26.1% | [-100.0,+93.5]
+[best_other] time left=tip | 28 | 27 | +7.5% | [-30.2,+41.9]
+[best_other] side=away | 3 | 3 | +26.1% | [-100.0,+93.5]
+[best_other] nba totals tip | 1 | 1 | +87.0% | [+nan,+nan]
+[best_other] nba spreads live | 2 | 2 | +89.1% | [+84.8,+93.5]
+[best_other] ncaab totals tip | 25 | 24 | +5.3% | [-32.6,+42.7]
+[best_other] ncaab spreads live | 1 | 1 | -100.0% | [+nan,+nan]
+[best_other] wncaab totals tip | 2 | 2 | -4.5% | [-100.0,+90.9]
+[best_other] book line >=2 better than others, our number disagrees | 1 | 1 | +87.0% | [+nan,+nan]
+[median_other] market=spreads | 4 | 4 | +39.7% | [-53.3,+87.3]
+[median_other] side=away | 4 | 4 | +39.7% | [-53.3,+87.3]
+[median_other] nba totals tip | 1 | 1 | +90.9% | [+nan,+nan]
+[median_other] nba spreads live | 3 | 3 | +86.2% | [+84.0,+87.7]
+[median_other] ncaab totals tip | 29 | 28 | -3.0% | [-35.5,+30.4]
+[median_other] ncaab spreads live | 1 | 1 | -100.0% | [+nan,+nan]
+[median_other] wncaab totals tip | 2 | 2 | -4.5% | [-100.0,+90.9]
