@@ -1,0 +1,37 @@
+# sport_reason fitting plan (NBA first, then NHL and NFL)
+
+Written 2026-12-31 BEFORE any result was read. Inputs: the missing-data thread's past fact table (`facts_props_nba`: facts as they stood
+3 h before the start, prices at that time and at close, injuries from 10-13). Slates from 12-14 on are the held-out file and stay
+unopened until the weights are frozen. Weights in `signal_rules_registry.json` `sport_reason_score` are a STARTING GUESS until this runs.
+
+## Unit and outcome
+- One play = one `bet_group_id` (game|market|player) on the 3 h consensus line, one side. Over and under of the same group are never both counted.
+- Outcome y = 1 if the supported side won on the 3 h consensus line, 0 if lost; pushes and voids (did not play) are dropped.
+- Baseline = the consensus no-vig chance of that side at 3 h (`p_over_t3h`, or 1 - it). Every test measures y - baseline: what the kind adds
+  beyond the market price at decision time. A kind that only agrees with the market adds 0.
+- Return: profit per unit at DraftKings' own price on the consensus line and at the best price on the consensus line (both at 3 h); losses -1, pushes 0.
+
+## Kinds, rebuilt from columns known before the game (never `result_*`)
+- role: minutes_l5 at/above minutes_season by 0.5 min on the play's side (over) / below (under) AND expected stat (stat_season/minutes_season x minutes_l5, and x minutes_season) past the line by 15% on the side.
+- matchup: opposing TEAM allowed (`opp_team_allowed_stat_season`) in the top or bottom quarter of that market on that slate (limit: team level, not position).
+- teammates_out: `ww_*_diff_sum` (ready pairs only, rows with `injury_log_observed` = 1) at least 15% of the line on the side (minutes: 4.5).
+- script: blowout minutes shift = bucket_blowout_rate_asof x (mean blowout change for his side - close change), needs 3+ own blowouts, at least 1.0 minute on the side.
+- rest_travel: back_to_back or rest_adv <= -1 (tired) / rest_adv >= 1 without back-to-back (rested).
+- line_history: today's line against the median of his previous five lines for this market, moved at least 25% and at least 0.5 in the play's favour, role not against.
+- history: only what the table carries (hit rate at the line); the vs-opponent form is not in the table, so history is UNFIT and keeps its starting weight, flagged.
+- number, weather, one_on_one: no past data (number is our model's, weather and one-on-one have no NBA feed): unfit, starting weights kept, flagged.
+
+## Tests, in order
+1. Marginal: for each testable kind, rows where it fires "for" a side: mean(y - baseline) with a 95% interval from a cluster bootstrap resampling GAMES (2,000 draws, seed 20261231). Sensitivity: cluster by player. Also the "against" firings (the added rate should be negative).
+2. Multiplicity: the family is the testable kinds (role, matchup, teammates_out, script, rest_travel, line_history); one-sided test that added rate > 0; Holm correction over the family at 0.05. A kind passes only if Holm-adjusted p < 0.05, it fired at least 300 times over at least 100 games, and the added rate is the same sign in both halves of the training period.
+3. Joint: OLS of (y - baseline) on the kinds' stances (+1/0/-1) with game-clustered errors, to set relative weights where kinds overlap.
+4. Score levels: Watch (guard and score >= 1.0) and Opportunity (guard and score >= 2.0) tested like a kind, with the weights as fitted. Historical Opportunity cannot use "price our own number clears" (no past model number), so it is tested without that clause, plus the slice where the best price beats the consensus fair by 2 points.
+
+## Fitting and freezing
+- Kinds that fail get weight 0 (shown, never counted). Kinds that pass get a weight proportional to their joint coefficient, scaled so the strongest is 1.0 and rounded to 0.25. Unfit kinds keep the starting guess and are labelled unfit.
+- Refit on a fixed schedule (first Tuesday of the month), not after a good or bad night.
+
+## What counts as a pass on the held-out file (opened once, after freezing)
+- Each kind that passed training: same sign and a one-sided p < 0.10 for added rate > 0 (one pre-stated hypothesis each, so no correction).
+- Watch and Opportunity: added rate > 0 with the 90% interval's lower end above 0 for Opportunity; Watch needs the point estimate above 0 and above the all-lines baseline. Report return at DK and best price either way; a positive added rate with negative return at DK is reported as that.
+- If no kind passes, the answer is that none adds beyond the price, and the funnel's reason gate cannot rest on these facts.
