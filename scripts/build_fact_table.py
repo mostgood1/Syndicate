@@ -84,6 +84,8 @@ def read_snaps(snaps_dir: Path, since: str | None) -> dict:
             continue
         d = pd.read_csv(p, low_memory=False, keep_default_na=False, na_values=[""])
         d["player"] = d["player"].fillna("")
+        if SPORT == "nhl":  # the log has used two spellings for the same markets
+            d["market"] = d["market"].replace({"GOALS": "player_goals", "SOG": "player_shots_on_goal", "ASSISTS": "player_assists", "POINTS": "player_points", "SAVES": "player_total_saves"})
         d["line"] = pd.to_numeric(d["line"], errors="coerce")
         for c in d.columns:
             if c.endswith("_price"):
@@ -150,7 +152,8 @@ def load_log(sport: str, log: Path) -> pd.DataFrame:
         return d
     d = d[d["role"].isin(["skater", "goalie"])].copy()
     d["PLAYER_ID"], d["GAME_ID"] = d["player_id"].astype(str), d["gamePk"].astype(str)
-    d["GAME_DATE"] = d["date"].astype(str).str[:10]
+    # the log's date is the UTC start time; a 7 pm Pacific game starts after midnight UTC, so use the same slate day as the quotes (start - 12 h)
+    d["GAME_DATE"] = (pd.to_datetime(d["date"], utc=True, errors="coerce") - pd.Timedelta(hours=12)).dt.strftime("%Y-%m-%d")
     d["SEASON"] = d["GAME_ID"].str[:4]
     d["PLAYER_NAME"] = d["player"].map(lambda v: sow._name(v))
     d["TEAM_ABBREVIATION"] = d["team"].map(lambda t: ex.TEAMS["nhl"].get(bl.nk(t), ""))
