@@ -179,14 +179,17 @@ class GuardReleaseTests(unittest.TestCase):
         service._snapshots = OrderedDict()
         service._latest_key = None
         service._interval_seconds = 0.05
-        payload = {"question": "top edges today", "sport": "all", "date": "2026-07-26"}
+        # TODAY's date, not a fixed one: a past date is dropped by the loop as SKIPPED_UNBUILDABLE_PAYLOAD before it ever reaches the
+        # compute / install stretch, so this test used to pass for the wrong reason (the thread died one iteration later on the
+        # empty-queue trim) while doing real data-root I/O first.
+        payload = {"question": "top edges today", "sport": "all", "date": intelligence_state.central_today_iso()}
         service._pending_keys = OrderedDict({"k": payload})
         service._watched_payloads = OrderedDict()
         service._watched_board_dates = OrderedDict()
 
         with patch.object(service, "_sync_persisted_queue_locked"):
             with patch.object(intelligence_state, "_board_build_deferral_reason", return_value=None):
-                with patch.object(service, "_compute_board_publication_response", return_value={"ok": True, "candidate_count": 1}):
+                with patch.object(service, "_compute_board_publication_response", return_value={"ok": True, "candidate_count": 1}) as compute:
                     with patch.object(intelligence_state, "write_latest_intelligence_state", side_effect=lambda state: dict(state)):
                         # Kill the thread INSIDE the post-compute install
                         # stretch -- exactly where the production death lived.
@@ -196,6 +199,9 @@ class GuardReleaseTests(unittest.TestCase):
                         # join and failed the run twice on 2026-12-24/25 ("thread should have died"), a timing flake and not a
                         # missing release. They are stubbed here; the install stretch and the finally are what this checks.
                         with patch.object(service, "_refresh_today_layer2_on_cadence"), \
+                                patch.object(service, "_ensure_default_board_window_watched"), \
+                                patch.object(service, "_maybe_carry_over_prior_date_layer2"), \
+                                patch.object(service, "_refresh_today_layer2_around_next_day_build"), \
                                 patch("syndicate.features.shared.game_chip_publisher.ensure_publisher_thread"), \
                                 patch.object(service, "_trim_ordered_dict", side_effect=RuntimeError("install stretch dies")):
                             thread = threading.Thread(target=service._background_loop, daemon=True)
@@ -203,6 +209,7 @@ class GuardReleaseTests(unittest.TestCase):
                             thread.join(timeout=60.0)  # returns the moment the thread dies; the limit only bounds a real hang
 
         self.assertFalse(thread.is_alive(), "thread should have died from the injected error")
+        self.assertEqual(compute.call_count, 1, "the loop must reach the compute and the install stretch, or this checks nothing")
         self.assertFalse(
             service._execution_guard.locked(),
             "the guard must be released by the finally even though the thread died -- "
