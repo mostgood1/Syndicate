@@ -303,6 +303,7 @@ def test_rules_rows_count_games_dedupe_alerts_and_merge_into_stages():
     now = 1798696800 + 30  # 2026-12-31T06:00:30Z
     rv = _node("d.rulesView(%s, %d)" % (json.dumps(RULES), now))
     assert rv["n"]["opportunity"] == 1 and rv["n"]["watch"] == 1 and rv["stale"] is False
+    assert len(rv["rows"]["opportunity"]) == 1 and [x["rule_id"] for x in rv["rows"]["opportunity"][0]["ruleLines"]] == ["r1", "r2"]
     row = rv["rows"]["opportunity"][0]
     assert row["priceText"].startswith("Fanatics total 141.5, under -110") and "Missing: foul data" in row["reason"]
     assert "59 games, +45% [22, 64]" in row["record"] and row["scoreText"] == "Army 11, Holy Cross 1"

@@ -237,7 +237,13 @@
     if (!doc || doc.schema !== "signal_score_rules_v1") return null;
     var age = nowS != null && doc.updated_at ? nowS - Date.parse(doc.updated_at) / 1000 : null;
     var stale = age == null || age > (doc.stale_after_s || 90), seen = {}, by = { watch: [], opportunity: [], place: [] };
-    (doc.rows || []).forEach(function (w) { if (by[w.stage]) { var r = ruleRow(w, nowS); by[w.stage].push(r); seen[w.stage + "|" + w.game_key] = 1; } });
+    (doc.rows || []).forEach(function (w) {
+      if (!by[w.stage]) return;
+      var r = ruleRow(w, nowS), prev = seen[w.stage + "|" + w.game_key];
+      var lineOf = { rule_id: w.rule_id, tag: r.tag, reason: r.reason, record: r.record };
+      if (prev) { prev.ruleLines.push(lineOf); if (!prev.fanatics && r.fanatics) { prev.fanatics = true; prev.priceText = r.priceText; } return; }   // one bet, several rules
+      r.ruleLines = [lineOf]; seen[w.stage + "|" + w.game_key] = r; by[w.stage].push(r);
+    });
     var n = {}; Object.keys(by).forEach(function (k) { var g = {}; by[k].forEach(function (r) { g[r.game_key] = 1; }); n[k] = Object.keys(g).length; });
     return { stale: stale, rows: by, n: n, placeWhy: (doc.place_empty_because || {}).text || "", games: (doc.counts || {}).games_checked };
   }
@@ -516,8 +522,10 @@
       if (r.tag) c.appendChild(el("span", "sy-desk__flag", r.tag));
       c.appendChild(el("span", "sy-desk__title", r.label));
       if (r.scoreText) c.appendChild(el("span", "sy-desk__score", r.scoreText + (r.clock ? " \u00b7 " + r.clock : "")));
-      c.appendChild(el("span", "sy-desk__line", r.reason));
-      if (r.record) c.appendChild(el("span", "sy-desk__line", r.record));
+      if (!(r.ruleLines && r.ruleLines.length > 1)) c.appendChild(el("span", "sy-desk__line", r.reason));
+      if (r.ruleLines && r.ruleLines.length > 1) {
+        r.ruleLines.forEach(function (x) { c.appendChild(el("span", "sy-desk__line", "Rule " + x.rule_id + ": " + x.reason + " " + x.record)); });
+      } else if (r.record) c.appendChild(el("span", "sy-desk__line", r.record));
       c.appendChild(el("span", "sy-desk__line" + (r.fanatics ? " sy-desk__fan" : ""), r.priceText));
       c.appendChild(el("span", "sy-desk__age", r.ageText + (r.chanceText ? " \u00b7 " + r.chanceText : "")));
       c.onclick = function () { if (r.rule && r.box_game_id && r.league) openGame({ league: r.league, id: r.box_game_id, title: "", shortTitle: "" }, c); else if (!r.rule) openFunnelBet(r, c); };
