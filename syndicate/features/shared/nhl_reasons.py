@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-from syndicate.features.shared.college_reasons import CLEAR_SD, STRENGTH_SD, _dir, _fact
+from syndicate.features.shared.college_reasons import CLEAR_SD, STRENGTH_SD, _dir, _fact, compose
 
 SCHEMA = "sport_reason/1"
 TITLE = "Why we're looking"
@@ -110,7 +110,6 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
         missing.insert(0, {"what": "team ratings", "why": f"no usable expected-goals row for both teams in {ctx.files['xg']}"})
     else:
         fx, ax = ctx.files["xg"], ctx.as_of["xg"]
-        at_line = f", for the {side} {line:g}" if market == "totals" and isinstance(line, (int, float)) else ""
         if market == "totals" and side in ("over", "under"):
             # goals expected in the game (both sides, per 60) against twice the league's per-team rate
             exp = (th["xgf"] + ta["xga"]) / 2 + (ta["xgf"] + th["xga"]) / 2
@@ -118,8 +117,8 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
             bar = max(GOALS_FLOOR, CLEAR_SD * (lg["xgf_sd"] ** 2 + lg["xga_sd"] ** 2) ** 0.5 / 2 ** 0.5)
             if abs(diff) >= bar:
                 hi = diff > 0
-                facts.append(_fact(f"Expected goals are {'high' if hi else 'low'}: these two attacks against these two defences work out to about {exp:.1f} goals a game between them, against {2 * lg['goals']:.1f} for a typical matchup{at_line}.",
-                                   _dir("over" if hi else "under", side), "goals", fx, ax))
+                facts.append(_fact(f"Expected goals are {'high' if hi else 'low'}: these two attacks against these two defences work out to about {exp:.1f} goals a game between them, against {2 * lg['goals']:.1f} for a typical matchup. Points to a {'high' if hi else 'low'}-scoring game.",
+                                   _dir("over" if hi else "under", side), "goals", fx, ax, detail={"expected_goals": round(exp, 2), "league": round(2 * lg["goals"], 2), "bar": round(bar, 2)}))
             else:
                 facts.append(_fact(f"Expected goals are about average: {exp:.1f} a game between the two teams, against {2 * lg['goals']:.1f} for a typical matchup.", "neutral", "goals", fx, ax))
         elif market in ("spreads", "h2h") and side in ("home", "away"):
@@ -136,9 +135,9 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
                 elif isinstance(line, (int, float)):
                     cover = (abs(gap) if side == stronger else -abs(gap)) + line
                     if cover >= PUCK_CUSHION:
-                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.1f} goals.", "for", "strength", fx, ax))
+                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.1f} goals.", "for", "strength", fx, ax, about="line", detail={"implied_goals": round(abs(gap), 2), "cover": round(cover, 2)}))
                     elif cover <= -PUCK_CUSHION:
-                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.1f} goals.", "against", "strength", fx, ax))
+                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.1f} goals.", "against", "strength", fx, ax, about="line", detail={"implied_goals": round(abs(gap), 2), "cover": round(cover, 2)}))
                     else:
                         facts.append(_fact(phrase + f", but that is within {PUCK_CUSHION:g} goal of the number ({line:+g} on this side), so it is context for the puck line.", "neutral", "strength", fx, ax))
             else:
@@ -148,15 +147,7 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
             g = ctx.goalies.get(_canon(team))
             if g and g.get("goalie"):
                 facts.append(_fact(f"Starting goalie, {who}: {g['goalie']} ({g.get('status') or 'status unknown'}).", "neutral", "goalie", ctx.files["goalie"], ctx.as_of["goalie"]))
-    for_ = [x for x in facts if x["direction"] == "for"]
-    against = [x for x in facts if x["direction"] == "against"]
-    context = [x for x in facts if x["direction"] == "neutral"]
-    if for_:
-        text = " ".join(x["text"] for x in for_) + (" Against it: " + " ".join(x["text"] for x in against) if against else "")
-    else:
-        text = NO_REASON + (". Against it: " + " ".join(x["text"] for x in against) if against else "")
-    return {"schema": SCHEMA, "real": bool(for_), "text": text, "for": for_, "against": against, "context": context, "missing": missing, "general": False,
-            "phase": "pregame", "title": TITLE, "note": NOTE}
+    return compose(facts, missing, meta, "pregame", no_reason=NO_REASON, title=TITLE, note=NOTE, schema=SCHEMA)
 
 
 def lookup(ctx: Context):

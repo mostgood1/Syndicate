@@ -23,7 +23,7 @@ def _m(**kw):
 def test_high_expected_goals_are_for_the_over_and_against_the_under_with_the_line():
     c = _ctx(h=(3.5, 3.4, 1500.0), a=(3.5, 3.4, 1500.0))
     over, under = nr.reason_for(c, _m()), nr.reason_for(c, _m(side="under"))
-    assert over["real"] and "high" in over["text"] and "for the over 6.5" in over["text"]
+    assert over["real"] and "high" in over["text"] and "whether 6.5 already covers it" in over["text"] and over["about"] == "game"
     assert not under["real"] and under["against"]
 
 

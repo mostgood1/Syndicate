@@ -199,8 +199,44 @@ class Context:
         self.live[lg] = {(school_key(lg, g.get("home")), school_key(lg, g.get("away"))): g for g in (lb.get("games") or {}).values() if isinstance(g, dict)}
 
 
-def _fact(text: str, direction: str, kind: str, file: str | None, as_of: str | None) -> dict[str, Any]:
-    return {"text": text, "direction": direction, "kind": kind, "file": file, "as_of": as_of}
+def _fact(text: str, direction: str, kind: str, file: str | None, as_of: str | None, *, about: str = "game", detail: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """`about`: "game" = true of the matchup whatever the number (tempo, scoring, who is stronger); "line" = compares our read with THIS number by a stated margin
+    (a spread cushion, live pace against the total). `detail` carries the figures behind the words (standard deviations, ranks) for a detail view."""
+    out = {"text": text, "direction": direction, "kind": kind, "file": file, "as_of": as_of, "about": about}
+    if detail:
+        out["detail"] = dict(detail)
+    return out
+
+
+def books_note(market: str, line: Any) -> str:
+    if market == "totals":
+        at = f"{line:g}" if isinstance(line, (int, float)) else "the number"
+        return f"The books know this too, so we cannot tell whether {at} already covers it."
+    if market == "h2h":
+        return "The books know this too: being the stronger side says nothing about whether this price is worth taking."
+    return "The books know this too, so we cannot tell whether the number already covers it."
+
+
+def compose(facts: list[dict], missing: list[dict], meta: Mapping[str, Any], phase: str, *, no_reason: str, title: str, note: str, schema: str) -> dict[str, Any]:
+    """The shared reason object. `about` is "line" only when a FOR fact compares our read with this number by a stated margin; otherwise "game": the reason is about
+    the matchup, is the same for every line of the game in that direction (`scope_key`, show it once) and carries `books_note` instead of pretending to cover the price.
+    Only a "line" reason may lead a plays strip."""
+    for_ = [f for f in facts if f["direction"] == "for"]
+    against = [f for f in facts if f["direction"] == "against"]
+    context = [f for f in facts if f["direction"] == "neutral"]
+    real = bool(for_)
+    about = "line" if any(f.get("about") == "line" for f in for_) else "game"
+    market, side, line = str(meta.get("market")), str(meta.get("side")), meta.get("line")
+    note_books = books_note(market, line) if real and about == "game" else None
+    if real:
+        text = " ".join(f["text"] for f in for_) + (" " + note_books if note_books else "")
+        if against:
+            text += " Against it: " + " ".join(f["text"] for f in against)
+    else:
+        text = no_reason + (". Against it: " + " ".join(f["text"] for f in against) if against else "")
+    scope = f"{phase}|{market}|{side}" + (f"|{line}" if about == "line" or not real else "")
+    return {"schema": schema, "real": real, "about": about if real else None, "scope_key": scope, "books_note": note_books, "text": text, "for": for_,
+            "against": against, "context": context, "missing": missing, "general": False, "phase": phase, "title": title, "note": note}
 
 
 def _days_since(last_dates: list[str], day: str) -> int | None:
@@ -234,7 +270,7 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
         missing.append({"what": "team profiles", "why": f"fewer than {MIN_GAMES} saved games for a team in {bf}"})
     else:
         line = meta.get("line")
-        at_line = f", for the {side} {line:g}" if market == "totals" and isinstance(line, (int, float)) else ""
+        at_line = ""
         if market == "totals" and side in ("over", "under") and lgavg.get("pace"):
             comb = (th["pace"] + ta["pace"]) / 2
             diff = comb - lgavg["pace"]
@@ -244,7 +280,8 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
                 up = diff > 0
                 both = all((t["pace"] - lgavg["pace"]) * diff > 0 for t in (th, ta))
                 who = "Both teams play" if both else "Together the two teams play"
-                facts.append(_fact(f"{who} {'fast' if up else 'slow'}: about {comb:.0f} possessions a game between them, against {lgavg['pace']:.0f} for a typical team{at_line}.", _dir(fav, side), "tempo", bf, through))
+                facts.append(_fact(f"{who} {'fast' if up else 'slow'}: about {comb:.0f} possessions a game between them, against {lgavg['pace']:.0f} for a typical team. Points to a {'high' if up else 'low'}-scoring game.", _dir(fav, side), "tempo", bf, through,
+                                   detail={"matchup_pace": round(comb, 1), "league_pace": round(lgavg["pace"], 1), "bar": round(tempo_bar, 2)}))
             else:
                 facts.append(_fact(f"Tempo is about average: {comb:.0f} possessions a game between the two teams, against {lgavg['pace']:.0f} for a typical team.", "neutral", "tempo", bf, through))
             if None not in (th.get("efg"), ta.get("efg"), th.get("opp_efg"), ta.get("opp_efg")) and lgavg.get("efg"):
@@ -263,7 +300,8 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
                     if (allowed - mean) * shoot > 0 and abs(allowed - mean) >= bar:
                         parts.append(f"{'they let opponents shoot well' if up else 'they hold opponents down'} ({allowed * 100:.0f}% allowed, against {mean * 100:.0f}% typical)")
                     if parts:
-                        facts.append(_fact("Shooting: " + "; ".join(parts) + at_line + ".", _dir(fav, side), "shooting", bf, through))
+                        facts.append(_fact("Shooting: " + "; ".join(parts) + f". Points to a {'high' if up else 'low'}-scoring game.", _dir(fav, side), "shooting", bf, through,
+                                       detail={"own": round(own, 4), "allowed": round(allowed, 4), "league": round(mean, 4), "bar": round(bar, 4)}))
         elif market in ("spreads", "h2h") and side in ("home", "away") and th.get("opp_net") is not None and ta.get("opp_net") is not None:
             sh, sa = th["net"] + th["opp_net"], ta["net"] + ta["opp_net"]
             gap = sh - sa
@@ -278,9 +316,9 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
                 elif isinstance(line, (int, float)):
                     cover = (implied if side == stronger else -implied) + line      # points of room beyond the number
                     if cover >= SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.0f} points.", "for", "strength", bf, through))
+                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.0f} points.", "for", "strength", bf, through, about="line", detail={"implied_points": round(implied, 1), "cover": round(cover, 1)}))
                     elif cover <= -SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.0f} points.", "against", "strength", bf, through))
+                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.0f} points.", "against", "strength", bf, through, about="line", detail={"implied_points": round(implied, 1), "cover": round(cover, 1)}))
                     else:
                         facts.append(_fact(phrase + f", but that is within {SPREAD_CUSHION:g} points of the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", bf, through))
             else:
@@ -320,7 +358,7 @@ def live_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[dic
         proj = (hp + ap) + (hp + ap) / elapsed * left
         if abs(proj - float(line)) >= max(3.0, LIVE_PACE_PCT * float(line)):
             fav = "over" if proj > float(line) else "under"
-            facts.append(_fact(f"Pace so far: {hp + ap} points in {elapsed / 60:.0f} minutes runs to about {proj:.0f} at the same rate.", _dir(fav, side), "pace", f, asof))
+            facts.append(_fact(f"Pace so far: {hp + ap} points in {elapsed / 60:.0f} minutes runs to about {proj:.0f} at the same rate.", _dir(fav, side), "pace", f, asof, about="line", detail={"projection": round(proj, 1), "line": float(line)}))
         else:
             facts.append(_fact(f"Pace so far runs to about {proj:.0f}, close to the line.", "neutral", "pace", f, asof))
         bonus = g.get("bonus_teams")
@@ -340,19 +378,8 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     phase = "live" if str(meta.get("phase") or "") == "live" else "pregame"
     facts, missing = (live_facts if phase == "live" else pregame_facts)(ctx, lg, meta)
-    for_ = [f for f in facts if f["direction"] == "for"]
-    against = [f for f in facts if f["direction"] == "against"]
-    context = [f for f in facts if f["direction"] == "neutral"]
-    real = bool(for_)
-    if real:
-        text = " ".join(f["text"] for f in for_)
-        if against:
-            text += " Against it: " + " ".join(f["text"] for f in against)
-    else:
-        text = NO_REASON + (". Against it: " + " ".join(f["text"] for f in against) if against else "")
-    return {"schema": SCHEMA, "real": real, "text": text, "for": for_, "against": against, "context": context,
-            "missing": [*missing, *MISSING_ALWAYS], "general": False, "phase": phase,
-            "title": "Why we're looking", "note": "Facts about the game, not proof: they have not been tested as predictors of the result."}
+    return compose(facts, [*missing, *MISSING_ALWAYS], meta, phase, no_reason=NO_REASON, title="Why we're looking",
+                   note="Facts about the game, not proof: they have not been tested as predictors of the result.", schema=SCHEMA)
 
 
 def lookup(ctx: Context):

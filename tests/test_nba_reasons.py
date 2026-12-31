@@ -22,7 +22,7 @@ def _m(**kw):
 def test_fast_teams_are_for_the_over_and_against_the_under_with_the_line_named():
     c = _ctx(h=(103.5, 112.0, 112.0), a=(103.5, 112.0, 112.0))
     over, under = nr.reason_for(c, _m()), nr.reason_for(c, _m(side="under"))
-    assert over["real"] and "Both teams play fast" in over["text"] and "for the over 225.5" in over["text"]
+    assert over["real"] and "Both teams play fast" in over["text"] and "whether 225.5 already covers it" in over["text"] and over["about"] == "game" and over["scope_key"] == "pregame|totals|over"
     assert not under["real"] and under["against"] and under["title"] == "Why we're looking"
     nums = [float(x) for x in re.findall(r"about (\d+) possessions .*? against (\d+)", over["for"][0]["text"])[0]]
     assert nums[0] > nums[1]                                   # the claim "fast" matches the two numbers it quotes
@@ -48,3 +48,15 @@ def test_only_nba_pregame_game_lines_and_a_missing_team_says_so():
     c.teams.pop(nr._canon("Charlotte Hornets"))
     r = nr.reason_for(c, _m())
     assert not r["real"] and r["missing"][0]["what"] == "team ratings" and any(m["what"] == "injuries" for m in r["missing"])
+
+
+def test_a_spread_that_clears_the_number_is_a_line_reason_and_a_matchup_reason_is_a_game_reason():
+    c = _ctx(a=(100.0, 118.0, 108.0), h=(100.0, 110.0, 112.0))
+    spread = nr.reason_for(c, _m(market="spreads", side="away", line=-6.5))
+    assert spread["real"] and spread["about"] == "line" and "6.5" in spread["scope_key"] and spread["books_note"] is None
+    ml = nr.reason_for(c, _m(market="h2h", side="away", line=None))
+    assert ml["real"] and ml["about"] == "game" and "price is worth taking" in ml["text"]
+    # the same matchup reason on two different totals lines shares one scope key (shown once per game and direction)
+    fast = _ctx(h=(103.5, 112.0, 112.0), a=(103.5, 112.0, 112.0))
+    k = {nr.reason_for(fast, _m(line=l))["scope_key"] for l in (221.5, 225.5, 229.5)}
+    assert k == {"pregame|totals|over"}

@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
-from syndicate.features.shared.college_reasons import CLEAR_SD, SPREAD_CUSHION, STRENGTH_SD, _dir, _fact
+from syndicate.features.shared.college_reasons import CLEAR_SD, SPREAD_CUSHION, STRENGTH_SD, _dir, _fact, compose
 
 SCHEMA = "sport_reason/1"
 TITLE = "Why we're looking"
@@ -89,15 +89,14 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
         missing.insert(0, {"what": "team ratings", "why": f"no usable team row for both teams in {ctx.file or 'the NBA team file (none on or before this date)'}"})
     else:
         f, a = ctx.file, ctx.as_of
-        at_line = f", for the {side} {line:g}" if market == "totals" and isinstance(line, (int, float)) else ""
         if market == "totals" and side in ("over", "under"):
             comb = (th["pace"] + ta["pace"]) / 2
             diff = comb - lg["pace"]
             bar = max(TEMPO_FLOOR, CLEAR_SD * lg["pace_sd"] / 2 ** 0.5)
             if abs(diff) >= bar:
                 both = all((t["pace"] - lg["pace"]) * diff > 0 for t in (th, ta))
-                facts.append(_fact(f"{'Both teams play' if both else 'Together the two teams play'} {'fast' if diff > 0 else 'slow'}: about {comb:.0f} possessions a game between them, against {lg['pace']:.0f} for a typical team{at_line}.",
-                                   _dir("over" if diff > 0 else "under", side), "tempo", f, a))
+                facts.append(_fact(f"{'Both teams play' if both else 'Together the two teams play'} {'fast' if diff > 0 else 'slow'}: about {comb:.0f} possessions a game between them, against {lg['pace']:.0f} for a typical team. Points to a {'high' if diff > 0 else 'low'}-scoring game.",
+                                   _dir("over" if diff > 0 else "under", side), "tempo", f, a, detail={"matchup_pace": round(comb, 1), "league_pace": round(lg["pace"], 1), "bar": round(bar, 2)}))
             else:
                 facts.append(_fact(f"Tempo is about average: {comb:.0f} possessions a game between the two teams, against {lg['pace']:.0f} for a typical team.", "neutral", "tempo", f, a))
             # points scored per 100 possessions: each team's offence against the other's defence, against the league's rating
@@ -106,8 +105,8 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
             sc_bar = max(SCORING_FLOOR, CLEAR_SD * (lg["off_sd"] ** 2 + lg["def_sd"] ** 2) ** 0.5 / 2 / 2 ** 0.5)
             if abs(sc) >= sc_bar:
                 hi = sc > 0
-                facts.append(_fact(f"Scoring: these two offences against these two defences work out to about {exp / 2:.0f} points per 100 possessions each, against {lg['rtg']:.0f} for a typical team ({'high' if hi else 'low'}-scoring matchup){at_line}.",
-                                   _dir("over" if hi else "under", side), "scoring", f, a))
+                facts.append(_fact(f"Scoring: these two offences against these two defences work out to about {exp / 2:.0f} points per 100 possessions each, against {lg['rtg']:.0f} for a typical team ({'high' if hi else 'low'}-scoring matchup). Points to a {'high' if hi else 'low'}-scoring game.",
+                                   _dir("over" if hi else "under", side), "scoring", f, a, detail={"matchup_rtg": round(exp / 2, 1), "league_rtg": round(lg["rtg"], 1), "bar": round(sc_bar, 2)}))
         elif market in ("spreads", "h2h") and side in ("home", "away"):
             gap = th["net"] - ta["net"]
             stronger = "home" if gap > 0 else "away"
@@ -120,22 +119,14 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
                 elif isinstance(line, (int, float)):
                     cover = (implied if side == stronger else -implied) + line
                     if cover >= SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.0f} points.", "for", "strength", f, a))
+                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.0f} points.", "for", "strength", f, a, about="line", detail={"implied_points": round(implied, 1), "cover": round(cover, 1)}))
                     elif cover <= -SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.0f} points.", "against", "strength", f, a))
+                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.0f} points.", "against", "strength", f, a, about="line", detail={"implied_points": round(implied, 1), "cover": round(cover, 1)}))
                     else:
                         facts.append(_fact(phrase + f", but that is within {SPREAD_CUSHION:g} points of the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", f, a))
             else:
                 facts.append(_fact(f"The teams are close in strength (net rating {meta['ht']} {th['net']:+.1f}, {meta['at']} {ta['net']:+.1f}).", "neutral", "strength", f, a))
-    for_ = [x for x in facts if x["direction"] == "for"]
-    against = [x for x in facts if x["direction"] == "against"]
-    context = [x for x in facts if x["direction"] == "neutral"]
-    if for_:
-        text = " ".join(x["text"] for x in for_) + (" Against it: " + " ".join(x["text"] for x in against) if against else "")
-    else:
-        text = NO_REASON + (". Against it: " + " ".join(x["text"] for x in against) if against else "")
-    return {"schema": SCHEMA, "real": bool(for_), "text": text, "for": for_, "against": against, "context": context, "missing": missing, "general": False,
-            "phase": "pregame", "title": TITLE, "note": NOTE}
+    return compose(facts, missing, meta, "pregame", no_reason=NO_REASON, title=TITLE, note=NOTE, schema=SCHEMA)
 
 
 def lookup(ctx: Context):
