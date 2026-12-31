@@ -407,7 +407,9 @@ def test_rule_row_leads_with_the_bet_and_folds_the_long_text():
     nh = [r for r in rv["rows"]["opportunity"] if "New Haven" in r["label"]][0]
     assert nh["betText"] == "Under 147.5 total points, -110, BetMGM (not Fanatics)"
     assert nh["gameText"] == "New Haven at Nebraska" and "points a minute" in nh["shortReason"] and len(nh["shortReason"]) < 200
-    assert nh["recText"].startswith("Past record: +30.3% over 242 games, this season")
+    assert nh["recText"].startswith("Past record: +27.5% over 239 games, this season") and "not at Fanatics" in nh["recText"] and len(nh["recText"]) < 200
+    assert any(l.startswith("About this record:") for l in nh["whyLines"])
+    assert nh["qualText"].startswith("Qualified for") and "line often moves within 45 seconds" in nh["movesNote"]
     assert any(l.startswith("General reasoning") for l in nh["whyLines"]) and any(l.startswith("Missing:") for l in nh["whyLines"])
     fan = [r for r in rv["rows"]["watch"] if r["fanatics"]][0]
     assert fan["betText"].endswith("at Fanatics")
@@ -441,9 +443,10 @@ def test_rule_row_quote_age_short_names_and_sport_labels():
     fan = [r for r in rows if r["fanatics"]][0]
     assert fan["quoteText"].startswith("quote ") and "old" in fan["quoteText"]
     nh = [r for r in rows if "New Haven" in r["label"]][0]
-    assert nh["quoteText"] == "quote age unknown: check your screen"
+    assert nh["quoteText"] == "quote 10 s old, checked 10 s ago"
     assert nh["label"] == "New Haven at Nebraska" and nh["scoreText"] == "New Haven 71, Nebraska 38" or nh["scoreText"].startswith("New Haven ")
     assert "Chargers" not in nh["scoreText"] and "Cornhuskers" not in nh["scoreText"]
+    assert _node("d.gameFromKey('ncaab|2026-12-31|new_haven@nebraska')") == "New Haven at Nebraska"
     assert _node("d.sportName('ncaab')") == "Men's college" and _node("d.sportName('wncaab')") == "Women's college" and _node("d.sportName('nba')") == "NBA"
     assert 'sy-desk__chip", "Show more"' in JS.read_text() and "Load 50 more" not in JS.read_text()
 
@@ -478,3 +481,8 @@ def test_show_more_fetches_the_real_route_answer_after_the_loaded_rows(tmp_path)
     out = _page(tmp_path, mutate=add, mode="showmore")
     assert out["clicks"][0]["rowsBefore"] <= 12 and out["rowsAfter"] > out["clicks"][0]["rowsBefore"] - 1
     assert "saved lines" in out["text"] and "Showing " in out["text"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_paging_note_uses_thousands_separators():
+    assert "83,475 other lines" in _node("d.pagedLinesNote({items:new Array(30),total:30,stage_total:83505,partial:true})")
