@@ -167,7 +167,8 @@ def test_stage_per_record_group_matches_the_registry_bands_and_women_carry_the_d
     for g, st in expect.items():
         assert (ssr.RECORDS[g]["lo"] > 0) == (st == "opportunity"), g
         note = ssr._record(g).get("note")
-        assert bool(note) == g.startswith("women") and (not note or "development games" in note)
+        assert bool(note) == (g.startswith("women") or g.startswith("men_other"))
+        assert ("development games" in note) if g.startswith("women") else True
 
 
 def test_other_book_rows_carry_quote_age_and_time(tmp_path):
