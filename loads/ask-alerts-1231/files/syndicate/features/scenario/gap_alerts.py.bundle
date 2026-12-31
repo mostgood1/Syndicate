@@ -313,7 +313,7 @@ MAX_READING_LAG_S = 90.0            # our reading's as_of must be this close to 
 US_BOOKS = ("fanatics", "draftkings", "fanduel", "betmgm", "betrivers", "bovada", "caesars", "williamhill", "espnbet", "hardrockbet")      # never Pinnacle, Kalshi, Polymarket
 NAMED_ORDER = ("draftkings", "fanduel", "betmgm", "betrivers")
 NAMED = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers"}
-PAPER = "Paper test: +22% at one bet a game, 140 games this season, found looking back"
+PAPER = "Paper test: plan on about +10% (0 to +20%), 140 games this season, found looking back"
 
 
 def _dec(a):

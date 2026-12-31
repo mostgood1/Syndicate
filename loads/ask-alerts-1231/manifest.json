@@ -517,7 +517,7 @@
     },
     {
       "path": "syndicate/features/scenario/gap_alerts.py",
-      "new_sha256": "1698ad27679961010fa280e62179f53882df0e5f1409f3cf65521a32341d7e05",
+      "new_sha256": "a6220d224cf691e4039dd4484f3f7a1d1be84edbdf7194a485865189409a50bc",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
