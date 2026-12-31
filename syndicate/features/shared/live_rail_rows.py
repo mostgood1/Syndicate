@@ -68,6 +68,15 @@ def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
             row["quote"]["fanatics_price"] = prices.get("fanatics")
             # Same rule for DraftKings, second after Fanatics (display only): None = no DraftKings line at this number.
             row["quote"]["draftkings_price"] = prices.get("draftkings")
+    # DISPLAY ONLY (Amyn 2026-12-30, Creighton-Seton Hall: "ours 69%" came from a sim run on 28-25 when the game was 28-33): the score,
+    # period, clock and time of the RE-SIM RUN this row's number came from, so the page can say "the score has moved since" instead of
+    # showing an old run as current. Absent when the row carries no run state (every non-college-basketball row today).
+    lg = card.get("live_gameline")
+    if isinstance(lg, Mapping):
+        run = {"as_of": lg.get("as_of"), "home": lg.get("state_home_score"), "away": lg.get("state_away_score"),
+               "period": lg.get("state_period"), "clock_s": lg.get("state_clock_seconds")}
+        if any(v is not None for v in run.values()):
+            row["live_run"] = run
     return row
 
 
@@ -204,6 +213,85 @@ def book_lines_for_rows(rows: list[Mapping[str, Any]], date_str: str, *, now: da
     return merged
 
 
+LEDGER_TAIL_BYTES = 1_500_000
+_LEDGER_CACHE: dict[str, tuple[tuple[int, int], dict[str, dict[str, Any]]]] = {}
+
+
+def _latest_runs_for_sport(sport: str, date_str: str) -> dict[str, dict[str, Any]]:
+    """`{event_id: run}` from the tail of today's live-gameline ledger: the newest re-sim run of each game, with the score, period,
+    clock and time of the state it was simulated from. Cached per file by (mtime, size). Never raises."""
+    import json
+
+    from syndicate.features.shared.live_gameline_ledger import ledger_path
+
+    try:
+        path = ledger_path(sport, date_str)
+        stat = path.stat()
+    except Exception:  # noqa: BLE001 -- no ledger for this sport/date: no runs
+        return {}
+    signature = (int(stat.st_mtime_ns), int(stat.st_size))
+    cached = _LEDGER_CACHE.get(str(path))
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    runs: dict[str, dict[str, Any]] = {}
+    try:
+        with path.open("rb") as handle:
+            start = max(0, stat.st_size - LEDGER_TAIL_BYTES)
+            handle.seek(start)
+            raw = handle.read()
+        lines = raw.split(b"\n")
+        if start:
+            lines = lines[1:]  # the first line of a tail read is cut
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or rec.get("state_home_score") is None or rec.get("state_away_score") is None:
+                continue
+            key = str(rec.get("event_id") or rec.get("game_pk") or "").strip()
+            if not key:
+                continue
+            runs[key] = {
+                "as_of": rec.get("live_state_as_of") or rec.get("recorded_at"),
+                "home": rec.get("state_home_score"), "away": rec.get("state_away_score"),
+                "period": rec.get("state_period"), "clock_s": rec.get("state_clock_seconds"),
+                "total_mean": rec.get("model_total_mean"), "home_win_prob": rec.get("model_home_win_prob"),
+                "from": "ledger",
+            }
+    except Exception:  # noqa: BLE001
+        return {}
+    _LEDGER_CACHE[str(path)] = (signature, runs)
+    return runs
+
+
+def fill_live_runs(rows: list[dict[str, Any]], date_str: str) -> int:
+    """DISPLAY ONLY (Amyn 2026-12-30). The in-play overlay cards carry no `live_gameline`, so the 15-second rows had no `live_run` and the
+    page could never say "the score has moved since the run" after its first poll (measured 2026-12-30 23:17Z: 0 of 295 rows). Give each
+    row lacking one the newest run of its own game from the ledger. Returns how many rows got one. Never raises."""
+    filled = 0
+    try:
+        by_sport: dict[str, dict[str, dict[str, Any]]] = {}
+        for row in rows:
+            if row.get("live_run"):
+                continue
+            sport = str(row.get("sport_slug") or row.get("sport") or "").strip().lower()
+            key = str(row.get("event_id") or row.get("game_id") or row.get("gamePk") or "").strip()
+            if not sport or not key:
+                continue
+            if sport not in by_sport:
+                by_sport[sport] = _latest_runs_for_sport(sport, date_str)
+            run = by_sport[sport].get(key)
+            if run:
+                row["live_run"] = dict(run)
+                filled += 1
+    except Exception:  # noqa: BLE001
+        return filled
+    return filled
+
+
 def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The endpoint's body. Never raises."""
     started = time.perf_counter()
@@ -219,6 +307,7 @@ def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) ->
     try:
         cards, report = board_cards_from_overlay(date_str)
         body["rows"] = [trim_row(card) for card in cards if _is_live_game_row(card)]
+        fill_live_runs(body["rows"], date_str)
         # Lane live-state-freshness-guard (LOAN from ncaab-total-overprojection): stamp `live_stale_hold` on every row
         # of a game whose re-sim state is stale against the line now (display only; `live_stale_hold.py`). The page
         # draws no green box on a held row. Off: SYNDICATE_LIVE_RAIL_STALE_HOLD=off.
