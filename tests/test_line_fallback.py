@@ -93,7 +93,7 @@ def test_counts_include_only_games_that_start_today_central(tmp_path):
     gs = [{"id": "1", "state": "pre", "start": "2026-12-31T20:00Z"}, {"id": "2", "state": "pre", "start": "2027-01-01T20:00Z"}, {"id": "3", "state": "in", "start": "2026-12-31T16:00Z"}]
     (tmp_path / "scenario" / "slate_board_nba.json").write_text(json.dumps({"games": gs}))
     t = SL.board_tabs(tmp_path, now)["nba"]
-    assert (t["games"], t["live"], t["later"]) == (2, 1, 1)
+    assert (t["games"], t["live"], t["later"], t["today"]) == (3, 1, 1, 2)      # the desk page counts every game not over in "games" and its own "today"; "later" is added for the page to show tomorrow apart
 
 
 def test_counts_today_means_games_not_started_today_central_live_and_final_are_separate(tmp_path):
