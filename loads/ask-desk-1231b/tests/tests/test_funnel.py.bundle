@@ -230,3 +230,25 @@ def test_watch_stage_only_when_the_files_carry_it(root):
     assert ov["funnel"][3]["n"] == 3 and ov["lists"]["watch"] == []
     blocks = F.bet_blocks(_line(stage="watch"))
     assert "Watch list" in blocks[0]["text"] or "Watch" in blocks[0]["text"]
+
+
+def test_page_reads_past_the_top_rows_filters_and_caps(root, monkeypatch):
+    from syndicate.app import app
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(root))
+    monkeypatch.delenv("SYNDICATE_ASK_FUNNEL", raising=False)
+    c = app.test_client()
+    assert c.get("/api/ask/funnel/list").get_json() == {"ok": True, "enabled": False}
+    (root / "scenario" / "ask_funnel.json").write_text('{"on": true}')
+    lines = [_line(key=f"p{i}", p_use=0.5 + i / 1000, type="prop" if i % 2 else "game", phase="live" if i % 3 == 0 else "pregame", sport="nba" if i < 30 else "nhl") for i in range(60)]
+    (root / "signal_score" / "games" / "g2.json").write_text(json.dumps({"lines": lines}))
+    F._CACHE.clear()
+    r = c.get("/api/ask/funnel/list?limit=500").get_json()
+    assert r["limit"] == 50 and r["total"] >= 60 and len(r["items"]) == 50 and r["items"][0]["p"] >= r["items"][1]["p"]
+    r2 = c.get("/api/ask/funnel/list?limit=10&offset=55").get_json()
+    assert r2["offset"] == 55 and len(r2["items"]) == r["total"] - 55 if r["total"] - 55 < 10 else len(r2["items"]) == 10
+    only = c.get("/api/ask/funnel/list?sport=nhl&type=prop&phase=pregame&limit=50").get_json()
+    assert only["total"] > 0 and all(x["sport"] == "nhl" and x["type"] == "prop" and x["phase"] == "pregame" for x in only["items"])
+    assert c.get("/api/ask/funnel/list?offset=999999").get_json()["offset"] == F.MAX_OFFSET
+    assert c.get("/api/ask/funnel/list?stage=bogus").get_json()["stage"] == "all"
+    # the default overview is unchanged: still the top five
+    assert all(len(v) <= F.TOP_N for v in c.get("/api/ask/funnel").get_json()["lists"].values())

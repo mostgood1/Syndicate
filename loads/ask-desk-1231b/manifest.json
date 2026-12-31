@@ -15,7 +15,7 @@
       "new_sha256": "8b7ab365b4b06d18e80054f331331e249a9a50493f1cc0c3170d2442b3e544a0",
       "live_sha256": "a3ea65a5077f467bd3b4df2068cc8417fe0110369190659915fbfea4654d37eb",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -33,7 +33,7 @@
       "new_sha256": "0237a1707d95ec4e2c6ddf2034151bdb1863450cb5592e6aa4a6e2d95293cfde",
       "live_sha256": "eb46d793bc4ca5834a9f10c04a34f83608ab7e91c5d5985d2b88189af97121dc",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -49,7 +49,7 @@
       "new_sha256": "32899131e1c31b29c4b8fe1c42fa3f8f092f10529a480825b49e7a08487c5e4a",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -62,10 +62,10 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "43685efc6911ad612eff05497414818f7a5f2bb49048e805f6ce392d1cb78ee2",
+      "new_sha256": "d815aa7f4a6a2a7b3624c034f8ce38f734c19f06ab9ec5c44c7c1a0ebd62eab7",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -97,7 +97,7 @@
       "new_sha256": "93013f9cc834a89839fb725a8caa4cde80abb2fc930bd4d477c1934df728f792",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -113,7 +113,7 @@
       "new_sha256": "fc53cb48f5a2c72478ec59c2264d56b3c428dab9a640e5401d9c3cf1f20a9372",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": false,
       "also_live_sha256": []
@@ -123,7 +123,7 @@
       "new_sha256": "1263642b6047f298368d9841538a03261ce21871b920fdca9fb00355d19081cc",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -139,7 +139,7 @@
       "new_sha256": "e5a9274cdb9da42d2c2c0dc9a0bbe460aa63d465a8063657ec9bc8dfd76af57f",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -155,7 +155,7 @@
       "new_sha256": "4384474b89f7a4f7ee54f17bd39265bcc4dce14aafdd83428979252c380849fd",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -173,7 +173,7 @@
       "new_sha256": "f280fbc4cd66f895babbc26b336ce557b772e68ca3f02197def55cc8d29744c8",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -182,7 +182,7 @@
       "new_sha256": "a8e590b34467a200c89483d97800597db58ee0522cd15ad0550a6144ee31e363",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -191,7 +191,7 @@
       "new_sha256": "96e03a21cd00964029ec58400f50df18afae5ac78721c1eca0863c360650946c",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -200,7 +200,7 @@
       "new_sha256": "5aee6c75c4401838c84f2703ce5c2d7307f4470a1db6d5f185fb1baf0ffae598",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -209,7 +209,7 @@
       "new_sha256": "aa003163786c7e92c83d256338728d31cc522981ea8817b084cca28f94e3525d",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -218,7 +218,7 @@
       "new_sha256": "d2cae946c2904c9245b140022e6544ae40df1e29691f703d6b16bb4abd7404e8",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -227,7 +227,7 @@
       "new_sha256": "a6af9b5f91ea5f1f2cd85bc1af9a6a0475f8c3080421df9f1b1392113abc3e96",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -243,7 +243,7 @@
       "new_sha256": "f05919c66054062fcb5cc2b99c319ce7cf057577f57f857040d0abf48d7c7eaf",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -259,7 +259,7 @@
       "new_sha256": "0c79f73a63f9b9e67b76ba7eeea1e46f081c8acbdf28ac20f8b87f8d112309b6",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -275,7 +275,7 @@
       "new_sha256": "3e175f46e08bb53d37a6c24af5faba46efefb68be7d683f2f1d3d9ba5ff547dc",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -291,7 +291,7 @@
       "new_sha256": "0f0f403521b74c9f983457ca84baf848ce48f7c186c04f899b39ab86d4b909eb",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -307,7 +307,7 @@
       "new_sha256": "f47f48cf24b4588ca4ed68b45cb2e00bf1ab70763621b9c5e8e497371954117f",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -323,7 +323,7 @@
       "new_sha256": "220077b6b2f68ef00ec067669c6c20b19a2b6d940358b6942531d6de51b919a0",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -339,7 +339,7 @@
       "new_sha256": "3c9e527763107e969f5139be95cdc0e63cf5be508791cdc97e1d21e68d607bbc",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -355,7 +355,7 @@
       "new_sha256": "a8c0708f581c8e4b3d63eab6280d8143051c67f32700e90aa66cb0a79d0002b7",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -371,7 +371,7 @@
       "new_sha256": "e2ff535fc9a73fdee476b3fa6a77b331deeaafed12fe048049bf133898fcf619",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -387,7 +387,7 @@
       "new_sha256": "91ec2c79b57975e82582f0c79f3fb1a58e448df9734c67974206c42e985d78ee",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -403,7 +403,7 @@
       "new_sha256": "efc438e98e3d2764a0928ad4ed3fd3e41d859ab7d25232ccbfa71f55a66e5cd7",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -419,7 +419,7 @@
       "new_sha256": "becb4b2d088d64b58f0236113cc6f72f58f65a843b7793c61f73e1a75a5f165c",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -435,7 +435,7 @@
       "new_sha256": "ebf9fb179d6cac6103ca98e4343f4668f5c8fcb983bdb3a195f41d04b4006905",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -451,7 +451,7 @@
       "new_sha256": "776fc0950a846946c7376a78995fb61abdf5531240f877b3d9f9b115a863f4e8",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -469,7 +469,7 @@
       "new_sha256": "263aae0913f0b0ca31034f574a0ecd711d8644943674f5be8babb96dd26c470d",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -478,20 +478,21 @@
       "new_sha256": "225f6c70b350c08d33c3cfa5d79c4ff782a9470b6fe9e0f855f7f8e758478125",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "23bb34451014e7dee6bc7e7009cf77d690de247865163c5b9da81b8c608c3283",
+      "new_sha256": "2a442deafc117f64d65a55133c568fe9635182afc2080d5afa62747a98e2aa8c",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "00c147186348ff8c073327c79d398e4a68990cde4b440adaebc29bfbd1f97c3c",
         "14c66e1d7481ec2c24acce2c52031714ef68150140b2aad9e6d0481c1f1206e7",
+        "23bb34451014e7dee6bc7e7009cf77d690de247865163c5b9da81b8c608c3283",
         "2409bbd2dbf75e5d15961b6df9b7cfaa2ddffb358b415d1c3aa3da7c5b8be1d9",
         "483b65c186e6a657d88eacadfe3e7adbdb085e752daccc951330386cc264eb8d",
         "4845d77cff28912aa3c5a4569f38a259fa609d89d7e65b3349c3bf0942ea4599",
@@ -511,7 +512,7 @@
       "new_sha256": "86a12cfe39184b1ac40e45289cd1106a459a4d32fce1471c872b27d4504574e0",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "0e5fb11b8cd5c07dd83708988b46fd5133903899093220eb1fda6cecc099da4f",
@@ -527,7 +528,7 @@
       "new_sha256": "51fbc17d2d8c18c18bb67e43532532b563055852fdd790ab35de125939898930",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "44077e868c167c220cff65756a6e0254c09f50845022954f512d369fedfb7343",
@@ -539,7 +540,7 @@
       "new_sha256": "2d741e3d935c9e391ab107580f79641f6d91fe807097656feecf0fa3d519ae9f",
       "live_sha256": "64b838bfb7008f71cbb7adbccc8d007dd9a362093d69e9bf6cebc70963dc68f7",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -548,7 +549,7 @@
       "new_sha256": "4973586e24b1de0da794507171dc8a2514bfed76b8e592bd7c324b502c799d57",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "32467e26f22185623c9fe9bba3ddb819ac8121835e51fa83066de2c7c84ccd73"
@@ -559,7 +560,7 @@
       "new_sha256": "e271d158f840c8c375c0d4418df866c3d2829629ed5890d405f993df65fd401f",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "1f30ae4405a60096f90af917f86c0da4c8c5e788ab05fde17cc9fcb86830c013",
@@ -572,7 +573,7 @@
       "new_sha256": "c73aefe5c94f2a19d1e0089553b61cddb400b56d5468baff14f2fa7fd72c27bb",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "69a053ecab737f0de5438e83a547e36eb7280f52690316c145b8c49f6d460e14"
@@ -583,7 +584,7 @@
       "new_sha256": "f341837f9157870784cdab7f8e83383d1f633fbc2badb4904fe2c1e5781ec0c2",
       "live_sha256": "3e38e82abd2d96bab1c9fbadb9db08a07bde4b73f8b71b083c3bf36c5e0c39ec",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -592,7 +593,7 @@
       "new_sha256": "48367b02a3822c4e8340e0c683c5d682acda2dbe4c8251195b217ae4910bd4c9",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -616,7 +617,7 @@
       "new_sha256": "2868f5a93168aa72b26befa16ec6c5e3155b8814b1208fc799a51672ca081d1d",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -636,7 +637,7 @@
       "new_sha256": "bebe591d12eaa5c7edacd56f5e0ff051f6624a64c9af4c6d63f711a18c50f911",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -655,7 +656,7 @@
       "new_sha256": "594a3e9cf4f61cc5febd57591a969c336ac8c655897fcc92d8afcedc52c9697a",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -673,7 +674,7 @@
       "new_sha256": "12f48b037561e6ef810dbf8bb10519165dd72922c64666d9b66edda54a28289c",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -694,7 +695,7 @@
       "new_sha256": "aa29ce08dc2d050474d0dc50d8e9e8f81b507f5d3b5c7ce33e30852c8d574507",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -710,7 +711,7 @@
       "new_sha256": "d1d2752b5ed42000117e05612706e8663de7c97e2cb7f1a6e5248f50e8520176",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -719,7 +720,7 @@
       "new_sha256": "664f5f89c211245d321cdd4d0a7491b40da034e973800e979cf442fec6a32636",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -728,7 +729,7 @@
       "new_sha256": "9c7f84e26815913923bfdeb88031237e13cebb5fb6575408b96d32bd809802fe",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -737,7 +738,7 @@
       "new_sha256": "977256a2d08926d81222cc4ec3b954dbf18cfd19fa23405c01fa2c46a4e862b7",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -746,7 +747,7 @@
       "new_sha256": "2bec600213764569bb4f249fd1d9394e8bb89d2beaa27df041ceafd882af45c2",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -755,7 +756,7 @@
       "new_sha256": "e3d3d80829e1bd5acd96dff7f69cc73a1e27210e9821e2b63cb91a93269cc05f",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -764,7 +765,7 @@
       "new_sha256": "ae5199b8e0886f9b67617e8dd7b86ede02f3fcebf4b7a51141c738f0cf35e4a9",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -773,7 +774,7 @@
       "new_sha256": "1f76448bfbc855a7300eedc5242d406b3c9a36f9e53e7f5a07eb91edfc1e2c2b",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -789,7 +790,7 @@
       "new_sha256": "39e6d316bdee85d651129c689e8226b76274892abd403183b5a1f99d907da440",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -805,7 +806,7 @@
       "new_sha256": "50c8885e0e0189d178798447df6d39bc0a2c205b355fcc5f9ba3116756067972",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -814,7 +815,7 @@
       "new_sha256": "cdae6c850d70d78521df465ade30471efe87858df74a16f59932e4aa7c6015e5",
       "live_sha256": "5db58216092ac2b7d425d9b39ad51bba713788f21bb78530e1ece553e012a22b",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -827,10 +828,10 @@
     },
     {
       "path": "syndicate/features/scenario/funnel.py",
-      "new_sha256": "c5ee7de3f59b40271d57169051df4459ec58e66e74fbef604c41d4a2e9bb4b31",
+      "new_sha256": "39affac19d6ceb652b02974a8d9c3a7b4abd45a48fc7123fe33b052f4811b4e0",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -848,7 +849,7 @@
       "new_sha256": "ac74eb56727dc09ef468793bb3447c507d2ade5146bdd3791305c5c5168f63f6",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -866,7 +867,7 @@
       "new_sha256": "ffa50afa36ef384e8fe7bc14dbbf788c013c3121bb549438cab109c5135240a0",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -884,7 +885,7 @@
       "new_sha256": "a7d4abbb09159cf3664f1a4470d2bf10ff08d8ecc0b5c7eab5c97195c6edb50d",
       "live_sha256": "139ea3eaf65917779a279ae0464809dc3a12991d22323ff0c2ce0b3d13ea54a5",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -893,7 +894,7 @@
       "new_sha256": "edd67dd2fbe8fa2b7d0f2a93f9a9e1184d5eda8330d3c93abd29d13db6959dc9",
       "live_sha256": "0d7165e0c976b6b32b086a1fa7ef17d3215ae74d7b6de2fcb36d2481cb473020",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -902,7 +903,7 @@
       "new_sha256": "6bf1a6e102ec9d18b7cc4f1df9173ae8e82cac347a9005eef5733e87939876d0",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -920,7 +921,7 @@
       "new_sha256": "e92db499d3b9e0521aa3d028bab8306e6ad522eefba02e6ec833a666c4e47075",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -940,7 +941,7 @@
       "new_sha256": "d37ae6152f62e747254c944f1bb6df4fa642da4ed2c9822f847f3e8ce9206ae2",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -961,7 +962,7 @@
       "new_sha256": "0d3cfa3e886862616383dc36d2bd01d6177487bf72a4a686de0639d9e6e22b8b",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -979,7 +980,7 @@
       "new_sha256": "40eb149b1682d1f90b44f9d11a4b04f875cdf6f72c655cc0d6e76d70bd6b3964",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -995,7 +996,7 @@
       "new_sha256": "40eb387e675d4a532fb8711ff0c9b7ca12b84a7e4a7f56079919d0dbebc9918a",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1004,7 +1005,7 @@
       "new_sha256": "943a409d72c0c62de7ee4b9cfba6a02d7b0dd0d31f76cfd15647b2b251f42307",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1022,7 +1023,7 @@
       "new_sha256": "538488d1e61f38b7a9c018f2a5fbb5c2affb8756a766a1bbfd3f598151b3fd24",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1040,7 +1041,7 @@
       "new_sha256": "d73e0c9f0c4f904b12028397567a926e8961c4d2b42f2b33e1af5085b10938b7",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1058,7 +1059,7 @@
       "new_sha256": "afa27dc5149555e8d667c819b209a95cb780f82ce45ae5044306792bc3f9a1c4",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1074,7 +1075,7 @@
       "new_sha256": "3d69abe7055aa79ac08528298037effdb6c808ca9002800ba763179c1e70defe",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1090,7 +1091,7 @@
       "new_sha256": "49f2b365d156ebe5ff54f67c61911f70e200db89f067f44899fc807a6bb08597",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1106,7 +1107,7 @@
       "new_sha256": "c13be9d4c8c51a28256f5c94b508f5fca6ae7ba29b4b1fed018f7319cad4a341",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1115,7 +1116,7 @@
       "new_sha256": "723771deaab0a91730be29e911df1045c8cf9c894e62c6da43f9c3fe663b1a68",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1134,7 +1135,7 @@
       "new_sha256": "a8593e7947f9132bd91cc24e44aa980a56a035a87540b30e62efcd3174bacd2d",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1143,7 +1144,7 @@
       "new_sha256": "67792c506deff766445e81dbb2d082a243fd5a76f791a26ede0963981ffbafe1",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1152,16 +1153,16 @@
       "new_sha256": "07a2cc14ff43a55df423e59f84d6cc3d3d261bfb02b7cb07a65c4f479e37b0a7",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "7f982740de4f762d3c659174b78275a6862ce45b2c16100164aac734f15995ca",
+      "new_sha256": "a3f3fb8c07012101314807a804867ba5577ca577fb41140957edf337ad5a9b53",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1172,6 +1173,7 @@
       "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
       "also_live_sha256": [
         "580c66b3a2687382ee46c1ea379ec26b9e30e9b78f163ac2f73f3353438d2fe3",
+        "7f982740de4f762d3c659174b78275a6862ce45b2c16100164aac734f15995ca",
         "9cbc0bf98a8aa5000c5a2dfa502fade3a8653e3953041a949aa23b840bc9b883",
         "a326c93841953c94f672630ff03b4d6382f3c5f4db2a1234223bc4302dbfdf6a",
         "a85c0633d052efdecd9b847b02e45a8dabe4c226d72dde9edfee0944299011c4",
@@ -1186,7 +1188,7 @@
       "new_sha256": "a492aea84fbcebcf93b6737fd61385da438d18dae22599c8eabd8f4d497743d9",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1205,7 +1207,7 @@
       "new_sha256": "7682f0382aa23d5717bfe311c5b0a61fe28a70369b8459649b32e13e4cd41f9b",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1224,7 +1226,7 @@
       "new_sha256": "5c5d46141d85dc5288488446902a646191345273d1a78b21583b2c2811843cd5",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1242,7 +1244,7 @@
       "new_sha256": "155203e393b22c599d44da4268d22eabaf3a96a5cf89ea9af73710f8cee3fa8e",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "e448113b15647010c58dae4abf279ae09f81ee1e59045ad2edb95c1ec8433650"
@@ -1253,7 +1255,7 @@
       "new_sha256": "dca5960762bf9a64fee228a6078abaf0d9a8c519437f2cda5c8a40791be053e3",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1262,7 +1264,7 @@
       "new_sha256": "859b75e2a21431ea19e7c9348bef0d0062499c724af91d662cbbf11785d79e10",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1278,7 +1280,7 @@
       "new_sha256": "db339223b0e527a376a332607c08d97d0159c9d5b803528ebf7a927d55a7afb9",
       "live_sha256": "4e047762a8cbd5abd54f09aacabe7d68da1f3b1974f47daf920b58f91f91e539",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1287,7 +1289,7 @@
       "new_sha256": "68670ad4dc3e2d2098e077293755ceef8c3bcad6a4cc00b42be99434b3edefa7",
       "live_sha256": "a7e5be1ac4d0fbb6b4515f1656cf8ce2db9c9b21b7747801ddbd87ab51c36a73",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1296,7 +1298,7 @@
       "new_sha256": "65a6450bdd36f165732889ff413116712755d7548317ff5e8350d9c2b504b152",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1312,7 +1314,7 @@
       "new_sha256": "c075402bc35b6db0c03367961a51935f346452d9fdd98f8ff54fe6e0bb8d9ca7",
       "live_sha256": "34434e950c557e0f7cc492c3637b65f91fba4d6789f706ff8a6e1da202b48612",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1328,7 +1330,7 @@
       "new_sha256": "5fbd9aa1a8a1b5d62d0f9d00cf4d39d81b3c12fbaed2819b4e9d1823854125ee",
       "live_sha256": "82491a04cd55b9854f69896a7d0b86117e82516a26cb1a313742133f54dfdbc6",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1344,7 +1346,7 @@
       "new_sha256": "8a7eacceed11622b86d3907d9000d6767639d8b6cd5a9882caf356819259b8e9",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1357,10 +1359,10 @@
     },
     {
       "path": "syndicate/features/scenario/book_read.py",
-      "new_sha256": "816c974c5f4a1d507806a2661c53134c85d63b9612a8eefe846bc3c712df6fc4",
+      "new_sha256": "f37c45591ec62ac52ffcce21ca3b2a5d562dcf09a57093cce1e241b1b12e47db",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1369,14 +1371,16 @@
       ],
       "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
       "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
-      "also_live_sha256": []
+      "also_live_sha256": [
+        "816c974c5f4a1d507806a2661c53134c85d63b9612a8eefe846bc3c712df6fc4"
+      ]
     },
     {
       "path": "syndicate/features/scenario/our_read.py",
       "new_sha256": "fd38d7a5c3d21803c062b2dc9c8fd354d577f8cabb1c60f052434efc6785a942",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "worker_imported": true,
       "worker_roles": [
@@ -1393,10 +1397,10 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.js",
-      "new_sha256": "ce33d8c918a89bb76fb92eb806ad9244392faaf4b4dd143b0f18dc006e5940f1",
+      "new_sha256": "4061bcca953089906c4182904bd42ccc64eb1c457ba1f04fecabcb505d93e1df",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "33a4a1a3b9572d6228ff57c716cf5588669a5ebb23d6d4585780089cf45e35ea",
@@ -1405,10 +1409,10 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.css",
-      "new_sha256": "e086bf0c67919c10b02b4b37bc1e9e07b67ce1db2d078e91b1d16ff50c4b1eee",
+      "new_sha256": "d342001fa9fdf4729ac3bff20b74ade505a3455c3d5b18217becd1b2f18f98b6",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": [
         "ddf06373bba868bd17b9565277b57950fddab2da32b7403689bc80dbfe4a291a",
@@ -1420,7 +1424,7 @@
       "new_sha256": "181807ae50f7eb5a4688c86cb29b1b0e26f22565779accd144953abd3be97aa5",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
       "also_live_sha256": []
     },
@@ -1429,8 +1433,40 @@
       "new_sha256": "edb3f85ce84e79def35bc3e5cb2cadd6e38d338e9d96e2f4110079d8da4f238d",
       "live_sha256": "absent",
       "after_bundles": [
-        "ask-fix-1231e"
+        "ask-fix-1231f"
       ],
+      "also_live_sha256": []
+    },
+    {
+      "path": "syndicate/features/scenario/hockey_read.py",
+      "new_sha256": "da713fbb16169611621fd6bc8b71bd14c53b7d597e9fb07b0f7e51f74dc83aeb",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "ask-fix-1231f"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
+      "also_live_sha256": []
+    },
+    {
+      "path": "syndicate/features/scenario/football_read.py",
+      "new_sha256": "01e8b41d59b22fbcf2636996e5856a78372270a9c2670919fecc67e942c03827",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "ask-fix-1231f"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
       "also_live_sha256": []
     }
   ]
