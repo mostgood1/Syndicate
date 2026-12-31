@@ -52,3 +52,18 @@ def test_two_events_for_one_game_use_the_fresher_and_a_stale_leftover_is_not_lis
     rows, unmatched = W.build_board(games, names, state, ts)
     assert rows[0]["odds_event"] == "new" and rows[0]["markets"]["ml"][0]["home"] == -110
     assert unmatched == []
+
+
+def test_la_and_los_angeles_are_one_team_through_the_shared_alias_map():
+    # 2026-12-31: ESPN's "LA Clippers" never matched the odds feed's "Los Angeles Clippers", so the Clippers game had no lines on the board
+    assert W.same_team("LA Clippers", "Los Angeles Clippers", "nba")
+    assert not W.same_team("LA Clippers", "Los Angeles Lakers", "nba")
+    assert not W.same_team("Detroit Pistons", "Detroit Red Wings", "nba")
+    assert not W.same_team("LA Clippers", "Los Angeles Clippers")      # no league given: the old name rules alone
+
+
+def test_build_board_places_the_clippers_game():
+    games = [{"id": "1", "home": "Cleveland Cavaliers", "away": "LA Clippers", "start": "2026-12-31T20:00Z"}]
+    names = {"ev1": ("Cleveland Cavaliers", "Los Angeles Clippers", T0)}
+    _, unmatched = W.build_board([dict(g, start=T0) for g in games], names, {}, T0, "nba")
+    assert unmatched == []

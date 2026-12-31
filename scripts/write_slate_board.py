@@ -55,7 +55,23 @@ def norm(name) -> str:
     return " ".join(s.split())
 
 
-def same_team(a: str, b: str) -> bool:
+def _canonical(sport, name) -> str | None:
+    """The platform's ONE team alias map (`shared/team_aliases.canonical_team`) for a league it covers (nba, nhl, nfl, wnba, mlb); None for any other league or when the package
+    is not importable (a bare script copy). College football and soccer are not in it: the name rules below decide alone."""
+    if sport not in ("nba", "nhl", "nfl", "wnba", "mlb"):
+        return None
+    try:
+        from syndicate.features.shared.team_aliases import canonical_team
+        return canonical_team(sport, str(name or "")) or None
+    except Exception:  # noqa: BLE001 -- no alias map is the old behaviour, never an error
+        return None
+
+
+def same_team(a: str, b: str, sport: str | None = None) -> bool:
+    # ESPN's "LA Clippers" and the odds feed's "Los Angeles Clippers" share no word set the rules below accept; the alias map knows they are one club
+    ca = _canonical(sport, a) if sport else None
+    if ca and ca == _canonical(sport, b):
+        return True
     na, nb = norm(a), norm(b)
     if not na or not nb:
         return False
@@ -207,7 +223,7 @@ def books_for(state: dict, eid: str) -> dict:
     return out
 
 
-def build_board(games: list[dict], names: dict, state: dict, now: float) -> tuple[list[dict], list[dict]]:
+def build_board(games: list[dict], names: dict, state: dict, now: float, sport: str | None = None) -> tuple[list[dict], list[dict]]:
     """(games with markets, unmatched odds events in the window). Pure."""
     by_eid = {}
     for eid, (home, away, ct) in names.items():
@@ -224,7 +240,7 @@ def build_board(games: list[dict], names: dict, state: dict, now: float) -> tupl
         for eid, (home, away, ct) in by_eid.items():
             if gs is not None and abs(ct - gs) > MATCH_WINDOW_S:
                 continue
-            if same_team(home, g["home"]) and same_team(away, g["away"]):
+            if same_team(home, g["home"], sport) and same_team(away, g["away"], sport):
                 used.add(eid)                         # every event for this game is placed; the fresher one supplies the lines
                 if found is None or newest.get(eid, 0) > newest.get(found, 0):
                     found = eid
@@ -296,7 +312,7 @@ def add_nfl_fallback(rows: list[dict], fb: dict) -> None:
     for g in rows:
         if g["books"]:
             continue
-        hit = next((v for (h, a), v in fb.items() if same_team(h, g["home"]) and same_team(a, g["away"])), None)
+        hit = next((v for (h, a), v in fb.items() if same_team(h, g["home"], "nfl") and same_team(a, g["away"], "nfl")), None)
         if not hit:
             continue
         seen = hit.get("seen")
@@ -319,7 +335,7 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
     sfiles = _state_files(qdir, cfg, now)
     names = name_index(qdir, root / "scenario" / f".board_names_{sport}.json", [f.replace(".state.json", ".jsonl") for f in sfiles])
     state = merge_states([read_state(qdir / f) for f in sfiles])
-    rows, unmatched = build_board(games, names, state, now)
+    rows, unmatched = build_board(games, names, state, now, sport)
     if sport == "nfl":
         add_nfl_fallback(rows, nfl_board_rows(root, now))
     return {"updated": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"), "sport": sport, "title": cfg["title"], "dates": dates, "games": rows,
