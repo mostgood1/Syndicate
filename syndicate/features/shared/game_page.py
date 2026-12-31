@@ -125,6 +125,38 @@ def lines_table(game: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------- our numbers
+def shared_projection(sport: str, home: Any, away: Any, commence: Any, slate_date: str) -> dict[str, dict[str, Any]]:
+    """OUR projection from the SAME loaders the rail chips and the NBA page read (`nba_game_projections`, `nfl_game_projections`), never a second derivation.
+    Returns {"h2h": {projected (home margin), model_prob_over (home win)}, "spreads": {...}, "totals": {projected}} or {} (the page then says why).
+    Sports without a shared loader wired here return {} (withheld, not guessed)."""
+    try:
+        if sport == "nba":
+            from syndicate.features.shared.game_chip_intervals import _segment_means
+            from syndicate.features.shared.nba_game_projections import load_nba_game_projections
+
+            entry = load_nba_game_projections(slate_date).lookup(home, away, commence)
+            dist = getattr(entry, "dist", None) if entry is not None else None
+            if not isinstance(dist, dict) or not isinstance(dist.get("segments"), dict):
+                return {}
+            total, margin = _segment_means(dist["segments"].get("full"))
+            if total is None or margin is None:
+                return {}
+            win = getattr(entry, "p_home_win", None)
+        elif sport == "nfl":
+            from syndicate.features.shared.nfl_game_projections import load_nfl_game_projections
+
+            entry = load_nfl_game_projections(slate_date).lookup(commence, home, away)
+            if not entry or entry.get("margin_mean") is None or entry.get("total_mean") is None:
+                return {}
+            total, margin, win = float(entry["total_mean"]), float(entry["margin_mean"]), entry.get("home_win_rate")
+        else:
+            return {}
+    except Exception as exc:  # noqa: BLE001 -- an extra: the page serves without it
+        print(f"GAME_PAGE_PROJECTION_FAILED {sport} {type(exc).__name__}: {exc}"[:200], flush=True)
+        return {}
+    return {"h2h": {"projected": margin, "model_prob_over": win}, "spreads": {"projected": margin}, "totals": {"projected": total}}
+
+
 def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any]:
     """Our line from the sim's own projection, or None with the reason. `projections` is {market: {"projected", "model_prob_over"}} with `projected` the HOME margin
     for spreads and moneylines and the total for totals (the board file's own convention). Never a bookmaker's number."""
@@ -170,6 +202,17 @@ def read_cards(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dic
 def _fanatics_spread(q: Mapping[str, Any], game: Mapping[str, Any]) -> str:
     hl = float(q["line"])
     return f"{_abbr(game.get('home'))} {fmt_line(hl)}" if hl < 0 else f"{_abbr(game.get('away'))} {fmt_line(-hl)}"
+
+
+def updated_label(iso: Any, now: float) -> str:
+    """'checked 3 minutes ago (12:05 PM CT)' for the board file's write time."""
+    try:
+        dt = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return "at an unknown time"
+    mins = max(0, int((now - dt.timestamp()) // 60))
+    ago = "just now" if mins < 1 else f"{mins} minute{'s' if mins != 1 else ''} ago" if mins < 90 else f"{mins // 60} hours ago"
+    return f"{ago} ({start_label(iso).split(' ', 3)[-1]})"
 
 
 def clock_words(game: Mapping[str, Any]) -> str:
@@ -343,7 +386,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     return {"available": True, "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
-            "tv": raw.get("tv") or [], "updated": card.get("updated"),
+            "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
             "info_pending": ["Who is out (shown only when two sources agree; none yet)", "Standings and last 5", "News"]}
 
 

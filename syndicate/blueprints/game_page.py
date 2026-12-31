@@ -10,27 +10,10 @@ game_page_bp = Blueprint("syndicate_game_page", __name__)
 
 
 def _projections(sport: str, game: dict) -> dict:
-    """{market: projection} for this game from the book-grid artifact's game rows (best effort; {} when the artifact or the game is not there)."""
-    try:
-        from syndicate.features.shared.book_grid_artifact import read_book_grid_artifact
-        from syndicate.features.shared.timezone import central_today_iso
-        from datetime import date, timedelta
+    """OUR projection from the loaders the rail and the NBA page share (`game_page.shared_projection`); {} when there is none."""
+    from syndicate.features.shared.timezone import central_today_iso
 
-        today = date.fromisoformat(central_today_iso())
-        away, home = gp._norm(game.get("away")), gp._norm(game.get("home"))
-        for d in (today, today + timedelta(days=1), today - timedelta(days=1)):
-            art = read_book_grid_artifact(sport, d.isoformat()) or {}
-            out: dict = {}
-            for r in art.get("rows") or []:
-                if r.get("kind") != "game" or not isinstance(r.get("projection"), dict):
-                    continue
-                if gp._norm(r.get("home_team")) == home and gp._norm(r.get("away_team")) == away:
-                    out.setdefault(str(r.get("market")), r["projection"])
-            if out:
-                return out
-    except Exception as exc:  # noqa: BLE001 -- the projection is an extra: the page serves without it
-        print(f"GAME_PAGE_PROJECTION_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
-    return {}
+    return gp.shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
 
 
 def _page(sport: str, eid: str) -> dict:

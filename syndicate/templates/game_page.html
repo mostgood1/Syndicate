@@ -60,7 +60,7 @@
 
     <div class="cols">
     <div>
-      <h2>Lines <small>Fanatics first · age is when we last looked</small></h2>
+      <h2>{{ 'Before the game' if g.status != 'pre' else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
       <div class="card"><table>
         <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line</th></tr>
         {% for r in g.lines %}
@@ -105,7 +105,7 @@
       <div class="card"><div class="note">None saved. Tap Slip on any line to track it.</div></div>
     </aside>
     </div>
-    <div class="meta">Display only. No bet is placed or changed from this page. Board file written {{ g.updated or 'at an unknown time' }}.</div>
+    <div class="meta">Display only. No bet is placed or changed from this page. Board file written {{ g.updated_label }}.</div>
   {% endif %}
   </main>
 </body>

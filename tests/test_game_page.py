@@ -108,3 +108,36 @@ def test_slate_board_writer_carries_tv_situation_and_plays():
     assert games[0]["tv"] == ["ESPN"] and games[0]["situation"]["possession_team"] == "Nebraska Cornhuskers"
     assert wsb.add_plays(games, fetch) == 1 and games[0]["plays"][0]["scoring"] is True
     assert any("summary?event=9" in u for u in calls)
+
+
+class _Entry:
+    def __init__(self, total, margin, win):
+        self.dist = {"segments": {"full": {"total_mean": total, "margin_dist": None, "home_points_mean": (total + margin) / 2, "away_points_mean": (total - margin) / 2}}}
+        self.p_home_win = win
+
+
+class _Index:
+    def __init__(self, table):
+        self.table = table
+
+    def lookup(self, home, away, commence=None):
+        return self.table.get((home, away))
+
+
+def test_page_projection_equals_the_shared_loader_for_every_slate_game(monkeypatch):
+    """Every game's 'ours' on the page is the shared loader's own number (the one the rail chips and the NBA page read), never a second derivation."""
+    from syndicate.features.shared import nba_game_projections as ngp
+    from syndicate.features.shared.game_chip_intervals import _segment_means
+
+    table = {("Charlotte Hornets", "San Antonio Spurs"): _Entry(209.1, -7.1, 0.31), ("Boston Celtics", "Miami Heat"): _Entry(221.4, 6.2, 0.71), ("Utah Jazz", "Denver Nuggets"): _Entry(231.0, -3.0, 0.40)}
+    monkeypatch.setattr(ngp, "load_nba_game_projections", lambda d: _Index(table))
+    for (home, away), entry in table.items():
+        total, margin = _segment_means(entry.dist["segments"]["full"])
+        proj = gp.shared_projection("nba", home, away, "2026-12-31T18:10:00Z", "2026-12-31")
+        ours = gp.our_numbers({"home": home, "away": away}, proj)
+        assert proj["totals"]["projected"] == total and proj["spreads"]["projected"] == margin and proj["h2h"]["model_prob_over"] == entry.p_home_win
+        assert ours["total"]["value"] == round(total, 1) and ours["spread"]["margin"] == round(abs(margin), 1)
+
+
+def test_no_shared_loader_means_withheld_not_guessed():
+    assert gp.shared_projection("soccer", "a", "b", None, "2026-12-31") == {}
