@@ -1,0 +1,52 @@
+nba games 221 2026-11-27 2026-12-29
+== pooled 12-03..12-29 169 games
+nba|totals_alt|full|live         g= 120 w=-0.13394 ci=[-0.37178, 0.10232] verdict=overconfident shrink=0.5
+nba|totals_alt|full|pregame      g= 169 w=8.44434 ci=[-4.83593, 21.52642] verdict=not_proven shrink=None
+nba|totals_alt|h1|pregame        g= 169 w=-0.32092 ci=[-0.43475, -0.21684] verdict=overconfident shrink=0.5
+nba|totals_alt|h2|pregame        g= 167 w=None ci=None verdict=not_proven shrink=None
+nba|totals_alt|q1|pregame        g= 166 w=-0.76731 ci=[-14.38462, -0.60183] verdict=overconfident shrink=0.5
+nba|totals_alt|q2|pregame        g= 166 w=-1.61166 ci=[-1.67516, 61.0] verdict=not_proven shrink=None
+nba|totals_alt|q3|pregame        g= 127 w=-0.38858 ci=[-1.0339, 4.1746] verdict=not_proven shrink=None
+nba|totals_alt|q4|pregame        g= 127 w=-0.11258 ci=[-0.45278, 1.29557] verdict=not_proven shrink=None
+nba|totals|full|live             g= 160 w=-0.08627 ci=[-0.50861, 0.33891] verdict=overconfident shrink=0.5
+nba|totals|full|pregame          g= 165 w=9.36745 ci=[-4.59527, 28.38784] verdict=not_proven shrink=None
+nba|totals|h1|pregame            g= 168 w=None ci=None verdict=not_proven shrink=None
+nba|totals|h2|pregame            g= 165 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q1|pregame            g= 168 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q2|pregame            g= 167 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q3|pregame            g= 166 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q4|pregame            g= 163 w=None ci=None verdict=not_proven shrink=None
+== before 12-08 (11-17..12-07) 70 games
+nba|totals_alt|full|live         g=  43 w=-0.20534 ci=[-0.532, 0.15905] verdict=insufficient shrink=None
+nba|totals_alt|full|pregame      g=  66 w=-3.72167 ci=[-17.78766, 9.05574] verdict=not_proven shrink=None
+nba|totals_alt|h1|pregame        g=  67 w=0.02098 ci=[-1.10851, 0.94356] verdict=overconfident shrink=0.94356
+nba|totals_alt|h2|pregame        g=  65 w=None ci=None verdict=not_proven shrink=None
+nba|totals_alt|q1|pregame        g=  64 w=-4.43144 ci=[-4.43144, -4.43144] verdict=not_proven shrink=None
+nba|totals_alt|q2|pregame        g=  63 w=4.78385 ci=[2.90476, 4.78917] verdict=not_proven shrink=None
+nba|totals_alt|q3|pregame        g=  55 w=0.32654 ci=[0.29701, 2.90476] verdict=insufficient shrink=None
+nba|totals_alt|q4|pregame        g=  53 w=-2.76153 ci=[-2.76153, -2.76153] verdict=insufficient shrink=None
+nba|totals|full|live             g=  70 w=-0.2395 ci=[-0.92041, 0.5176] verdict=overconfident shrink=0.5176
+nba|totals|full|pregame          g=  70 w=-9.74243 ci=[-24.20636, 5.21872] verdict=not_proven shrink=None
+nba|totals|h1|pregame            g=  67 w=None ci=None verdict=not_proven shrink=None
+nba|totals|h2|pregame            g=  66 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q1|pregame            g=  67 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q2|pregame            g=  67 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q3|pregame            g=  60 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q4|pregame            g=  65 w=None ci=None verdict=not_proven shrink=None
+== since 12-08 151 games
+nba|totals_alt|full|live         g= 107 w=-0.08812 ci=[-0.35615, 0.16666] verdict=overconfident shrink=0.5
+nba|totals_alt|full|pregame      g= 151 w=7.91641 ci=[-8.11047, 25.41756] verdict=not_proven shrink=None
+nba|totals_alt|h1|pregame        g= 151 w=-0.37138 ci=[-0.52736, -0.19489] verdict=overconfident shrink=0.5
+nba|totals_alt|h2|pregame        g= 150 w=None ci=None verdict=not_proven shrink=None
+nba|totals_alt|q1|pregame        g= 148 w=-0.76731 ci=[-14.38462, -0.60183] verdict=overconfident shrink=0.5
+nba|totals_alt|q2|pregame        g= 148 w=-1.61166 ci=[-1.67516, 61.0] verdict=not_proven shrink=None
+nba|totals_alt|q3|pregame        g= 111 w=-0.38858 ci=[-0.9559, 4.1746] verdict=not_proven shrink=None
+nba|totals_alt|q4|pregame        g= 111 w=-0.11258 ci=[-0.45278, 1.29557] verdict=not_proven shrink=None
+nba|totals|full|live             g= 142 w=-0.10255 ci=[-0.56096, 0.34083] verdict=overconfident shrink=0.5
+nba|totals|full|pregame          g= 147 w=12.66099 ci=[-2.57473, 37.38492] verdict=not_proven shrink=None
+nba|totals|h1|pregame            g= 150 w=None ci=None verdict=not_proven shrink=None
+nba|totals|h2|pregame            g= 149 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q1|pregame            g= 150 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q2|pregame            g= 149 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q3|pregame            g= 149 w=None ci=None verdict=not_proven shrink=None
+nba|totals|q4|pregame            g= 146 w=None ci=None verdict=not_proven shrink=None
