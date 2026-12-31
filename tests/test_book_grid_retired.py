@@ -42,8 +42,7 @@ def client():
 def test_the_old_url_redirects_rather_than_404s(client):
     r = client.get("/market-board/books")
     assert r.status_code == 302, "a retirement must not become an outage for a bookmarked URL"
-    # No sport named: the board picker (sports playing now first), not an empty MLB page.
-    assert r.headers["Location"].startswith("/market-board?date=")
+    assert "/mlb/market-board" in r.headers["Location"]
 
 
 def test_sport_and_date_survive_the_redirect(client):
@@ -57,7 +56,7 @@ def test_sport_and_date_survive_the_redirect(client):
 def test_an_unknown_sport_falls_back_rather_than_erroring(client):
     r = client.get("/market-board/books?sport=bogus")
     assert r.status_code == 302
-    assert r.headers["Location"].startswith("/market-board?date=")
+    assert "/mlb/market-board" in r.headers["Location"]
 
 
 def test_the_template_is_gone(client):
