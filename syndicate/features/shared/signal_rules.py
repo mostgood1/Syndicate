@@ -168,3 +168,73 @@ def dedupe(hits: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         e["lines"].sort()
     out.sort(key=lambda e: (-ORDER[e["stage"]], str(e["game_key"]), str(e["market"])))
     return out
+
+
+# --- What "Suggested" means (2026-12-31, Amyn's card "Only plays with a reason") --------------------------------
+# Display only. Suggested = the board's flag (a price test) AND a reason of ours (model edge in this side's favour
+# today; a sport reason when the prop/game reasons are wired in). A flagged play with no reason is "Better price":
+# a separate list, never called Suggested. The flag itself, its stamp, ranking, stakes and every order or plan
+# path are unchanged and keep reading `row["suggested"]`.
+SUGGESTED = "Suggested"
+BETTER_PRICE = "Better price"
+
+
+# The test below is the cheat sheets' `sim_backs_pick` moved here, so every surface asks one place (Amyn 2026-10-15,
+# "1-point floor"; "price plays until graded"). `tests/test_signal_rules.py` pins it equal to the cheat-sheet copy.
+SIM_AGAINST = frozenset({"disagrees", "live_disagrees", "contradicts", "live_contradicts", "neutral"})
+SIM_BACKING_FLOOR = 0.01
+UNGRADED_SIM_MARKETS = frozenset({("nhl", "spreads")})
+
+
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def sim_backs(sim_view: Any, sport: Any, market: Any, p_model: Any, p_market: Any) -> bool:
+    """Our sim clears the market's price by a full point, does not disagree, and the market is graded."""
+    if str(sim_view or "").strip().lower() in SIM_AGAINST:
+        return False
+    m = str(market or "").strip().lower()
+    if (str(sport or "").strip().lower(), m.removeprefix("alternate_")) in UNGRADED_SIM_MARKETS:
+        return False
+    pm, pk = _num(p_model), _num(p_market)
+    return pm is not None and pk is not None and pm - pk >= SIM_BACKING_FLOOR - 1e-9
+
+
+def _row_probs(row: Mapping[str, Any]) -> tuple[float | None, float | None]:
+    p_model = _num(row.get("model_probability"))
+    if p_model is None:
+        try:
+            from syndicate.features.shared.layer2_board import _model_prob_for_side
+
+            p_model = _num(_model_prob_for_side(row))
+        except Exception:
+            p_model = None
+    quote = row.get("quote") if isinstance(row.get("quote"), Mapping) else {}
+    p_market = _num(quote.get("fair_probability"))
+    if p_market is None:
+        p_market = _num(row.get("fair_probability"))
+    return p_model, p_market
+
+
+def has_reason_of_ours(row: Mapping[str, Any]) -> bool:
+    """The one test for "a reason of ours" on a board row. Display only.
+
+    The sim backs the side (`sim_backs`), OR a real sport reason is on the row and our number is not on the other
+    side. An edge of 0.1 is not a reason; a missing probability is not one either (unknown is never a reason).
+    """
+    p_model, p_market = _row_probs(row)
+    view = row.get("sim_view")
+    if sim_backs(view, row.get("sport"), row.get("market"), p_model, p_market):
+        return True
+    if row.get("sport_reason_real"):
+        against = str(view or "").strip().lower() in SIM_AGAINST or (p_model is not None and p_market is not None and p_model < p_market)
+        return not against
+    return False
+
+
+def suggested_label(row: Mapping[str, Any]) -> str | None:
+    """`"Suggested"`, `"Better price"` or None, for a board row. The one place a surface asks what to call a flagged play."""
+    if row.get("suggested") is not True:
+        return None
+    return SUGGESTED if has_reason_of_ours(row) else BETTER_PRICE

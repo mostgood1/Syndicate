@@ -1,0 +1,19 @@
+// The run note names the team by the card's own label (coordinator 2026-12-31: "SA on a 9-4 run" on a card labelled SAS). Run: node tests/js/rail_run_note.test.mjs
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const html = fs.readFileSync(path.join(here, '..', '..', 'syndicate', 'templates', 'intelligence.html'), 'utf8').split('\r\n').join('\n');
+const m = html.match(/ {2}function chipSituationText\(chip\)[\s\S]*?\n {2}}\n/);
+if (!m) { console.log('FAIL  chipSituationText missing'); process.exit(1); }
+const f = new Function(`${m[0]}; return chipSituationText;`)();
+let bad = 0;
+const check = (l, a, b) => { const ok = a === b; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${l}${ok ? '' : ` (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`}`); };
+const chip = { situation: 'SA on a 9–4 run · WASH in bonus', away: { abbr: 'SAS', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/sa.png' }, home: { abbr: 'CHA', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/cha.png' } };
+check('ESPN short form becomes the card label', f(chip), 'SAS on a 9–4 run · WASH in bonus');
+check('a label that already matches is left alone', f({ ...chip, situation: 'CHA on a 7–2 run' }), 'CHA on a 7–2 run');
+check('a token that matches no logo is left as it was', f({ ...chip, situation: 'UTAH on a 7–2 run' }), 'UTAH on a 7–2 run');
+check('abbr_display wins over abbr', f({ ...chip, away: { ...chip.away, abbr_display: 'SASP' } }), 'SASP on a 9–4 run · WASH in bonus');
+check('no situation, no crash', f({}), '');
+console.log(bad ? `\n${bad} assertion(s) failed` : '\nall assertions passed');
+process.exit(bad ? 1 : 0);

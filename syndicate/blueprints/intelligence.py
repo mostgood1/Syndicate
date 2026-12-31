@@ -4809,6 +4809,21 @@ def board_game_chips_api():
             else:
                 chips = []
                 source = "unavailable"
+    # PREGAME LINE: Fanatics' newest saved line (else the next bettable book in config order, named), with when it was checked; "no current line" past two hours.
+    # Replaces the footer's old `game_cards` average, which was hours behind (2026-12-31). Display only; same files The Syndicate page reads.
+    try:
+        from pathlib import Path as _Path
+
+        from syndicate.features.shared.chip_current_line import attach_current_lines
+        from syndicate.features.shared.refresh_state_store import data_root as _data_root
+
+        chips = [dict(c) if isinstance(c, dict) else c for c in chips]
+        attach_current_lines(chips, _Path(_data_root()))
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_CURRENT_LINE_FAILURE")
+        for _c in chips:  # a failure must never leave the old average on screen
+            if isinstance(_c, dict) and _c.get("state") == "pregame" and str(_c.get("sport") or "") in {"nba", "nhl", "ncaaf", "nfl", "ncaab", "wncaab"}:
+                _c["footer"] = "no current line"
     # The Games rail's Today tab after midnight CT: the prior date's still-live games (see
     # `_prior_date_live_chips`). Opt-in, so every other consumer of this endpoint is unchanged.
     prior_date_live = None
@@ -4816,6 +4831,25 @@ def board_game_chips_api():
         carried, prior_date_live = _prior_date_live_chips(selected_date, sports, chips)
         if carried:
             chips = list(chips) + carried
+    try:  # display label only (ESPN's abbreviation); `abbr` stays the matching key. Never fails a response.
+        from syndicate.features.shared.chip_display_abbr import attach_display_abbr
+
+        chips = [dict(c) if isinstance(c, dict) else c for c in chips]
+        for c in chips:
+            if isinstance(c, dict):
+                for side in ("away", "home"):
+                    if isinstance(c.get(side), dict):
+                        c[side] = dict(c[side])
+        attach_display_abbr(chips)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_ABBR_FAILURE")
+    try:  # ESPN's start time for display (the books' commence time runs ten minutes late on NBA); `start_time_utc` and `status_token` stay as they were
+        from syndicate.features.shared.chip_display_start import attach_display_start
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        attach_display_start(chips, data_root())
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_START_FAILURE")
     return _no_cache_response(
         jsonify(
             {

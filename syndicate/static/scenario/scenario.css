@@ -170,3 +170,4 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .cp-flag-outlier { border-style: dashed; }
 .cp-flag-close { opacity: 0.85; border-style: dashed; }
 .cp-flag-weaker { border-color: var(--accent); background: rgba(80, 220, 190, 0.05); border-style: dashed; }
+.cp-bad { color: #f5b942; font-weight: 600; }
