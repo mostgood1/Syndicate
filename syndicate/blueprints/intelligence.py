@@ -3246,6 +3246,7 @@ def intelligence_home():
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             board_honest_edge=_board_honest_edge(),
+            top_plays_stage=_top_plays_stage(),
             rail_held_rules=_rail_held_rules(),
             board_row_window=_board_row_window(),
             board_render_coalesce=_board_render_coalesce(),
@@ -3297,6 +3298,7 @@ def intelligence_home():
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
         board_honest_edge=_board_honest_edge(),
+        top_plays_stage=_top_plays_stage(),
         rail_held_rules=_rail_held_rules(),
         board_row_window=_board_row_window(),
         board_render_coalesce=_board_render_coalesce(),
@@ -4445,6 +4447,13 @@ def _board_honest_edge() -> dict[str, float] | None:
     return {"a": honest_edge.SHIFT_A, "b": honest_edge.SHIFT_B} if honest_edge.stamp_enabled() else None
 
 
+def _top_plays_stage() -> dict | None:
+    """Top plays by stage (SYNDICATE_TOP_PLAYS_STAGE; absent = None = the rail is unchanged). Display only: stage words come from the registry."""
+    from syndicate.features.shared import top_plays_stage
+
+    return top_plays_stage.config()
+
+
 def _rail_green_fresh_quote_mode() -> str:
     """`live_green_fresh_quote.mode()` for the rail page (lane product-optimization-program, Amyn 12-08 "yes to both"):
     "on" = a line whose price is older than the sim's game state is never green. Absent = off. Display only."""
@@ -5563,6 +5572,11 @@ def board_layer2_shortlist_api():
     live_state_ceiling = _layer2_live_state_max_build_age_seconds()
     build_age_seconds = _layer2_build_age_seconds(shortlist.get("written_at"))
     rows, rows_live_state_stale = _label_stale_live_rows(rows, build_age_seconds, live_state_ceiling)
+    # DISPLAY ONLY, default off (SYNDICATE_SURFACE_SHEET_VERDICT): the cheat sheet's "Not a bet" / "Not proven yet" words,
+    # read from the sheet's own label functions, so one bet carries one verdict on every surface.
+    from syndicate.features.shared import surface_verdict
+
+    rows = list(surface_verdict.stamp_rows(rows))
 
     return _no_cache_response(
         jsonify(
