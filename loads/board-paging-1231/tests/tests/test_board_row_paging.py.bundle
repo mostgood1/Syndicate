@@ -1,0 +1,14 @@
+"""Runs tests/js/board_row_paging.test.mjs: the board draws 50 rows and adds 50 more on scroll, filters see the full list."""
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent / "js" / "board_row_paging.test.mjs"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_board_row_paging_js():
+    result = subprocess.run(["node", str(SCRIPT)], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr

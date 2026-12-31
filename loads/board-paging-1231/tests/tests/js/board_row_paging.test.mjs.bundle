@@ -1,0 +1,141 @@
+// Board row paging: the first 50 rows, then 50 more as the reader scrolls near the end; no "Show all" button.
+//
+// WHY: on 2026-12-31 at 11:50 AM the live board drew all 1,331 rows at once (a phone page about 675,000 px tall) because the existing
+// SYNDICATE_BOARD_ROW_WINDOW was unset (= off), and the CARDS view (the phone default) had no window at all. This pins the window, the automatic
+// load, that filters and sorting run on the FULL list before the window, and that a play past row 50 stays reachable.
+//
+// Run it directly:   node tests/js/board_row_paging.test.mjs
+
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const html = fs
+  .readFileSync(path.resolve(here, '../../syndicate/templates/intelligence.html'), 'utf8')
+  .split('\r\n').join('\n');
+
+function extract(name, signature) {
+  const pattern = new RegExp(` {2}function ${name}\\(${signature}\\)[\\s\\S]*?\\n {2}}\\n`);
+  const m = html.match(pattern);
+  if (!m) throw new Error(`could not extract ${name} from intelligence.html`);
+  return m[0];
+}
+
+const src = [
+  extract('boardRowWindow', ''),
+  extract('blotterRowLimit', ''),
+  extract('boardMoreBarHtml', 'shown, total, extraClass'),
+  extract('armBoardMore', 'container, rowLimit'),
+].join('\n');
+
+let failures = 0;
+function check(label, ok, detail) {
+  if (!ok) failures += 1;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok || !detail ? '' : '  -> ' + detail}`);
+}
+
+// A page stand-in: `rendered` counts board redraws; the observer is faked so the test can "scroll".
+function makePage({ search = '', configured = 0, observer = true } = {}) {
+  const watchers = [];
+  const env = {
+    state: { blotterRowLimit: 0 },
+    rendered: 0,
+    BOARD_ROW_WINDOW: configured,
+    location: { search },
+    renderBoardBody() { env.rendered += 1; },
+    IntersectionObserver: observer ? function (cb) { this.cb = cb; this.disconnect = () => { this.gone = true; }; this.observe = (el) => { this.el = el; watchers.push(this); }; } : undefined,
+  };
+  const api = new Function('env', `
+    const { state, BOARD_ROW_WINDOW, location, IntersectionObserver } = env;
+    const renderBoardBody = () => env.renderBoardBody();
+    ${src}
+    return { boardRowWindow, blotterRowLimit, boardMoreBarHtml, armBoardMore };
+  `)(env);
+  return { env, api, watchers };
+}
+
+// The cards view's drawing step, as the page does it: sort the FULL list, slice to the limit, add the bar.
+function drawCards(api, items) {
+  const limit = api.blotterRowLimit();
+  const shown = items.length > limit ? items.slice(0, limit) : items;
+  const bar = shown.length < items.length ? api.boardMoreBarHtml(shown.length, items.length, 'board-blotter__more--cards') : '';
+  return { limit, shown, html: shown.map((i) => `<div class="board-card" data-pick-id="${i.id}"></div>`).join('') + bar };
+}
+
+const board = Array.from({ length: 1331 }, (_, i) => ({ id: `play-${i}`, sport: i % 3 === 0 ? 'nba' : 'nfl', edge: 1331 - i }));
+
+// 1. The default window is 50, with nothing configured.
+{
+  const { api } = makePage();
+  const drawn = drawCards(api, board);
+  check('default window is 50 rows when nothing is configured', api.boardRowWindow() === 50 && drawn.shown.length === 50, String(drawn.shown.length));
+  check('the bar says how many are shown of the total', /50 of 1,331 shown/.test(drawn.html));
+  check('there is no "Show all" anywhere', !/show all/i.test(drawn.html));
+  check('the draw is 50 cards, not 1,331', (drawn.html.match(/class="board-card"/g) || []).length === 50);
+}
+
+// 2. A configured window still wins.
+{
+  const { api } = makePage({ configured: 300 });
+  check('a configured SYNDICATE_BOARD_ROW_WINDOW still sets the window', api.boardRowWindow() === 300 && drawCards(api, board).shown.length === 300);
+}
+
+// 3. ?rows=all draws everything (a URL, not a button).
+{
+  const { api } = makePage({ search: '?date=2026-12-31&rows=all' });
+  check('?rows=all draws every row', api.blotterRowLimit() === Infinity && drawCards(api, board).shown.length === 1331);
+}
+
+// 4. Scrolling near the end adds 50 more, once per render, and the button stays hidden when the scroll can be watched.
+{
+  const { env, api, watchers } = makePage();
+  const drawn = drawCards(api, board);
+  check('the load button is hidden when the browser can watch the scroll', /data-blotter-more style="display:none"/.test(drawn.html));
+  const bar = { querySelector: (q) => (q === '[data-blotter-more]' ? { addEventListener() {} } : null) };
+  api.armBoardMore({ querySelector: (q) => (q === '[data-board-more]' ? bar : null) }, drawn.limit);
+  check('one observer is armed on the bar', watchers.length === 1);
+  watchers[0].cb([{ isIntersecting: false }]);
+  check('nothing loads while the bar is far away', env.rendered === 0);
+  watchers[0].cb([{ isIntersecting: true }]);
+  watchers[0].cb([{ isIntersecting: true }]);
+  check('reaching the bar adds one window of 50 (and only once)', env.state.blotterRowLimit === 100 && env.rendered === 1, `${env.state.blotterRowLimit}/${env.rendered}`);
+  check('the next draw shows 100 rows', drawCards(api, board).shown.length === 100);
+}
+
+// 5. Without an observer the button is visible and loads the next window.
+{
+  const { env, api } = makePage({ observer: false });
+  const drawn = drawCards(api, board);
+  check('the button shows when nothing can watch the scroll', /data-blotter-more>Show 50 more/.test(drawn.html));
+  let click;
+  const bar = { querySelector: (q) => (q === '[data-blotter-more]' ? { addEventListener: (_e, fn) => { click = fn; } } : null) };
+  api.armBoardMore({ querySelector: (q) => (q === '[data-board-more]' ? bar : null) }, drawn.limit);
+  click();
+  check('the button adds the next 50', env.state.blotterRowLimit === 100 && env.rendered === 1);
+}
+
+// 6. Filters and sorting run on the FULL list; a play past row 50 is found.
+{
+  const { api } = makePage();
+  const filtered = board.filter((i) => i.id === 'play-900');           // the page filters the whole list first, then draws
+  const drawn = drawCards(api, filtered);
+  check('a filter finds a play sitting past row 50', drawn.shown.length === 1 && /data-pick-id="play-900"/.test(drawn.html));
+  const nfl = board.filter((i) => i.sport === 'nfl');
+  check('the count is the filtered total, not the drawn rows', /50 of 887 shown/.test(drawCards(api, nfl).html), drawCards(api, nfl).html.slice(-120));
+  const resorted = board.slice().sort((a, b) => a.edge - b.edge);       // sort ascending: the last-ranked play is now first
+  check('sorting reorders the whole list before the window', drawCards(api, resorted).shown[0].id === 'play-1330');
+}
+
+// 7. The page itself: filters run before the window, a top-rail jump still reaches a row past it, and both views use the window.
+{
+  const body = html.match(/function renderBoardBody\(options\)[\s\S]*?\n {2}}\n/)[0];
+  check('renderBoardBody filters the full list before drawing', /lastRenderItems\.filter\(matchesFilters\)\.filter\(matchesClientFilters\)\.filter\(matchesLane\)/.test(body) && body.indexOf('matchesFilters') < body.indexOf('renderBlotter(clientFiltered)'));
+  check('a top-rail jump past the window draws everything first', /if \(!row && blotterRowLimit\(\) !== Infinity\)[\s\S]{0,200}Number\.MAX_SAFE_INTEGER/.test(html));
+  check('the cards view (phone default) uses the window', /const cardLimit = blotterRowLimit\(\);[\s\S]{0,800}armBoardMore\(container, cardLimit\)/.test(html));
+  check('the blotter view uses the window', /const rowLimit = blotterRowLimit\(\);[\s\S]*?armBoardMore\(container, rowLimit\)/.test(html));
+  check('the template still passes the configured window through', /const BOARD_ROW_WINDOW = \{\{ \(board_row_window \| default\(0\)\) \| int \}\};/.test(html));
+}
+
+console.log(failures ? `\n${failures} FAILED` : '\nall passed');
+process.exit(failures ? 1 : 0);
