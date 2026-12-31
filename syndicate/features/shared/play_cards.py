@@ -661,13 +661,15 @@ def render_card(fields: Mapping[str, Any], logo_uri: str, template: str | None =
     hero = stage(fields)
     # The label alone -- no play number on any graphic (user 2026-10-16: "we need to stop numbering the plays on the
     # graphics"; Syndicate picks had already dropped theirs 10-15). `number` still names the day's files and the ledger.
-    tag = e(fields["label"])
+    from syndicate.features.shared import cheat_sheets as cs
+    shown_label = cs.DISPLAY_LABEL.get(fields["label"], fields["label"])
+    tag = e(shown_label)
     values_ = dict(
         # the RESULT card's slots (lane result-cards); a pregame card leaves them at these defaults
         stamp="", why_panel_cls="green why", why_tab_cls="", against_panel_cls="red against", against_tab_cls="red",
         t1_cls="", t2_cls="", t3_cls="", t4_cls="", ticker_tag=tag, ticker_tail="",
         brand_css=brand_css, wordmark=e(brand.get("wordmark") or "Syndicate ROI"),
-        logo=logo_uri, label=e(fields["label"]), number=fields["number"], away=e(away), home=e(home),
+        logo=logo_uri, label=e(shown_label), number=fields["number"], away=e(away), home=e(home),
         tag=tag,
         sport=e(fields["sport"]), kickoff=e(fields.get("kickoff_ct") or kickoff_label(fields.get("commence_time"))),
         player=e(fields["player"]), headline=e(text["headline"]), subline=e(text["subline"]), betline=e(text["betline"]),

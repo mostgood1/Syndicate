@@ -107,6 +107,8 @@ th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--rule);
 th { font: 700 12px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 0 12px; }
+.latenote { padding: 10px 12px; margin: 0 0 12px; border: 1px solid var(--rule); border-left: 3px solid var(--red); border-radius: 6px; font-size: 13.5px; }
+#lateNote:empty { display: none; }
 .note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--accent2); padding-left: 10px; }
 .who { display: grid; grid-template-columns: 52px 1fr; gap: 4px 12px; align-items: center; }
 .who .face { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--blue) 10%, var(--bg1)) center/cover no-repeat; border: 2px solid var(--edge); overflow: hidden; display: grid; place-items: center; grid-row: span 3; }
@@ -291,6 +293,7 @@ td.rungs { white-space: normal; }
   </header>
   <div id="gamebar"></div>
   <nav class="jump no-export" id="jump" aria-label="Jump to a section"></nav>
+  <div id="lateNote"></div>
   <main id="sheet" style="display:grid;gap:18px"></main>
   <footer class="foot"><span><b>Data driven</b> · <b>Discipline</b> · <b>Long-term edge</b></span><span class="honest">We post the wins. We post the losses.</span><span class="x">@SyndicateROI</span></footer>
 </div>
@@ -431,7 +434,7 @@ function pickRow(p, i) {
     .concat((p.points || []).map(pt => `<li class="${pt.tone === "for" ? "for" : pt.tone === "against" ? "against" : "ctx"}">${pt.label ? `<b>${esc(pt.label)}</b>` : ""}${esc(pt.text)}</li>`));
   return `<div class="prop pick" data-pk="${i}">
     <div class="who">${face({...p, player: p.display_name})}
-      <div class="line1">${play ? `<span class="chip playchip">Price play</span>` : `<span class="chip value">Syndicate pick</span>`}${sim}${off}${buyer}${live}${card}</div>
+      <div class="line1">${play ? `<span class="chip playchip">Better price</span>` : `<span class="chip value">Suggested</span>`}${sim}${off}${buyer}${live}${card}</div>
       <div class="line1"><b>${esc(p.display_name || "")}</b>${p.pos ? `<span class="pos">${esc(p.pos)}</span>` : ""}</div>
       <div class="bet">${esc(p.bet || "")}</div>
       <div class="meta">${[p.display_name === p.matchup ? "" : esc(p.matchup || ""), p.kickoff_ct ? `<span class="kick">${esc(p.kickoff_ct)}</span>` : ""].filter(Boolean).join(" · ")}</div></div>
@@ -457,8 +460,8 @@ function picksBlock(d, game) {
   const picks = all.filter(([p]) => !droppedEarly(p)), dropped = all.filter(([p]) => droppedEarly(p));
   const plays = picks.filter(([p]) => isPricePlay(p)).length, sims = picks.length - plays;
   const fold = dropped.length ? `<details class="dropped no-export"><summary>${dropped.length} pick${dropped.length === 1 ? "" : "s"} dropped before the game -- still graded</summary><div class="rowlist">${dropped.map(([p, i]) => pickRow(p, i)).join("")}</div></details>` : "";
-  return sectionShell("picks", "Syndicate picks", "Our featured plays for these games: the best price beats the no-vig fair by 2% or more, net of any exchange fee, on a fresh quote. A SYNDICATE PICK is one our sim backs too; a PRICE PLAY is the same price edge without the sim's backing. Each is promoted at the price shown and stays on the record at that price." + sectionRecord(d, "picks") + sectionRecord(d, "price_plays"),
-    [sims ? `${sims} pick${sims === 1 ? "" : "s"}` : "", plays ? `${plays} price play${plays === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "0 picks",
+  return sectionShell("picks", "Syndicate picks", "Our featured plays for these games: the best price beats the no-vig fair by 2% or more, net of any exchange fee, on a fresh quote. SUGGESTED is a price edge with a reason of ours behind it (our number ahead of the market); BETTER PRICE is the price edge alone. Each is promoted at the price shown and stays on the record at that price." + sectionRecord(d, "picks") + sectionRecord(d, "price_plays") + (((d.record_definition || {}).picks || (d.record_definition || {}).price_plays) ? " " + esc((d.record_definition.picks || d.record_definition.price_plays)) : ""),
+    [sims ? `${sims} suggested` : "", plays ? `${plays} better price` : ""].filter(Boolean).join(" · ") || "0 picks",
     (picks.length ? `<div class="rowlist">${picks.map(([p, i]) => pickRow(p, i)).join("")}</div>` : `<div class="empty">None of today's picks is backed right now.</div>`) + fold);
 }
 // The consistency ladder (user 2026-10-16: "has hit 30 yds 10/10 40 yds 8/10 etc"): how often each player cleared every
@@ -1059,7 +1062,7 @@ function recordBar(d, secs, lineSecs, game) {
   const rows = ids => (ids || []).map(i => (d.rows[i] || {}).result), lines = ids => (ids || []).map(i => (d.game_lines[i] || {}).result);
   const mine = (d.picks || []).filter(p => !game || p.event_id === game.event_id);
   const picks = mine.filter(p => !isPricePlay(p)).map(p => p.result), plays = mine.filter(p => isPricePlay(p)).map(p => p.result);
-  const items = [["Syndicate picks", picks], ["Price plays", plays], ["Sim vs the line", rows(secs.sim_edge)], ["Value", rows(secs.value)], ["Hot streaks", rows(secs.hot_streaks)], ["Hot form", rows(secs.hot_form)],
+  const items = [["Suggested", picks], ["Better price", plays], ["Sim vs the line", rows(secs.sim_edge)], ["Value", rows(secs.value)], ["Hot streaks", rows(secs.hot_streaks)], ["Hot form", rows(secs.hot_form)],
     ["Consistency", rows(secs.consistency)], ["Matchups", rows(secs.matchup_spots)],
     ["Game lines: value", lines(game ? null : lineSecs.value)]].filter(([, r]) => r.length);
   const c = d.reconciled.counts || {};
@@ -1174,7 +1177,7 @@ function recountExport(sec, d) {
     const text = cnt.textContent.trim(), slate = sec.querySelector(".slate"), body = sec.querySelector("tbody");
     if (sec.dataset.section === "picks" && items.length) {
       const plays = items.filter(x => isPricePlay(x.row)).length, sims = items.length - plays;
-      cnt.textContent = [sims ? `${sims} pick${sims === 1 ? "" : "s"}` : "", plays ? `${plays} price play${plays === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+      cnt.textContent = [sims ? `${sims} suggested` : "", plays ? `${plays} better price` : ""].filter(Boolean).join(" · ");
     } else if (slate && /^\d+/.test(text)) {
       cnt.textContent = text.replace(/^\d+/, String(slate.children.length));
     } else if (items.length && /^\d+/.test(text)) {
@@ -1366,11 +1369,17 @@ function daysNav() {
   if (META.date) document.getElementById("dayLabel").innerHTML = esc((META.date === META.today ? "Today · " : ahead ? "Tomorrow · " : "") + dayName(META.date))
     + (META.beta ? ` <span class="chip beta">Beta</span>` : "") + (ahead ? ` <span class="chip phase">Early look</span>` : "");
   daysNav();
+  if (META.late_for) {
+    const stamp = sports.map(s => (DATA[s] || {}).generated_at).filter(Boolean).sort().pop();
+    const what = META.late_for === META.today ? "Today's sheets are late (they are due at 8:30 AM CT)" : `No sheet was published for ${esc(dayShort(META.late_for))}`;
+    document.getElementById("lateNote").innerHTML = `<div class="latenote"><b>${what}.</b> This is the last sheet we have: ${esc(dayName(META.date))}${stamp ? ` · prices as of ${esc(ctTime(stamp))}` : ""}. Its prices are old; check the book before betting.</div>`;
+  }
   document.getElementById("tabs").innerHTML = sports.map(s => `<button class="tab" role="tab" data-sport="${s}">${SPORT_NAMES[s] || s}</button>`).join("");
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => go(t.dataset.sport, null, true)));
   if (!sports.length) {
     document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">${META.date && META.date === META.today
-      ? "Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT." : "No cheat sheet was published for this date."}</div></section>`;
+      ? "Not published yet today. Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT; if it is later than that, the publishing job has not delivered."
+      : "No cheat sheet was published for this date."}</div></section>`;
     return;
   }
   const q = new URLSearchParams(location.search);

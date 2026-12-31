@@ -101,9 +101,9 @@ def test_the_page_prints_the_records_only_when_the_build_stamped_them():
     assert on["section_records_text"]["value"].startswith("Its official record, Nov 20 - Nov 27: 5 bets (2-3), ROI "
                                                           "-9.0% at the best price -- it has not beaten the price.")
     assert on["section_records_text"]["picks"].startswith(
-        "Syndicate picks, official record, Nov 20 - Nov 27: 5 bets (2-3), ROI -9.0% at the price shown -- they have not "
+        "Suggested picks, official record, Nov 20 - Nov 27: 5 bets (2-3), ROI -9.0% at the price shown -- they have not "
         "beaten the price.")
-    assert on["section_records_text"]["price_plays"].startswith("Price plays, official record, Nov 20 - Nov 27")
+    assert on["section_records_text"]["price_plays"].startswith("Better price plays, official record, Nov 20 - Nov 27")
     assert off["section_records_text"] == {}
     # display only: the same members either way
     assert on["sections"] == off["sections"] and on["sections"]["consistency"] == [0] == on["sections"]["hot_streaks"]
@@ -222,7 +222,7 @@ def test_a_picks_only_sheet_carries_the_picks_records(monkeypatch, tmp_path, wit
     if with_record:
         assert set(sheet["section_records"]) == {"picks", "price_plays"}          # only what its page prints
         text = cs.page_payload([sheet])["mlb"]["section_records_text"]
-        assert text["picks"].startswith("Syndicate picks, official record, from Oct 15: 16 bets (7-9), ROI -19.4%")
+        assert text["picks"].startswith("Suggested picks, official record, from Oct 15: 16 bets (7-9), ROI -19.4%")
         assert text["picks"].endswith("Under 30 bets a record is a reading, not a trend.")
     else:
         assert "section_records" not in sheet

@@ -78,11 +78,15 @@ def test_the_page_is_todays_sheet_with_the_site_menu_and_past_days_as_records(ht
     assert "recountExport(body, d);" in html and "function recountExport(sec, d)" in html
 
 
-def test_no_sheet_yet_today_is_an_empty_page_not_yesterdays(http):
+def test_no_sheet_yet_today_shows_the_last_sheet_labelled_late_never_an_empty_page(http):
+    # 2026-12-31 (user, via coordinator): the page was blank at 11:50 AM CT. It now shows the last good sheet and says today's is
+    # late. The sheet keeps ITS OWN date (`meta.date`); `late_for` names the day that has no sheet.
     client, root = http
     _write(root, _sheet(day="2026-10-13"))
     html = client.get("/cheatsheets").data.decode()
-    assert _js(html, "DATA") == {} and "publish at 8:30 AM CT" in html
+    meta = _js(html, "META")
+    assert list(_js(html, "DATA")) == ["nfl"] and meta["date"] == "2026-10-13" and meta["late_for"] == TODAY
+    assert "Today's sheets are late" in html
     assert client.get("/cheatsheets?date=yesterday").status_code == 400
 
 
@@ -104,7 +108,7 @@ def test_a_pick_graphic_exists_only_where_the_price_clears_the_fair(http):
     html = page.data.decode()
     assert page.status_code == 200 and "TYLER ALLGEIER" in html.upper() and "UNDER 2.5 RECEPTIONS" in html
     assert 'id="pc-toolbar"' in html and "FREE PLAY" not in html and "PLAY #" not in html      # 2026-10-16: no number, no "free play"
-    assert ">PRICE PLAY<" in html or ">SYNDICATE PICK<" in html
+    assert ">BETTER PRICE<" in html or ">SUGGESTED<" in html
     assert "$" not in html.split("<script")[0].replace("$$", "")
     bench = pc.card_id("nfl", TODAY, _sheet()["rows"][1])
     refused = client.get(f"/cheatsheets/card/nfl/{TODAY}/{bench}")
@@ -213,7 +217,7 @@ def test_a_syndicate_pick_gets_a_pick_graphic_and_a_picks_only_sheet_is_served(h
     # Sim 47.9% vs market 50%: the sim does not back it, so it is a PRICE PLAY -- no sim number on its graphic.
     # The brand-spec card (2026-10-16): its dashboard is the MARKET outlook, never SmartSim, on a price play.
     assert "Market outlook" in html and "SmartSim outlook" not in html and "Season: Net rating NYK +4.0" in html and "Our sim" not in html
-    assert ">PRICE PLAY</span>" in html and "PRICE PLAY #" not in html                              # no number
+    assert ">BETTER PRICE</span>" in html and "BETTER PRICE #" not in html                              # no number
     assert "Our sim has New York Knicks" not in html.split("Why we like it", 1)[1].split("</ul>", 1)[0]   # never the reason
     assert "Only 2 books quote it" in html
     assert client.get(f"/cheatsheets/card/nba/{TODAY}/l2_ffffffffffffffff").status_code == 404
