@@ -74,3 +74,10 @@ PRIMARY test (stated after the NBA result, before any NHL look): line_history UN
 Untestable and marked so: power-play minutes (filled on 2.4% of rows), teammates_out / with-without (2.6%), weather, one_on_one, number (our model has no past values). Fanatics (3% of rows) is reported but not tested; DraftKings (66%) and best price are.
 NHL-specific cautions: lines sit on a 0.5 grid (0.5, 1.5, 2.5), so line moves are rare and big; SAVES and SOG have different base rates, so cells are reported by market (points, assists, goals, shots, saves) with the 300-play / 100-game minimum; goalies are excluded from role. Side bias (overs vs unders against the no-vig chance) is reported next to every result and the bias-adjusted figure is shown.
 Freeze: kinds that pass Holm at 0.05 with the same sign in both halves get weight proportional to the joint coefficient; the rest get 0. Then the holdout once; pass = same sign and one-sided p < 0.10 for the primary.
+
+## NHL training result and frozen weights (written before the NHL holdout was opened)
+Training: 42,285 plays, 522 games, 10-01 to 12-13 (`scripts/sport_reason_fit_nhl.py`). PRIMARY (line_history unders, steady TOI) FAILED: 433 plays, added -2.6 [-7.9, +2.6], return at DraftKings -11.1%. line_history overall +0.5 (p .36), overs-steady +2.1 (n.s.).
+Passed: role: 9,213 plays over 496 games, added +2.5 [+1.4, +3.6], Holm <.001, same sign both halves; both sides (over +1.7, under +3.1 raw; bias-adjusted +3.2 / +1.6), by market assists +3.7, goals +3.4, points +1.8, shots +0.2 (exploratory split). Returns: DraftKings -3.6%, best price -1.0%. matchup, script, rest_travel did not pass. history (L10 hit rate, not in the family) +2.1.
+Side bias: overs finish 1.5 points under the no-vig chance on this file.
+Frozen NHL weights: role 1.0; matchup, script, rest_travel, line_history 0 (context); teammates_out, power-play: untestable; history 0.5 unfit; number/weather/one_on_one starting guess, unfit.
+Holdout test (once): role same sign with one-sided p < 0.10; primary reported as failed unless it reverses with p < 0.10.
