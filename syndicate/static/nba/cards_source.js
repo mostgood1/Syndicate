@@ -4908,7 +4908,7 @@
       const modelProb = probOrNull(row.modelHomeWinProb);
       const baselineProb = probOrNull(row.baselineHomeWinProb);
       const homeDelta = (modelProb - baselineProb) * 100;
-      const hasMlEdge = Number.isFinite(modelProb) && Number.isFinite(baselineProb) && Math.abs(homeDelta) > 0.05;
+      const hasMlEdge = Number.isFinite(modelProb) && Number.isFinite(baselineProb);
       const moneylinePick = homeDelta >= 0 ? game.home_tri : game.away_tri;
       const mlEdgeForPick = Math.abs(homeDelta);
       const spreadLine = toFiniteNumber(row.spreadLine);
@@ -4931,44 +4931,44 @@
           ? `Projected margin ${fmtSigned(row.projection.homeMargin, 2)}`
           : row.lineLabel,
         markets: {
-          // NBA game lines have no tested rule, so no tile here says BET (Watch at most), and a tile with no
-          // market or no edge is "No pick". The edge shown is for the side shown, so it is never negative.
+          // NBA game lines have no tested rule: every tile here is "No pick" with our number beside the line, and no
+          // edge figure. The line is the odds feed's average and can be old; a Watch comes only from the shared registry.
           moneyline: hasMlEdge
             ? {
               shortLabel: 'ML',
-              klass: 'WATCH',
-              main: `${moneylinePick} ML`,
-              sub: `Model ${fmtPercent(moneylinePick === game.home_tri ? modelProb : (1 - modelProb), 0)} | Market ${fmtPercent(moneylinePick === game.home_tri ? baselineProb : (1 - baselineProb), 0)}`,
-              note: `Edge ${fmtSigned(mlEdgeForPick, 1)}pp`,
-              edgeValue: mlEdgeForPick,
-              edgeText: `${fmtSigned(mlEdgeForPick, 1)}pp`,
-              edgeClass: 'is-positive',
+              klass: '',
+              main: 'No pick',
+              sub: `Model ${game.home_tri} ${fmtPercent(modelProb, 0)} | Market ${game.home_tri} ${fmtPercent(baselineProb, 0)} (average line, may be old)`,
+              note: '',
+              edgeValue: null,
+              edgeText: '-',
+              edgeClass: '',
               isEmpty: false,
             }
             : emptyLensMarket('ML', Number.isFinite(baselineProb) ? 'No pick.' : 'No market for this period.', false),
-          spread: Number.isFinite(selectedSpreadLine) && Math.abs(spreadEdgeRaw) > 0.05
+          spread: Number.isFinite(selectedSpreadLine)
             ? {
               shortLabel: 'ATS',
-              klass: 'WATCH',
-              main: `${spreadPick} ${fmtSigned(selectedSpreadLine, 1)}`,
-              sub: `Proj ${fmtSigned(row.projection.homeMargin, 1)} vs ${fmtSigned(spreadLine, 1)}`,
-              note: `Edge ${fmtSigned(Math.abs(spreadEdgeRaw), 1)}`,
-              edgeValue: Math.abs(spreadEdgeRaw),
-              edgeText: fmtSigned(Math.abs(spreadEdgeRaw), 1),
-              edgeClass: 'is-positive',
+              klass: '',
+              main: 'No pick',
+              sub: `Proj ${fmtSigned(row.projection.homeMargin, 1)} vs ${fmtSigned(spreadLine, 1)} (average line, may be old)`,
+              note: '',
+              edgeValue: null,
+              edgeText: '-',
+              edgeClass: '',
               isEmpty: false,
             }
             : emptyLensMarket('ATS', livePending ? 'Waiting for live lines.' : 'No tracked spread line.', livePending),
-          total: Number.isFinite(totalEdgeRaw) && Math.abs(totalEdgeRaw) > 0.05
+          total: Number.isFinite(totalEdgeRaw)
             ? {
               shortLabel: 'Total',
-              klass: 'WATCH',
-              main: `${totalPick} ${fmtNumber(totalLine, 1)}`,
-              sub: `Proj ${fmtNumber(row.projection.total, 1)} vs ${fmtNumber(totalLine, 1)}`,
-              note: `Edge ${fmtSigned(Math.abs(totalEdgeRaw), 1)}`,
-              edgeValue: Math.abs(totalEdgeRaw),
-              edgeText: fmtSigned(Math.abs(totalEdgeRaw), 1),
-              edgeClass: 'is-positive',
+              klass: '',
+              main: 'No pick',
+              sub: `Proj ${fmtNumber(row.projection.total, 1)} vs ${fmtNumber(totalLine, 1)} (average line, may be old)`,
+              note: '',
+              edgeValue: null,
+              edgeText: '-',
+              edgeClass: '',
               isEmpty: false,
             }
             : emptyLensMarket('Total', livePending ? 'Waiting for live lines.' : 'No tracked total line.', livePending),
@@ -4984,7 +4984,7 @@
     }
     function marketTileMarkup(market) {
       const isLiveWaiting = /waiting for live lines/i.test(String(market?.main || market?.sub || market?.note || ''));
-      const badgeText = isLiveWaiting ? 'Live' : (market?.klass || (market?.isEmpty ? 'Off card' : 'Live'));
+      const badgeText = isLiveWaiting ? 'Live' : (market?.klass || (market?.isEmpty ? 'Off card' : (market?.main === 'No pick' ? 'No pick' : 'Live')));
       const badgeClass = market?.klass === 'BET'
         ? 'cards-chip cards-chip--accent'
         : (market?.klass === 'WATCH' ? 'cards-chip cards-chip--warm' : 'cards-chip');
@@ -5036,7 +5036,7 @@
       const markets = row?.markets || {};
       const marketCards = [markets.moneyline, markets.spread, markets.total];
       const bestEdge = marketCards
-        .filter((market) => Number.isFinite(Number(market?.edgeValue)))
+        .filter((market) => market?.edgeValue !== null && market?.edgeValue !== undefined && Number.isFinite(Number(market.edgeValue)))
         .sort((left, right) => Number(right.edgeValue) - Number(left.edgeValue))[0] || null;
       const probOrNull = (value) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
       const modelProb = probOrNull(row.modelHomeWinProb);
@@ -5055,7 +5055,7 @@
             <div class="cards-data-pair"><span>Segment</span><strong>${escapeHtml(row.lineLabel || row.label)}</strong></div>
             <div class="cards-data-pair"><span>Home win</span><strong>${escapeHtml(modelProb == null ? '-' : fmtPercent(modelProb, 1))}</strong></div>
             <div class="cards-data-pair"><span>Market</span><strong>${escapeHtml(baselineProb == null ? '-' : fmtPercent(baselineProb, 1))}</strong></div>
-            <div class="cards-data-pair ${bestEdge?.edgeClass || ''}"><span>Best edge</span><strong>${escapeHtml(bestEdge?.edgeText || '-')}</strong></div>
+            ${bestEdge ? `<div class="cards-data-pair ${bestEdge.edgeClass || ''}"><span>Best edge</span><strong>${escapeHtml(bestEdge.edgeText || '-')}</strong></div>` : ''}
           </div>
           <div class="cards-live-opportunity-list cards-live-opportunity-list--segment">
             ${marketTileMarkup(markets.moneyline || emptyLensMarket('ML', 'No tracked moneyline.'))}

@@ -238,5 +238,8 @@ def test_real_projection_page_agrees_everywhere_and_never_says_bet(monkeypatch, 
         assert "Market 0" not in text and "Market 50" not in text
     assert "SAS 108.1 - CHA 101.0" in full and "Total 209.1" in full and "SAS 69% · CHA 31%" in full
     assert "12:10 PM CT" in full and full.count("12:10 PM CT") == 1
+    # game-line tiles: our number beside the line, "No pick", no edge figure, no Watch, the line labelled as old-able
+    assert full.count("No pick") >= 3 and "average line, may be old" in full
+    assert not re.search(r"\bWATCH\b|Edge [+-]|Best edge|ML edge|ATS edge|Total edge", full), re.findall(r"WATCH|Edge [+-][^ ]*|Best edge", full)
     # quarters: ours, with no market and so no ML tile
     assert "No market for this period" in full
