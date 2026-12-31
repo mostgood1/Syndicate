@@ -49,13 +49,13 @@ def test_check_flags_old_snap_counts_and_clears_when_fresh(tmp_path):
 def test_check_old_file_is_stale_in_season_and_offseason_otherwise(tmp_path):
     chk = _load("reasons_feeds_check")
     pack, farm, nhl = tmp_path / "pack", tmp_path / "farm", tmp_path / "nhl"
-    f = pack / "participation" / "pbp_participation_2026.csv.gz"
+    f = pack / "pfr_def" / "advstats_week_def_2026.csv.gz"
     _gz(f, [{"week": "1"}])
     now = dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc)
     os.utime(f, (now.timestamp() - 200 * 3600,) * 2)
-    assert {r["feed"]: r for r in chk.evaluate(farm, pack, nhl, now)}["nfl participation"]["status"] == "STALE"
+    assert {r["feed"]: r for r in chk.evaluate(farm, pack, nhl, now)}["nfl pfr_def"]["status"] == "STALE"
     july = dt.datetime(2026, 7, 15, tzinfo=dt.timezone.utc)
-    assert {r["feed"]: r for r in chk.evaluate(farm, pack, nhl, july)}["nfl participation"]["status"] == "OFFSEASON"
+    assert {r["feed"]: r for r in chk.evaluate(farm, pack, nhl, july)}["nfl pfr_def"]["status"] == "OFFSEASON"
 
 
 def test_nhl_content_check_catches_a_file_that_is_rewritten_but_old(tmp_path):

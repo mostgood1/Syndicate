@@ -135,7 +135,7 @@ def evaluate(farm: Path, pack: Path, nhl: Path, now: dt.datetime) -> list[dict]:
              36, NFL_MONTHS, nfl_extra if kind == "snap_counts" else None)
     for kind in ("pfr_pass", "pfr_rush", "pfr_rec", "pfr_def"):
         feed(f"nfl {kind}", str(pack / kind / f"advstats_week_{kind.split('_')[1]}_{season}.csv.gz"), 72, NFL_MONTHS)
-    feed("nfl participation", str(pack / "participation" / f"pbp_participation_{season}.csv.gz"), 72, NFL_MONTHS)
+    # participation is not checked: nflverse had published none for the current season on 2026-12-31 (404)
     feed("nhl pp/sh minutes", str(nhl / f"nhl_pp_toi_{season}.csv.gz"), 30, NHL_MONTHS, nhl_extra)
     feed("nfl weather forecast", str(farm / "weather" / "nfl_weather_forecast_*.csv"), 30, WEATHER_MONTHS)
     feed("college weather forecast", str(farm / "weather" / "cfb_weather_forecast_*.csv"), 30, (12, 1))
