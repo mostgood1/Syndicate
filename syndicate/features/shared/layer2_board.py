@@ -3982,8 +3982,8 @@ def _stamp_suggested_basis(row: dict[str, Any]) -> None:
     """DISPLAY ONLY: say whether a suggested row has any reason of ours beyond its price.
 
     Suggested is a pure price test (market EV against a two-sided fair; `model agreement is not a
-    criterion`). Amyn's rule: price is never the reason for a pick. So a suggested row with no model
-    edge in its own favour is labelled, not removed. Reads `model_edge_pct` and writes two display
+    criterion`). Amyn's rule: price is never the reason for a pick. So a suggested row with no reason of
+    ours (`signal_rules.has_reason_of_ours`) is labelled, not removed. Writes two display
     fields; the Suggested flag, ranking, stake and orders never read them. `suggested_basis` is None
     on a row that is not suggested.
     """
@@ -3991,8 +3991,9 @@ def _stamp_suggested_basis(row: dict[str, Any]) -> None:
         row["suggested_basis"] = None
         row["suggested_basis_label"] = None
         return
-    edge = _as_float(row.get("model_edge_pct"))
-    if edge is not None and edge > 0:
+    from syndicate.features.shared import signal_rules
+
+    if signal_rules.has_reason_of_ours(row):
         row["suggested_basis"] = SUGGESTED_BASIS_REASON
         row["suggested_basis_label"] = None
     else:

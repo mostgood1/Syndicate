@@ -8,15 +8,15 @@ def _row(**kw):
 
 
 def test_price_only_when_no_model_edge():
-    for edge in (None, 0, -3.0):
-        r = _row(model_edge_pct=edge)
+    for pm in (None, 0.5, 0.505, 0.45):
+        r = _row(sport="nba", market="player_points", model_probability=pm, quote={"fair_probability": 0.5})
         l2._stamp_suggested_basis(r)
         assert r["suggested_basis"] == "price_only"
         assert r["suggested_basis_label"] == "Better price only, no reason of ours"
 
 
 def test_reason_when_model_edge_positive():
-    r = _row(model_edge_pct=2.5)
+    r = _row(sport="nba", market="player_points", model_probability=0.56, quote={"fair_probability": 0.5})
     l2._stamp_suggested_basis(r)
     assert r["suggested_basis"] == "price_plus_reason"
     assert r["suggested_basis_label"] is None
