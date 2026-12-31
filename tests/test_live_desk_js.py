@@ -95,7 +95,7 @@ def test_row_shows_clock_labelled_score_short_names_and_feed_age():
     assert r["1"]["timeText"] == "2nd half 12:34" and r["1"]["run"] == "ARMY on a 9-1 run"
     assert "45 s behind" in r["1"]["ageText"]
     assert r["2"]["shortTitle"] == "Boston U @ Loyola Maryland"
-    assert "check your screen" in r["2"]["timeText"] and "not stated" in r["2"]["ageText"]
+    assert "check your screen" in r["2"]["timeText"] and r["2"]["ageText"] == ""
 
 
 def test_list_scrolls_inside_only_on_wide_screens():
@@ -220,3 +220,15 @@ def test_nothing_extra_shows_for_a_guest_or_when_alerts_and_bets_are_off(tmp_pat
     def no_open(fx):
         fx["/api/ask/college_bets"] = {"ok": True, "saving": True, "bets": [{"selection": "Under 141.5 Army Black Knights @ Holy Cross Crusaders (Full game)", "odds": -110, "stake": 50, "result": "won"}]}
     assert "My live bets" not in _page(tmp_path, no_open)["text"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_alert_lines_carry_price_age_and_size_only_when_the_server_sends_them():
+    a = {"fired_at": 1000, "fanatics": {"line": 141.5, "under": -110, "over": -110, "age_s": 12},
+         "alt": {"book": "BetMGM", "line": 147.5, "under": -110, "outlier": True}}
+    out = _node("d.alertLines(%s, 1000000+%d)" % (json.dumps(a), 1000 * 600 - 1000000 + 1000 * 0 + 0))
+    joined = " | ".join(out)
+    assert "Fanatics total 141.5, under -110" in joined and "BetMGM (not Fanatics) total 147.5" in joined
+    assert "Fired" in joined and "Suggested size" not in joined
+    a["stake"] = 25
+    assert any("Suggested size: $25" in t for t in _node("d.alertLines(%s, null)" % json.dumps(a)))
