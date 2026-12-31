@@ -179,3 +179,13 @@ def test_womens_lead_under_paper_rule_follows_the_registration():
 def test_the_paper_rule_has_its_own_switch_default_off_and_ranks_between_blowouts_and_the_rest(tmp_path):
     assert BA.types(tmp_path)["women_lead_under"]["on"] is False
     assert BA.PRIORITY["women_lead_under"] < BA.PRIORITY["blowout_under_w"] and BA.PRIORITY["women_lead_under"] > BA.PRIORITY["blowout_close_w"]
+
+
+def test_headline_puts_our_number_against_the_market_in_one_line_with_the_numbers_marked_bold():
+    from syndicate.features.scenario import our_read as OR
+    h = OR.headline(150.0, "our past-game table", 153.5, "Market (books' middle)", fan_line=154.5)
+    assert h["text"] == "Ours 150 · Market (books' middle) 153.5 · ours is 3.5 points lower (under side)" and h["side"] == "under" and h["gap"] == 3.5 and h["fanatics_line"] == 154.5
+    assert [p["t"] for p in h["parts"] if p["b"]] == ["150", "153.5"]
+    assert OR.headline(160, "x", 153.5, "Market")["side"] == "over" and "higher (over side)" in OR.headline(160, "x", 153.5, "Market")["text"]
+    assert OR.headline(153, "x", 153.5, "Market")["side"] is None and "no edge" in OR.headline(153, "x", 153.5, "Market")["text"]
+    assert OR.headline(None, "x", 153.5, "Market") is None and OR.headline(150, "x", None, "Market") is None
