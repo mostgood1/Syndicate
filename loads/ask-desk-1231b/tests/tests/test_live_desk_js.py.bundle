@@ -518,3 +518,22 @@ def test_desk_on_always_hides_ask_older_funnel_strip_and_off_leaves_ask_alone(tm
     assert out["mounted"]
     off = _page(tmp_path, mutate=lambda fx: None)   
     assert off["mounted"]
+
+
+def test_real_page_gives_the_desk_at_least_900px_on_a_1280px_screen_and_desk_off_is_unchanged():
+    import re
+    page = (ROOT / "syndicate" / "templates" / "scenario" / "ask.html").read_text()
+    sc_css = (ROOT / "syndicate" / "static" / "scenario" / "scenario.css").read_text()
+    desk_css = (ROOT / "syndicate" / "static" / "desk" / "live_desk.css").read_text()
+    assert '<main class="sc">' in page and "/static/desk/live_desk.css" in page
+    base = int(re.search(r"\n\.sc \{ max-width: (\d+)px;[^}]*padding: \d+px (\d+)px", sc_css).group(1))
+    pad = int(re.search(r"\n\.sc \{ max-width: \d+px;[^}]*padding: \d+px (\d+)px", sc_css).group(1))
+    wide = int(re.search(r"\.sc:has\(\.sy-desk\)\s*\{\s*max-width:\s*(\d+)px", desk_css).group(1))
+    hero_pad = int(re.search(r"\.hero \{[^}]*padding: \d+px (\d+)px", sc_css).group(1))
+    screen = 1280 - 17                      # a scrollbar
+    desk = min(wide, screen) - 2 * pad - 2 * hero_pad    # the desk sits inside .sc > .hero
+    assert base == 760 and desk >= 900, "desk container would be %spx wide on a 1280px screen" % desk
+    # desk off: nothing in the desk css touches .sc except under :has(.sy-desk)
+    for sel in re.findall(r"([^{}]*)\{", desk_css):
+        if re.search(r"(^|[\s,])\.sc\b", sel):
+            assert ":has(.sy-desk)" in sel

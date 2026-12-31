@@ -1409,7 +1409,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.css",
-      "new_sha256": "eee5542d336a100e398825d27df8f784362243ea306559d02371d3f1e5c4bb9e",
+      "new_sha256": "c4b68f0349b679bdafc12ad01f223d930146146492f10a722ac12b76bd1c0f44",
       "live_sha256": "absent",
       "after_bundles": [
         "funnel-writers-1231"

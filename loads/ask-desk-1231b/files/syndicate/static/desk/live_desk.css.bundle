@@ -57,3 +57,7 @@
 .sy-desk__note--bad { color: #b45309; }
 .sy-desk__alerted { color: #16a34a; }
 .sy-desk__moves { color: #b45309; }
+
+/* The page is capped at 760px by scenario.css (.sc). With the desk on, let it widen so the 900px container query can fire and the read panel sits beside the list.
+   Desk off: this rule matches nothing and the page is unchanged. */
+.sc:has(.sy-desk) { max-width: 1400px; }
