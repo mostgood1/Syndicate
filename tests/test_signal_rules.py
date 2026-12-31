@@ -97,3 +97,16 @@ def test_opposite_sides_on_one_market_conflict_and_hold_at_watch():
 def test_unknown_rule_ids_are_kept_at_watch():
     out = sr.dedupe([{"rule_id": "mystery", "game_key": "g", "market": "totals", "segment": "full", "side": "over"}])
     assert out[0]["rules"] == ["mystery"] and out[0]["stage"] == "watch"
+
+
+def test_real_price_records_carry_their_interval_level_and_none_lifts_a_stage():
+    n = 0
+    for r in sr.rules():
+        for rec in r.get("real_price_records") or []:
+            n += 1
+            assert rec["basis"] == "price_you_can_take" and "interval" in rec and rec["source"], r["id"]
+            assert rec["interval"] in (90, 95, 97.5, None)
+        if r.get("real_price_records"):
+            assert sr.stage_of(r) == "watch", r["id"]       # G1, S2, B1: records at real prices, none above zero, all Watch
+    assert n == 6
+    assert "line_offered_now" in sr.load()["definitions"]

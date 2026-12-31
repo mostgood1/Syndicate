@@ -85,6 +85,16 @@
    "keyed_by": "team (home/away labels flip on neutral sites)",
    "store": "server (a browser-held first sighting lets two devices disagree)",
    "status": "not built: the rail keeps it in the browser today"
+  },
+  "line_offered_now": {
+   "rule": "A rule row needs a line a book is offering NOW, at that book. Measured 12-25: 34% of S2 flags (474 of 1,408) sat more than 3 points better than DraftKings' own line at that moment (the consensus row was a stale line from another book); the quote log records changes only, so a closed market still looks open.",
+   "source": ".syndicate/findings_2026-12-25_strategy_hunt.md (branch claude/ask-fanatics-1231b)",
+   "applies_to": [
+    "G1",
+    "G5",
+    "B1",
+    "S2"
+   ]
   }
  },
  "rules": [
@@ -128,7 +138,22 @@
     "note": "real-price read on HOLD: 42 of the 150 games needed",
     "date": "2027-01-07",
     "source": "prereg_2026-12-25_g1_real_price.md"
-   }
+   },
+   "real_price_records": [
+    {
+     "games": 42,
+     "bets": 85,
+     "window": "slates 12-11..12-24",
+     "return_pct": -12.8,
+     "low": -36.3,
+     "high": 11.1,
+     "interval": 90,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 9",
+     "note": "fresh price 30+ s after the flag; registered read HOLD to 01-07 (42 of 150 games); 213 of 217 flags are from 12-11..12-13"
+    }
+   ]
   },
   {
    "aliases": [
@@ -170,7 +195,22 @@
    "real_price_read": {
     "note": "second half on fresh state is the one stratum with signal (c 0.39 [0.26, 0.50]); real-price read on HOLD",
     "date": "2027-01-07"
-   }
+   },
+   "real_price_records": [
+    {
+     "games": 417,
+     "bets": 417,
+     "window": "12-08..12-21 (development)",
+     "return_pct": -3.3,
+     "low": -12.3,
+     "high": 5.7,
+     "interval": null,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-26_ncaab_h2_fresh_totals_result.md",
+     "note": "men's second-half fresh-state totals; closed, does not pay at real prices; holdout 12-22.. -8.4% [-30.1, +13.4] on 70 games; interval level not stated in the file (bootstrap by game)"
+    }
+   ]
   },
   {
    "aliases": [
@@ -245,14 +285,42 @@
     "fresh": "quote_30s"
    },
    "record": {
-    "text": "+9.5 points over the consensus fair [+1.6, +17.1], 145 games, 12-08..12-21 (one window, consensus not a price; coordinator's +11% [-4, +24] at real prices on ~190 games was NOT found in the repo)",
+    "text": "+9.5 points over the consensus fair [+1.6, +17.1], 145 games, 12-08..12-21 (one window, consensus not a price; coordinator's +11% [-4, +24] at real prices on ~190 games was NOT found in the repo) (consensus fair, not a price). At real prices: +7.6% [-12.1, +29.0] on 84 games (97.5%). The +11% [-4, +24] figure in the coordinator's notes belongs to W1-DK, a different women's rule",
     "basis": "consensus_fair",
     "games": 145,
     "return_pct": 9.5,
     "low": 1.6,
     "high": 17.1,
     "interval": 95
-   }
+   },
+   "real_price_records": [
+    {
+     "games": 84,
+     "bets": 459,
+     "window": "12-08..12-21",
+     "return_pct": 7.6,
+     "low": -12.1,
+     "high": 29.0,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "OPEN"
+    },
+    {
+     "games": 99,
+     "bets": 602,
+     "window": "11-08..12-07",
+     "return_pct": 0.8,
+     "low": -17.0,
+     "high": 17.3,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "earlier window"
+    }
+   ]
   },
   {
    "aliases": [],
@@ -292,7 +360,35 @@
     "low": 8.9,
     "high": 19.9,
     "interval": 90
-   }
+   },
+   "real_price_records": [
+    {
+     "games": 323,
+     "bets": 1432,
+     "window": "12-08..12-21",
+     "return_pct": 4.8,
+     "low": -4.4,
+     "high": 14.2,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "fresh prices only: +1.6% [-8.6, +12.0] on 285 games"
+    },
+    {
+     "games": 1123,
+     "bets": 10176,
+     "window": "11-08..12-07",
+     "return_pct": -1.0,
+     "low": -4.8,
+     "high": 2.7,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "fresh only: -2.3% [-6.7, +2.1]; by the registered rule S2 does not pass"
+    }
+   ]
   },
   {
    "aliases": [],
