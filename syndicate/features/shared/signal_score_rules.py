@@ -23,6 +23,7 @@ listed under `missing`, never guessed."""
 
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import time
@@ -43,7 +44,8 @@ STALE_AFTER_S = 90
 MAX_SCORE_AGE_S = 90.0     # the box file must have been written this recently, or the game is not judged at all
 _ON = frozenset({"1", "true", "on", "yes"})
 DEVELOPMENT_NOTE = "This record comes from this season's development games, the ones the rule was fitted on; the forward test has not read yet."
-POOLED_NOTE = "This record picks the highest qualifying line across every fresh sportsbook, Fanatics included in the pool, so it is a pooled record, not a record of non-Fanatics books alone."
+POOLED_NOTE = "Games where Fanatics did not fit the rule and another book did, graded at that book's price 45 seconds later (this season's saved quotes). For comparison, the same rule pooled over every book with Fanatics in the pool: lead 30+ +30.3% [+21.1, +39.5] on 242 games, lead 20 to 29 +25.2% [+17.2, +32.8] on 338 games; with Fanatics simply left out of the pool: lead 30+ +30.2% on 241 games, lead 20 to 29 +26.2% on 336 games."
+MOVES_NOTE = "The line often moves within 45 seconds (it was unchanged only about 45% of the time in the record): check the line and price on your screen."
 BASIS = "price 45 seconds after the trigger, this season's saved quotes"
 
 # group -> (label, games, return %, 90% low, 90% high, forward-test minimum games, plan size shown (display only))
@@ -51,8 +53,8 @@ BASIS = "price 45 seconds after the trigger, this season's saved quotes"
 RECORDS: dict[str, dict[str, Any]] = {
     "men_fanatics_30": {"label": "Men's, Fanatics, lead 30+", "games": 122, "ret": 17.1, "lo": 2.4, "hi": 30.8, "min_games": 40, "plan": "Plan size shown on Ask: $50."},
     "men_fanatics_20_29": {"label": "Men's, Fanatics, lead 20 to 29", "games": 151, "ret": 11.4, "lo": -0.9, "hi": 23.8, "min_games": 60, "plan": None},
-    "men_other_30": {"label": "Men's, any sportsbook (highest qualifying line), lead 30+", "games": 242, "ret": 30.3, "lo": 21.1, "hi": 39.5, "min_games": 60, "plan": "Plan size shown on Ask: $50."},
-    "men_other_20_29": {"label": "Men's, any sportsbook (highest qualifying line), lead 20 to 29", "games": 338, "ret": 25.2, "lo": 17.2, "hi": 32.8, "min_games": 100, "plan": "Plan size shown on Ask: $25."},
+    "men_other_30": {"label": "Men's, not at Fanatics (Fanatics does not fit; highest qualifying line at another book), lead 30+", "games": 239, "ret": 27.5, "lo": 18.1, "hi": 36.6, "min_games": 60, "plan": "Plan size shown on Ask: $50."},
+    "men_other_20_29": {"label": "Men's, not at Fanatics (Fanatics does not fit; highest qualifying line at another book), lead 20 to 29", "games": 322, "ret": 28.9, "lo": 21.0, "hi": 37.2, "min_games": 100, "plan": "Plan size shown on Ask: $25."},
     "women_30": {"label": "Women's, any sportsbook, lead 30+", "games": 118, "ret": 46.5, "lo": 35.3, "hi": 58.2, "min_games": 40, "plan": "Plan size shown on Ask: $25."},
     "women_20_29": {"label": "Women's, any sportsbook, lead 20 to 29", "games": 75, "ret": 11.4, "lo": -5.8, "hi": 28.9, "min_games": 60, "plan": None},
 }
@@ -285,6 +287,20 @@ def build(root: Path | str, now: float | None = None) -> dict[str, Any]:
             row = row_for(rule, g, (box.get("games") or {}).get(str(g["id"])) or {}, now, status, date)
             if row:
                 rows.append(row)
+    prev = {(r.get("rule_id"), r.get("game_key")): r for r in (_read(Path(root) / SUBDIR / FILENAME).get("rows") or []) if isinstance(r, dict)}
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    for r in rows:
+        if not r.get("bet"):
+            continue
+        r["line_moves_note"] = MOVES_NOTE
+        old = prev.get((r["rule_id"], r["game_key"])) or {}
+        first = old.get("first_qualified_at") if old.get("bet") else None
+        try:
+            fresh_prev = first and now - calendar.timegm(time.strptime(old.get("updated_at"), "%Y-%m-%dT%H:%M:%SZ")) <= 3 * STALE_AFTER_S
+        except (TypeError, ValueError):
+            fresh_prev = False
+        r["first_qualified_at"] = first if fresh_prev else iso(now)
+        r["qualified_for_s"] = int(max(0, now - calendar.timegm(time.strptime(r["first_qualified_at"], "%Y-%m-%dT%H:%M:%SZ"))))
     order = {"place": 0, "opportunity": 1, "watch": 2}
     rows.sort(key=lambda r: (order[r["stage"]], r["left_s"]))
     counts = {s: sum(1 for r in rows if r["stage"] == s) for s in ("watch", "opportunity", "place")}
