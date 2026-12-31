@@ -27,6 +27,7 @@
     .take { font-size:14px; }
     .meta { color:var(--muted); font-size:13px; margin-top:6px; }
     .rec { font-size:13px; margin-top:6px; border-top:1px solid var(--line); padding-top:6px; }
+    .watch-badge { color:#f5c84c; background:rgba(245,200,76,0.18); font-weight:700; font-size:12px; padding:2px 8px; border-radius:10px; margin-right:6px; }
     .place, .placed { font-size:13px; margin-top:6px; }
     .place summary { cursor:pointer; font-weight:600; }
     .place-form { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
@@ -192,6 +193,10 @@
       list.innerHTML = `<div class="nobet"><h2>No bet right now</h2><div class="sub">Checked ${data.rows_checked || 0} lines in proven cells.` +
         (reasons ? ` Top reasons: ${reasons}.` : "") + `</div></div>`;
     } else {
+      const WATCH_ON = {{ 'true' if watch_label else 'false' }};
+      const WATCH_RULES = ["L_ncaab_totals_first", "L_ncaab_totals_2h", "L_ncaaf_totals"];
+      const watchHtml = (p) => (WATCH_ON && WATCH_RULES.includes(p.rule_id))
+        ? `<div class="rec" data-watch="1"><span class="watch-badge">WATCH</span> Watch: not proven at prices you can bet.</div>` : "";
       list.innerHTML = picks.map((p) => {
         const lvl = p.level === "bet" ? "bet" : "lean";
         const exp = p.phase === "live" && p.expires_at ? Math.round((Date.parse(p.expires_at) - now) / 1000) : null;
@@ -210,6 +215,7 @@
           <div class="meta">Why: ${esc(p.why)}. Model ${(p.p_model * 100).toFixed(1)}% vs market ${(p.p_fair * 100).toFixed(1)}%
             (${p.gap_pp > 0 ? "+" : ""}${p.gap_pp} pts); edge at this price after shrinking ${p.ev_after_shrink_pct}%.</div>
           <div class="rec">Cell proof: ${esc(p.record)}<br>${esc(recText(p.track_record))}</div>
+          ${watchHtml(p)}
           ${placedHtml(p)}
         </div>`;
       }).join("");
