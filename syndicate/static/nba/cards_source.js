@@ -1023,6 +1023,32 @@
     return { pHome: p, margin, total, ageSeconds: Math.max(0, ageSeconds), sims: Number(lane.simsRun) || 0 };
   }
 
+  // The rail's live read for a game: the native re-sim lane merged onto `game.gameLens` (same lane the Home rail serves),
+  // with its age. Unlike `resimLaneNumbers` it is returned even when old, so the page can say how old it is.
+  function railLiveRead(game) {
+    const lane = Array.isArray(game?.gameLens) ? game.gameLens.find((x) => x && x.key === 'live') : null;
+    if (!lane || lane.source !== 'live_resim' || lane.liveResimRefusal) return null;
+    const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+    if (!has(lane.modelHomeWinProb) || !has(lane.projection?.homeMargin) || !has(lane.projection?.total)) return null;
+    const asOf = Date.parse(lane.liveStateAsOf || '');
+    const ageSeconds = Number.isFinite(asOf) ? Math.max(0, Math.round((Date.now() - asOf) / 1000)) : null;
+    return {
+      pHome: Number(lane.modelHomeWinProb),
+      margin: Number(lane.projection.homeMargin),
+      total: Number(lane.projection.total),
+      ageSeconds,
+    };
+  }
+
+  function railLiveText(game) {
+    const read = railLiveRead(game);
+    if (!read) return '';
+    const age = read.ageSeconds === null ? 'age unknown' : `${read.ageSeconds}s old${read.ageSeconds > RESIM_MAX_AGE_SECONDS ? ', stale' : ''}`;
+    const homeP = Math.round(read.pHome * 100);
+    const side = read.pHome >= 0.5 ? `${game.home_tri} ${homeP}%` : `${game.away_tri} ${100 - homeP}%`;
+    return `${side} win · total ${fmtNumber(read.total, 1)} · margin ${fmtSigned(read.margin, 1)} (${age})`;
+  }
+
   function computeLiveGameLens(game, liveState, liveLines, pbpStats, tuning, oddsRefreshedAt) {
     if (!liveState) {
       return null;
@@ -4806,7 +4832,8 @@
         label: 'Full game',
         lineLabel: 'Full game',
         summaryLine: scoreLabel,
-        footText: statusLabel,
+        // This row's win chance is the page's own estimate; the rail serves the re-sim's. Say which is which.
+        footText: railLiveText(game) ? `${statusLabel} · Page estimate. Rail (re-sim): ${railLiveText(game)}` : `${statusLabel} · Page estimate`,
         projection: null,
         modelHomeWinProb: liveMoneylineHomeProb(game, signals?.ml),
         baselineHomeWinProb: null,
@@ -5260,8 +5287,14 @@
   // (board_game_picks.attach_board_picks). It leads the row; the tiles after it are the sim's own and say so.
   // A payload without it (the live-lens embed) draws the row as before.
   function renderBoardPickTile(game) {
-    const tile = safeArray(game?.market_tiles).find((item) => item && item.label === 'Board pick');
+    let tile = safeArray(game?.market_tiles).find((item) => item && item.label === 'Board pick');
     if (!tile) return '';
+    // The tile reads the board's PREGAME lines only. On a game that has started it must not say "No pregame line"
+    // as if the board were silent: the board's live rows are on the Betting Board.
+    const startedNow = hasStartedGame(getLiveState(game));
+    if (startedNow && String(tile.title || '') === 'No board pick') {
+      tile = { ...tile, sub: 'No pregame pick for this game. Live rows are on the Betting Board.' };
+    }
     return `
       <button class="cards-market-tile" type="button" data-source="board" style="grid-column: 1 / -1;">
         <div class="cards-market-top">
@@ -6184,7 +6217,15 @@
     const liveLensPending = state.liveDataLoading && !liveLens;
     const cardStatusDetail = hasStarted ? (liveState?.status || 'Live game lens') : '';
     const scoreMetaPrimary = liveDataPending ? 'Loading live box...' : liveScoreLabel;
-    const scoreMetaSecondary = liveLensPending
+    const beforeGameText = simHasNumbers
+      ? `Before the game: ${game.away_tri} ${fmtNumber(shownSim.away_mean, 1)} - ${fmtNumber(shownSim.home_mean, 1)} ${game.home_tri} · Total ${fmtNumber(shownSim.total_mean, 1)} · Margin ${fmtSigned(shownSim.margin_mean, 1)}`
+      : `Before the game: ${NO_PROJECTION_LABEL}`;
+    const liveReadText = hasStarted
+      ? (railLiveText(game) ? `Live projection: ${railLiveText(game)}` : 'Live projection: none yet')
+      : '';
+    const scoreMetaSecondary = hasStarted && !liveLensPending
+      ? beforeGameText
+      : liveLensPending
       ? 'Loading live lens...'
       : (simHasNumbers ? `${simScoreLabel} · Total ${fmtNumber(shownSim.total_mean, 1)} · Margin ${fmtSigned(shownSim.margin_mean, 1)}` : NO_PROJECTION_LABEL);
     const propsSummary = propBucketSummary(game);
@@ -6217,6 +6258,7 @@
         <div class="cards-score-ribbon">
           <div class="cards-score-meta">
             <div class="cards-live-line">${escapeHtml(scoreMetaPrimary)}</div>
+            ${liveReadText ? `<div class="cards-sim-line cards-sim-line--live">${escapeHtml(liveReadText)}</div>` : ''}
             <div class="cards-sim-line">${escapeHtml(scoreMetaSecondary)}</div>
             <div class="cards-mini-copy">${escapeHtml(cardStatusDetail)}</div>
           </div>

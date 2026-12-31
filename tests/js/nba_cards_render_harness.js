@@ -14,12 +14,19 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(utilsPath, 'utf8'), ctx);
 win.SyndicateCardsUtils = ctx.SyndicateCardsUtils || win.SyndicateCardsUtils;
 let src = fs.readFileSync(srcPath, 'utf8');
-src = src.replace(/  setupPolling\(\);\n  loadBoard\(\{ silent: false \}\);\n\}\)\(\);\s*$/, '  window.__t = { renderGameCard, renderScoreboardItem, buildGameLensRows };\n})();');
+src = src.replace(/  setupPolling\(\);\n  loadBoard\(\{ silent: false \}\);\n\}\)\(\);\s*$/, '  window.__t = { renderGameCard, renderScoreboardItem, buildGameLensRows, state, gameMatchupKey, computeLiveGameLens };\n})();');
 if (!src.includes('window.__t')) { console.error('could not inject'); process.exit(2); }
 vm.runInContext(src, ctx);
 const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
 const out = payload.games.map((g) => {
   const t = win.__t;
+  if (g._test_live) {
+    // A started game: live state + the page's own live lens computed from it (what the browser builds from /live-lens).
+    const key = t.gameMatchupKey(g);
+    t.state.liveStates.set(key, g._test_live.liveState);
+    const lens = t.computeLiveGameLens(g, g._test_live.liveState, g._test_live.liveLines || null, null, {}, null);
+    if (lens) t.state.liveGameLens.set(key, lens);
+  }
   return { away: g.away_tri, home: g.home_tri, card: String(t.renderGameCard(g)), strip: String(t.renderScoreboardItem(g)) };
 });
 process.stdout.write(JSON.stringify(out));

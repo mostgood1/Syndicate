@@ -243,3 +243,30 @@ def test_real_projection_page_agrees_everywhere_and_never_says_bet(monkeypatch, 
     assert not re.search(r"\bWATCH\b|Edge [+-]|Best edge|ML edge|ATS edge|Total edge", full), re.findall(r"WATCH|Edge [+-][^ ]*|Best edge", full)
     # quarters: ours, with no market and so no ML tile
     assert "No market for this period" in full
+
+
+@needs_node
+def test_a_live_game_labels_the_pregame_block_and_shows_the_rail_live_read(monkeypatch, tmp_path):
+    """Live game: the pregame sim block says "Before the game", the rail's live read (with its age) sits above it, the
+    lens says which win chance is the page's estimate, a missing price is "-" (not 0.0%), and the board tile does not
+    claim there is no board when only its pregame lines are absent."""
+    import datetime as dt
+
+    card = _card(monkeypatch, _Index(_entry_with_quarters()))
+    asof = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    card["gameLens"] = [{"key": "live", "source": "live_resim", "modelHomeWinProb": 0.35,
+                         "projection": {"homeMargin": -3.0, "total": 201.4}, "liveStateAsOf": asof, "simsRun": 200}]
+    card["market_tiles"] = [{"label": "Board pick", "title": "No board pick", "sub": "No pregame line on the board for this game"}]
+    card["_test_live"] = {
+        "liveState": {"in_progress": True, "final": False, "period": 1, "clock": "8:25", "home_pts": 8, "away_pts": 7,
+                      "status": "Q1 8:25", "event_id": "e1"},
+        "liveLines": {"lines": {"total": 203.5, "home_spread": 7.5, "home_ml": 250, "away_ml": -295}},
+    }
+    full, _ = _rendered_text(tmp_path, card)
+    assert "Before the game: SAS 108.1 - 101.0 CHA" in full
+    assert re.search(r"Live projection: SAS 65% win · total 201\.4 · margin -3\.0 \(2\ds old\)", full), full[:900]
+    assert full.index("Live projection:") < full.index("Before the game:")
+    assert "Page estimate" in full and "Rail (re-sim): SAS 65% win" in full
+    assert "Market 0" not in full and "No pregame line" not in full and "Sim win 0%" not in full
+    assert "Live rows are on the Betting Board" in full
+    assert not re.search(r"\bBET\b", full.split("Game lens")[0])
