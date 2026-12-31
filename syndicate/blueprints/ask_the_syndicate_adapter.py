@@ -571,10 +571,22 @@ def _board_pick_absence_sentence(exclusion: _BoardExclusion) -> str:
 
 
 def _suggested_reason_rule_on() -> bool:
-    """Display only, default OFF (`SYNDICATE_SUGGESTED_REASON_ONLY`): the one meaning of "Suggested" (Amyn 2026-12-31: a play needs a reason of ours;
-    a price-only play is "Better price", a separate list). The word comes from `signal_rules.suggested_label`; nothing here changes which rows are
-    published, their order, the board flag, or any order or plan path."""
-    return str(os.environ.get("SYNDICATE_SUGGESTED_REASON_ONLY") or "").strip().lower() in {"1", "true", "yes", "on"}
+    """Display only. ON by default (Amyn 2026-12-31 chose the meaning: a play needs a reason of ours to be "Suggested"; a price-only play is "Better price",
+    a separate list), so the load itself is the switch and no env restart is needed. The way back: `SYNDICATE_SUGGESTED_REASON_ONLY=off`, or
+    `data/scenario/suggested_reason_only.json {"on": false}` (read live, no restart). The word comes from `signal_rules.suggested_label`; nothing here
+    changes which rows are published, their order, the board flag, or any order or plan path."""
+    env = os.environ.get("SYNDICATE_SUGGESTED_REASON_ONLY")
+    if env is not None:
+        return env.strip().lower() not in ("0", "false", "off", "no", "")
+    try:
+        import json
+        from pathlib import Path
+
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        return bool(json.loads((Path(data_root()) / "scenario" / "suggested_reason_only.json").read_text(encoding="utf-8")).get("on", True))
+    except Exception:  # noqa: BLE001 -- no file, or an unreadable one: the chosen default
+        return True
 
 
 def _suggested_word(row: dict[str, Any]) -> str | None:

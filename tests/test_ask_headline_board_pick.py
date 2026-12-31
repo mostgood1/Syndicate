@@ -14,6 +14,7 @@ market, and 0 of the 5 were Suggested. Two causes, both covered here:
 """
 from __future__ import annotations
 
+import pytest
 from unittest import mock
 
 from flask import Flask
@@ -23,6 +24,13 @@ from syndicate.blueprints.ask_the_syndicate import ask_the_syndicate_bp
 
 READER = "pipeline.intelligence_state.read_layer2_shortlist"
 
+
+
+@pytest.fixture(autouse=True)
+def _old_suggested_wording(monkeypatch):
+    # These tests pin the board's order and EV, not the word "Suggested". The new meaning (a reason of ours, else "Better price") is tested in
+    # tests/test_suggested_reason_ask.py.
+    monkeypatch.setenv("SYNDICATE_SUGGESTED_REASON_ONLY", "off")
 
 def _row(sport, player, *, ev, score, suggested, edge=None, reasons=()):
     return {

@@ -15,8 +15,37 @@ def _sentence(rows):
     return ad._board_summary_sentence(rows, ad._BoardExclusion())
 
 
-def test_switch_off_means_the_old_word_for_every_flagged_row(monkeypatch):
+def test_the_new_wording_is_the_default_and_off_is_the_way_back(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     monkeypatch.delenv("SYNDICATE_SUGGESTED_REASON_ONLY", raising=False)
+    assert ad._suggested_reason_rule_on() is True
+    monkeypatch.setenv("SYNDICATE_SUGGESTED_REASON_ONLY", "off")
+    assert ad._suggested_reason_rule_on() is False
+
+
+def test_a_data_file_turns_it_off_without_a_restart(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_SUGGESTED_REASON_ONLY", raising=False)
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "suggested_reason_only.json").write_text('{"on": false}')
+    assert ad._suggested_reason_rule_on() is False
+
+
+def test_top_plays_stage_turns_on_from_a_data_file(monkeypatch, tmp_path):
+    from syndicate.features.shared import top_plays_stage
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_TOP_PLAYS_STAGE", raising=False)
+    assert top_plays_stage.enabled() is False
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "top_plays_stage.json").write_text('{"on": true}')
+    assert top_plays_stage.enabled() is True
+    monkeypatch.setenv("SYNDICATE_TOP_PLAYS_STAGE", "off")
+    assert top_plays_stage.enabled() is False
+
+
+def test_switch_off_means_the_old_word_for_every_flagged_row(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SUGGESTED_REASON_ONLY", "off")
     assert ad._suggested_word(WITH_REASON) == "Suggested"
     assert ad._suggested_word(PRICE_ONLY) == "Suggested"
     assert ad._suggested_word(NOT_FLAGGED) is None
@@ -45,7 +74,7 @@ def test_top_plays_config_carries_the_registry_word(monkeypatch):
 
 
 def test_the_sentence_counts_only_reasoned_plays_as_suggested(monkeypatch):
-    monkeypatch.delenv("SYNDICATE_SUGGESTED_REASON_ONLY", raising=False)
+    monkeypatch.setenv("SYNDICATE_SUGGESTED_REASON_ONLY", "off")
     assert _sentence(SENTENCE_ITEMS).startswith("Showing the board's top 2 suggested bets in NBA")
     monkeypatch.setenv("SYNDICATE_SUGGESTED_REASON_ONLY", "on")
     on = _sentence(SENTENCE_ITEMS)

@@ -22,6 +22,13 @@ import pytest
 from syndicate.blueprints import ask_the_syndicate_adapter as adapter
 
 
+
+@pytest.fixture(autouse=True)
+def _old_suggested_wording(monkeypatch):
+    # These tests pin the board's order and EV, not the word "Suggested". The new meaning (a reason of ours, else "Better price") is tested in
+    # tests/test_suggested_reason_ask.py.
+    monkeypatch.setenv("SYNDICATE_SUGGESTED_REASON_ONLY", "off")
+
 def _row(**over):
     row = {
         "sport": "nfl",
