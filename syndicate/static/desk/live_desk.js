@@ -231,15 +231,15 @@
     (sr.missing || []).forEach(function (m) { bits.push("Missing: " + m + "."); });
     if (sr.general) bits.push(sr.general);
     var shortSent = (sr.text || "").split(/(?<=\.)\s+/).filter(function (x) { return /points a minute/.test(x); })[0] || (sr.text || "").split(/(?<=\.)\s+/)[0] || "";
-    var WK = { unproven_record: "Record not above zero yet", getting_close: "Getting close to the rule", line_or_price_fails: "Line or price fails the rule" };
+    var WK = { unproven_record: "Record not above zero yet", getting_close: "Getting close to the rule", line_or_price_fails: "Line or price fails the rule", quote_age_missing: "Quote age unknown" };
     var line = b ? bookLabel(b.book) + " total " + b.line + ", under " + money(b.under) + (b.line_age_s != null ? " (quote " + ago(b.line_age_s) + " old)" : "")
       : "No quote on the line now";
     var sideWord = String(w.side || "under").replace(/^./, function (c) { return c.toUpperCase(); });
     var atBook = b ? (/^fanatics$/i.test(b.book || "") ? "at Fanatics" : bookName(b.book) + " (not Fanatics)") : "";
     var betText = b ? sideWord + " " + b.line + " total points, " + money(b.under) + ", " + atBook : "No quote on the total now";
     var recText = rec ? "Past record: " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% over " + rec.games + " games, this season (" + (rec.label || rec.group) + "; range " + rec.low_90 + "% to " + rec.high_90 + "%)." + (rec.note ? " " + rec.note : "") : "No past record stored.";
-    var qa = b && b.line_age_s != null ? b.line_age_s : null;
-    var quoteText = !b ? "" : qa == null ? "quote age not given: check your screen" : "quote " + ago(qa) + " old" + (qa > 60 ? ": old, check your screen" : "");
+    var known = b && b.quote_age_known !== false && b.line_age_s != null, qa = known ? b.line_age_s : null;
+    var quoteText = !b ? "" : !known ? "quote age unknown: check your screen" : "quote " + ago(qa) + " old" + (b.seen_age_s != null ? ", checked " + ago(b.seen_age_s) + " ago" : "") + (qa > 60 ? ": old, check your screen" : "");
     var whyLines = [];
     if (facts.length) whyLines.push("Measured: " + facts.join("; ") + ".");
     (sr.missing || []).forEach(function (m) { whyLines.push("Missing: " + m + "."); });
@@ -251,7 +251,7 @@
       scoreText: w.away_pts == null ? "" : (shortName(w.away) + " " + w.away_pts + ", " + shortName(w.home) + " " + w.home_pts),
       clock: w.clock || "", lead: w.lead, fanatics: !!b && /^fanatics$/i.test(b.book || ""), priceText: line, reason: bits.join(" ") || "No sport reason stored for this bet.",
       record: rec ? "Past record, " + (rec.label || rec.group) + ": " + rec.games + " games, " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% [" + rec.low_90 + ", " + rec.high_90 + "] at the " + (rec.basis || "price 45 seconds after the trigger") + "." + (rec.note ? " " + rec.note : "") : "No past record stored",
-      tag: w.stage === "watch" ? "Live rule: Watch" + (WK[w.watch_kind] ? " (" + WK[w.watch_kind] + ")" : "") : w.stage === "place" ? "Live rule: Place" : "Live rule: Opportunity (past record, forward test running)",
+      tag: w.stage === "watch" ? "Watch: " + (WK[w.watch_kind] ? WK[w.watch_kind].replace(/^./, function (c) { return c.toLowerCase(); }) : "live rule") : w.stage === "place" ? "Live rule: Place" : "Live rule: Opportunity (past record, forward test running)",
       band: rec ? (rec.label || rec.group || "") : "",
       notYet: w.stage !== "place" ? (w.why_not_place || "") : "", chanceText: "", ageText: "" };
   }

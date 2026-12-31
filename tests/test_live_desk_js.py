@@ -441,8 +441,20 @@ def test_rule_row_quote_age_short_names_and_sport_labels():
     fan = [r for r in rows if r["fanatics"]][0]
     assert fan["quoteText"].startswith("quote ") and "old" in fan["quoteText"]
     nh = [r for r in rows if "New Haven" in r["label"]][0]
-    assert nh["quoteText"] == "quote age not given: check your screen"
+    assert nh["quoteText"] == "quote age unknown: check your screen"
     assert nh["label"] == "New Haven at Nebraska" and nh["scoreText"] == "New Haven 71, Nebraska 38" or nh["scoreText"].startswith("New Haven ")
     assert "Chargers" not in nh["scoreText"] and "Cornhuskers" not in nh["scoreText"]
     assert _node("d.sportName('ncaab')") == "Men's college" and _node("d.sportName('wncaab')") == "Women's college" and _node("d.sportName('nba')") == "NBA"
     assert 'sy-desk__chip", "Show more"' in JS.read_text() and "Load 50 more" not in JS.read_text()
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_quote_age_fields_and_quote_age_missing_watch_kind():
+    base = {"game_key": "g", "box_game_id": 1, "league": "ncaamb", "away": "A", "home": "B", "rule_id": "r", "stage": "watch", "side": "under"}
+    doc = {"schema": "signal_score_rules_v1", "updated_at": "2026-12-31T06:00:00Z", "stale_after_s": 90, "rows": [
+        dict(base, game_key="k1", watch_kind="quote_age_missing", bet={"book": "BetMGM", "line": 147.5, "under": -110, "line_age_s": None, "seen_age_s": None, "quote_age_known": False}),
+        dict(base, game_key="k2", watch_kind="unproven_record", bet={"book": "Fanatics", "line": 141.5, "under": -110, "line_age_s": 22, "seen_age_s": 4, "quote_age_known": True})]}
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), 1798696800 + 5))
+    by = {r["game_key"]: r for r in rv["rows"]["watch"]}
+    assert by["k1"]["tag"] == "Watch: quote age unknown" and by["k1"]["quoteText"] == "quote age unknown: check your screen"
+    assert by["k2"]["quoteText"] == "quote 22 s old, checked 4 s ago" and by["k2"]["tag"].startswith("Watch: record not above zero")
