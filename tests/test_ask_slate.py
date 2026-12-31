@@ -261,7 +261,10 @@ def test_bowl_listed_the_other_way_round_keeps_every_side_tied_to_the_team_name(
     import importlib.util
     from datetime import datetime, timedelta, timezone
     from pathlib import Path
-    spec = importlib.util.spec_from_file_location("wltn2", Path(__file__).resolve().parents[1] / "scripts" / "write_live_total_lines_ncaab.py")
+    script = Path(__file__).resolve().parents[1] / "scripts" / "write_live_total_lines_ncaab.py"
+    if not script.exists():
+        pytest.skip("scripts/ is not part of a load bundle tree")
+    spec = importlib.util.spec_from_file_location("wltn2", script)
     W = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(W)
     monkeypatch.setenv(W.ENV, "1")
