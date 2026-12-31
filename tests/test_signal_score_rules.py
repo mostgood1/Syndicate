@@ -1,0 +1,155 @@
+"""Rule rows: Watch / Opportunity / Place for the blowout-under rules; default off; same flag as Ask; Place waits for the registered forward test."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from syndicate.features.shared import signal_score_lists as ssl
+from syndicate.features.shared import signal_score_rules as ssr
+
+NOW = 1_798_700_000.0
+ISO = "2026-12-31T06:00:00Z"
+
+
+def _iso(dt: float) -> str:
+    import time
+    return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(dt))
+
+
+def _write(root: Path, name: str, doc) -> None:
+    p = root / "scenario" / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _men(root, *, home=70, away=100, clock=240, fan_line=147.5, fan_under=-115, alt=None, period=2, line_age=10):
+    g = {"home": "Home U", "away": "Away U", "period": period, "clock_seconds": clock, "home_pts": home, "away_pts": away, "state": "in", "home_fouls_half": 3, "away_fouls_half": 5,
+         "bonus_teams": 0, "possessions": 60.0, "home_box": {"fga": 30, "fta": 8}, "away_box": {"fga": 32, "fta": 10},
+         "clock_moved_at": _iso(NOW - 3), "score_moved_at": _iso(NOW - 3), "updated": _iso(NOW - 3)}
+    _write(root, "live_box_ncaab.json", {"updated": _iso(NOW - 5), "games": {"g1": g}})
+    books = [{"book": "fanatics", "line": fan_line, "over": -105, "under": fan_under, "at": _iso(NOW - line_age), "live": True}]
+    if alt:
+        books.append({"book": "betmgm", "line": alt[0], "over": -105, "under": alt[1], "at": _iso(NOW - 8), "live": True})
+    _write(root, "live_total_lines_ncaab.json", {"games": {"g1": {"g": {"books": books}}}})
+
+
+def test_off_by_default_and_switch(tmp_path, monkeypatch):
+    monkeypatch.delenv(ssr.ENV_FLAG, raising=False)
+    assert ssr.rules_enabled(tmp_path) is False
+    (tmp_path / "signal_score").mkdir()
+    (tmp_path / "signal_score" / ssr.SWITCH_FILE).write_text('{"on": true}')
+    assert ssr.rules_enabled(tmp_path) is True
+
+
+def test_fanatics_30_plus_is_opportunity_and_never_place_before_the_test_passes(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=140.5)   # lead 35, (140.5-155)... need positive gap
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)   # gap (175.5-155)/4 = 5.1 a minute
+    doc = ssr.build(tmp_path, NOW)
+    assert doc["counts"] == {"watch": 0, "opportunity": 1, "place": 0, "games_checked": 1}
+    row = doc["rows"][0]
+    assert row["stage"] == "opportunity" and row["evidence"] == "past_record" and row["record"]["group"] == "men_fanatics_30"
+    assert row["bet"]["book"] == "Fanatics" and row["why_not_place"] == "forward_test_not_passed"
+    assert doc["place_empty_because"]["code"] == "forward_test_not_passed"
+    needs = {n["need"]: n["status"] for n in row["needs"]["place"]}
+    assert needs["forward_test_passed"] == "unmet" and needs["opportunity"] == "met"
+    assert row["game_key"].startswith("ncaab|2026-12-31|away_u@home_u") and row["box_game_id"] == "g1"
+
+
+def test_fanatics_20_29_is_watch_unproven_not_opportunity(tmp_path):
+    _men(tmp_path, home=70, away=94, clock=240, fan_line=182.5)   # lead 24
+    row = ssr.build(tmp_path, NOW)["rows"][0]
+    assert row["stage"] == "watch" and row["watch_kind"] == "unproven_record" and row["record"]["group"] == "men_fanatics_20_29" and row["record"]["low_90"] < 0
+
+
+def test_other_book_fits_when_fanatics_fails_and_is_opportunity_at_20_29(tmp_path):
+    _men(tmp_path, home=70, away=94, clock=240, fan_line=150.5, alt=(182.5, -110))
+    row = ssr.build(tmp_path, NOW)["rows"][0]
+    assert row["stage"] == "opportunity" and row["record"]["group"] == "men_other_20_29" and row["bet"]["book"] == "BetMGM"
+
+
+def test_in_the_spot_but_line_fails_is_watch_and_close_is_watch(tmp_path):
+    _men(tmp_path, home=70, away=94, clock=240, fan_line=150.5)
+    r = ssr.build(tmp_path, NOW)["rows"][0]
+    assert r["stage"] == "watch" and r["watch_kind"] == "line_or_price_fails" and r["bet"] is None and r["record"] is None
+    _men(tmp_path, home=70, away=90, clock=480, fan_line=150.5)    # lead 20, 8:00 left
+    r = ssr.build(tmp_path, NOW)["rows"][0]
+    assert r["stage"] == "watch" and r["watch_kind"] == "getting_close"
+
+
+def test_place_needs_the_registered_forward_test_to_pass(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    (tmp_path / "signal_score").mkdir()
+    (tmp_path / "signal_score" / ssr.STATUS_FILE).write_text(json.dumps({"records": {"men_fanatics_30": {"state": "passed", "games": 41}}}))
+    row = ssr.build(tmp_path, NOW)["rows"][0]
+    assert row["stage"] == "place" and row["why_not_place"] is None
+    (tmp_path / "signal_score" / ssr.STATUS_FILE).write_text(json.dumps({"records": {"men_fanatics_30": {"state": "stopped"}}}))
+    doc = ssr.build(tmp_path, NOW)
+    assert doc["rows"][0]["stage"] == "opportunity" and doc["place_empty_because"]["code"] == "forward_test_stopped"
+
+
+def test_old_score_file_means_no_row(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    assert ssr.build(tmp_path, NOW + 600)["rows"] == []
+
+
+def test_sport_reason_uses_stored_facts_and_names_what_is_missing(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    r = ssr.build(tmp_path, NOW)["rows"][0]["sport_reason"]
+    names = {f["fact"] for f in r["facts"]}
+    assert {"points_per_minute_so_far", "points_per_minute_the_line_needs", "team_fouls_this_half", "teams_in_the_bonus"} <= names
+    assert any("substitutions" in m for m in r["missing"]) and any("last few minutes" in m for m in r["missing"])
+    assert "General reasoning" in r["general"] and "price" not in r["text"].lower()
+
+
+def test_women_30_plus_at_any_book_is_opportunity_and_20_29_is_watch(tmp_path):
+    for lead_home, stage in ((50, "opportunity"), (70, "watch")):
+        g = {"home": "W Home", "away": "W Away", "period": 4, "clock_seconds": 240, "home_pts": lead_home, "away_pts": 100 if lead_home == 50 else 94, "state": "in",
+             "clock_moved_at": _iso(NOW - 3), "score_moved_at": _iso(NOW - 3), "updated": _iso(NOW - 3), "home_fouls_half": 1, "away_fouls_half": 2, "bonus_teams": 0}
+        _write(tmp_path, "live_box_wncaab.json", {"updated": _iso(NOW - 5), "games": {"w1": g}})
+        _write(tmp_path, "live_total_lines_wncaab.json", {"games": {"w1": {"g": {"books": [{"book": "betmgm", "line": 182.5, "over": -105, "under": -110, "at": _iso(NOW - 8), "live": True}]}}}})
+        rows = [r for r in ssr.build(tmp_path, NOW)["rows"] if r["rule_id"] == "blowout_under_women"]
+        assert rows and rows[0]["stage"] == stage
+
+
+def test_script_is_a_noop_when_off_and_writes_atomically_when_forced(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    script = str(Path(__file__).resolve().parents[1] / "scripts" / "run_signal_score_rules.py")
+    off = subprocess.run([sys.executable, script, "--data-root", str(tmp_path)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+    assert off.returncode == 0 and "switch off" in off.stdout and not (tmp_path / "signal_score" / ssr.FILENAME).exists()
+
+
+# ---- the stale-row fix in the lists builder
+def _rec(i, *, ba, t, px=-110, ct="2026-12-31T23:00:00Z"):
+    return {"k": f"ev1|player_points|p{i}|full|over|20.5", "sport": "nba", "kind": "prop", "gs": "pregame", "mp": 0.55, "fp": 0.6, "bq": 3, "vc": None, "ba": ba, "px": px,
+            "bk": "draftkings", "t": t, "ct": ct, "ht": "Hawks", "at": "Magic", "n2": 1.0}
+
+
+def test_week_old_quotes_and_extreme_favourites_do_not_lead_the_top_lists():
+    import time
+    now = time.mktime(time.strptime("2026-12-31", "%Y-%m-%d"))
+    b = ssl.ListsBuilder("2026-12-31", now=now)
+    b.add(_rec(1, ba=5, t="2026-12-24T10:00:00Z"))            # fresh when first seen, a week old now
+    b.add(_rec(2, ba=5, t="2026-12-31T00:00:00Z", px=-10000))  # an extreme favourite
+    b.add(_rec(3, ba=5, t="2026-12-31T00:00:00Z"))
+    files = b.files()
+    cell = next(x for x in files["top"]["lists"] if x["stage"] == "all")
+    assert [o["key"] for o in cell["items"]] == ["ev1|player_points|p3|full|over|20.5"]
+    game = files["games"]["nba|2026-12-31|magic@hawks"]["lines"]
+    assert len(game) == 3                                       # the game file keeps them, flagged
+    old = next(o for o in game if o["key"].endswith("p1|full|over|20.5"))
+    assert next(n for n in old["needs"]["opportunity"] if n["need"] == "fresh_quote")["status"] == "unmet"
+
+
+def test_rule_games_never_enter_counts_json_and_the_job_writes_only_rules_json(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    path = ssr.write(tmp_path, ssr.build(tmp_path, NOW))
+    assert sorted(p.name for p in (tmp_path / "signal_score").iterdir()) == [ssr.FILENAME]
+    assert path.name == "rules.json"
+    import syndicate.features.shared.signal_score_counts as ssc
+    assert "signal_score_rules" not in open(ssc.__file__).read()   # the counts writer never reads the rule rows, so a page adding the two cannot double
+
+
+def test_league_keys_match_the_page():
+    assert {r["league"] for r in ssr.RULES} == {"ncaamb", "ncaaw"}

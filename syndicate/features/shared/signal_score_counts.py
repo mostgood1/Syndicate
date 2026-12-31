@@ -246,7 +246,7 @@ def refresh_counts(
 
             last = _last_lists.get(str(date))
             if ssl.lists_enabled() and not (throttle and last is not None and time.monotonic() - last < LISTS_INTERVAL_S):
-                builder = ssl.ListsBuilder(date, idmap=ssl.load_game_id_map(), proven=bool(list(proven or ())))
+                builder = ssl.ListsBuilder(date, idmap=ssl.load_game_id_map(), proven=bool(list(proven or ())), now=datetime.now(timezone.utc).timestamp())
         except Exception:
             builder = None
 
