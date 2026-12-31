@@ -46,6 +46,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const wrap = document.getElementById("syDesk");
   const out = { mounted: !!wrap, text: wrap ? wrap.textContent.replace(/\s+/g, " ") : "", rows: wrap ? wrap.querySelectorAll(".sy-desk__row").length : 0 };
   if (wrap && process.argv[5] === "click") { const r = wrap.querySelectorAll(".sy-desk__row")[0]; r.click(); await wait(10); out.opened = opened.slice(); out.readUnderRow = wrap.querySelectorAll(".sy-desk__list")[0].children.includes(box); out.readInPanel = box.parentNode && box.parentNode.className === "sy-desk__panel"; }
+  if (wrap && process.argv[5] === "blank") {      // Ask's own card never shows up: the panel must still say something
+    box.textContent = ""; box.hidden = true;
+    wrap.querySelectorAll(".sy-desk__row")[0].click(); await wait(1100);
+    out.text = wrap.textContent.replace(/\s+/g, " "); out.fallbackShown = !wrap.querySelectorAll(".sy-desk__fallback")[0].hidden;
+  }
   if (wrap && process.argv[5] === "alert") { const g = wrap.querySelectorAll(".sy-desk__go")[0]; if (g) { g.click(); await wait(10); } out.opened = opened.slice(); }
   if (wrap && process.argv[5] === "showmore") {
     const stageBtn = wrap.querySelectorAll(".sy-desk__stage").find(b => /All possible bets/.test(b.textContent));
