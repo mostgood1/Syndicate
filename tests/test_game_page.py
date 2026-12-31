@@ -298,3 +298,11 @@ def test_match_chip_by_id_and_by_college_names():
     assert gp.match_chip(chips, {"id": "401910226", "away": "A", "home": "B"})["tag"] == "n"
     assert gp.match_chip(chips, {"id": "401874429", "away": "Florida Gators", "home": "Nebraska Cornhuskers"})["tag"] == "c"
     assert gp.match_chip(chips, {"id": "1", "away": "Nebraska Cornhuskers", "home": "Florida Gators"}) is None   # sides must match
+
+
+def test_college_espn_abbreviation_wins_over_chip_label():
+    from syndicate.blueprints import game_page as bp
+    chip = {"away": {"abbr": "FLO", "name": "Florida"}, "home": {"abbr": "NEB", "name": "Nebraska"}}
+    out = bp._espn_codes(chip, {"away_code": "FLA", "home_code": "NEB"}, "ncaaf")
+    assert out["away"]["abbr"] == "FLA" and out["away"]["name"] == "Florida"
+    assert bp._espn_codes(chip, {"away_code": "X"}, "nba") is chip

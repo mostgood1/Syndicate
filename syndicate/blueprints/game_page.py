@@ -16,6 +16,16 @@ def _projections(sport: str, game: dict) -> dict:
     return gp.shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
 
 
+COLLEGE = ("ncaaf", "ncaab")
+
+
+def _espn_codes(chip: dict, page: dict, sport: str) -> dict:
+    """For college, ESPN's team abbreviation (the page's own) wins everywhere, including inside the projection text; the chip's label (FLO) never overrides it."""
+    if sport not in COLLEGE or not chip:
+        return chip
+    return {**chip, "away": {**(chip.get("away") or {}), "abbr": page.get("away_code")}, "home": {**(chip.get("home") or {}), "abbr": page.get("home_code")}}
+
+
 def _live_chip(sport: str, page: dict, live: bool = True) -> dict | None:
     """The rail's own live chip for this game (same cached scoreboard build the rail reads), with its interval projection refreshed at serve time as the scoreboard does. None when absent."""
     try:
@@ -59,15 +69,15 @@ def _page(sport: str, eid: str) -> dict:
     if probe.get("available"):
         is_live = probe.get("status") == "live"
         chip = _live_chip(sport, probe) if is_live else None
-        proj = gp.chip_projection(chip) if chip else {}
+        proj = gp.chip_projection(_espn_codes(chip, probe, sport)) if chip else {}
         if not proj and not is_live:
             proj = _projections(sport, probe)          # NBA / NFL shared loaders first
             if not proj:                                # NHL, college: the rail's chip projection, same source as the rail
                 chip = _live_chip(sport, probe, live=False)
-                proj = gp.chip_projection(chip) if chip else {}
+                proj = gp.chip_projection(_espn_codes(chip, probe, sport)) if chip else {}
         if proj:
             probe = gp.build(sport, eid, data_root(), projections=proj)
-        if chip:
+        if chip and sport not in COLLEGE:
             probe["away_code"] = (chip.get("away") or {}).get("abbr") or probe.get("away_code")
             probe["home_code"] = (chip.get("home") or {}).get("abbr") or probe.get("home_code")
         probe["live_grid"] = _live_grid(probe) if probe.get("status") == "live" else []

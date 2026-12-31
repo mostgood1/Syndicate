@@ -119,7 +119,7 @@
     </div>
     <aside>
       {% if g.teams.away.top or g.teams.home.top %}
-      <h2>Players <small>top players by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list for this game{% else %}, from the sim's team file, not yet checked against ESPN's list{% endif %}; injuries need a second source before we show them</small></h2>
+      <h2>Players <small>by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list{% else %}, from our sim file{% endif %}</small></h2>
       <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>
       {% endif %}
       <h2>Game info</h2>
