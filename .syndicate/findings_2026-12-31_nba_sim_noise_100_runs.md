@@ -3,7 +3,7 @@
 **Answer: yes, it is noisy enough to matter for the margin, total and win chance, and it is the same 100 runs behind the props.**
 
 ## What runs today
-- `REFRESH_PREDICT_PROPS_SMART_SIM_N_SIMS=100` in `scripts/fleet_role_spec.json` (code default 500). 100 of 9 smart_sim files on 12-31 carry `n_sims: 100`;
+- `REFRESH_PREDICT_PROPS_SMART_SIM_N_SIMS=100` in `scripts/fleet_role_spec.json` (code default 500). 8 of the 9 smart_sim files on 12-31 carry `n_sims: 100`;
   IND_ORL carries 500 (written 05:43, a run without the env), and its numbers are the steadiest on the page.
 - The same smart-sim file is the source of `game_cards` `pred_margin` / `pred_total` (CHA_SAS -6.95 / 208.73 is the file's `score`), of the
   rail's and board's projection, and of the player means the props use (`sim_mu`, `players[].pts_mean`). So props rest on the same 100 draws.
