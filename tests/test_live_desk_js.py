@@ -458,3 +458,23 @@ def test_quote_age_fields_and_quote_age_missing_watch_kind():
     by = {r["game_key"]: r for r in rv["rows"]["watch"]}
     assert by["k1"]["tag"] == "Watch: quote age unknown" and by["k1"]["quoteText"] == "quote age unknown: check your screen"
     assert by["k2"]["quoteText"] == "quote 22 s old, checked 4 s ago" and by["k2"]["tag"].startswith("Watch: record not above zero")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_show_more_fetches_the_real_route_answer_after_the_loaded_rows(tmp_path):
+    import datetime
+    rules = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    rules["updated_at"] = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ov = json.loads((ROOT / "tests" / "desk_fixtures" / "funnel_overview.json").read_text())
+    page = json.loads((ROOT / "tests" / "desk_fixtures" / "funnel_list_page.json").read_text())   # funnel.page() output, the PR 613 route's own shape
+
+    def add(fx):
+        old = dict(fx)
+        fx.clear()
+        fx["/api/ask/funnel/list"] = page
+        fx["/api/ask/funnel/rules"] = rules
+        fx["/api/ask/funnel"] = ov
+        fx.update(old)
+    out = _page(tmp_path, mutate=add, mode="showmore")
+    assert out["clicks"][0]["rowsBefore"] <= 12 and out["rowsAfter"] > out["clicks"][0]["rowsBefore"] - 1
+    assert "saved lines" in out["text"] and "Showing " in out["text"]
