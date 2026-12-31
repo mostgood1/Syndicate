@@ -3085,6 +3085,13 @@ def main() -> int:
         start_inplay_capture_loop()
         # In-game fast exit loop (paper) -- see `start_fast_exit_loop`.
         start_fast_exit_loop()
+        # Lines-only pregame pass (default OFF: SYNDICATE_PREGAME_LINES_PASS) -- no thread and no request while off.
+        try:
+            from syndicate.features.shared.pregame_lines_pass import start_pregame_lines_pass_loop
+
+            start_pregame_lines_pass_loop()
+        except Exception as exc:  # noqa: BLE001 - never stop boot
+            print(f"[live_odds_worker] PREGAME_LINES_PASS_START_FAILED {type(exc).__name__}", flush=True)
         _game_line_grade_audit_at_boot()
         _log_worker_memory("loop_start", interval_seconds=interval_seconds, max_uptime_seconds=max_uptime_seconds)
         while not _LIVE_REFRESH_LOOP_STOP.is_set():
