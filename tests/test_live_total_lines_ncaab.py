@@ -91,3 +91,42 @@ def test_two_games_that_could_fit_are_skipped_with_normalized_names():
     lines = [row("Michigan St Spartans", "Gonzaga Bulldogs", "full", "draftkings", s, 150.5, -110, "2026-12-29T21:00:30+00:00") for s in ("over", "under")]
     g, sk = W.build(W.fleet_quotes(lines), names, 0, W.norm_key)
     assert g == {} and sk == {"ambiguous_names": 2}
+
+
+def test_nhl_mode_names_games_from_the_nhl_box_and_writes_its_own_file(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setenv(W.ENV, "1")
+    monkeypatch.setattr(W, "FOLDER", W.FOLDER); monkeypatch.setattr(W, "OUTNAME", W.OUTNAME); monkeypatch.setattr(W, "NBA", W.NBA); monkeypatch.setattr(W, "BOX", W.BOX)
+    now = datetime.now(timezone.utc)
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "live_box_nhl.json").write_text(json.dumps({"games": {"77": {"home": "Dallas Stars", "away": "New York Rangers"}}}))
+    q = tmp_path / "nhl_source" / "tracking" / "book_quotes"
+    q.mkdir(parents=True)
+    at = (now - timedelta(seconds=20)).isoformat(timespec="seconds")
+    rows = [row("Dallas Stars", "New York Rangers", "full", "fanatics", s, 5.5, p, at, ct=(now - timedelta(hours=1)).isoformat(timespec="seconds")) for s, p in (("over", -120), ("under", 100))]
+    (q / f"{now.astimezone(timezone.utc).date().isoformat()}.jsonl").write_text("\n".join(rows) + "\n")
+    monkeypatch.setattr("sys.argv", ["x", "--root", str(tmp_path), "--nhl", "--once"])
+    assert W.main() == 0
+    doc = json.loads((tmp_path / "scenario" / "live_total_lines_nhl.json").read_text())
+    books = doc["games"]["77"]["g"]["books"]
+    assert books and books[0]["book"] == "fanatics" and books[0]["line"] == 5.5
+
+
+def test_ncaaf_mode_matches_a_neutral_site_bowl_in_either_order_and_reads_the_utc_date_file(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setenv(W.ENV, "1")
+    for k in ("FOLDER", "OUTNAME", "NBA", "BOX", "FOOTBALL"):
+        monkeypatch.setattr(W, k, getattr(W, k))
+    now = datetime.now(timezone.utc)
+    (tmp_path / "scenario").mkdir()
+    # ESPN lists Nebraska as home; the quote log lists Florida as home
+    (tmp_path / "scenario" / "live_box_ncaaf.json").write_text(json.dumps({"games": {"88": {"home": "Nebraska Cornhuskers", "away": "Florida Gators"}}}))
+    q = tmp_path / "ncaaf_source" / "tracking" / "book_quotes"
+    q.mkdir(parents=True)
+    at = (now - timedelta(seconds=20)).isoformat(timespec="seconds")
+    rows = [row("Florida Gators", "Nebraska Cornhuskers", "full", "fanatics", s, 47.5, p, at, ct=(now - timedelta(hours=1)).isoformat(timespec="seconds")) for s, p in (("over", -110), ("under", -110))]
+    (q / f"{(now + timedelta(days=1)).date().isoformat()}.jsonl").write_text("\n".join(rows) + "\n")
+    monkeypatch.setattr("sys.argv", ["x", "--root", str(tmp_path), "--ncaaf", "--once"])
+    assert W.main() == 0
+    doc = json.loads((tmp_path / "scenario" / "live_total_lines_ncaaf.json").read_text())
+    assert doc["games"]["88"]["g"]["books"][0]["line"] == 47.5
