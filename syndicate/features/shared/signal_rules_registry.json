@@ -79,6 +79,13 @@
     "opportunity": "green",
     "watch": "yellow",
     "none": "none"
+   },
+   "vocabulary": {
+    "all": "All possible bets",
+    "watch": "Watch",
+    "opportunity": "Opportunity for betting",
+    "place": "Place this bet",
+    "note": "Four stages, approved by Amyn. 'Opportunity' also names the board's opportunity_gate LANE (what select_picks requires): that is a different rule on the same word. In display text the lane is called 'board lane'; the funnel stage keeps the name. (audit finding 13)"
    }
   },
   "first_sighting": {
@@ -95,6 +102,122 @@
     "B1",
     "S2"
    ]
+  },
+  "as_found": {
+   "_note": "Where the code disagrees with itself: each current value, the one proposed, and why. Nothing here changes behaviour; every proposal is display-side first and any order-path change is a betting change for a window with Amyn's yes.",
+   "proven": {
+    "finding": 4,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": [
+     {
+      "where": "cell_grades.status_for (cell_grades.py:44-47, 82-125, 646-690)",
+      "rule": "PROVEN_BEATS: >=100 bets, >=30 games, lead interval 95% lower bound > 0, ROI upper > 0, family test passed; PROVEN_LOSES: >=30 games and upper < 0; grade expires after 72 h",
+      "switch": "SYNDICATE_CELL_GRADE_READERS per surface, absent=off, unknown value=shadow"
+     },
+     {
+      "where": "live_cell_gate TRIP (X35)",
+      "rule": ">=40 settled bets, >=15 games, flat ROI<0 and game-clustered CI90 upper<0",
+      "switch": "SYNDICATE_LIVE_CELL_TRIP_*"
+     },
+     {
+      "where": "live_cell_gate RE-ARM (X36)",
+      "rule": ">=150 bets, >=40 games, >=14 days, ROI>0, CI95 lower>0 on the paper twin",
+      "switch": "SYNDICATE_LIVE_CELL_REARM_*"
+     },
+     {
+      "where": "bet_slip effective_level",
+      "rule": "30/30 and 100/30 variants"
+     },
+     {
+      "where": "cell_tournament",
+      "rule": "100/30 at z 2.326"
+     },
+     {
+      "where": "cheat_sheet_scorecard",
+      "rule": "30 bets / 5 games"
+     },
+     {
+      "where": "optimizer",
+      "rule": "60/5 with FDR"
+     },
+     {
+      "where": "signal-score funnel (signal_score_counts)",
+      "rule": "game-clustered log-loss gain on unseen games, lower bound > 0"
+     },
+     {
+      "where": "blowout forward test",
+      "rule": "lower 95% game-clustered bound > 0 and return >= +5% at the executable entry, per-record minimum games"
+     }
+    ],
+    "proposed": "cell_grades.status_for is the ONLY 'proven' for a cell. A rule's stage reads its own registered test (a rule is not a cell). The live gate's trip and re-arm stay as written (order path) and are mirrored; their thresholds are named here, not changed. Reason: a cell can be tripped by one rule and 'not proven losing' by another; only the re-arm path reads the shared grade today."
+   },
+   "fresh": {
+    "finding": 5,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current_live_quote_age_s": {
+     "20": "venue websocket (venue_ws_quotes.py:62)",
+     "45": "venue basis edge (venue_basis_edge.py:159, 'a starting position, not a measurement')",
+     "60": "engine paper, college flag, Ask college chat",
+     "90": "bet slip seen age, in-play paper poll age",
+     "120": "live re-sim join per sport (live_gameline_join.py:579/614)",
+     "300": "live cell gate observed age (A1.3), our rail display limit",
+     "600": "join default, rail hold lane ceiling nba/ncaab/wncaab",
+     "900": "engine experts"
+    },
+    "current_pregame_quote_age": {
+     "3600": "NHL/WNBA shortlist, bet slip pregame seen age",
+     "43200": "fair v1, decision policy v1 (12 h)",
+     "50400": "shortlist global (14 h)",
+     "86400": "gate (24 h)"
+    },
+    "current_funnel": {
+     "pregame_s": 1800,
+     "live_s": 180
+    },
+    "proposed": "One freshness policy object with named policies (already started: `definitions.fresh`). A rule row cites a policy id; the funnel's 1800/180 stay as its own policies. Where two surfaces judge the SAME rows (the gate's 300 s observation vs the join's 120 s for basketball/NCAAF), the registry records both and flags the looser one for the owner; no value changes here.",
+    "absent_default_semantics": {
+     "finding": 14,
+     "current": "lane-age gate absent=ON; endgame freshness absent=SHADOW; soccer lane/quote age absent=OFF; stale hold absent=ON; started-game clock absent=OFF but unknown-state demotion absent=ON. Accepted values differ: on | on/live | 1/true/yes/on | tripped.",
+     "proposed": "Every registry row states switch, default-when-absent and accepted values, so the difference is visible; unifying them is a betting change for the order-path ones."
+    }
+   },
+   "fair": {
+    "finding": 6,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": {
+     "SYNDICATE_FAIR_DEVIG_METHOD": "read only at layer2_board:1346 (fleet value: shin per code/memory note)",
+     "odds_book_quotes:2372 and engine_experts:986": "always multiplicative",
+     "anchor tiers": "hard-coded power",
+     "fair v1 and paper policy": "hard-coded shin",
+     "measured": "fair more than 1 pp apart on 25 of 302 joined board-vs-sheet rows (findings_2026-11-23)"
+    },
+    "proposed": "One de-vig entry point honouring one setting. Display surfaces move first; the board, paper policy and anything an order reads are mirrored and move only in a betting-change window. Reason: the same line gets different 'fair' on different pages."
+   },
+   "push_void_roi": {
+    "finding": 7,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "pushes count as a bet in execution and the cell gate, are dropped by the cheat-sheet record and the scorecard; voids handled three ways (paper_settlement, intelligence_evaluation, portfolio_books); prediction_ledger ROI = pnl / prediction count; whole-line over-probabilities count a push as a loss unless the whole-line switches (off when absent) are on",
+    "proposed": "One settle record (won / lost / push / void) and one ROI definition, stated per consumer in the registry until aligned. The choice of how a push counts in a win rate belongs to the grading owner; the registry only makes each consumer's choice visible."
+   },
+   "price_band": {
+    "finding": 3,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "-250..+250 on the cheat sheets only; board, Ask and SGP legs have none",
+    "evidence": "sheet-side only: +250 picks lost 42% on 124 bets",
+    "proposed": "Record the band once with its evidence; applying it to other surfaces is an owner decision (no recorded evidence for the default)."
+   },
+   "ev_floor": {
+    "finding": "hand copies",
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "2.0 in 7 places (one tunable: SYNDICATE_SUGGESTED_MIN_EV_PCT default 2.0); EV>10 cap vs board 5.26% cap; EV bands 0/2/5/10 in 4 files",
+    "proposed": "One named definition; display copies read it, order-path copies mirrored."
+   },
+   "suggested": {
+    "finding": 1,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "stated single definition of a pick (layer2_board._stamp_suggested) re-derived by about 8 other paths; realised return about zero: -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23",
+    "proposed": "Suggested earns Watch, never Opportunity or Place, until its registered first-3-hours read (2027-01-26) says otherwise."
+   }
   }
  },
  "rules": [
@@ -820,8 +943,12 @@
     "text": "opportunity lane, EV floor, fee-net EV, a two-sided fair, 2+ books"
    },
    "record": {
-    "text": "real-money record negative: Kalshi pregame -8.7% [-12.4, -4.9] on 1,454 bets; Polymarket pregame -8.1% [-13.7, -2.3] on 760",
+    "text": "real-money record negative: Kalshi pregame -8.7% [-12.4, -4.9] on 1,454 bets; Polymarket pregame -8.1% [-13.7, -2.3] on 760; Suggested set realised -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23 (audit finding 1); first-3-hours read 2027-01-26",
     "basis": "price_you_can_take"
+   },
+   "switch": {
+    "env": "SYNDICATE_SUGGESTED_MIN_EV_PCT",
+    "default_when_absent": "2.0"
    }
   },
   {
@@ -877,6 +1004,249 @@
     "text": "forward results vs the books' price, not Kalshi's ask",
     "basis": "consensus_fair"
    }
+  },
+  {
+   "id": "cell_grades_status_for",
+   "aliases": [],
+   "name": "Shared cell grade (the one 'proven' for a cell)",
+   "kind": "grade",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "cell_grades.py:44-47,82-125,646-690",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "status_for: CLV, ROI, Brier in that order"
+   },
+   "record": {
+    "text": "PROVEN_BEATS needs >=100 bets, >=30 games, CI95 lower>0; grade expires in 72 h; docs/ai_context/unified_cell_grade_design.md",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_CELL_GRADE_READERS per surface (bet_slip|rail|cheat_sheets|decision_engine)",
+    "default_when_absent": "off; unknown value = shadow"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "live_cell_gate_trip",
+   "aliases": [],
+   "name": "Live cell gate: trip",
+   "kind": "gate",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "live_cell_gate.py:50-52,422-431 (X35)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ">=40 settled bets, >=15 games, flat ROI<0 and game-clustered CI90 upper<0"
+   },
+   "record": {
+    "text": "fleet has the gate on, START and VETO unset (12-30 read)",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_LIVE_CELL_TRIP_{MIN_BETS,MIN_GAMES,CI,LOSS_DOLLARS}",
+    "default_when_absent": "code defaults 40/15/CI90"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "live_cell_gate_rearm",
+   "aliases": [],
+   "name": "Live cell gate: re-arm from the paper twin",
+   "kind": "gate",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "live_cell_gate.py:54-57,434-443 (X36)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ">=150 bets, >=40 games, >=14 days, ROI>0, CI95 lower>0"
+   },
+   "record": {
+    "text": "",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_LIVE_CELL_REARM_*",
+    "default_when_absent": "code defaults 150/40/14d/CI95"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "live_maker_only",
+   "aliases": [],
+   "name": "Live taker pause (maker-only)",
+   "kind": "gate",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "live_maker_only.py:33; inplay_entries_live.py:316 (X5); PR 600 for the in-game path",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "refuse taker entries when on"
+   },
+   "record": {
+    "text": "user 2026-12-08 'Pause now, then earn it'; on in the fleet since 12-11",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_LIVE_MAKER_ONLY",
+    "default_when_absent": "off"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "scale_gate",
+   "aliases": [],
+   "name": "Gate to scale caps",
+   "kind": "readout",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "scripts/live_book_edge_readout.py:60-61,289-335 (X49)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ">=800 independent events since the last betting change, ROI CI95 lower>0, CLV agrees, top stake quartile"
+   },
+   "record": {
+    "text": "user 2026-11-16 'Adopt as drafted'; a readout, no code acts on it",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "none",
+    "default_when_absent": "n/a"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "cheat_sheet_trust_labels",
+   "aliases": [],
+   "name": "Cheat-sheet trust labels (Not a bet / Not proven yet)",
+   "kind": "label",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "cheat_sheets.py:157-287,1765-1830 (C18, C19)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "hard-coded per-sport market sets"
+   },
+   "record": {
+    "text": "per-sport Brier gaps in comments (NHL SOG +0.0095 [+0.0050,+0.0141]; NBA all spans 0); labels gate nothing (audit C-4)",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_CHEATSHEET_{NCAAF,NHL,NBA}_PROP_LABEL, ..._GAME_LINE_LABEL, ..._NFL_TOTAL_LABEL, ..._NCAAF_GAME_LINE_LABEL",
+    "default_when_absent": "on (off/0/false/no disables)"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "ask_graded_headline",
+   "aliases": [],
+   "name": "Ask graded headline",
+   "kind": "label",
+   "status": "off",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "ask_the_syndicate_adapter.py:1371,1403-1425 (A4)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "the shared cell-grade rule"
+   },
+   "record": {
+    "text": "lead only if cell_grades = PROVEN_BEATS and price age < 2,700 s",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_ASK_GRADED_HEADLINE",
+    "default_when_absent": "off"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "signal_score_counts",
+   "aliases": [],
+   "name": "Funnel counts (model signals)",
+   "kind": "signal",
+   "status": "off",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "signal_score_counts.py:34-60 (S7)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "eligible = has sim and cell not loses_to_market; stale after 1800 s pregame / 180 s live"
+   },
+   "record": {
+    "text": "proven set empty: four registered tests 2026-12-26, none beat the market",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_SIGNAL_SCORE_WRITE, SYNDICATE_SIGNAL_SCORE_LISTS",
+    "default_when_absent": "off"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "price_ev_calibration",
+   "aliases": [],
+   "name": "Price-EV calibration (shadow haircut)",
+   "kind": "grade",
+   "status": "shadow",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "price_ev_calibration.py:42-43 (G15)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ""
+   },
+   "record": {
+    "text": "per cell >=40 orders and >=20 games, game bootstrap 2000 seed 7, BH q 0.10; haircut shadow only; feeds the gate veto and cell_grades",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "none",
+    "default_when_absent": "n/a"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
   }
  ]
 }

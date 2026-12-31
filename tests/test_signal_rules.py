@@ -31,7 +31,7 @@ def test_every_bet_slip_rule_is_in_the_registry_and_matches():
 
 def test_order_path_rules_are_mirrors_and_say_so():
     reads = [r for r in sr.rules() if r["order_path"] == "reads"]
-    assert {r["id"] for r in reads} == {"board_suggested", "college_live_C3_C4r"}
+    assert {r["id"] for r in reads} == {"board_suggested", "college_live_C3_C4r", "live_cell_gate_trip", "live_cell_gate_rearm", "live_maker_only", "price_ev_calibration"}
     assert all(r["mirror"] for r in reads)
 
 
@@ -117,3 +117,18 @@ def test_the_rail_colour_in_the_registry_is_the_one_the_stage_gives():
         col = (r.get("surfaces") or {}).get("rail")
         if col:
             assert col == sr.COLOUR[sr.stage_of(r)], r["id"]     # G1, G5, B1, S2 and the Y rules: yellow, per Amyn's 12-31 06:09Z decision
+
+
+def test_every_non_signal_entry_is_a_mirror_with_its_switch_and_colours_nothing():
+    for r in sr.rules():
+        if r.get("kind", "signal") != "signal":
+            assert r["mirror"] and r["mirror_of"] and r["switch"]["env"] is not None and "default_when_absent" in r["switch"], r["id"]
+            assert sr.stage_of(r) == "none", r["id"]
+
+
+def test_as_found_records_each_current_value_and_a_proposal():
+    af = sr.load()["definitions"]["as_found"]
+    for k in ("proven", "fresh", "fair", "push_void_roi", "price_band", "ev_floor", "suggested"):
+        assert af[k].get("proposed") and af[k].get("source"), k
+    assert af["proven"]["current"] and af["fresh"]["current_live_quote_age_s"]["300"]
+    assert sr.load()["definitions"]["stage"]["vocabulary"]["watch"] == "Watch"

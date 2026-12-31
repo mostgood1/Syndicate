@@ -90,8 +90,8 @@ def _low_bound(rule: Mapping[str, Any], group: str | None) -> float | None:
 def stage_of(rule: Mapping[str, Any] | str, group: str | None = None, *, forward_passed: bool = False, stopped: bool = False) -> str:
     """The stage a rule earns when it has FIRED (every trigger condition on now). `group` picks a record group (e.g. men_fanatics_30)."""
     r = get(rule) if isinstance(rule, str) else rule
-    if not r or r.get("status", "live") != "live":
-        return "none"
+    if not r or r.get("status", "live") != "live" or r.get("kind", "signal") != "signal":
+        return "none"      # gates, grades, labels and readouts colour nothing
     if not r.get("sport_reason"):
         return "watch"
     rec = r.get("record") or {}
