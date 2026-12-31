@@ -197,7 +197,15 @@
     return out;
   }
 
-  var api = { alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  // An alert is "current" only while its game is on the live list and it fired within the last 10 minutes.
+  var ALERT_FRESH_S = 600;
+  function alertCurrent(a, onList, nowMs) {
+    if (!onList) return false;
+    if (a.fired_at == null || nowMs == null) return true;
+    return (nowMs / 1000 - a.fired_at) <= ALERT_FRESH_S;
+  }
+
+  var api = { alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -227,25 +235,31 @@
   function paintAlerts() {
     var box = S.alertBox;
     if (!box) return;
+    if (S.read && S.read.parentNode === box && S.panel) S.panel.appendChild(S.read);   // keep the open read when the box repaints
     box.textContent = "";
     if (!S.alerts.length) { box.hidden = true; return; }     // alerts off or none open: nothing at all
     box.hidden = false;
-    box.appendChild(el("h2", "sy-desk__head", "Alerts now (" + S.alerts.length + ")"));
+    var now = Date.now(), cur = [], old = [];
     S.alerts.forEach(function (a) {
-      var c = el("div", "sy-desk__alert");
+      var row = null;
+      S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) row = r; });
+      (alertCurrent(a, !!row, now) ? cur : old).push({ a: a, row: row });
+    });
+    box.appendChild(el("h2", "sy-desk__head", "Alerts now (" + cur.length + ")"));
+    if (!cur.length) box.appendChild(el("div", "sy-desk__empty", "No alert is current."));
+    cur.concat(old).forEach(function (x, i) {
+      var a = x.a, row = x.row, stale = i >= cur.length;
+      var c = el("div", "sy-desk__alert" + (stale ? " is-old" : ""));
+      if (stale) c.appendChild(el("div", "sy-desk__oldtag", "Earlier, don't bet from this"));
       c.appendChild(el("div", "sy-desk__title", a.title));
-      alertLines(a, Date.now()).forEach(function (t) { c.appendChild(el("div", "sy-desk__line", t)); });
-      var cur = null;
-      S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) cur = r; });
-      c.appendChild(el("div", "sy-desk__line", cur ? "Now on the list: " + cur.line : "That game is not on the live list now."));
+      alertLines(a, now).forEach(function (t) { c.appendChild(el("div", "sy-desk__line", t)); });
+      c.appendChild(el("div", "sy-desk__line", row ? "Now on the list: " + row.line : "That game is not on the live list now."));
       if (a.text) { var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "What the server says")); d.appendChild(el("div", "sy-desk__line", a.text)); c.appendChild(d); }
       var b = el("button", "sy-desk__go", "Open the read here"); b.type = "button";
       b.onclick = function () {
-        var row = null;
-        S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) row = r; });
         var rowEl = null;
-        [].forEach.call(S.list.querySelectorAll(".sy-desk__row"), function (x) { if (row && x.querySelector(".sy-desk__title") && x.querySelector(".sy-desk__title").textContent === row.shortTitle) rowEl = x; });
-        openGame(row || { league: a.league, id: a.id, title: "", shortTitle: "" }, rowEl);
+        [].forEach.call(S.list.querySelectorAll(".sy-desk__row"), function (y) { if (row && y.querySelector(".sy-desk__title") && y.querySelector(".sy-desk__title").textContent === row.shortTitle) rowEl = y; });
+        openGame(row || { league: a.league, id: a.id, title: "", shortTitle: "" }, rowEl || c);
       };
       c.appendChild(b);
       box.appendChild(c);
@@ -304,7 +318,7 @@
         S.notStarted = notStarted(results);
         S.loaded = true;
         paint();
-        return Promise.all([loadAlerts(), loadBets()]);
+        return Promise.all([loadAlerts(), loadBets()]).then(function () { paint(); });
       });
     });
   }

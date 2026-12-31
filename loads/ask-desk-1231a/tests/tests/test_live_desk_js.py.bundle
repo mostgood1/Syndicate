@@ -232,3 +232,18 @@ def test_alert_lines_carry_price_age_and_size_only_when_the_server_sends_them():
     assert "Fired" in joined and "Suggested size" not in joined
     a["stake"] = 25
     assert any("Suggested size: $25" in t for t in _node("d.alertLines(%s, null)" % json.dumps(a)))
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_stale_or_off_list_alert_is_not_current():
+    now = 1000000 * 1000
+    assert _node("d.alertCurrent({fired_at: %d}, true, %d)" % (1000000 - 120, now)) is True
+    assert _node("d.alertCurrent({fired_at: %d}, true, %d)" % (1000000 - 601, now)) is False
+    assert _node("d.alertCurrent({fired_at: %d}, false, %d)" % (1000000 - 10, now)) is False
+    assert _node("d.alertCurrent({}, true, %d)" % now) is True
+
+
+def test_alert_button_falls_back_to_the_alert_card_and_old_ones_are_labelled():
+    src = JS.read_text()
+    assert "rowEl || c" in src and "Earlier, don't bet from this" in src
+    assert "(" + "alertCurrent(a, !!row, now) ? cur : old)" in src
