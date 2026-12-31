@@ -239,6 +239,18 @@
    "display": "every fact stays visible on every play; kinds with weight 0 are labelled context",
    "gates": "no gate reads this entry; with it NBA props cannot reach Opportunity on reasons alone (max score 1.5)"
   },
+  "sport_reason_score_fitted_nhl": {
+   "registered": "2026-12-31, after the NHL fit (plan 40c8ba505 before the table was opened, weights frozen 0b125bc27 before the holdout)",
+   "scope": "NHL props only",
+   "label": "fitted, NHL props, 12-31",
+   "enabled": false,
+   "weights": {"role": 1.0, "matchup": 0.0, "script": 0.0, "rest_travel": 0.0, "line_history": 0.0, "history": 0.5, "number": 0.5, "weather": 0.5, "one_on_one": 0.5},
+   "untestable": ["teammates_out", "power_play"],
+   "unfit": ["history", "number", "weather", "one_on_one"],
+   "evidence": "training 42,285 plays: role +2.5 points over the consensus chance (Holm <.001); holdout 12-14 to 12-30, 7,257 plays: role +4.1, p .001, return +1.5% at DraftKings and +3.1% at the best price. line_history unders (primary) failed on training (-2.6), +8.6 on 85 holdout plays: open.",
+   "display": "every fact stays visible; kinds with weight 0 are labelled context",
+   "gates": "no gate reads this entry; with it NHL props reach Watch on role alone (score 1.0) and Opportunity needs a second weighted kind"
+  },
   "sport_reason_rule": {
    "registered": "2026-12-31, BEFORE any count was run (Bet scoring owner; Amyn: 'this is EXACTLY the logic all these plays need')",
    "module": "syndicate/features/shared/sport_reason.py",
