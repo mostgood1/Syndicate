@@ -205,6 +205,14 @@
     return (nowMs / 1000 - a.fired_at) <= ALERT_FRESH_S;
   }
 
+  // The desk's funnel strip is ON by default whenever the desk is on and the server's funnel is on (scenario/ask_funnel.json). /ask?funnel=off hides it in this
+  // browser (kept), /ask?funnel=on shows it again. Pure, so every combination is tested.
+  function funnelWanted(search, stored) {
+    var q = (String(search || "").match(/[?&]funnel=(on|off)\b/) || [])[1];
+    if (q === "off") return { show: false, store: "0" };
+    if (q === "on") return { show: true, store: "1" };
+    return { show: stored !== "0", store: null };
+  }
   // ---- the betting funnel (second switch, display only). Reads /api/ask/funnel as it is: stages come from the answer, so a fourth "watch" stage just appears when the server sends it.
   var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
   function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
@@ -342,7 +350,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  var api = { funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -528,14 +536,14 @@
     if (S.sel) placeRead(narrow() ? (selEl || openedRow) : null);
   }
 
-  // ---- funnel strip (only with /ask?funnel=on, own switch "syFunnel"; absent = off)
+  // ---- funnel strip (shown by default on the desk; /ask?funnel=off hides it, remembered in "syFunnel")
   var F = { lines: {}, sport: "", typ: "", limit: 12, rv: null, box: null, st: "opportunity", phase: "all", sel: null, view: null, read: null };
   function funnelOn() {
     try {
-      var q = (location.search.match(/[?&]funnel=(on|off)/) || [])[1];
-      if (q === "on") localStorage.setItem("syFunnel", "1"); else if (q === "off") localStorage.removeItem("syFunnel");
-      return localStorage.getItem("syFunnel") === "1";
-    } catch (e) { return false; }
+      var w = funnelWanted(location.search || "", localStorage.getItem("syFunnel"));
+      if (w.store === "1") localStorage.setItem("syFunnel", "1"); else if (w.store === "0") localStorage.setItem("syFunnel", "0");
+      return w.show;
+    } catch (e) { return true; }
   }
   function loadFunnel() {
     return Promise.all([getJSON("/api/ask/funnel" + (F.phase !== "all" ? "?phase=" + F.phase : "")), getJSON("/api/ask/funnel/rules")]).then(function (res) {
@@ -666,7 +674,8 @@
     if (!box) return false;
     var wrap = el("section", "sy-desk"); wrap.id = "syDesk";
     wrap.appendChild(el("div", "sy-desk__kicker", "Live desk"));
-    if (funnelOn()) { wrap.className += " sy-desk--funnel"; var fb = el("section", "sy-desk__funnel"); fb.hidden = true; F.box = fb; wrap.appendChild(fb); loadFunnel(); setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }
+    wrap.className += " sy-desk--funnel";   // the desk is on, so Ask's older funnel strip is hidden whether or not the new one shows
+    if (funnelOn()) { var fb = el("section", "sy-desk__funnel"); fb.hidden = true; F.box = fb; wrap.appendChild(fb); loadFunnel(); setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }
     var al = el("section", "sy-desk__bets"); al.hidden = true; S.alertBox = al; wrap.appendChild(al);
     var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets; wrap.appendChild(bets);
     var grid = el("div", "sy-desk__grid");

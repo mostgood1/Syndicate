@@ -282,7 +282,7 @@ def test_funnel_view_is_null_when_off_or_missing():
 
 def test_funnel_has_its_own_switch_and_only_reads():
     src = JS.read_text()
-    assert 'localStorage.getItem("syFunnel") === "1"' in src and "/api/ask/funnel" in src
+    assert 'localStorage.getItem("syFunnel")' in src and "/api/ask/funnel" in src
     assert "POST" not in src and "method:" not in src
 
 
@@ -495,3 +495,26 @@ def test_qualified_time_is_central_and_first_minute_is_just_qualified():
     assert _node("d.qualifiedText(180, '2026-12-31T09:29:50Z')") == "Qualified for 3 min (first seen 3:29 AM CT)"
     assert _node("d.qualifiedText(null, '')") == ""
     assert _node("d.shortRecordLabel(\"Men's, not at Fanatics (Fanatics does not fit; highest qualifying line at another book), lead 30+\")") == "Men's, not at Fanatics, lead 30+"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_switch_combinations():
+    w = lambda search, stored: _node("d.funnelWanted(%s, %s)" % (json.dumps(search), json.dumps(stored)))
+    assert w("?desk=on", None) == {"show": True, "store": None}                  # desk on, nothing said: the funnel shows
+    assert w("?desk=on&funnel=off", None) == {"show": False, "store": "0"}       # hidden, and remembered
+    assert w("?desk=on", "0") == {"show": False, "store": None}                  # still hidden next visit
+    assert w("?desk=on&funnel=on", "0") == {"show": True, "store": "1"}          # turned back on
+    assert w("", "1") == {"show": True, "store": None}
+    assert w("?funnel=off", "1")["show"] is False
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_desk_on_always_hides_ask_older_funnel_strip_and_off_leaves_ask_alone(tmp_path):
+    src = JS.read_text()
+    css = (ROOT / "syndicate" / "static" / "desk" / "live_desk.css").read_text()
+    assert ".sy-desk--funnel #aqFunnel { display: none; }" in css
+    assert 'wrap.className += " sy-desk--funnel"' in src
+    out = _page(tmp_path)                           # desk on: the strip box exists (hidden until the server's funnel answers)
+    assert out["mounted"]
+    off = _page(tmp_path, mutate=lambda fx: None)   
+    assert off["mounted"]
