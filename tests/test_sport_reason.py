@@ -120,3 +120,16 @@ def test_usage_index_and_label_for_a_back():
           "team_game_lines": [{"team": "BAL", "week": w, "carries": 30, "targets": 30} for w in range(1, 6)]}
     u = sr.nfl_usage_for({"player": "Justice Hill", "team": "BAL", "market": "Rushing Attempts"}, sr.nfl_usage_index(uj))
     assert round(u["exp_l5"], 1) == 6.8 and "D.Henry" in u["label"] and "23%" in u["label"]
+
+
+def test_line_history_is_per_game_not_per_weekly_file(tmp_path):
+    d = tmp_path / "nfl_source" / "tracking"
+    d.mkdir(parents=True)
+    head = "event_key,player_name,market,book,line,over_price,under_price,snapshot_ts\n"
+    (d / "odds_nfl_player_props_opening_2026_wk16.csv").write_text(head +
+        "CLE @ BAL,Justice Hill,Rushing Attempts,dk,5.5,-110,-110,2026-12-27T10:00:00Z\n"
+        "BAL @ CIN,Justice Hill,Rushing Attempts,dk,8.5,-110,-110,2026-12-28T10:00:00Z\n")
+    (d / "odds_nfl_player_props_opening_2026_wk15.csv").write_text(head + "BAL @ PIT,Justice Hill,Rushing Attempts,dk,5.5,-110,-110,2026-12-20T10:00:00Z\n")
+    h = sr.nfl_line_history(tmp_path)[("justice hill", "rushing attempts")]
+    assert [e for e, _, _ in h] == ["BAL @ PIT", "CLE @ BAL", "BAL @ CIN"]
+    assert sr.previous_lines(h, "BAL @ CIN") == [5.5, 5.5]

@@ -324,22 +324,36 @@ def sport_reason_real(reason: Mapping[str, Any] | None) -> bool:
 
 # ---- NFL loaders (saved files only; no network) ----------------------------------------------------------------
 
-def nfl_line_history(root: str | Path) -> dict[tuple[str, str], list[float]]:
-    """{(player, market): median line per weekly opening file, oldest first} from tracking/odds_nfl_player_props_opening_2026_wk*.csv."""
+def nfl_line_history(root: str | Path) -> dict[tuple[str, str], list[tuple[str, str, float]]]:
+    """{(player, market): [(event_key, first_snapshot, median line across books), ...] oldest first}, one entry per GAME.
+
+    Read from tracking/odds_nfl_player_props_opening_2026_wk*.csv. The weekly files are NOT one game each (the wk16 file
+    holds the 12-27 Cleveland game and tonight's Cincinnati game), so lines are grouped by `event_key`, never by file.
+    """
     base = Path(root) / "nfl_source" / "tracking"
-    files = sorted(base.glob("odds_nfl_player_props_opening_2026_wk*.csv"), key=lambda p: int(p.stem.rsplit("wk", 1)[1]))
-    out: dict[tuple[str, str], list[float]] = {}
-    for f in files:
-        per: dict[tuple[str, str], list[float]] = {}
+    per: dict[tuple[str, str, str], list[tuple[str, float]]] = {}
+    for f in sorted(base.glob("odds_nfl_player_props_opening_2026_wk*.csv")):
         with open(f, newline="", encoding="utf-8") as fh:
             for r in csv.DictReader(fh):
-                ln = _num(_try_float(r.get("line")))
+                ln = _try_float(r.get("line"))
                 if ln is None:
                     continue
-                per.setdefault((r["player_name"].strip().lower(), r["market"].strip().lower()), []).append(ln)
-        for k, v in per.items():
-            out.setdefault(k, []).append(statistics.median(v))
+                per.setdefault((r["player_name"].strip().lower(), r["market"].strip().lower(), r["event_key"]), []).append((r.get("snapshot_ts") or "", ln))
+    out: dict[tuple[str, str], list[tuple[str, str, float]]] = {}
+    for (pl, mk, ev), v in per.items():
+        out.setdefault((pl, mk), []).append((ev, min(t for t, _ in v), statistics.median(x for _, x in v)))
+    for v in out.values():
+        v.sort(key=lambda t: t[1])
     return out
+
+
+def previous_lines(hist: Sequence[tuple[str, str, float]] | None, current_event: str | None) -> list[float] | None:
+    """Earlier games' median lines, oldest first, with the CURRENT game (and anything later) left out."""
+    if not hist:
+        return None
+    cur = next((t for e, t, _ in hist if e == current_event), None)
+    prev = [m for e, t, m in hist if e != current_event and (cur is None or t < cur)]
+    return prev or None
 
 
 def _try_float(v: Any) -> float | None:
@@ -498,6 +512,7 @@ def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: s
         uidx = nfl_usage_index(_json.loads((Path(data_root) / "nfl_source" / "fantasy" / "nfl_fantasy_usage_2026.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         uidx = {}
+    ev_name = {g.get("event_id"): g.get("matchup") for g in sheet.get("games") or []}
     date = str(sheet.get("date") or "")
     counts = {"rows": 0, "supported": 0, "not_supported": 0, "unknown": 0}
     entries: list[dict[str, Any]] = []
@@ -510,12 +525,12 @@ def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: s
         ub = under.get(r.get("team_name"))
         if ub is None and under:
             ub = -max(under.values())          # the other team gets the points: this team is the favourite
-        h = hist.get((str(r.get("player") or "").lower(), str(r.get("market") or "").lower()))
+        h = previous_lines(hist.get((str(r.get("player") or "").lower(), str(r.get("market") or "").lower())), ev_name.get(r.get("event_id")))
         usage = nfl_usage_for(r, uidx) if uidx else None
-        reason = nfl_prop_reason(r, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None), usage=usage)
+        reason = nfl_prop_reason(r, game={"underdog_by": ub, "total": ev.get("total")}, line_history=h, usage=usage)
         chk = r.get("check") if isinstance(r.get("check"), Mapping) else {}
         ladder = sorted({x.get("line") for x in (sheet.get("rows") or []) if x.get("player") == r.get("player") and x.get("market") == r.get("market") and x.get("side") == r.get("side") and isinstance(x.get("line"), (int, float))})
-        wp = take_up_to(r, lambda rr: nfl_prop_reason(rr, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None), usage=(nfl_usage_for(rr, uidx) if uidx else None)), ladder)
+        wp = take_up_to(r, lambda rr: nfl_prop_reason(rr, game={"underdog_by": ub, "total": ev.get("total")}, line_history=h, usage=(nfl_usage_for(rr, uidx) if uidx else None)), ladder)
         gk = group_key(r)
         r["sport_reason"] = reason
         r["sport_reason_real"] = sport_reason_real(reason)
