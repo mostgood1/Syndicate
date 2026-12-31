@@ -952,6 +952,9 @@ def load_tonight_nhl(dirpath: str) -> dict[str, Any]:
     d = load_tonight(dirpath, "nhl")
     d["share_ini"] = {(_initial_last(k[0]) if "." not in k[0][:3] else k[0], k[1]): v for k, v in d["share"].items()}
     d["bp_ini"] = {(k[0], k[1]): v for k, v in d["bp"].items()}
+    import json as _j, os as _os
+    fn = f"{dirpath}/nhl_dvp.json"
+    d["dvp"] = _j.load(open(fn)) if _os.path.exists(fn) else {}
     d["ww_name"] = {}
     for r in _read(f"{dirpath}/ww_nhl.csv"):
         d["ww_name"].setdefault((r["player"], r["team"]), []).append(r)
@@ -1006,7 +1009,23 @@ def nhl_prop_reason(row: Mapping[str, Any], *, tonight: Mapping[str, Any] | None
     for extra in (rest_fact((tn.get("rest") or {}).get(code), sign), blowout_fact((tn.get("game") or {}).get(code), code, (tn.get("bp") or {}).get((row.get("player"), code)) or (tn.get("bp_ini") or {}).get((who, code)), sign, None)):
         if extra:
             facts.append(extra)
-    missing.append({"what": "matchup", "why": "no defence-vs-position table for NHL props"})
+    dvp = tn.get("dvp") or {}
+    pos = (dvp.get("player_positions") or {}).get(who)
+    opp = (adv.get("identity") or {}).get("opponent")
+    stat = {"POINTS": "points", "ASSISTS": "assists", "GOALS": "goals", "SOG": "sog"}.get(market)
+    cell = ((dvp.get("teams") or {}).get(opp) or {}).get(pos or "", {}).get(stat) if stat else None
+    if cell and cell.get("rank"):
+        rk, of = int(cell["rank"]), int(cell.get("of") or 32)
+        top = max(1, round(of * 0.25))
+        if rk <= top:
+            st, txt = ("for" if sign < 0 else "against"), f"{rk}{_ord(rk)} fewest of {of}"
+        elif rk >= of + 1 - top:
+            st, txt = ("for" if sign > 0 else "against"), f"{of + 1 - rk}{_ord(of + 1 - rk)} most of {of}"
+        else:
+            st, txt = "neutral", f"middle of the league (rank {rk} of {of})"
+        facts.append(_fact("matchup", st, f"{opp} allows to {pos}s ({stat})", f"{cell.get('per_game')} a game, {txt}", int(cell.get("games") or 0) or None, "box scores 2026-27"))
+    else:
+        missing.append({"what": "matchup", "why": "no defence-vs-position cell for this position, team and stat"})
     # HISTORY (only meetings with tonight's opponent)
     vo = (adv.get("history") or {}).get("vs_opp") or {}
     meet = vo.get("meetings") or []
