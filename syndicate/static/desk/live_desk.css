@@ -100,3 +100,4 @@
 .sy-desk__reason--ph { display: none; }
 @container (max-width: 600px) { .sy-desk__reason { display: none; } .sy-desk__reason--ph { display: inline; } }
 .sy-desk__at { margin: 0 8px 0 0; opacity: .7; }
+.sy-desk__flag--watch { background: rgba(59,130,246,.22); }

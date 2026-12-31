@@ -554,10 +554,10 @@ def test_not_started_now_names_the_nba_and_warns_when_board_prices_are_old():
     res = {"nba": {"games": [{"status": "pre"}], "updated": iso}, "nhl": {"games": [{"status": "pre"}], "updated": (t + 1000 * 3000) / 1000}}
     assert _node("d.notStarted(%s)" % json.dumps(res)) == ["NHL 1", "NBA 1"]
     a = _node("d.boardAges(%s, %d)" % (json.dumps(res), t + 69 * 60000))
-    nba = [z for z in a if z["label"] == "NBA"][0]
+    nba = {k: v for k, v in [z for z in a if z["label"] == "NBA"][0].items() if k != "s"}
     assert nba == {"label": "NBA", "text": "Prices are 69 min old: check your screen", "old": True}
     res["nba"]["checked"] = iso
-    nba = [z for z in _node("d.boardAges(%s, %d)" % (json.dumps(res), t + 69 * 60000)) if z["label"] == "NBA"][0]
+    nba = {k: v for k, v in [z for z in _node("d.boardAges(%s, %d)" % (json.dumps(res), t + 69 * 60000)) if z["label"] == "NBA"][0].items() if k != "s"}
     assert nba == {"label": "NBA", "text": "Prices are 69 min old: check your screen", "old": True}
     b = _node("d.priceAgeText(120)")
     assert b == {"text": "Prices are 2 min old", "old": False}
@@ -717,3 +717,78 @@ def test_next_to_start_row_text_names_both_teams_with_and_without_logos_and_wome
         want = ("USM", "GSU") if logos else ("Southern Miss", "Georgia State")
         assert want[0] in nx and want[1] in nx and "@" in nx
         assert t.count("Women's college: our feed has no Fanatics lines") == 1 and "No line in our feed" in nx
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_server_day_label_wins_and_card_note_and_counts_are_inert_when_absent():
+    assert _node("d.isToday({day:'later',start:'2026-12-31T18:00:00Z'}, Date.parse('2026-12-31T17:00:00Z'))") is False
+    assert _node("d.isToday({day:'today',start:'2027-02-01T18:00:00Z'}, Date.parse('2026-12-31T17:00:00Z'))") is True
+    assert _node("d.isToday({start:'2026-12-31T18:00:00Z'}, Date.parse('2026-12-31T17:00:00Z'))") is True      # no label: the clock rule as before
+    src = (ROOT / "syndicate" / "static" / "scenario" / "ask.js").read_text()
+    assert "s.chosen && s.chosen.note" in src and "s.chosen === null" in src          # note shown only when the server sends `chosen`
+    assert 'g.day === "later"' in src and "r.counts.today != null" in src and 't.counts && t.counts.today != null' in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_open_bet_is_kept_by_its_games_schedule_and_never_settled_silently():
+    now = "2026-12-31T21:10:00Z"   # 3:10 PM Central on 12-31
+    duke = {"selection": "Under 138.5 Duke Blue Devils @ Georgia Tech Yellow Jackets (Full game)", "odds": -125, "stake": 250, "book": "fanatics", "result": "open",
+            "saved_at": "2026-12-31T02:33:45Z", "game_date": "2026-12-31", "event_id": "401918098"}   # saved 8:33 PM CT on 12-30; the game date was stamped with the UTC date
+    later = {"selection": "Under 140.5 Dayton Flyers @ George Mason Patriots (Full game)", "odds": -110, "stake": 100, "book": "fanatics", "result": "open",
+             "saved_at": "2026-12-31T20:00:00Z", "game_date": "2026-12-31", "event_id": "55"}
+    sat = dict(later, selection="Under 141.5 Rice Owls @ Temple Owls (Full game)", saved_at="2026-12-31T05:00:00Z", game_date="2027-01-02", event_id="77")
+    gone = dict(later, selection="Under 120.5 Rice Owls @ Tulane Green Wave (Full game)", saved_at="2026-12-30T20:00:00Z", game_date="2026-12-30", event_id="88")
+    known = {"55": "pre", "77": "pre", "88": "final", "1": "live"}
+    r = _node("d.splitBets(%s, Date.parse('%s'), [], %s)" % (json.dumps([duke, later, sat, gone]), now, json.dumps(known)))
+    assert [b["eventId"] for b in r["live"]] == ["401918098", "55", "77"]   # Duke is kept but flagged; the Saturday game stays
+    assert [bool(b.get("check")) for b in r["live"]] == [True, False, False]
+    assert [b["eventId"] for b in r["settled"]] == ["88"]
+    # no schedule information at all: the older rule, unchanged
+    r0 = _node("d.splitBets(%s, Date.parse('%s'), [])" % (json.dumps([duke]), now))
+    assert len(r0["live"]) == 1 and not r0["live"][0].get("check")
+    assert _node("d.knownGames({})") is None
+    assert _node("d.knownGames({ncaamb:{games:[{id:5,status:'final'},{id:6,status:'live'},{id:7}]}})") == {"5": "final", "6": "live", "7": "pre"}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_blowout_watch_orders_big_leads_near_the_window_and_the_stale_line_is_one_line():
+    def g(a, h, clock, **kw):
+        return dict({"id": "1", "away": "A", "home": "H", "away_pts": a, "home_pts": h, "clock": clock, "status": "live"}, **kw)
+    w = _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "2nd half 9:30")))
+    assert w["tag"] == "24 up, window opens at 6:00" and w["until"] == 210
+    inside = _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "2nd half 5:12")))
+    assert inside["tag"] == "24 up, in the window now (5:12 left)"
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "2nd half 2:30"))) is None     # the window has closed
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 68, "2nd half 9:30"))) is None     # lead under 20
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "1st half 9:30"))) is None
+    assert _node("d.blowoutWatch(%s, 'ncaaw')" % json.dumps(g(40, 61, "4th quarter 7:00")))["tag"] == "21 up, window opens at 6:00"
+    assert _node("d.blowoutWatch(%s, 'nba')" % json.dumps(g(50, 74, "2nd half 9:30"))) is None
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(dict(g(50, 74, "2nd half"), clock="Halftime"))) is None   # no clock, no tag
+    rows = _node("d.deskRows({ncaamb:{games:[%s]}})" % ",".join(json.dumps(x) for x in [
+        g(40, 44, "2nd half 15:00", id="1"), g(50, 71, "2nd half 12:00", id="2"), g(30, 55, "2nd half 7:30", id="3")]))
+    assert [r["id"] for r in rows] == ["3", "2", "1"]     # soonest to the window first, then the rest
+    assert rows[0]["watchTag"].startswith("25 up")
+    line = _node("d.staleLine(%s)" % json.dumps([{"label": "NBA", "text": "Prices are 14 min old: check your screen"}, {"label": "NHL", "text": "Prices are 22 min old"}]))
+    assert line == "Prices are old for NBA (14 min), NHL (22 min): check your screen."
+
+
+def test_the_save_sends_the_team_names_with_every_save():
+    src = (ROOT / "syndicate" / "static" / "scenario" / "ask.js").read_text(encoding="utf-8")
+    assert "away: CP.card && CP.card.away || null, home: CP.card && CP.card.home || null" in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_one_age_rule_for_every_sport_and_one_stale_entry_per_sport():
+    # a men's live total 230 minutes old is not shown, like the women's one
+    row = _node("d.deskRow({key:'ncaamb',label:\"Men's college\",kind:'slate'}, %s)" % json.dumps(
+        {"id": "1", "away": "A", "home": "B", "status": "live", "quote": {"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "age_s": 230 * 60}}))
+    assert row["line"] == "Total is old (230 min): not shown"
+    fresh = _node("d.deskRow({key:'ncaamb',label:\"Men's college\",kind:'slate'}, %s)" % json.dumps(
+        {"id": "1", "away": "A", "home": "B", "status": "live", "quote": {"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "age_s": 40}}))
+    assert fresh["line"].startswith("DraftKings total 150.5") and "no Fanatics line" in fresh["line"]
+    none = _node("d.deskRow({key:'ncaamb',label:\"Men's college\",kind:'slate'}, %s)" % json.dumps({"id": "1", "away": "A", "home": "B", "status": "live"}))
+    assert none["line"] == "No sportsbook total in our feed right now: check your screen"
+    now = 1_800_000_000_000
+    iso = lambda m: _dt.datetime.fromtimestamp((now - m * 60_000) / 1000, _dt.timezone.utc).isoformat()
+    ages = _node("d.boardAges({nba:{games:[1],updated:%s},nbaboard:{games:[1],updated:%s}}, %d)" % (json.dumps(iso(115)), json.dumps(iso(25)), now))
+    assert [a["label"] for a in ages].count("NBA") <= 1
