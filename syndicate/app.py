@@ -498,7 +498,7 @@ def create_app() -> Flask:
             # Default ON, as the other display labels are: a web reload cannot add an env key, so
             # an absent key must mean "on". SYNDICATE_NAV_V2=off restores the old menu.
             "nav_v2_enabled": os.environ.get("SYNDICATE_NAV_V2", "").strip().lower() not in {"0", "off", "false", "no"},
-            "my_bets_enabled": False,
+            "my_bets_enabled": os.environ.get("SYNDICATE_MY_BETS", "").strip().lower() not in {"0", "off", "false", "no"},
         }
 
     # EVERY TIME A PERSON READS IS CENTRAL [USER DECISION 2026-08-25].

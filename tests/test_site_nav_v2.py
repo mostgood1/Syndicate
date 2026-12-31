@@ -32,7 +32,7 @@ def test_new_menu_has_the_six_items_in_order(client):
 
 def test_every_old_destination_is_still_linked(client):
     nav = _nav(client.get("/market-board").get_data(as_text=True))
-    for href in ('href="/"', 'href="/market-board', 'href="/ask"', 'href="/cheatsheets', 'href="/portfolio"'):
+    for href in ('href="/"', 'href="/market-board', 'href="/ask"', 'href="/cheatsheets', 'href="/my-bets"'):
         assert href in nav, href
     from syndicate.app import app
 

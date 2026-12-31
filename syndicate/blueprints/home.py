@@ -8684,6 +8684,30 @@ def market_board_hub():
     )
 
 
+def my_bets_enabled() -> bool:
+    """My bets page switch. Default ON (a web reload cannot add an env key); off with SYNDICATE_MY_BETS=off. Display only."""
+    return str(os.environ.get("SYNDICATE_MY_BETS", "")).strip().lower() not in {"0", "off", "false", "no"}
+
+
+@home_bp.get("/my-bets")
+def my_bets():
+    """One page for the person's saved bets: open games first, then results, grouped by game with logos. Reads the existing saved-bets list (Ask's ledger); nothing is stored,
+    placed or changed here. The automated Kalshi/Polymarket book stays on /portfolio, linked from its own tab."""
+    if not my_bets_enabled():
+        return redirect("/portfolio")
+    from syndicate.features.scenario import my_bets as MB
+    from syndicate.features.shared import ask_bets as AB
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    try:
+        model = MB.build(data_root())
+        saving = bool(AB.enabled(data_root()))
+    except Exception as exc:  # noqa: BLE001 -- a broken ledger must show an empty page, not a 500
+        print(f"MY_BETS_FAILED {type(exc).__name__}: {exc}", flush=True)
+        model, saving = MB.build_empty(), False
+    return render_template("my_bets.html", m=model, saving=saving, nav_date=_home_selected_date(request.args.get("date")))
+
+
 @home_bp.get("/syndicate")
 def syndicate():
     """One page, one question box: with the chat on, /syndicate is /ask (query string kept). The old page stays as the fallback while the chat is off."""
