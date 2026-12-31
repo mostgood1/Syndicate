@@ -84,3 +84,21 @@ def test_far_spread_rung_is_not_the_best_other_spread():
             {"book": "kalshi", "home_line": -12.5, "home_price": -110, "away_price": -110}]
     out = BS.spread(rows)
     assert out["best_other_away"]["away_line"] == 3.5 and out["best_other_home"]["home_line"] == -3.5
+
+
+def test_board_and_slate_rows_carry_logo_and_short_name_from_the_rail_source(tmp_path, monkeypatch):
+    from syndicate.features.scenario import team_marks as TM
+    calls = []
+    monkeypatch.setattr(TM.TL, "logo_url", lambda sport, *names: calls.append((sport, names)) or f"https://x/{names[0].split()[-1]}.png")
+    monkeypatch.setattr(TM, "short_name", lambda sport, name: str(name).split()[-1][:3].upper())
+    _write(tmp_path, _game({"total": []}, []))
+    g = SL.board("nba", tmp_path, now=NOW)["games"][0]
+    assert g["away_logo"] == "https://x/Spurs.png" and g["home_logo"] == "https://x/Hornets.png"
+    assert (g["away_short"], g["home_short"]) == ("SPU", "HOR")
+    assert calls[0][0] == "nba"
+
+
+def test_team_marks_unknown_team_is_none_not_a_guess():
+    from syndicate.features.scenario import team_marks as TM
+    r = TM.stamp({"away": "No Such Team", "home": "Nobody FC"}, "nba")
+    assert r["away_logo"] is None and r["home_short"] is None

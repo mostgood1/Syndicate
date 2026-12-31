@@ -148,6 +148,9 @@ def build(league: str, root, now: float | None = None) -> dict:
                     "quote": _quote(row, is_fan, now, PRE_MAX_AGE_S), "turn": None})
     pre.sort(key=lambda r: (r["tip_ts"] is None, r["tip_ts"] or 0))
     games = (out + pre)[:MAX_ROWS]
+    from syndicate.features.scenario import team_marks as TM
+    for r in games:
+        TM.stamp(r, league)
     return {"league": league, "title": cfg["title"], "available": True, "updated": box.get("updated"), "live": len(out), "games": games}
 
 
@@ -406,13 +409,15 @@ def _market_view(rows, now, live):
     return {"fanatics": view(fan) if fan else None, "other": view(others[0]) if (others and not fan) else None, "others": len(others), "all": [view(r) for r in ([fan] if fan else []) + others]}
 
 
-def _board_game(g, now, full=False):
+def _board_game(g, now, full=False, sport_hint=None):
     live = g.get("state") == "in"
     status = "live" if live else "final" if g.get("final") or g.get("state") == "post" else "pre"
     mk = g.get("markets") or {}
     out = {"id": g["id"], "status": status, "league": g.get("league"), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
            "detail": g.get("detail"), "start": g.get("start"), "lines": {k: _market_view(mk.get(k) or [], now, live) for k in ("ml", "spread", "total")}, "has_lines": bool(g.get("books")),
            "board_only": g.get("books") == ["board"]}
+    from syndicate.features.scenario import team_marks as TM
+    TM.stamp(out, g.get("league") if g.get("league") in TM.SPORT_OF else sport_hint or "")
     if not full:
         for v in out["lines"].values():
             v.pop("all", None)
@@ -430,7 +435,7 @@ def board(sport: str, root, now: float | None = None) -> dict:
     d = _board_file(root, sport)
     if not d:
         return {"league": sport, "title": BOARDS[sport], "available": False, "games": [], "why": "The board file for this sport has not been written yet."}
-    games = [_board_game(g, now) for g in d.get("games") or []]
+    games = [_board_game(g, now, sport_hint=sport) for g in d.get("games") or []]
     order = {"live": 0, "pre": 1, "final": 2}
     games.sort(key=lambda g: (order[g["status"]], g.get("start") or ""))
     return {"league": sport, "title": BOARDS[sport], "available": True, "updated": d.get("updated"), "live": sum(1 for g in games if g["status"] == "live"), "games": games[:MAX_ROWS],
@@ -443,7 +448,7 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
     g = next((x for x in d.get("games") or [] if str(x.get("id")) == str(eid)), None)
     if not g:
         return {"available": False, "why": "That game is not on the board right now."}
-    return {"available": True, "league": sport, "title": BOARDS[sport], "game": _board_game(g, now, full=True), "no_rule": NO_RULE, "updated": d.get("updated")}
+    return {"available": True, "league": sport, "title": BOARDS[sport], "game": _board_game(g, now, full=True, sport_hint=sport), "no_rule": NO_RULE, "updated": d.get("updated")}
 
 
 def board_tabs(root, now: float | None = None) -> dict:
