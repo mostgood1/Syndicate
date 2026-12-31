@@ -57,17 +57,12 @@ def norm(name: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
 
 
-def school_key(name: Any) -> str:
-    """A key that two feeds' spellings of one team share: 'St' is State (unless it leads: St John's), common abbreviations are spelled out, the mascot (last word) and
-    'Lady' are dropped. Used only to join a line's game to the ratings and live files by BOTH teams on the same day."""
-    t = " " + re.sub(r"\s+", " ", str(name or "").lower().replace(".", "")) + " "
-    for a, b in _PHRASES:
-        t = t.replace(" " + a, " " + b)
-    words = [w for w in re.sub(r"[^a-z0-9 ]", "", t).split() if w != "lady"]
-    words = [("state" if (w == "st" and i > 0) else w) for i, w in enumerate(words)]
-    if len(words) > 1:
-        words = words[:-1]
-    return "".join(words)
+def school_key(lg: str, name: Any) -> str:
+    """The shared team-name map's canonical club for this league's spelling (team_aliases.canonical_team); an unmapped name keys on its letters and digits so it
+    only joins an identical spelling. A name that fails to join belongs in team_aliases, not in a second map here."""
+    from syndicate.features.shared.team_aliases import canonical_team
+
+    return canonical_team(lg, str(name or "")) or "?" + norm(name)
 
 
 def _f(x: Any) -> float:
@@ -196,12 +191,12 @@ class Context:
         idx: dict[tuple[str, str], dict] = {}
         for rec in (sim.get("games") or {}).values():
             h, a = rec.get("home") or {}, rec.get("away") or {}
-            idx[(school_key(h.get("name")), school_key(a.get("name")))] = rec
+            idx[(school_key(lg, h.get("name")), school_key(lg, a.get("name")))] = rec
         self.sims[lg] = idx
         self.live_files[lg] = f"scenario/live_box_{lg}.json"
         lb = self._read(self.root / self.live_files[lg]) or {}
         self.live_asof = lb.get("updated") or self.live_asof
-        self.live[lg] = {(school_key(g.get("home")), school_key(g.get("away"))): g for g in (lb.get("games") or {}).values() if isinstance(g, dict)}
+        self.live[lg] = {(school_key(lg, g.get("home")), school_key(lg, g.get("away"))): g for g in (lb.get("games") or {}).values() if isinstance(g, dict)}
 
 
 def _fact(text: str, direction: str, kind: str, file: str | None, as_of: str | None) -> dict[str, Any]:
@@ -226,7 +221,7 @@ def _dir(favours: str, side: str) -> str:
 def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[dict], list[dict]]:
     facts: list[dict] = []
     missing: list[dict] = []
-    sim = ctx.sims[lg].get((school_key(meta["ht"]), school_key(meta["at"])))
+    sim = ctx.sims[lg].get((school_key(lg, meta["ht"]), school_key(lg, meta["at"])))
     prof = ctx.profiles.get(lg) or {}
     if not sim:
         missing.append({"what": "game", "why": f"no pregame ratings record for this game in {ctx.sim_files[lg]}"})
@@ -308,7 +303,7 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
 def live_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[dict], list[dict]]:
     facts: list[dict] = []
     missing: list[dict] = []
-    g = ctx.live[lg].get((school_key(meta["ht"]), school_key(meta["at"])))
+    g = ctx.live[lg].get((school_key(lg, meta["ht"]), school_key(lg, meta["at"])))
     f = ctx.live_files[lg]
     if not g:
         missing.append({"what": "live game", "why": f"no live box record for this game in {f}"})
