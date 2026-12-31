@@ -171,6 +171,32 @@ def player_identity(row: dict[str, Any], *, sport: str, team: Any, pos: Any, con
     return out
 
 
+def _auth_headers(url: str) -> dict[str, str]:
+    """`X-Admin-Token` for a call to this host's own web, or {}.
+
+    With the whole-site sign-in on (`site_auth`, armed on the fleet 2026-12-30 16:08Z) web answers 401/403 to a caller with no
+    session; the ops token in a HEADER is how a script proves it is the owner. MEASURED 2026-12-31: the last builder read that
+    got a 200 was 2026-12-30 13:36Z and every read from 17:30Z on was refused, so no sheet was built for 12-31. The token is sent
+    only to loopback or an https host, never over plain http off-box. Absent token: the request is unchanged."""
+    import urllib.parse
+
+    host = urllib.parse.urlsplit(url)
+    if not (host.scheme == "https" or host.hostname in {"127.0.0.1", "localhost", "::1"}):
+        return {}
+    token = (os.environ.get("ADMIN_TOKEN") or os.environ.get("SYNDICATE_ADMIN_TOKEN") or "").strip()
+    if not token:
+        try:
+            scripts_dir = str(Path(__file__).resolve().parent)
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            from _base_url import admin_token
+
+            token = (admin_token(f"{host.scheme}://{host.netloc}") or "").strip()
+        except Exception:  # noqa: BLE001 -- no token: the request goes out as it always did
+            token = ""
+    return {"X-Admin-Token": token} if token else {}
+
+
 def fetch_rows(base_url: str, sport: str, day: str | None = None) -> list[dict[str, Any]]:
     """The board's shortlist rows for `sport`. A PREVIEW build (any day but today) reads the board's own build for THAT
     day (`&date=`): the default is today's board, whose quote read covers today's slate only, so a sport with no games
@@ -179,7 +205,8 @@ def fetch_rows(base_url: str, sport: str, day: str | None = None) -> list[dict[s
     url = f"{base_url}/api/board/layer2-shortlist?limit=5000&sport={sport}"
     if day and day != central_today():
         url += f"&date={day}"
-    with urllib.request.urlopen(url, timeout=180) as resp:
+    auth = _auth_headers(url)
+    with urllib.request.urlopen(urllib.request.Request(url, headers=auth) if auth else url, timeout=180) as resp:
         doc = json.load(resp)
     return [r for r in doc.get("rows") or [] if isinstance(r, dict)]
 
@@ -764,7 +791,7 @@ def fetch_board_cards(base_url: str) -> list[dict[str, Any]]:
     body = {"question": "top edges today", "mode": "recommendation", "timing": "all", "background": False,
             "force_refresh": False, "slim_aliases": False, "drop_row_diagnostics": True, "row_refs": True}
     req = urllib.request.Request(f"{base_url}/api/intelligence/query", data=json.dumps(body).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json", **_auth_headers(base_url)})
     with urllib.request.urlopen(req, timeout=300) as resp:
         doc = json.load(resp)
     response = doc.get("response") or {}
