@@ -227,6 +227,19 @@
   var SPORT_NAMES = { nba: "NBA", nhl: "NHL", nfl: "NFL", mlb: "MLB", wnba: "WNBA", soccer: "Soccer", ncaaf: "College football", ncaab: "Men's college", ncaamb: "Men's college", wncaab: "Women's college", ncaaw: "Women's college" };
   function sportName(k) { return SPORT_NAMES[String(k || "").toLowerCase()] || String(k || "").toUpperCase(); }
   // Rule rows from signal_score/rules.json (schema signal_score_rules_v1): one row per game and rule, counted by game.
+  // "3:29 AM CT" from an ISO time (Central time, the page's own zone); "" when it cannot be read.
+  function centralTime(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return "";
+    try { return new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" }).format(d) + " CT"; } catch (e) { return ""; }
+  }
+  function qualifiedText(forS, firstIso) {
+    var t = centralTime(firstIso);
+    if (forS == null) return t ? "First seen " + t : "";
+    if (forS < 60) return "Just qualified" + (t ? " (first seen " + t + ")" : "");
+    return "Qualified for " + ago(forS) + (t ? " (first seen " + t + ")" : "");
+  }
+  function shortRecordLabel(l) { return String(l || "").replace(/\s*\([^)]*\)/g, ""); }
   function ruleRow(w, nowS) {
     var b = w.bet, rec = w.record, sr = w.sport_reason || {}, bits = [];
     if (sr.text) bits.push(sr.text);
@@ -244,15 +257,16 @@
     var sideWord = String(w.side || "under").replace(/^./, function (c) { return c.toUpperCase(); });
     var atBook = b ? (/^fanatics$/i.test(b.book || "") ? "at Fanatics" : bookName(b.book) + " (not Fanatics)") : "";
     var betText = b ? sideWord + " " + b.line + " total points, " + money(b.under) + ", " + atBook : "No quote on the total now";
-    var recText = rec ? "Past record: " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% over " + rec.games + " games, this season (" + (rec.label || rec.group) + "; range " + rec.low_90 + "% to " + rec.high_90 + "%)." + (rec.note && rec.note.length < 160 ? " " + rec.note : "") : "No past record stored.";
+    var recText = rec ? "Past record: " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% over " + rec.games + " games, this season (" + shortRecordLabel(rec.label || rec.group) + "; range " + rec.low_90 + "% to " + rec.high_90 + "%)." + (rec.note && rec.note.length < 160 ? " " + rec.note : "") : "No past record stored.";
     var known = b && b.quote_age_known !== false && b.line_age_s != null, qa = known ? b.line_age_s : null;
     var quoteText = !b ? "" : !known ? "quote age unknown: check your screen" : "quote " + ago(qa) + " old" + (b.seen_age_s != null ? ", checked " + ago(b.seen_age_s) + " ago" : "") + (qa > 60 ? ": old, check your screen" : "");
     var whyLines = [];
+    if (rec && rec.label && shortRecordLabel(rec.label) !== rec.label) whyLines.push("About this record group: " + rec.label + ".");
     if (rec && rec.note && rec.note.length >= 160) whyLines.push("About this record: " + rec.note);
     if (facts.length) whyLines.push("Measured: " + facts.join("; ") + ".");
     (sr.missing || []).forEach(function (m) { whyLines.push("Missing: " + m + "."); });
     if (sr.general) whyLines.push(sr.general);
-    var qualText = w.qualified_for_s != null ? "Qualified for " + ago(w.qualified_for_s) + " (first seen " + (w.first_qualified_at || "time not given") + ")" : w.first_qualified_at ? "First qualified " + w.first_qualified_at : "";
+    var qualText = qualifiedText(w.qualified_for_s, w.first_qualified_at);
     return { qualText: qualText, movesNote: w.line_moves_note ? String(w.line_moves_note) : "", quoteText: quoteText, betText: betText, gameText: shortName(w.away) + " at " + shortName(w.home), shortReason: shortSent || "No sport reason stored for this bet.", recText: recText, whyLines: whyLines,
       firedKey: w.box_game_id == null ? "" : String(w.box_game_id),
       key: String(w.game_key) + "|" + String(w.rule_id), rule: true, sport: w.sport || w.league || "", type: "game", stage: w.stage, game_key: w.game_key, box_game_id: w.box_game_id == null ? "" : String(w.box_game_id),
@@ -328,7 +342,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  var api = { qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
