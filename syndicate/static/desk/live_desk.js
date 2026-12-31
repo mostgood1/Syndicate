@@ -144,6 +144,7 @@
   }
   // "Today" is the bettor's Central calendar day, so a game tomorrow or last night never counts in today's numbers. A game with no start time is counted.
   function isToday(g, nowMs) {
+    if (g && g.day != null) return g.day === "today";     // the server's own day label (with the line fix) wins over the clock
     if (nowMs == null) return true;
     var t = startMs(g);
     return t == null ? true : ctDay(t) === ctDay(nowMs);

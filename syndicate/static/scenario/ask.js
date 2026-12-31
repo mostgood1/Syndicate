@@ -294,7 +294,9 @@
     w.appendChild(a); return w;
   }
   function cpPaintList(box, r) {
-    var live = r.games.filter(function (g) { return g.status === "live"; }), pre = r.games.filter(function (g) { return g.status !== "live"; });
+    var live = r.games.filter(function (g) { return g.status === "live"; }), preAll = r.games.filter(function (g) { return g.status !== "live"; });
+    var later = preAll.filter(function (g) { return g.day === "later"; }), pre = preAll.filter(function (g) { return g.day !== "later"; });     // `day` comes with the line fix; absent = all of today's list as before
+    var nToday = r.counts && r.counts.today != null ? r.counts.today : pre.length, nLater = r.counts && r.counts.later != null ? r.counts.later : later.length;
     if (!live.length) box.appendChild(el("div", "cp-empty", "No " + (CP.league === "ncaaflive" ? "college football" : CP.league === "nhllive" ? "NHL" : CP.league === "nbalive" ? "NBA" : CP.league === "ncaaw" ? "women's college" : "men's college") + " game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
     live.sort(function (a, b) { var ra = a.flag ? CP_FLAG_RANK[a.flag.state] - (a.flag.alt ? 0.5 : 0) : 9, rb = b.flag ? CP_FLAG_RANK[b.flag.state] - (b.flag.alt ? 0.5 : 0) : 9; return ra - rb; });
     live.forEach(function (g) {
@@ -307,7 +309,7 @@
       box.appendChild(row);
     });
     if (pre.length) {
-      var d = el("details", "cp-pre"); var sm = el("summary", null, "Not started today (" + pre.length + "): tip time and Fanatics pregame total, not live, no bet call"); d.appendChild(sm);
+      var d = el("details", "cp-pre"); var sm = el("summary", null, "Not started today (" + nToday + "): tip time and Fanatics pregame total, not live, no bet call"); d.appendChild(sm);
       pre.slice(0, CP.showAll ? pre.length : CP_PRE_SHOWN).forEach(function (g) {
         var row = el("div", "cp-pregame"); row.appendChild(el("div", "cp-name", g.away + " @ " + g.home));
         row.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(g) + ". " + cpQuote(g.quote, false) + "."));
@@ -315,6 +317,11 @@
       });
       if (!CP.showAll && pre.length > CP_PRE_SHOWN) d.appendChild(cpBtn("Show all " + pre.length, "alt", function () { CP.showAll = true; d.open = true; cpPaint(); }));
       box.appendChild(d);
+    }
+    if (later.length) {          // later days, kept out of today's count
+      var dl = el("details", "cp-pre"); dl.appendChild(el("summary", null, "Later days (" + nLater + ")"));
+      later.slice(0, 40).forEach(function (g) { var row = el("div", "cp-pregame"); row.appendChild(el("div", "cp-name", g.away + " @ " + g.home)); row.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(g) + ". " + cpQuote(g.quote, false) + ".")); dl.appendChild(row); });
+      box.appendChild(dl);
     }
   }
   CP.pv = null; CP.stake = null; CP.typed = { side: "under", line: "", price: "", stake: "" };
@@ -442,6 +449,9 @@
       f.appendChild(el("div", "cp-sub", s.books.length ? "Other books are in the table below; they are NOT Fanatics, so check your Fanatics screen." : "No book has a fresh line for this yet."));
     }
     box.appendChild(f);
+    // `chosen` comes with the line fix: its own note says which book's line is shown and why. null = no sportsbook has a line. Absent = the page is exactly as before.
+    if (s.chosen && s.chosen.note) box.appendChild(el("div", "cp-sub cp-chosen", String(s.chosen.note)));
+    else if (s.chosen === null) box.appendChild(el("div", "cp-sub cp-chosen", "No sportsbook has a line for this segment right now."));
     if (s.basis) box.appendChild(el("div", "cp-sub cp-basis", s.basis));
     if (s.ours && s.ours.length) {       // OUR data first: this game, our pregame number, our past-game table; then the books
       var op = el("div", "cp-read cp-ours"); op.appendChild(el("div", "cp-h", "What OUR data says (not shown to beat the books)"));
@@ -538,9 +548,11 @@
   function bdPaintList(box, r) {
     if (!r || !r.available) { box.appendChild(el("div", "cp-empty", (r && r.why) || "This sport's board has not been written yet.")); return; }
     if (!r.games.length) box.appendChild(el("div", "cp-empty", "No games on the saved schedule right now."));
-    ["live", "pre", "final"].forEach(function (st) {
-      var gs = r.games.filter(function (g) { return g.status === st; }); if (!gs.length) return;
-      box.appendChild(el("div", "cp-sub", { live: "Live now", pre: "Not started", final: "Finished" }[st] + " (" + gs.length + ")"));
+    ["live", "pre", "later", "final"].forEach(function (st) {
+      // `day` ("today" | "later") and `counts` come with the line fix; absent = the list as before
+      var gs = r.games.filter(function (g) { return st === "later" ? (g.status === "pre" && g.day === "later") : st === "pre" ? (g.status === "pre" && g.day !== "later") : g.status === st; }); if (!gs.length) return;
+      var n = st === "pre" && r.counts && r.counts.today != null ? r.counts.today : st === "later" && r.counts && r.counts.later != null ? r.counts.later : gs.length;
+      box.appendChild(el("div", "cp-sub", { live: "Live now", pre: (r.counts || r.games.some(function (g) { return g.day; })) ? "Not started today" : "Not started", later: "Later days", final: "Finished" }[st] + " (" + n + ")"));
       gs.forEach(function (g) {
         var row = el("div", "cp-game");
         row.appendChild(cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.pv = null; bdLoadCard(); }));
@@ -602,7 +614,7 @@
       [["nba", "NBA"], ["nhl", "NHL"], ["ncaaf", "College football"], ["nfl", "NFL"], ["soccer", "Soccer"]].forEach(function (o) {
         var t = CP.tabs && CP.tabs[o[0]];
         if (CP.tabs && !(t && t.have_file)) { if (LIVE[o[0]]) tabs.push([LIVE[o[0]], o[1], o[0]]); return; }
-        var n = t ? (t.today != null ? t.today : t.games) : 0;
+        var n = t ? (t.counts && t.counts.today != null ? t.counts.today : t.today != null ? t.today : t.games) : 0;
         tabs.push([LIVE[o[0]] && t && t.live > 0 ? LIVE[o[0]] : o[0], o[1] + (n ? " (" + n + " today)" : ""), o[0]]);
       });
       tabs.forEach(function (o) { lg.appendChild(cpBtn(o[1], CP.league === o[0] || CP.league === o[2] || (o[2] && CP.league === LIVE[o[2]]) ? "on" : null, function () { CP.league = o[0]; CP.list = null; cpLoadList(); })); });

@@ -717,3 +717,13 @@ def test_next_to_start_row_text_names_both_teams_with_and_without_logos_and_wome
         want = ("USM", "GSU") if logos else ("Southern Miss", "Georgia State")
         assert want[0] in nx and want[1] in nx and "@" in nx
         assert t.count("Women's college: our feed has no Fanatics lines") == 1 and "No line in our feed" in nx
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_server_day_label_wins_and_card_note_and_counts_are_inert_when_absent():
+    assert _node("d.isToday({day:'later',start:'2026-12-31T18:00:00Z'}, Date.parse('2026-12-31T17:00:00Z'))") is False
+    assert _node("d.isToday({day:'today',start:'2027-02-01T18:00:00Z'}, Date.parse('2026-12-31T17:00:00Z'))") is True
+    assert _node("d.isToday({start:'2026-12-31T18:00:00Z'}, Date.parse('2026-12-31T17:00:00Z'))") is True      # no label: the clock rule as before
+    src = (ROOT / "syndicate" / "static" / "scenario" / "ask.js").read_text()
+    assert "s.chosen && s.chosen.note" in src and "s.chosen === null" in src          # note shown only when the server sends `chosen`
+    assert 'g.day === "later"' in src and "r.counts.today != null" in src and 't.counts && t.counts.today != null' in src
