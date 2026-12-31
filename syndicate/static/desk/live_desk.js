@@ -215,7 +215,7 @@
       priceText: price == null ? "No price saved" : bookLabel(b.book) + " " + price,
       chanceText: b.p == null ? "" : "Market chance " + Math.round(b.p * 100) + "%",
       ageText: b.age_s == null ? "quote age not given" : "quote " + ago(b.age_s) + " old",
-      reason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", live: b.phase === "live" };
+      reason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", live: b.phase === "live", sport: b.sport || "", type: b.type || "" };
   }
   // Rule rows from signal_score/rules.json (schema signal_score_rules_v1): one row per game and rule, counted by game.
   function ruleRow(w, nowS) {
@@ -225,7 +225,7 @@
     (sr.missing || []).forEach(function (m) { bits.push("Missing: " + m); });
     var line = b ? bookLabel(b.book) + " total " + b.line + ", under " + money(b.under) + (b.line_age_s != null ? " (quote " + ago(b.line_age_s) + " old)" : "")
       : "No quote on the line now";
-    return { key: String(w.game_key) + "|" + String(w.rule_id), rule: true, stage: w.stage, game_key: w.game_key, box_game_id: w.box_game_id == null ? "" : String(w.box_game_id),
+    return { key: String(w.game_key) + "|" + String(w.rule_id), rule: true, sport: w.sport || w.league || "", type: "game", stage: w.stage, game_key: w.game_key, box_game_id: w.box_game_id == null ? "" : String(w.box_game_id),
       league: w.league, label: (w.away || "") + " at " + (w.home || ""),
       scoreText: w.away_pts == null ? "" : (w.away + " " + w.away_pts + ", " + w.home + " " + w.home_pts),
       clock: w.clock || "", lead: w.lead, fanatics: !!b && /^fanatics$/i.test(b.book || ""), priceText: line, reason: bits.join(" ") || "No sport reason stored for this bet.",
@@ -247,14 +247,25 @@
     var ids = {}; ["watch", "opportunity", "place"].forEach(function (k) { rv.rows[k].forEach(function (r) { if (r.box_game_id) ids[r.box_game_id] = 1; }); });
     return alerts.filter(function (a) { return !ids[String(a.id)]; });
   }
+  // Filters and paging, so a stage with hundreds of rows stays usable. Pure; the page shows PAGE rows and a "show more" button.
+  var PAGE = 12;
+  function funnelFilter(rows, sport, typ, limit) {
+    var keep = rows.filter(function (x) { return (!sport || x.sport === sport) && (!typ || x.type === typ); });
+    return { rows: keep.slice(0, limit || PAGE), total: keep.length, more: Math.max(0, keep.length - (limit || PAGE)) };
+  }
+  function funnelSports(rows) {
+    var seen = {}, out = [];
+    rows.forEach(function (x) { if (x.sport && !seen[x.sport]) { seen[x.sport] = 1; out.push(x.sport); } });
+    return out.sort();
+  }
   function funnelView(r, phase, rv) {
     if (!r || r.ok === false || !r.enabled || !r.available) return null;
     var stages = (r.funnel || []).map(function (f) {
       var rows = ((r.lists || {})[f.stage] || []).filter(function (b) { return !phase || phase === "all" || (phase === "live") === (b.phase === "live"); }).map(funnelRow);
       var rr = rv && !rv.stale && rv.rows[f.stage] ? rv.rows[f.stage].filter(function (x) { return !phase || phase === "all" || phase === "live"; }) : [];
-      var n = f.n + (rv && !rv.stale && rv.n[f.stage] ? rv.n[f.stage] : 0);
-      var why = n === 0 ? (f.stage === "place" && rv && rv.placeWhy ? rv.placeWhy : ((r.why_empty || {})[f.stage] || "Nothing in this stage yet.")) : "";
-      return { stage: f.stage, label: f.label, n: n, why: why, rows: rr.concat(rows) };
+      var g = rv && !rv.stale && rv.n[f.stage] ? rv.n[f.stage] : 0, n = f.n;   // lines (counts.json) and games (rules.json) are different units: never added
+      var why = n + g === 0 ? (f.stage === "place" && rv && rv.placeWhy ? rv.placeWhy : ((r.why_empty || {})[f.stage] || "Nothing in this stage yet.")) : "";
+      return { stage: f.stage, label: f.label, n: n, games: g, why: why, rows: rr.concat(rows) };
     });
     if (rv && rv.stale) stages.forEach(function (st) { if (st.stage !== "all") st.note = "The rule list is not current, so live-rule games are left out."; });
     // Fanatics-quoted bets first inside a stage; the rest keep the server's order.
@@ -262,7 +273,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  var api = { funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -449,7 +460,7 @@
   }
 
   // ---- funnel strip (only with /ask?funnel=on, own switch "syFunnel"; absent = off)
-  var F = { rv: null, box: null, st: "opportunity", phase: "all", sel: null, view: null, read: null };
+  var F = { sport: "", typ: "", limit: 12, rv: null, box: null, st: "opportunity", phase: "all", sel: null, view: null, read: null };
   function funnelOn() {
     try {
       var q = (location.search.match(/[?&]funnel=(on|off)/) || [])[1];
@@ -472,7 +483,7 @@
     var v = F.view, bar = el("div", "sy-desk__fun");
     v.stages.forEach(function (st) {
       var b = el("button", "sy-desk__stage" + (st.stage === F.st ? " is-on" : "") + (st.n ? "" : " is-zero"));
-      b.type = "button"; b.appendChild(el("b", null, String(st.n))); b.appendChild(document.createTextNode(st.label));
+      b.type = "button"; b.appendChild(el("b", null, st.games ? st.games + (st.games === 1 ? " game" : " games") : String(st.n))); b.appendChild(document.createTextNode(st.label)); if (st.games || st.stage === "all") b.appendChild(el("span", "sy-desk__age", st.n + " lines"));
       b.onclick = function () { F.st = st.stage; F.sel = null; paintFunnel(); };
       bar.appendChild(b);
     });
@@ -482,13 +493,25 @@
       var c = el("button", "sy-desk__chip" + (F.phase === x[0] ? " is-on" : ""), x[1]); c.type = "button";
       c.onclick = function () { F.phase = x[0]; loadFunnel(); }; chips.appendChild(c);
     });
+    var cur0 = v.stages.filter(function (x) { return x.stage === F.st; })[0] || { rows: [] };
+    [["", "Games and props"], ["game", "Games"], ["prop", "Props"]].forEach(function (x) {
+      var c = el("button", "sy-desk__chip" + (F.typ === x[0] ? " is-on" : ""), x[1]); c.type = "button";
+      c.onclick = function () { F.typ = x[0]; F.limit = 12; paintFunnel(); }; chips.appendChild(c);
+    });
+    [""].concat(funnelSports(cur0.rows)).forEach(function (sp) {
+      var c = el("button", "sy-desk__chip" + (F.sport === sp ? " is-on" : ""), sp ? sp.toUpperCase() : "All sports"); c.type = "button";
+      c.onclick = function () { F.sport = sp; F.limit = 12; paintFunnel(); }; chips.appendChild(c);
+    });
     box.appendChild(chips);
     if (v.stale) box.appendChild(el("div", "sy-desk__note", "The scored list is not current: its last update is older than its limit."));
     if (v.unproven) box.appendChild(el("div", "sy-desk__note", "No signal is proven yet: chances shown are the market's own and no edge is claimed. Display only, not a bet call."));
     var cur = v.stages.filter(function (x) { return x.stage === F.st; })[0];
     if (!cur) return;
-    if (!cur.rows.length) box.appendChild(el("div", "sy-desk__empty", cur.label + ": " + cur.n + ". " + (cur.why || "Nothing for that filter.")));
-    cur.rows.forEach(function (r) {
+    var fl = funnelFilter(cur.rows, F.sport, F.typ, F.limit);
+    if (!fl.rows.length) box.appendChild(el("div", "sy-desk__empty", cur.label + ": " + (cur.games ? cur.games + " games, " : "") + cur.n + " lines. " + (cur.why || "Nothing for that filter.")));
+    if (cur.note) box.appendChild(el("div", "sy-desk__note", cur.note));
+    var inner = el("div", "sy-desk__fbody"); box.appendChild(inner);
+    fl.rows.forEach(function (r) {
       var c = el("button", "sy-desk__row" + (F.sel === r.key ? " is-on" : "")); c.type = "button";
       if (r.tag) c.appendChild(el("span", "sy-desk__flag", r.tag));
       c.appendChild(el("span", "sy-desk__title", r.label));
@@ -498,9 +521,10 @@
       c.appendChild(el("span", "sy-desk__line" + (r.fanatics ? " sy-desk__fan" : ""), r.priceText));
       c.appendChild(el("span", "sy-desk__age", r.ageText + (r.chanceText ? " \u00b7 " + r.chanceText : "")));
       c.onclick = function () { if (r.rule && r.box_game_id && r.league) openGame({ league: r.league, id: r.box_game_id, title: "", shortTitle: "" }, c); else if (!r.rule) openFunnelBet(r, c); };
-      box.appendChild(c);
-      if (F.sel === r.key && F.read) box.appendChild(F.read);
+      inner.appendChild(c);
+      if (F.sel === r.key && F.read) inner.appendChild(F.read);
     });
+    if (fl.more) { var m = el("button", "sy-desk__chip", "Show " + Math.min(fl.more, 12) + " more (" + fl.more + " not shown)"); m.type = "button"; m.onclick = function () { F.limit += 12; paintFunnel(); }; box.appendChild(m); }
   }
   function openFunnelBet(r, rowEl) {
     F.sel = F.sel === r.key ? null : r.key; F.read = null;

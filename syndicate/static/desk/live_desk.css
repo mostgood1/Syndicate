@@ -50,3 +50,5 @@
 .sy-desk__chip.is-on { border-color: #3b82f6; background: rgba(59,130,246,.18); }
 .sy-desk__fan { font-weight: 600; opacity: 1; }
 .sy-desk--funnel #aqFunnel { display: none; }
+.sy-desk__fbody { display: grid; gap: 8px; }
+@container (min-width: 900px) { .sy-desk__fbody { max-height: 70vh; overflow-y: auto; } }

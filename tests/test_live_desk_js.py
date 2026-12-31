@@ -310,10 +310,21 @@ def test_rules_rows_count_games_dedupe_alerts_and_merge_into_stages():
     assert [a["id"] for a in _node("d.alertsNotInRules(%s, %s)" % (json.dumps(alerts), json.dumps(rv)))] == ["99"]
     v = _node("d.funnelView(%s, 'all', %s)" % (json.dumps(FUN), json.dumps(rv)))
     opp = [s for s in v["stages"] if s["stage"] == "opportunity"][0]
-    assert opp["n"] == 3 and opp["rows"][0]["rule"] is True
+    assert opp["n"] == 2 and opp["games"] == 1 and opp["rows"][0]["rule"] is True
     assert [s for s in v["stages"] if s["stage"] == "place"][0]["why"] == "Forward test not passed: 12 of 100 registered games."
     stale = _node("d.rulesView(%s, %d)" % (json.dumps(RULES), now + 500))
     assert stale["stale"] is True
     v2 = _node("d.funnelView(%s, 'all', %s)" % (json.dumps(FUN), json.dumps(stale)))
-    assert [s for s in v2["stages"] if s["stage"] == "opportunity"][0]["n"] == 2
+    o2 = [s for s in v2["stages"] if s["stage"] == "opportunity"][0]
+    assert o2["n"] == 2 and o2["games"] == 0
     assert _node("d.rulesView({schema:'x'}, 1)") is None
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_filter_pages_and_filters_many_rows():
+    rows = [{"key": str(i), "sport": "nba" if i % 2 else "nhl", "type": "prop" if i % 3 else "game"} for i in range(100)]
+    out = _node("d.funnelFilter(%s, '', '', 12)" % json.dumps(rows))
+    assert len(out["rows"]) == 12 and out["total"] == 100 and out["more"] == 88
+    nba_props = _node("d.funnelFilter(%s, 'nba', 'prop', 500)" % json.dumps(rows))
+    assert nba_props["total"] == len([r for r in rows if r["sport"] == "nba" and r["type"] == "prop"]) and nba_props["more"] == 0
+    assert _node("d.funnelSports(%s)" % json.dumps(rows)) == ["nba", "nhl"]
