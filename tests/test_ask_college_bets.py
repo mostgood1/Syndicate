@@ -53,3 +53,14 @@ def test_bad_inputs_are_refused_and_the_game_must_be_on_the_list(tmp_path):
         with pytest.raises(ValueError):
             CB.save(root, ledger_path=led, **a)
     assert not led.exists() or CB.listing(root, ledger_path=led) == []
+
+
+def test_a_placed_bet_saves_for_a_womens_game_and_for_a_game_no_longer_listed(tmp_path):
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    (root / "scenario" / "live_box_wncaab.json").write_text(json.dumps({"games": {"77": {"home": "Boston College", "away": "Louisville", "state": "in"}}}))
+    r = CB.save(root, eid="77", seg="g", side="under", line=146.5, price=-110, stake=250, book="fanatics", ledger_path=led, now=1_800_000_000)
+    assert "Louisville @ Boston College" in r["selection"]
+    r2 = CB.save(root, eid="555", seg="h1", side="under", line=60.5, price=-110, stake=50, book="fanatics", ledger_path=led, now=1_800_000_000, away="A", home="B")
+    assert "A @ B" in r2["selection"]
+    with pytest.raises(ValueError):
+        CB.save(root, eid="556", seg="g", side="under", line=60.5, price=-110, stake=50, book="fanatics", ledger_path=led)

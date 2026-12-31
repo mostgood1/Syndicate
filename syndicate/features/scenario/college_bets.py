@@ -22,11 +22,28 @@ def _box(root) -> dict:
         return {}
 
 
-def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledger_path=None, now: float | None = None) -> dict:
+def _any_game(root, eid: str, away=None, home=None):
+    """The game a bet is for: men's box, women's box, then a final on file, then the names the person's screen sent. A bet already placed never depends on the game still being listed or on any line of ours."""
+    for name in ("live_box_ncaab.json", "live_box_wncaab.json"):
+        try:
+            g = (json.loads((Path(root) / "scenario" / name).read_text(encoding="utf-8")).get("games") or {}).get(eid)
+        except (OSError, ValueError):
+            g = None
+        if g:
+            return g
+    f = _finals(root).get(eid)
+    if f and f.get("away") and f.get("home"):
+        return f
+    if away and home:
+        return {"away": str(away)[:60], "home": str(home)[:60]}
+    return None
+
+
+def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledger_path=None, now: float | None = None, away=None, home=None) -> dict:
     """Write one college total bet. Raises ValueError (message shown to the person) when it cannot."""
     if not AB.enabled(root):
         raise ValueError("saving bets is off")
-    g = _box(root).get(str(eid))
+    g = _any_game(root, str(eid), away, home)
     if not g:
         raise ValueError("that game is not on the live list any more")
     seg = seg if seg in SEGS else "g"

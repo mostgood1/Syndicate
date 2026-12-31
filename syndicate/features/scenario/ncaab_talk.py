@@ -164,7 +164,12 @@ def understand(text: str, st: dict | None, g: dict | None) -> dict:
 
 
 def book_rows(lt: dict | None, line: float | None = None) -> list[dict]:
-    return [b for b in (lt or {}).get("books") or [] if b.get("line") is not None and (line is None or b["line"] == line) and (b.get("age_s") is None or b["age_s"] <= 300)]
+    def fresh(b):    # moved within 5 minutes, or re-checked within 5 minutes and still listed (first-half lines are re-quoted about every 4 minutes, so a steady one is often over 300 s since it MOVED)
+        if b.get("age_s") is None or b["age_s"] <= 300:
+            return True
+        sa = b.get("seen_age_s")
+        return sa is not None and sa <= 300 and not b.get("gone")
+    return [b for b in (lt or {}).get("books") or [] if b.get("line") is not None and (line is None or b["line"] == line) and fresh(b)]
 
 
 def _is_fanatics(b: dict) -> bool:
@@ -197,7 +202,7 @@ def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
             continue
         rows = fanatics_first(rows)
         if not any(_is_fanatics(b) for b in rows):
-            out.append({"type": "text", "text": f"{name}: Fanatics has no live line in our quotes right now. The others below are NOT Fanatics, so check your Fanatics screen."})
+            out.append({"type": "text", "text": f"{name}: Fanatics has no live line in our quotes right now. Showing {rows[0].get('book')} first (DraftKings, else the freshest book); these are NOT Fanatics' numbers, so check your Fanatics screen."})
         per = "; ".join(f"{b['book']} {b['line']:g} (o {fmt_price(b.get('over'))}, u {fmt_price(b.get('under'))}" + (f", {int(b['age_s'])} s old)" if b.get("age_s") is not None else ")") for b in rows[:5])
         out.append({"type": "text", "text": f"{name}: {per}."})
     out.append({"type": "text", "text": "College quotes can be minutes old (first-half lines about every 4 minutes, full-game lines about every 90 seconds). Say 'under 141.5 at -110, $100' and I'll price it."})

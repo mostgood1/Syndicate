@@ -60,13 +60,37 @@ def _fan(books):
     return next((b for b in books or [] if "fanatic" in str(b.get("book") or "").lower() and b.get("line") is not None), None)
 
 
-def _pick(books):
-    """Fanatics' row if it has one; else the first other book, flagged so the page never calls it Fanatics."""
-    f = _fan(books)
-    if f:
-        return f, True
-    o = next((b for b in books or [] if b.get("line") is not None), None)
-    return o, False
+def _eff_age(b, now):
+    """How old a quote is for the freshness test: when the book last moved, or when we last re-checked it if that is newer and the book still lists it (a quiet market we did check)."""
+    at = _ts(b.get("at"))
+    age = None if at is None else max(0.0, now - at)
+    sa = _seen_age(b, now)
+    if sa is not None and not b.get("gone") and (age is None or sa < age):
+        return float(sa)
+    return age
+
+
+def _line_quotes(books, seg, now):
+    return [{"book": b.get("book"), "line": b.get("line"), "price": b.get("over") if b.get("over") is not None else b.get("under"), "age_s": _eff_age(b, now), "market": "totals",
+             "segment": "full" if seg == "g" else seg, "_row": b} for b in books or [] if b.get("line") is not None]
+
+
+def _pick(books, seg="g", max_age=None, now=None):
+    """(row, is_fanatics): the ONE shared rule (`shared/line_pick`): Fanatics if it has a fresh quote for this market and segment, else DraftKings, else the best fresh quote from another
+    sportsbook (named). When nothing is fresh the freshest row still comes back, so the page can show it MARKED OLD; (None, False) only when no book has a line at all."""
+    from syndicate.features.shared import line_pick as LP
+    now = time.time() if now is None else now
+    qs = LP.select_quotes(_line_quotes(books, seg, now), market="totals", segment="full" if seg == "g" else seg)
+    got = LP.pick_line(qs, max_age_s=LINE_MAX_AGE_S if max_age is None else max_age)
+    if got.get("book"):
+        row = next((q["_row"] for q in qs if LP.book_key(q["book"]) == got["book"] and q.get("line") == got["line"]), None)
+        if row is not None:
+            return row, got["source"] == "fanatics"
+    rows = [q for q in qs if LP.book_key(q["book"]) not in LP.EXCHANGE_BOOKS]
+    if not rows:
+        return None, False
+    r = min(rows, key=lambda q: (q["age_s"] is None, q["age_s"] or 0))["_row"]
+    return r, LP.book_key(r.get("book")) == "fanatics"
 
 
 def _seen_age(row, now):
@@ -98,6 +122,24 @@ def _other_rows(books, now):
     return out
 
 
+def _fmt_price(p):
+    try:
+        p = int(round(float(p)))
+        return f"+{p}" if p > 0 else str(p)
+    except (TypeError, ValueError):
+        return "-"
+
+
+def _fallback_note(row, age, label="total"):
+    """The short sentence for a line that is not Fanatics': the book, its line, price and age, then that Fanatics has none for this game."""
+    name = book_name(row.get("book"))
+    px = ""
+    if row.get("over") is not None or row.get("under") is not None:
+        px = f" (over {_fmt_price(row.get('over'))}, under {_fmt_price(row.get('under'))})"
+    when = f", {int(age)} s old" if age is not None else ""
+    return f"{name} {row.get('line'):g}{px}{when}. Fanatics has no {label} for this game."
+
+
 def _quote(row, is_fan, now, max_age):
     if not row:
         return None
@@ -105,9 +147,13 @@ def _quote(row, is_fan, now, max_age):
     age = round(now - at) if at is not None else None
     seen, gone = _seen_age(row, now), bool(row.get("gone"))
     if age is not None and age > max_age and not (seen is not None and seen <= max_age and not gone):
-        return {"fanatics": is_fan, "stale": True, "age_s": age, "book": row.get("book"), "seen_age_s": seen, "gone": gone}
-    return {"fanatics": is_fan, "book": row.get("book"), "line": row.get("line"), "over": row.get("over"), "under": row.get("under"), "age_s": age, "stale": False,
-            "seen_age_s": seen, "gone": gone}
+        return {"fanatics": is_fan, "stale": True, "age_s": age, "book": row.get("book"), "line": row.get("line"), "seen_age_s": seen, "gone": gone,
+                "note": ("Old quote: " + _fallback_note(row, age)) if not is_fan else f"Fanatics' own quote is {age} s old."}
+    q = {"fanatics": is_fan, "book": row.get("book"), "line": row.get("line"), "over": row.get("over"), "under": row.get("under"), "age_s": age, "stale": False,
+         "seen_age_s": seen, "gone": gone}
+    if not is_fan:
+        q["note"] = _fallback_note(row, age)
+    return q
 
 
 def clock_label(g, periods=2):
@@ -138,7 +184,7 @@ def build(league: str, root, now: float | None = None) -> dict:
         if g.get("state") != "in" or g.get("final"):
             continue
         books = (((lines.get("games") or {}).get(eid) or {}).get("g") or {}).get("books") or []
-        row, is_fan = _pick([b for b in books if b.get("live", True)])
+        row, is_fan = _pick([b for b in books if not b.get("gone")], "g", LINE_MAX_AGE_S, now)
         bt = _ts(box.get("updated"))      # when the score file was written: the desk shows it, our feed runs behind the TV
         out.append({"id": eid, "score_age_s": round(now - bt) if bt is not None else None, "flag": _flag(league, g, books, now), "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
                     "clock": clock_label(g, cfg["periods"]), "quote": _quote(row, is_fan, now, LINE_MAX_AGE_S),
@@ -153,15 +199,20 @@ def build(league: str, root, now: float | None = None) -> dict:
         if tip is not None and tip <= now:
             continue                     # past its tip time: the live box will carry it as soon as ESPN flips it
         books = (((lines.get("pre") or {}).get(str(u.get("id")))) or {}).get("books") or []
-        row, is_fan = _pick(books)
+        row, is_fan = _pick(books, "g", PRE_MAX_AGE_S, now)
         pre.append({"id": str(u.get("id")), "status": "pre", "away": u.get("away"), "home": u.get("home"), "tip": u.get("start"), "tip_ts": tip,
                     "quote": _quote(row, is_fan, now, PRE_MAX_AGE_S), "turn": None})
     pre.sort(key=lambda r: (r["tip_ts"] is None, r["tip_ts"] or 0))
     games = (out + pre)[:MAX_ROWS]
+    from syndicate.features.shared import game_time as GT
+    today = GT.slate_today(datetime.fromtimestamp(now, timezone.utc))
+    for r in pre:          # the day of each game's OWN start (Central): the page counts "today", never tomorrow's games
+        r["day"] = "today" if GT.slate_date_of(r.get("tip")) in (today, None) else "later"
+    counts = {"live": len(out), "today": sum(1 for r in pre if r["day"] == "today"), "later": sum(1 for r in pre if r["day"] == "later")}
     from syndicate.features.scenario import team_marks as TM
     for r in games:
         TM.stamp(r, league)
-    return {"league": league, "title": cfg["title"], "available": True, "updated": box.get("updated"), "live": len(out), "games": games}
+    return {"league": league, "title": cfg["title"], "available": True, "updated": box.get("updated"), "live": len(out), "games": games, "counts": counts}
 
 
 BOOK_NAMES = {"fanatics": "Fanatics", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers", "caesars": "Caesars", "espnbet": "ESPN BET",
@@ -185,9 +236,10 @@ def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
     pts = int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0)
     half = _per(g, periods)      # a period: 12 minutes in the NBA, 10 in women's college, 20 in men's
     if seg == "h1":
-        if p != 1:
+        first = 2 if periods == 4 else 1          # a first half is two quarters in the NBA and women's college
+        if p > first:
             return ["The first half is over."]
-        elapsed, span, so_far = half - clock, half, pts
+        elapsed, span, so_far = (p - 1) * half + (half - clock), first * half, pts
         what = "first half"
     else:
         if p > periods:
@@ -364,9 +416,12 @@ def card(league: str, root, eid: str, now: float | None = None, screen: dict | N
     done = bool(g.get("final")) or g.get("state") != "in"
     segs = {}
     for seg, label in (("g", "Full game"), ("h1", "1st half")):
-        if seg == "h1" and (((cfg["periods"] in (3, 4)) and not cfg.get("football")) or int(g.get("period") or 1) >= (3 if cfg.get("football") else 2)):      # women's, NBA, NHL: full game only; football keeps its first half until halftime
+        per4 = cfg["periods"] == 4 and not cfg.get("football")          # NBA and women's college: the first half is two quarters
+        if seg == "h1" and (cfg.get("hockey") or int(g.get("period") or 1) >= (3 if (cfg.get("football") or per4) else 2)):      # NHL: full game only; the first half ends at halftime
             continue
-        books = [b for b in ((((lines.get("games") or {}).get(str(eid)) or {}).get(seg) or {}).get("books") or []) if b.get("line") is not None and b.get("live", True)]
+        books = [b for b in ((((lines.get("games") or {}).get(str(eid)) or {}).get(seg) or {}).get("books") or []) if b.get("line") is not None]
+        if seg == "h1" and per4 and not books:
+            continue                # a four-quarter game shows a first half only when a book has quoted one
         rows = []
         for b in sorted(books, key=_order):
             at = _ts(b.get("at"))
@@ -377,7 +432,16 @@ def card(league: str, root, eid: str, now: float | None = None, screen: dict | N
             rows.append({"book": book_name(b.get("book")), "fanatics": "fanatic" in str(b.get("book") or "").lower(), "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": age,
                          "seen_age_s": _seen_age(b, now), "gone": bool(b.get("gone"))})
         fan = next((r for r in rows if r["fanatics"]), None)
-        segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": None if (cfg.get("hockey") or cfg.get("football")) else _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
+        use, use_fan = _pick([b for b in books if not b.get("gone") and any(r["line"] == b.get("line") and r["book"] == book_name(b.get("book")) for r in rows)], seg, LINE_MAX_AGE_S, now)
+        chosen = None
+        if use is not None:
+            ur = next((r for r in rows if r["line"] == use.get("line") and r["book"] == book_name(use.get("book"))), None)
+            if ur is not None:
+                chosen = {"book": ur["book"], "fanatics": ur["fanatics"], "tier": "fanatics" if ur["fanatics"] else ("draftkings" if "draftking" in ur["book"].lower() else "best available"),
+                          "line": ur["line"], "over": ur["over"], "under": ur["under"], "age_s": ur["age_s"], "seen_age_s": ur["seen_age_s"],
+                          "note": None if ur["fanatics"] else _fallback_note({**use, "book": ur["book"]}, ur["age_s"], "total" if seg == "g" else "first-half total")}
+        segs[seg] = {"label": label, "fanatics": fan, "chosen": chosen, "books": rows,
+                     "read": None if (cfg.get("hockey") or cfg.get("football")) else _read(seg, g, chosen["line"] if chosen else None, cfg["periods"])}
         if not done:
             try:
                 segs[seg].update(_panels(league, cfg, str(eid), g, seg, rows, fan, root, now))
@@ -423,7 +487,9 @@ def _board_game(g, now, full=False, sport_hint=None):
     live = g.get("state") == "in"
     status = "live" if live else "final" if g.get("final") or g.get("state") == "post" else "pre"
     mk = g.get("markets") or {}
-    out = {"id": g["id"], "status": status, "league": g.get("league"), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
+    from syndicate.features.shared import game_time as GT
+    day = "today" if GT.slate_date_of(g.get("start")) in (GT.slate_today(datetime.fromtimestamp(now, timezone.utc)), None) else "later"
+    out = {"id": g["id"], "day": day, "status": status, "league": g.get("league"), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
            "detail": g.get("detail"), "start": g.get("start"), "lines": {k: _market_view(mk.get(k) or [], now, live) for k in ("ml", "spread", "total")}, "has_lines": bool(g.get("books")),
            "board_only": g.get("books") == ["board"]}
     from syndicate.features.scenario import team_marks as TM
@@ -448,7 +514,9 @@ def board(sport: str, root, now: float | None = None) -> dict:
     games = [_board_game(g, now, sport_hint=sport) for g in d.get("games") or []]
     order = {"live": 0, "pre": 1, "final": 2}
     games.sort(key=lambda g: (order[g["status"]], g.get("start") or ""))
-    return {"league": sport, "title": BOARDS[sport], "available": True, "updated": d.get("updated"), "live": sum(1 for g in games if g["status"] == "live"), "games": games[:MAX_ROWS],
+    counts = {"live": sum(1 for g in games if g["status"] == "live"), "today": sum(1 for g in games if g["status"] == "pre" and g["day"] == "today"),
+              "later": sum(1 for g in games if g["status"] == "pre" and g["day"] == "later")}      # today = NOT STARTED games whose own start is today's Central date; live and final are not in it
+    return {"league": sport, "title": BOARDS[sport], "available": True, "updated": d.get("updated"), "counts": counts, "live": sum(1 for g in games if g["status"] == "live"), "games": games[:MAX_ROWS],
             "with_lines": sum(1 for g in games if g["has_lines"]), "no_rule": NO_RULE}
 
 
@@ -470,5 +538,6 @@ def board_tabs(root, now: float | None = None) -> dict:
         d = _board_file(root, s)
         gs = d.get("games") or []
         out[s] = {"title": t, "games": sum(1 for g in gs if not (g.get("final") or g.get("state") == "post")), "live": sum(1 for g in gs if g.get("state") == "in"), "have_file": bool(d),
-                  "today": sum(1 for g in gs if _central_day(g.get("start")) in (None, today))}
+                  "today": sum(1 for g in gs if _central_day(g.get("start")) in (None, today)),
+                  "later": sum(1 for g in gs if _central_day(g.get("start")) not in (None, today) and not (g.get("final") or g.get("state") == "post"))}
     return out

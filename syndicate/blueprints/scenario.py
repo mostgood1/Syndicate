@@ -878,7 +878,7 @@ def ask_card_bet_save():
         from syndicate.features.shared.refresh_state_store import data_root
         b = request.get_json(silent=True) or {}
         r = CB.save(data_root(), eid=str(b.get("id") or "")[:40], seg=str(b.get("seg") or "g"), side=str(b.get("side") or ""), line=b.get("line"), price=b.get("price"),
-                    stake=b.get("stake"), book=b.get("book") or "other")
+                    stake=b.get("stake"), book=b.get("book") or "other", away=b.get("away"), home=b.get("home"))
         return jsonify({"ok": True, "enabled": True, "saved": True, **r})
     except ValueError as exc:
         return jsonify({"ok": True, "enabled": True, "saved": False, "why": str(exc)})
