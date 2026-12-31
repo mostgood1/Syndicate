@@ -179,7 +179,12 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
             rest = values[1:5]
             outlier = bool(last is not None and len(rest) >= 3 and sum(rest) / len(rest) > 0 and last >= 1.75 * (sum(rest) / len(rest))) if move > 0 else \
                 bool(last is not None and len(rest) >= 3 and last <= 0.5 * (sum(rest) / len(rest)))
-            if favourable and outlier and role_st != "against":
+            shift = (usage or {}).get("last_game_shift") if usage else None
+            if favourable and outlier and shift:
+                st, why = "neutral", "moved on one big game, but that game may be a role change, not an outlier"
+                lg, mt = shift["me"], shift["mate_line"]
+                facts.append(_fact("against", "against", "Work may have shifted", f"in his last game he had {lg[0]} for {lg[1]} ({lg[2]} each) and {shift['mate']} had {mt[0]} for {mt[1]} ({mt[2]} each); a team can feed the man who is producing", None, "play-by-play usage"))
+            elif favourable and outlier and role_st != "against":
                 st, why = "for", "moved on one outlier game"
             elif favourable:
                 st, why = "neutral", "moved our way but not on one outlier game"
@@ -259,6 +264,30 @@ def _short(name: str) -> str:
     return f"{parts[0][0]}.{parts[-1]}" if len(parts) >= 2 else str(name)
 
 
+def _last_game_shift(row: Mapping[str, Any], idx: Mapping[tuple[str, str], Mapping[str, Any]], games: Sequence[Mapping[str, Any]], vol: str, yds: str, vol_key: str) -> dict[str, Any] | None:
+    """In the player's last game, was he MUCH more efficient than the team's lead player for that stat? If so a jump in his work
+    may be a role change (the team feeding the man who is producing), not a one-game outlier. Generic over run and pass volume."""
+    last = games[-1]
+    me = _short(row.get("player"))
+    v, y = float(last.get(vol) or 0), float(last.get(yds) or 0)
+    if v < 5:
+        return None
+    best = None
+    for (nm, tm), e in idx.items():
+        if tm != str(row.get("team") or "") or nm == me:
+            continue
+        g = next((x for x in e["games"] if x["week"] == last["week"]), None)
+        if g and float(g.get(vol) or 0) >= 5 and (best is None or float(g[vol]) > float(best[1][vol])):
+            best = (nm, g)
+    if not best:
+        return None
+    mv, my = float(best[1][vol]), float(best[1].get(yds) or 0)
+    eff, meff = y / v, my / mv
+    if eff >= 2.0 * max(meff, 0.5) and eff - meff >= 2.0:
+        return {"week": last["week"], "me": [int(v), int(y), round(eff, 1)], "mate": best[0], "mate_line": [int(mv), int(my), round(meff, 1)]}
+    return None
+
+
 def nfl_usage_for(row: Mapping[str, Any], idx: Mapping[tuple[str, str], Mapping[str, Any]]) -> dict[str, Any] | None:
     """The usage numbers behind one row's role fact, or None when the player has no saved lines."""
     market = str(row.get("market") or "").strip().lower()
@@ -281,8 +310,9 @@ def nfl_usage_for(row: Mapping[str, Any], idx: Mapping[tuple[str, str], Mapping[
         mates = sorted(((tot([x for x in g2["games"] if x["week"] in {y["week"] for y in l5}], "carries"), k[0]) for k, g2 in ((k, v) for k, v in idx.items() if k[1] == str(row.get("team")) and k[0] != _short(row.get("player")))), reverse=True)[:1]
         mate = f"; most work-sharing teammate {mates[0][1]} ({mates[0][0] / n5:.1f} a game)" if mates and mates[0][0] else ""
         e5, es = (c5, cs) if market == "rushing attempts" else (c5 * ypc if ypc else None, cs * ypc if ypc else None)
+        shift = _last_game_shift(row, idx, games, "carries", "rush_yards", "carries")
         lab = f"{c5:.1f} carries a game over his last {n5} games played ({share:.0%} of the team's carries); season {cs:.1f} a game over {ns}{played}{mate}" if share is not None else f"{c5:.1f} carries a game over his last {n5}; season {cs:.1f}"
-        return {"exp_l5": e5, "exp_season": es, "label": lab, "games_l5": n5}
+        return {"exp_l5": e5, "exp_season": es, "label": lab, "games_l5": n5, "last_game_shift": shift}
     if market in ("receiving yards", "receptions"):
         t5, ts = tot(l5, "targets") / n5, tot(games, "targets") / ns
         share = tot(l5, "targets") / team_tot(l5, "targets") if team_tot(l5, "targets") else None
@@ -291,7 +321,7 @@ def nfl_usage_for(row: Mapping[str, Any], idx: Mapping[tuple[str, str], Mapping[
         k = r if market == "receptions" else y
         e5, es = (t5 * k, ts * k) if k is not None else (None, None)
         lab = f"{t5:.1f} targets a game over his last {n5} games played" + (f" ({share:.0%} of the team's targets)" if share is not None else "") + f"; season {ts:.1f} a game over {ns}{played}"
-        return {"exp_l5": e5, "exp_season": es, "label": lab, "games_l5": n5}
+        return {"exp_l5": e5, "exp_season": es, "label": lab, "games_l5": n5, "last_game_shift": _last_game_shift(row, idx, games, "targets", "rec_yards", "targets")}
     if market in ("passing yards", "passing attempts"):
         a5, a_s = tot(l5, "pass_attempts") / n5, tot(games, "pass_attempts") / ns
         ypa = tot(games, "pass_yards") / tot(games, "pass_attempts") if tot(games, "pass_attempts") else None
