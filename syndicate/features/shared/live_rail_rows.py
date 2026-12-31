@@ -55,6 +55,28 @@ def _is_live_game_row(card: Mapping[str, Any]) -> bool:
     return str(card.get("market_state") or "").strip().lower() == "live" or card.get("is_live") is True
 
 
+_NOT_OTHER = ("fanatics", "draftkings", "kalshi", "polymarket", "novig", "prophetx")
+
+
+def best_other_price(prices: Mapping[str, Any]) -> tuple[str, int] | None:
+    """(book display name, american price) for the best price among books other than Fanatics, DraftKings and the exchanges, or None."""
+    best = None
+    for book, p in prices.items():
+        if str(book).lower() in _NOT_OTHER or isinstance(p, bool) or not isinstance(p, (int, float)) or p == 0:
+            continue
+        dec = 1 + p / 100 if p > 0 else 1 + 100 / abs(p)
+        if best is None or dec > best[0] or (dec == best[0] and str(book) < best[1]):
+            best = (dec, str(book), p)
+    if best is None:
+        return None
+    try:
+        from syndicate.features.shared.chip_current_line import book_name
+        name = book_name(best[1])
+    except Exception:
+        name = best[1]
+    return name, best[2]
+
+
 def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
     row = {key: card[key] for key in ROW_FIELDS if key in card}
     quote = card.get("quote")
@@ -68,6 +90,11 @@ def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
             row["quote"]["fanatics_price"] = prices.get("fanatics")
             # Same rule for DraftKings, second after Fanatics (display only): None = no DraftKings line at this number.
             row["quote"]["draftkings_price"] = prices.get("draftkings")
+            # Third in line (display only, Amyn 2026-12-31: when Fanatics has no line go to DraftKings, then the best available book, named):
+            # the best price at this row's own line among the other bettable books. Exchanges are not books you can bet at.
+            other = best_other_price(prices)
+            if other:
+                row["quote"]["other_book"], row["quote"]["other_price"] = other
     return row
 
 
