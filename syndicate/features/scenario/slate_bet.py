@@ -90,4 +90,8 @@ def rows(g: dict, lts: dict, model: dict | None, seg: str, side: str, line: floa
     r = NC.reply(said, None, g, lts, model, now)
     det = [b["text"] for b in r.get("blocks", []) if b.get("type") == "text"]
     det = [t for t in det[1:] if not DROP.match(t)]
-    return {"rows": out, "details": det}
+    # the number an open bet needs most: points the line allows from here against the points that normally still come (past games at this clock and lead; checked only on second-half men's full games)
+    room = round(float(line) - float(c["score"]), 1)
+    checked = kind == "g" and c.get("period") == 2 and not g.get("women")
+    return {"rows": out, "details": det, "score": c["score"], "points_to_line": room, "to_go": round(float(c["to_go"]), 1), "to_go_n": c.get("n"), "to_go_checked": bool(checked),
+            "to_go_label": "points normally still to come from here, past games at this clock and lead" + ("" if checked else " (this table has not been checked in this spot: a number, not a verdict)")}

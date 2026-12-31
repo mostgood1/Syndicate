@@ -17,6 +17,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+PLEN = 600                      # seconds in a period: 10 minutes in women's college, 12 in the NBA (--nba)
 SPOTS = tuple(range(38 * 60, 4 * 60, -60))      # seconds left in regulation
 GAP_S = 30.0
 BAND_SCORE = 5
@@ -27,7 +28,7 @@ CHECK_SPOTS = (1200, 600)       # half-time-ish and ten minutes left
 
 
 def left(p: int, c: float) -> float:
-    return (4 - p) * 600 + c
+    return (4 - p) * PLEN + c
 
 
 def rows_from(src: Path) -> list[dict]:
@@ -42,7 +43,7 @@ def rows_from(src: Path) -> list[dict]:
         if any(p[1] > 4 for p in plays) or plays[-1][1] != 4 or plays[-1][2] > 10:
             continue
         final = plays[-1][3] + plays[-1][4]
-        if final < 60:
+        if final < (150 if PLEN == 720 else 60):
             continue
         spots = {}
         for s in SPOTS:
@@ -95,20 +96,25 @@ def validate(rows: list[dict]) -> dict:
 
 def build(src: Path) -> dict:
     rows = rows_from(src)
-    return {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": f"{src.name} ({len(rows)} regulation women's games; no pregame total in this table)",
+    return {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": f"{src.name} ({len(rows)} regulation {'NBA' if PLEN == 720 else 'women'}'s games; no pregame total in this table)".replace("NBA's", "NBA"),
             "spots": list(SPOTS), "band_score": BAND_SCORE, "band_total": None, "validation": validate(rows),
             "rows": [[0, r["final"]] + [r["spots"].get(s, -1) for s in SPOTS] for r in rows]}
 
 
 def main() -> int:
+    global PLEN, SPOTS, BAND_SCORE, CHECK_SPOTS, MAX_MISS
     ap = argparse.ArgumentParser()
+    ap.add_argument("--nba", action="store_true", help="NBA: 12-minute quarters, spots 46:00 to 5:00 left, writes nba_similar_game.json (no pregame total in the past games either)")
     ap.add_argument("--root", default=None)
     ap.add_argument("--src", default=None)
     a = ap.parse_args()
     root = Path(a.root) if a.root else Path(os.environ.get("SYNDICATE_DATA_ROOT") or ".")
-    src = Path(a.src) if a.src else Path.home() / "hunt_1230" / "pbp" / "hist_wncaab"
+    src = Path(a.src) if a.src else Path.home() / "hunt_1230" / "pbp" / ("hist_nba" if a.nba else "hist_wncaab")
+    outname = "nba_similar_game.json" if a.nba else "wncaab_similar_game.json"
+    if a.nba:
+        PLEN, SPOTS, BAND_SCORE, CHECK_SPOTS, MAX_MISS = 720, tuple(range(46 * 60, 4 * 60, -60)), 7, (1440, 720), 3.0
     doc = build(src)
-    out = root / "scenario" / "wncaab_similar_game.json"
+    out = root / "scenario" / outname
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
