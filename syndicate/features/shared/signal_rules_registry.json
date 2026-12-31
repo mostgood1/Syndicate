@@ -855,7 +855,7 @@
     "evaluator": "syndicate.features.scenario.blowout.flag"
    },
    "record": {
-    "text": "price 45 s after the trigger, this season: Fanatics 30+ +17.1% [+2.4, +30.8] 122 games; Fanatics 20-29 +11.4% [-0.9, +23.8] 151; other books 30+ +30.3% [+21.1, +39.5] 242; 20-29 +25.2% [+17.2, +32.8] 338",
+    "text": "price 45 s after the trigger, this season: Fanatics 30+ +17.1% [+2.4, +30.8] 122 games; Fanatics 20-29 +11.4% [-0.9, +23.8] 151; any sportsbook, Fanatics included (not Fanatics-free) 30+ +30.3% [+21.1, +39.5] 242; 20-29 +25.2% [+17.2, +32.8] 338",
     "basis": "price_you_can_take",
     "interval": 90,
     "source": ".syndicate/data_2026-12-30_rebuild_ncaab_blowout_45s.txt"
