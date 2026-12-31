@@ -26,3 +26,13 @@ def test_graphic_prints_the_new_name():
 def test_record_says_which_definition():
     assert "Suggested = a price edge plus a reason of ours" in cs.RECORD_DEFINITION
     assert cs.RECORD_NAMES["picks"][0] == "Suggested picks"
+
+
+def test_the_label_agrees_with_sim_backs_pick_on_every_case():
+    import itertools
+    views = [None, "agrees", "disagrees", "neutral", "live_agrees"]
+    for view, (sport, market), pm, pk in itertools.product(
+            views, [("nba", "h2h"), ("nhl", "spreads"), ("nhl", "alternate_spreads")],
+            [None, 0.40, 0.505, 0.51, 0.60], [None, 0.50]):
+        pick = {"sport": sport, "market": market, "sim_view": view, "p_model": pm, "p_market": pk}
+        assert (cs.pick_label(pick) == cs.PICK_LABEL) == cs.sim_backs_pick(pick), pick

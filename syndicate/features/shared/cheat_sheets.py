@@ -2339,7 +2339,8 @@ def pick_label(pick: Mapping[str, Any]) -> str:
     wired. Display only: the stored strings stay "SYNDICATE PICK" / "PRICE PLAY"; see `DISPLAY_LABEL`."""
     from syndicate.features.shared import signal_rules as sr
 
-    flagged = {"suggested": True, "suggested_basis": "price_plus_reason" if sim_backs_pick(pick) else "price_only",
+    flagged = {"suggested": True, "sim_view": pick.get("sim_view"), "sport": pick.get("sport"), "market": pick.get("market"),
+               "model_probability": pick.get("p_model"), "fair_probability": pick.get("p_market"),
                "sport_reason_real": pick.get("sport_reason_real")}
     return PICK_LABEL if sr.suggested_label(flagged) == sr.SUGGESTED else PRICE_PLAY_LABEL
 
