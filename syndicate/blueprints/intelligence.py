@@ -5929,9 +5929,12 @@ def market_board_books_page():
     for.
     """
     selected_date = str(request.args.get("date") or "").strip() or central_today_iso()
-    sport = str(request.args.get("sport") or "mlb").strip().lower()
-    if sport not in {"mlb", "nba", "wnba", "nhl", "nfl", "ncaaf", "ncaab", "soccer"}:
-        sport = "mlb"
+    sport = str(request.args.get("sport") or "").strip().lower()
+    if sport not in {"mlb", "nba", "wnba", "nhl", "nfl", "ncaaf", "ncaab", "wncaab", "soccer"}:
+        # No sport (or an unknown one): land on the board picker, which puts the
+        # sports that are playing first. It used to default to MLB, an empty page
+        # for most of the year, so "Betting Board" led to "no_precomputed_grid_artifact".
+        return redirect(f"/market-board?date={selected_date}", code=302)
     return redirect(f"/{sport}/market-board?date={selected_date}", code=302)
 
 
