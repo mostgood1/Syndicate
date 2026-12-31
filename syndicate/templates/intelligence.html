@@ -107,7 +107,7 @@
     bet, and a month stale.
   #}
   <details class="board-ranks" id="board-ranks">
-    <summary class="board-ranks__summary"><strong>How this board ranks</strong><span class="board-ranks__hint">Price first, the simulation nudges, stale prices sink. Tap for the details and the tag key.</span></summary>
+    <summary class="board-ranks__summary"><strong>How this board ranks</strong><span class="board-ranks__hint">{% if top_plays_stage is defined and top_plays_stage %}A sport reason comes first, price is the last check, stale prices sink. The Top plays row shows the stage each pick has earned. Tap for the details.{% else %}Price first, the simulation nudges, stale prices sink. Tap for the details and the tag key.{% endif %}</span></summary>
     <div class="board-ranks__steps">
       <div class="board-ranks__step"><span class="board-ranks__n">1</span><strong>Price first</strong><span>Every row is scored on its expected value against the no-vig price across all books, plus how much of that edge survives shopping for the best price.</span></div>
       <div class="board-ranks__step"><span class="board-ranks__n">2</span><strong>The sim nudges, it doesn't decide</strong><span>Our simulation can add or take away at most 1.5 points. That breaks ties and picks which side we prefer &mdash; it can't turn a bad price into a play.</span></div>
@@ -192,6 +192,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<link rel="stylesheet" href="{{ url_for('static', filename='shared/top_plays_stage.css') }}" />
+<script src="{{ url_for('static', filename='shared/top_plays_stage.js') }}"></script>
 <script src="{{ url_for('static', filename='shared/bet_slip.js') }}"></script>
 <script src="{{ url_for('static', filename='shared/watchlist.js') }}"></script>
 <script src="{{ url_for('static', filename='shared/ask_bar.js') }}"></script>
@@ -537,6 +539,8 @@
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
   // Green only on a price that saw the game state (SYNDICATE_LIVE_GREEN_FRESH_QUOTE; absent = off): liveRailFreshQuoteOk.
   // Honest pregame edge (SYNDICATE_BOARD_HONEST_EDGE; absent = null = nothing new is shown): {a, b} of honest_edge.py.
+  // Top plays by stage (SYNDICATE_TOP_PLAYS_STAGE; absent = null = unchanged): static/shared/top_plays_stage.js.
+  const TOP_PLAYS_STAGE = {{ (top_plays_stage if top_plays_stage is defined and top_plays_stage else none)|tojson }};
   const BOARD_HONEST_EDGE = {{ (board_honest_edge if board_honest_edge is defined and board_honest_edge else none)|tojson }};
   // Rules shown yellow "unproven under current pricing" (SYNDICATE_RAIL_UNPROVEN_RULES; absent = []): LIVE_RAIL_HELD_RULES.
   const RAIL_HELD_RULES_INITIAL = {{ (rail_held_rules if rail_held_rules is defined and rail_held_rules else [])|tojson }};
@@ -5869,7 +5873,7 @@
     return [...best.values()].sort(byScore);
   }
 
-  function topRailCard(item) {
+  function topRailCard(item, staged) {
     const ev = evShownValue(item);
     const move = recentMovePp(item, Date.now());
     const view = String(item.sim_view || "").replace(/^live_/, "");
@@ -5888,9 +5892,17 @@
         <span class="board-top-rail__who">${playerHeadshot(item)}${escapeHtml(displayTitle(item))}</span>
         <span class="board-top-rail__pick">${escapeHtml(propLine(item) || "")}</span>
         <span class="board-top-rail__price">${Number.isFinite(ev) ? `<b>${ev > 0 ? "+" : ""}${ev.toFixed(1)}%${evFeeCharged(item) ? " net" : ""}</b>` : ""}${odds ? ` · ${escapeHtml(odds)}` : ""}</span>
-        <span class="board-top-rail__badges">${badges.join("")}</span>
+        <span class="board-top-rail__badges">${badges.join("")}</span>${staged ? topRailStageExtras(staged) : ""}
       </button>
     `;
+  }
+
+  // Stage badge and the Fanatics line for a staged card (default off, see TOP_PLAYS_STAGE).
+  function topRailStageExtras(card) {
+    const green = (TOP_PLAYS_STAGE.colour || {})[card.stage] === "green";
+    let html = `<span class="tps-badge tps-badge--${green ? "green" : "yellow"}">${escapeHtml(window.TopPlaysStage.badgeText(card, TOP_PLAYS_STAGE))}</span>`;
+    if (card.fanatics) html += `<span class="tps-fanatics">${card.fanatics.has ? `Fanatics ${escapeHtml(String(card.fanatics.price))}` : "No Fanatics line"}</span>`;
+    return html;
   }
 
   function renderTopStrip(items) {
@@ -5900,8 +5912,12 @@
       container.innerHTML = "";
       return;
     }
-    const counts = Object.fromEntries(TOP_RAIL_TABS.map((tab) => [tab.value, topRailRows(items, tab.value).length]));
-    const rows = topRailRows(items, topRailTab).slice(0, 10);
+    // STAGED (default off): same tab order, then the stage rules of top_plays_stage.js; an empty row says why.
+    const staged = (tab) => (TOP_PLAYS_STAGE && window.TopPlaysStage) ? window.TopPlaysStage.select(topRailRows(items, tab), TOP_PLAYS_STAGE, tab, 10) : null;
+    const stagedByTab = Object.fromEntries(TOP_RAIL_TABS.map((tab) => [tab.value, staged(tab.value)]));
+    const counts = Object.fromEntries(TOP_RAIL_TABS.map((tab) => [tab.value, stagedByTab[tab.value] ? stagedByTab[tab.value].cards.length : topRailRows(items, tab.value).length]));
+    const stagedNow = stagedByTab[topRailTab];
+    const rows = stagedNow ? stagedNow.cards.map((c) => c.item) : topRailRows(items, topRailTab).slice(0, 10);
     container.innerHTML = `
       <div class="board-top-rail">
         <div class="board-top-rail__head">
@@ -5911,7 +5927,8 @@
           </div>
         </div>
         ${rows.length
-          ? `<div class="board-top-rail__cards">${rows.map(topRailCard).join("")}</div>`
+          ? `${stagedNow && stagedNow.note ? `<div class="tps-note">${escapeHtml(stagedNow.note)}</div>` : ""}<div class="board-top-rail__cards">${rows.map((item, i) => topRailCard(item, stagedNow ? stagedNow.cards[i] : null)).join("")}</div>`
+          : stagedNow ? `${stagedNow.note ? `<div class="tps-note">${escapeHtml(stagedNow.note)}</div>` : ""}<div class="board-top-rail__empty">${escapeHtml(stagedNow.empty || "Nothing under these filters.")}</div>`
           : `<div class="board-top-rail__empty">${topRailTab === "moving" ? `No market moved ${MOVING_MIN_PP} point or more in the last hour under these filters.` : "Nothing under these filters."}</div>`}
       </div>
     `;

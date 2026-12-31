@@ -3246,6 +3246,7 @@ def intelligence_home():
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             board_honest_edge=_board_honest_edge(),
+            top_plays_stage=_top_plays_stage(),
             rail_held_rules=_rail_held_rules(),
             board_row_window=_board_row_window(),
             board_render_coalesce=_board_render_coalesce(),
@@ -3297,6 +3298,7 @@ def intelligence_home():
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
         board_honest_edge=_board_honest_edge(),
+        top_plays_stage=_top_plays_stage(),
         rail_held_rules=_rail_held_rules(),
         board_row_window=_board_row_window(),
         board_render_coalesce=_board_render_coalesce(),
@@ -4443,6 +4445,13 @@ def _board_honest_edge() -> dict[str, float] | None:
     from syndicate.features.shared import honest_edge
 
     return {"a": honest_edge.SHIFT_A, "b": honest_edge.SHIFT_B} if honest_edge.stamp_enabled() else None
+
+
+def _top_plays_stage() -> dict | None:
+    """Top plays by stage (SYNDICATE_TOP_PLAYS_STAGE; absent = None = the rail is unchanged). Display only: stage words come from the registry."""
+    from syndicate.features.shared import top_plays_stage
+
+    return top_plays_stage.config()
 
 
 def _rail_green_fresh_quote_mode() -> str:

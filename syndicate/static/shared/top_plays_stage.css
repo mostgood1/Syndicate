@@ -1,0 +1,5 @@
+.tps-badge { display:inline-block; margin-top:4px; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:700; letter-spacing:.04em; }
+.tps-badge--green { background:rgba(120,220,160,.16); color:#8fe3b0; }
+.tps-badge--yellow { background:rgba(243,207,138,.18); color:#f3cf8a; }
+.tps-fanatics { display:block; margin-top:3px; font-size:11px; color:var(--cards-text-dim, #9aa7b4); }
+.tps-note { font-size:11px; color:var(--cards-text-dim, #9aa7b4); padding:4px 2px; }
