@@ -90,7 +90,7 @@ def test_log_games_explains_what_cannot_be_saved(tmp_path):
     by = {(r["league"], r["id"]): r for r in rows}
     assert by[("ncaamb", "1")]["can_save"] and by[("ncaamb", "1")]["line"] == 140.5
     assert not by[("ncaamb", "2")]["can_save"] and "hasn't started" in by[("ncaamb", "2")]["why_not"]
-    assert not by[("ncaaw", "1")]["can_save"] and "Women's" in by[("ncaaw", "1")]["why_not"]
+    assert not by[("ncaaw", "1")]["can_save"] and "Women's games can be saved soon" in by[("ncaaw", "1")]["why_not"]
 
 
 def test_boosted_flag_is_kept_on_the_saved_row(tmp_path):
@@ -100,3 +100,11 @@ def test_boosted_flag_is_kept_on_the_saved_row(tmp_path):
     CB.save(tmp_path, eid="5", seg="g", side="under", line=140.5, price=-110, stake=100, book="fanatics", boosted=True, ledger_path=tmp_path / "ask_ledger.json", now=NOW)
     rows = json.loads((tmp_path / "ask_ledger.json").read_text())["predictions"]
     assert rows and rows[0]["features_snapshot"]["boosted"] is True
+
+
+def test_womens_note_goes_away_when_the_save_route_takes_women(tmp_path):
+    from syndicate.features.scenario import college_bets as CB
+    fake = lambda league, root, now=None: {"games": [{"id": "1", "status": "live", "away": "A", "home": "B", "clock": "Q2 3:00", "quote": None}]}
+    with mock.patch("syndicate.features.scenario.slate.build", side_effect=fake), mock.patch.object(CB, "SAVES_WOMENS", True, create=True):
+        by = {r["league"]: r for r in MB.log_games(tmp_path)}
+    assert by["ncaaw"]["can_save"] and by["ncaaw"]["why_not"] is None

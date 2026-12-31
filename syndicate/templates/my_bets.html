@@ -49,9 +49,9 @@
   .mb-open__top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .mb-badge { background: #d93a3a; color: #fff; font-weight: 700; font-size: .75rem; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
   .mb-open__clock { color: var(--cards-text-soft); }
-  .mb-open__teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+  .mb-open__teams { display: grid; gap: 8px; }
   .mb-team { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
-  .mb-team--home { justify-content: flex-end; text-align: right; }
+  .mb-team__name { flex: 1; min-width: 0; }
   .mb-score { font-size: 2rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
   .mb-open__bet { margin: 12px 0 10px; font-size: 1.05rem; }
   .mb-open__bet b { font-size: 1.15rem; }
@@ -74,13 +74,17 @@
   .mb-day { margin: 16px 0 8px; color: var(--cards-text-soft); font-size: .92rem; text-transform: uppercase; letter-spacing: .04em; }
   .mb-empty { color: var(--cards-text-soft); padding: 12px 2px; }
   .mb-foot { color: var(--cards-text-dim); font-size: .85rem; margin-top: 18px; }
-  @media (max-width: 640px) { .mb-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mb-open__teams { grid-template-columns: 1fr; } .mb-team--home { justify-content: flex-start; text-align: left; } .mb-form .w3, .mb-form .w2 { grid-column: span 6; } .mb-tiles { grid-template-columns: 1fr; } .mb-game__score { margin-left: 0; width: 100%; } }
+  @media (max-width: 640px) {
+    .mb--has-open { display: flex; flex-direction: column; }
+    .mb--has-open .mb-head { order: 0; } .mb--has-open .mb-log { order: 1; } .mb--has-open #panel-open { order: 2; } .mb--has-open .mb-tiles { order: 3; }
+    .mb--has-open .mb-tabs { order: 4; } .mb--has-open #panel-results, .mb--has-open #panel-automated { order: 5; } .mb--has-open .mb-foot { order: 6; }
+    .mb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .mb-tiles .mb-tile:last-child { grid-column: span 2; } .mb-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mb-form .w3, .mb-form .w2 { grid-column: span 6; } .mb-game__score { margin-left: 0; width: 100%; } }
 </style>
 {% endblock %}
 
 {% block content %}
 {% set t = m.tiles %}
-<div class="mb" data-my-bets>
+<div class="mb{% if m.open %} mb--has-open{% endif %}" data-my-bets>
   <div class="mb-head">
     <h1>My bets</h1>
     <button type="button" class="mb-btn mb-btn--go" data-log-toggle aria-expanded="false">Log a bet</button>
@@ -89,6 +93,7 @@
   <section class="mb-card mb-log" data-log-form>
     <div class="mb-game">Log a bet you placed</div>
     <p class="mb-bet__meta">This only records a bet you already placed so it shows up here and gets graded. It does not place anything.</p>
+    {% if games|selectattr("league", "equalto", "ncaaw")|rejectattr("can_save")|list %}<p class="mb-bet__meta" data-womens-note>Women's games can be saved soon.</p>{% endif %}
     {% if not saving %}<p class="mb-bet__meta">Saving is off right now, so a save will be refused.</p>{% endif %}
     <form class="mb-form" data-form autocomplete="off">
       <label class="w6">Game
@@ -98,7 +103,7 @@
         </select>
       </label>
       <label class="w2">Part of game<select name="seg"><option value="g">Full game</option><option value="h1">1st half</option></select></label>
-      <label class="w2">Side<select name="side"><option value="over">Over</option><option value="under">Under</option></select></label>
+      <label class="w2">Side<select name="side" required><option value="" selected>Pick a side</option><option value="over">Over</option><option value="under">Under</option></select></label>
       <label class="w2">Line<input type="number" step="0.5" name="line" required></label>
       <label class="w2">Price (American)<input type="number" step="1" name="price" placeholder="-110" required></label>
       <label class="w2">Stake ($)<input type="number" step="1" min="1" name="stake" required></label>
@@ -109,7 +114,7 @@
     </form>
   </section>
 
-  <div class="mb-tiles">
+  <div class="mb-tiles" data-mb-tiles>
     {{ tile("Today", t.today) }}
     {{ tile("Yesterday", t.yesterday) }}
     {{ tile("Saved bets since " ~ t.since if t.since else "Saved bets", t.all, "Bets never saved here are not counted.") }}
@@ -135,9 +140,8 @@
         <div class="mb-open__top"><span class="mb-open__clock">Not started, or no live score yet</span></div>
         {% endif %}
         <div class="mb-open__teams">
-          <div class="mb-team">{{ logo(g.away_logo, first.away, true) }}<span>{{ first.away }}</span></div>
-          <div class="mb-score">{% if first.live %}{{ first.live.away_pts }} &ndash; {{ first.live.home_pts }}{% else %}@{% endif %}</div>
-          <div class="mb-team mb-team--home"><span>{{ first.home }}</span>{{ logo(g.home_logo, first.home, true) }}</div>
+          <div class="mb-team">{{ logo(g.away_logo, first.away, true) }}<span class="mb-team__name">{{ first.away }}</span><span class="mb-score">{% if first.live %}{{ first.live.away_pts }}{% endif %}</span></div>
+          <div class="mb-team">{{ logo(g.home_logo, first.home, true) }}<span class="mb-team__name">{{ first.home }}</span><span class="mb-score">{% if first.live %}{{ first.live.home_pts }}{% endif %}</span></div>
         </div>
         {% for b in g.bets %}
         <div class="mb-open__bet"><b>{{ b.pick }}</b> <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book|replace("_"," ")|title }}{% endif %}</span></div>
@@ -220,6 +224,7 @@
       e.preventDefault();
       var o = sel.options[sel.selectedIndex];
       if (!o || !o.value) { say('Pick a game first.', 'bad'); return; }
+      if (!form.side.value) { say('Pick over or under first.', 'bad'); return; }
       if (o.getAttribute('data-save') !== '1') { say(o.getAttribute('data-why') || "This game can't be saved yet.", 'bad'); return; }
       var body = { id: sel.value, seg: form.seg.value, side: form.side.value, line: parseFloat(form.line.value), price: parseInt(form.price.value, 10), stake: parseFloat(form.stake.value), book: form.book.value, boosted: form.boosted.checked };
       say('Saving...', '');

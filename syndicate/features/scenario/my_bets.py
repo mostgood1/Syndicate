@@ -224,7 +224,13 @@ def build_empty() -> dict:
             "total_saved": 0}
 
 
-LOG_LEAGUES = (("ncaamb", "Men's college", True), ("ncaaw", "Women's college", False))
+def womens_saveable() -> bool:
+    """True once the saved-bets route takes women's games (PR 646 sets `college_bets.SAVES_WOMENS = True`). Until then the form says so in plain words and the note goes away by itself."""
+    return bool(getattr(CB, "SAVES_WOMENS", False))
+
+
+def _log_leagues():
+    return (("ncaamb", "Men's college", True), ("ncaaw", "Women's college", womens_saveable()))
 
 
 def log_games(root, now: float | None = None) -> list[dict]:
@@ -233,7 +239,7 @@ def log_games(root, now: float | None = None) -> list[dict]:
     from syndicate.features.scenario import slate as SL
 
     out: list[dict] = []
-    for league, label, can in LOG_LEAGUES:
+    for league, label, can in _log_leagues():
         try:
             sl = SL.build(league, root, now=now)
         except Exception:  # noqa: BLE001
@@ -245,6 +251,6 @@ def log_games(root, now: float | None = None) -> list[dict]:
             out.append({"id": str(g.get("id")), "league": league, "label": label, "away": g.get("away"), "home": g.get("home"), "status": g.get("status"),
                         "when": g.get("clock") if live else g.get("tip"), "line": None if q.get("stale") else q.get("line"), "over": q.get("over"), "under": q.get("under"),
                         "book": q.get("book"), "can_save": ok,
-                        "why_not": None if ok else ("Women's college games can't be saved yet." if not can else "Only games in play can be saved today; this one hasn't started.")})
+                        "why_not": None if ok else ("Women's games can be saved soon." if not can else "Only games in play can be saved today; this one hasn't started.")})
     out.sort(key=lambda r: (r["status"] != "live", str(r["when"] or "")))
     return out
