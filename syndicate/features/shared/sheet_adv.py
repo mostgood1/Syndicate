@@ -7,11 +7,13 @@ row, with its sample size and its as-of date beside every fact, so the decision 
 `row["adv"]` (agreed shape, 2026-12-31). A missing fact is listed in `adv["missing"]` as {what, why}: unknown, never zero.
 
 Free data only: no network, no paid pulls. Nothing here is read by a request handler or by a worker's money path. The sheet
-builder (a scheduled script) calls `attach_nba` / `attach_nhl` when `SYNDICATE_SHEETS_ADV` is truthy; absent = off.
+builder (a scheduled script) calls `attach_nba` / `attach_nhl` when `enabled()`: env `SYNDICATE_SHEETS_ADV`, or the data file
+`cheatsheets/adv_facts.json {"on": true}` read at every build (no restart). Absent = off.
 
 Rules that came with the ask:
   * History is computed against TONIGHT's line, from games BEFORE the slate date in which the player PLAYED.
   * Defence-vs-position RANK is withheld under `MIN_DVP_GAMES` (15) games; the sample is always shown.
+  * A teammate out is listed only if he averaged 15+ minutes over his last 10 games.
   * An injury is used only from its player's LATEST row and only if dated today or yesterday. One feed alone is marked
     `confirmed: false`; it is confirmed only where a second source (the row's own evidence status) agrees.
   * NBA defence-vs-position is this season's (2026-27) or nothing; it never falls back to last season's file.
@@ -31,6 +33,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 ENV = "SYNDICATE_SHEETS_ADV"
 MIN_DVP_GAMES = 15
+MIN_TEAMMATE_MIN = 15.0           # a teammate out counts only if he averaged this many minutes over his last 10
 SMALL_SAMPLE = 5
 WINDOWS = {"nba": (5, 10, 20), "nhl": (5, 10, 20), "nfl": (5, 10)}
 NBA_SEASON = "2026-27"
@@ -44,8 +47,15 @@ NHL_STAT = {"POINTS": "points", "SOG": "sog", "ASSISTS": "assists", "GOALS": "go
 INJURY_USE = {"OUT": "out", "DOUBTFUL": "doubtful", "QUESTIONABLE": "questionable", "DAY-TO-DAY": "day-to-day"}
 
 
-def enabled(env: Mapping[str, str] | None = None) -> bool:
-    return str((env if env is not None else os.environ).get(ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+def enabled(env: Mapping[str, str] | None = None, root: Path | None = None) -> bool:
+    """Env `SYNDICATE_SHEETS_ADV` on, OR `<data root>/cheatsheets/adv_facts.json` holding {"on": true}. The file is read at
+    every build, so it turns on without a restart (the builder starts fresh each run)."""
+    if str((env if env is not None else os.environ).get(ENV) or "").strip().lower() in {"1", "on", "true", "yes"}:
+        return True
+    try:
+        return bool(json.loads(((root or data_root()) / "cheatsheets" / "adv_facts.json").read_text(encoding="utf-8")).get("on", False))
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def data_root() -> Path:
@@ -467,15 +477,15 @@ def _nba_injury_facts(adv: dict[str, Any], ctx: NbaContext, key: str, team: str 
         logs = ctx.logs.get(name) or []
         recent = [g["min"] for g in logs[:10]]
         avg = statistics.fmean(recent) if recent else None
-        if avg is None or avg < 12:
-            continue                       # a player who barely played changes nobody's usage
+        if avg is None or avg < MIN_TEAMMATE_MIN:
+            continue                       # a bench player's absence changes nobody's usage
         out.append({"player": r.get("player"), "status": status, "feed_date": r.get("date"), "detail": r.get("injury"),
                     "avg_min_l10": round(avg, 1), "games_basis": len(recent), "confirmed": False,
                     "sources": ["injuries.csv"]})
     out.sort(key=lambda d: (d["status"] != "out", -d["avg_min_l10"]))
     if out:
         adv["teammates_out"] = out
-    adv.setdefault("teammates_note", "listed from one feed (unconfirmed); only players averaging 12+ minutes")
+    adv.setdefault("teammates_note", "listed from one feed (unconfirmed); only players averaging 15+ minutes over their last 10")
 
 
 def _nba_history_fact(adv: dict[str, Any], ctx: NbaContext, key: str, row: Mapping[str, Any], stat: str | None,

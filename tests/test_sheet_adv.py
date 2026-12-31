@@ -53,8 +53,15 @@ def _row(**kw):
     return base
 
 
-def test_off_by_default():
-    assert sa.enabled({}) is False and sa.enabled({"SYNDICATE_SHEETS_ADV": "on"}) is True
+def test_off_by_default_on_by_env_or_by_a_data_file_read_each_time(tmp_path):
+    assert sa.enabled({}, tmp_path) is False and sa.enabled({"SYNDICATE_SHEETS_ADV": "on"}, tmp_path) is True
+    (tmp_path / "cheatsheets").mkdir()
+    (tmp_path / "cheatsheets" / "adv_facts.json").write_text('{"on": true}')
+    assert sa.enabled({}, tmp_path) is True
+    (tmp_path / "cheatsheets" / "adv_facts.json").write_text('{"on": false}')
+    assert sa.enabled({}, tmp_path) is False
+    (tmp_path / "cheatsheets" / "adv_facts.json").write_text("not json")
+    assert sa.enabled({}, tmp_path) is False
 
 
 def test_history_uses_tonights_line_only_games_before_the_slate_and_no_preseason(tmp_path):
@@ -183,3 +190,20 @@ def test_the_only_caller_is_the_sheet_builder():
     out = subprocess.run(["git", "grep", "-l", "sheet_adv", "--", "syndicate", "scripts"], capture_output=True, text=True,
                          cwd=Path(__file__).resolve().parents[1]).stdout.split()
     assert sorted(out) == ["scripts/build_cheat_sheets.py"]      # no request handler, no worker path
+
+
+def test_a_teammate_under_15_minutes_a_game_is_not_listed(tmp_path):
+    root = _nba_root(tmp_path)
+    proc = root / "nba_source" / "data" / "processed"
+    for path in proc.glob("recon_props_2026-12-*.csv"):
+        text = path.read_text()
+        path.write_text(text.replace("Bench Guy,AAA,2,1,1,0,0,0,0,0,0,0,0,0,espn", "Bench Guy,AAA,2,1,1,0,0,0,0,0,0,0,0,14,espn"))
+    inj = root / "nba_source" / "data" / "raw" / "injuries.csv"
+    rows = [_row(player="Ann Star")]
+    sa.attach_nba(rows, SLATE, root)
+    assert not rows[0]["adv"].get("teammates_out")           # 14 average: under the 15-minute floor
+    for path in proc.glob("recon_props_2026-12-*.csv"):
+        path.write_text(path.read_text().replace(",14,espn", ",16,espn"))
+    rows = [_row(player="Ann Star")]
+    sa.attach_nba(rows, SLATE, root)
+    assert rows[0]["adv"]["teammates_out"][0]["player"] == "Bench Guy" and rows[0]["adv"]["teammates_out"][0]["avg_min_l10"] == 16.0
