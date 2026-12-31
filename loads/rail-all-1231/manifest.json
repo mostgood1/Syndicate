@@ -90,21 +90,6 @@
       ]
     },
     {
-      "path": "syndicate/features/shared/honest_edge.py",
-      "new_sha256": "46384e2e44f07fc0fe3b1a013c59f803fc12454ceb85085539f4593af156b79f",
-      "live_sha256": "absent",
-      "worker_imported": true,
-      "worker_roles": [
-        "scripts/run_live_odds_refresh_worker.py",
-        "scripts/run_refresh_worker.py"
-      ],
-      "worker_reason": "A new file in the live tree. Nothing a worker imports in the live tree references it (the live layer2_board does not), so a worker never loads it; the web blueprint reads two constants from it.",
-      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name",
-      "after_bundles": [
-        "warnings-1225b"
-      ]
-    },
-    {
       "path": "syndicate/features/shared/live_rail_rows.py",
       "new_sha256": "858d3e8c65fddaba7ce88d0f1246f7f3a9deaf6ecbdbef2c5a03a1b4fe0bd5d0",
       "live_sha256": "68aaf3cc7a6dd0186bf66081bb08ef21fa2c7078e48bfa5d7b98e731e0598862",
