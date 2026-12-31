@@ -15,21 +15,20 @@ Bootstrap of the recorded draws (margin and total drawn separately; home win = s
 So the pregame margin and total move about +/-1 point from draw noise alone, the home win chance about +/-3 pp.
 
 ## Live (12-30 live_gameline_ledger, full-game rows, 200 runs each)
-Pairs of consecutive ticks of the same game with the same score and period and 0 to 75 seconds of game clock between them. `scripts/basketball_hunt/college_live_tick_noise.py`. Spread (SD) of the difference between the two reads:
+CORRECTION (same day): `model_home_win_prob` means the home-win chance only on `market: h2h` rows. On `totals` rows it is the over chance and on `spreads` rows the cover chance, so the first version of this table, which paired rows across markets, was wrong. Pairs below are consecutive ticks of the same game AND the same market, same score and period, 0 to 75 s of game clock apart. Script: `scripts/basketball_hunt/college_live_tick_noise.py` (patched to pair per market).
 
-| time left | men n | margin | total | home win | women n | margin | total | home win |
+| market | men n | win-chance diff SD | margin diff SD | total diff SD | women n | win-chance diff SD | margin SD | total SD |
 |---|---|---|---|---|---|---|---|---|
-| over 30 min | 69 | 1.47 | 1.97 | 10.1 pp | 0 | | | |
-| 20-30 min | 82 | 1.41 | 1.52 | 14.4 pp | 17 | 1.33 | 1.76 | 14.0 pp |
-| 10-20 min | 246 | 0.71 | 1.07 | 15.4 pp | 5 | too few | | |
-| 3-10 min | 71 | 0.62 | 1.50 | 12.1 pp | 60 | 0.82 | 1.31 | 11.0 pp |
-| under 3 min | 29 | 0.70 | 1.74 | 11.5 pp | 71 | 0.49 | 1.54 | 17.6 pp |
+| h2h (home win) | 402 | 2.6 pp (3.7 pp before calibration) | 1.08 | 1.50 | 99 | 3.8 pp (3.8 raw) | 0.88 | 1.55 |
+| totals (over chance) | 471 | 8.7 pp | 1.01 | 1.51 | 135 | 12.6 pp | 0.83 | 1.53 |
+| spreads (cover chance) | 452 | 10.8 pp | 1.03 | 1.49 | 88 | 6.6 pp | 0.87 | 1.47 |
 
-Proven: two live reads with no score change differ by about 0.5-1.5 points in margin, 1-2 points in total, and 10-15 percentage points in home win chance (SD). The ledger's own `prob_std_err` is about 1.8 pp, so draw noise alone would give about 2.5 pp for a difference of two reads. The win-chance gap is 4-6 times that.
-
-Not proven: why. The clock moves up to 75 s between the two reads and the win chance is steeper late, so part of the gap is real change in the game state (possession, fouls, time). I did not separate that from re-seeding. Treat the 10-15 pp as an upper bound on noise and the draw-only 2.5 pp as the lower bound.
+Proven: the rail's home-win chance (h2h rows) moves 2.6 pp (men) and 3.8 pp (women) between reads, SD of a difference, which is about what 200 runs give (SE 1.8 pp per read, so 2.5 pp for a difference). The margin and total means move about 1 and 1.5 points between reads.
+The over and cover chances on totals and spread rows swing 7-13 pp because they depend on where the book line sits relative to our mean; a one-point move in the line or mean moves that chance by several pp. That is not a sim-noise problem and has no connection to the home-win number.
+Not proven: whether the margin and total noise of about 1-1.5 points per pair is draw noise (expected 1.0-1.5 for 200 runs) or includes real change in state; the home-win figure agrees with draw noise, so there is no sign of a second source.
 
 ## Recommendation
-- Live margin and total: show whole points (round to 1 point or nearest 0.5). A one-decimal live number implies precision the reads do not have.
-- Live win chance: round to whole percent at most and do not flag a move under 5 pp as a change; smoothing (average of the last 2-3 reads) is worth a trial but would change what the rail shows, so it needs Amyn's call and is not made here.
-- 400 runs would cut draw noise by 30%; 1000 by 55%. Cost is not measured for college (NBA timing in the 100-run write-up does not carry over).
+- Live home-win chance (rail): no smoothing needed on this evidence; round to a whole percent.
+- Live margin and total: show whole points; do not call a move under 1.5 points a change.
+- Field trap for anyone pairing or averaging ledger rows: `model_home_win_prob` is the over chance on totals rows and the cover chance on spread rows. Filter on `market == "h2h"` before treating it as a win chance.
+- 400 runs would cut draw noise by 30%; 1000 by 55%. Cost not measured for college.
