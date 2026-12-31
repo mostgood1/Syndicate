@@ -12,7 +12,7 @@ Headline return = price 45 seconds after the trigger (data_2026-12-30_rebuild_nc
 Fanatics 20-29 +11.4% [-0.9, +23.8] 151 (Watch: lower bound below 0); other books 30+ +30.3% [+21.1, +39.5] 242; 20-29 +25.2% [+17.2, +32.8] 338; women's 30+ +46.5% [+35.3, +58.2] 118; women's 20-29 +11.4% [-5.8, +28.9] 75 (Watch).
 Women's figures were shaped on the same season (development result). Trigger-price figures are not used.
 
-Row keys: game_key, box_game_id, rule_id, sport, league (ncaamb | ncaaw), stage, watch_kind, state, label, away, home, away_pts, home_pts, clock, lead, left_s, bet, record, evidence, sport_reason {text, facts, missing, general},
+Row keys: game_key, bet_key (= game_key|market|segment|side|player), market, segment, side, player (null for game lines), box_game_id, rule_id, sport, league (ncaamb | ncaaw), stage, watch_kind, state, label, away, home, away_pts, home_pts, clock, lead, left_s, bet, record, evidence, sport_reason {text, facts, missing, general},
 needs {opportunity, place}, why_not_place, plan_size_display_only, headline, check, updated_at. `game_key` uses the UTC date of the write; `box_game_id` is the reliable join.
 Sport reason: stored facts only (pace so far vs the pace the line needs, fouls and bonus, free-throw rate); substitutions and the last few minutes' pace are named as missing.
 

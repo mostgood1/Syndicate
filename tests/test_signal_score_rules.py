@@ -153,3 +153,10 @@ def test_rule_games_never_enter_counts_json_and_the_job_writes_only_rules_json(t
 
 def test_league_keys_match_the_page():
     assert {r["league"] for r in ssr.RULES} == {"ncaamb", "ncaaw"}
+
+
+def test_every_row_carries_its_bet_key(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    r = ssr.build(tmp_path, NOW)["rows"][0]
+    assert (r["market"], r["segment"], r["side"], r["player"]) == ("totals", "full", "under", None)
+    assert r["bet_key"] == r["game_key"] + "|totals|full|under|"

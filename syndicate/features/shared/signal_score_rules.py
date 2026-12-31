@@ -242,8 +242,11 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
         check = f"The game clock has not moved for {fl['still_s']} s (a stoppage or a slow feed). " + check
     label = None if not bet else f"Under {float(bet['line']):g} at {int(bet['under']):+d} at {bet['book']}"
     game_key = f"{rule['sport']}|{date}|{_slug(game.get('away'))}@{_slug(game.get('home'))}"
+    # The bet this rule is about: the full-game total, under. Two rules on the same bet share one bet_key; a spread on the same game would not.
+    market, segment, side, player = "totals", "full", "under", None
+    bet_key = f"{game_key}|{market}|{segment}|{side}|{player or ''}"
     return {
-        "game_key": game_key, "box_game_id": str(game.get("id")), "rule_id": rid, "sport": rule["sport"], "league": rule["league"],
+        "game_key": game_key, "bet_key": bet_key, "market": market, "segment": segment, "side": side, "player": player, "box_game_id": str(game.get("id")), "rule_id": rid, "sport": rule["sport"], "league": rule["league"],
         "stage": stage, "watch_kind": watch_kind, "state": state, "label": label,
         "away": game.get("away"), "home": game.get("home"), "away_pts": ap, "home_pts": hp, "clock": game.get("clock"), "lead": lead, "left_s": left,
         "bet": bet, "record": record, "evidence": "past_record", "sport_reason": reason, "needs": needs,
