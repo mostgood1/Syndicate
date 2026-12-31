@@ -855,10 +855,10 @@
     "evaluator": "syndicate.features.scenario.blowout.flag"
    },
    "record": {
-    "text": "price 45 s after the trigger, this season: Fanatics 30+ +17.1% [+2.4, +30.8] 122 games; Fanatics 20-29 +11.4% [-0.9, +23.8] 151; any sportsbook, Fanatics included (not Fanatics-free) 30+ +30.3% [+21.1, +39.5] 242; 20-29 +25.2% [+17.2, +32.8] 338",
+    "text": "price 45 s after the trigger, this season's development games, 90% interval by game: Fanatics 30+ +17.1% [+2.4, +30.8] 122 games; Fanatics 20-29 +11.4% [-0.9, +23.8] 151; not at Fanatics (Fanatics does not fit, another book does) 30+ +27.5% [+18.1, +36.6] 239; 20-29 +28.9% [+21.0, +37.2] 322. Older pooled figure, any sportsbook with Fanatics included, kept as a note only: 30+ +30.3% [+21.1, +39.5] 242; 20-29 +25.2% [+17.2, +32.8] 338",
     "basis": "price_you_can_take",
     "interval": 90,
-    "source": ".syndicate/data_2026-12-30_rebuild_ncaab_blowout_45s.txt"
+    "source": ".syndicate/data_2026-12-31_ncaab_blowout_not_at_fanatics.txt (PR 606 branch); pooled note: .syndicate/data_2026-12-30_rebuild_ncaab_blowout_45s.txt"
    },
    "groups": {
     "men_fanatics_30": {
@@ -870,12 +870,12 @@
      "games": 151
     },
     "men_other_30": {
-     "low": 21.1,
-     "games": 242
+     "low": 18.1,
+     "games": 239
     },
     "men_other_20_29": {
-     "low": 17.2,
-     "games": 338
+     "low": 21.0,
+     "games": 322
     }
    }
   },
