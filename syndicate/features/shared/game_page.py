@@ -153,6 +153,22 @@ def chip_projection(chip: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def match_chip(chips: Any, page: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The rail chip for this game: by ESPN id (`game_key`), else (college chips are keyed like '16_Florida_Nebraska') by BOTH team names, the chip's short name being the start of
+    ESPN's full one ('Florida' / 'Florida Gators')."""
+    def same(short: Any, full: Any) -> bool:
+        a, b = str(short or "").strip().lower(), str(full or "").strip().lower()
+        return bool(a) and (b == a or b.startswith(a + " "))
+
+    for c in chips or []:
+        if str(c.get("game_key")) == str(page.get("id")):
+            return dict(c)
+    for c in chips or []:
+        if same((c.get("away") or {}).get("name"), page.get("away")) and same((c.get("home") or {}).get("name"), page.get("home")):
+            return dict(c)
+    return None
+
+
 def shared_projection(sport: str, home: Any, away: Any, commence: Any, slate_date: str) -> dict[str, dict[str, Any]]:
     """OUR projection from the SAME loaders the rail chips and the NBA page read (`nba_game_projections`, `nfl_game_projections`), never a second derivation.
     Returns {"h2h": {projected (home margin), model_prob_over (home win)}, "spreads": {...}, "totals": {projected}} or {} (the page then says why).

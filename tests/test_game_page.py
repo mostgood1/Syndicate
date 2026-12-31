@@ -291,3 +291,10 @@ def test_league_time_wins_over_books_time_and_empty_box_and_momentum_are_honest(
     page = gp.build("nba", "401000001", tmp_path, now=F.NOW)
     assert page["box"] == [] and page["box_pending"] is True
     assert page["momentum"]["available"] is False and "not reached" in page["momentum"]["why"]
+
+
+def test_match_chip_by_id_and_by_college_names():
+    chips = [{"game_key": "16_Florida_Nebraska", "away": {"name": "Florida"}, "home": {"name": "Nebraska"}, "tag": "c"}, {"game_key": "401910226", "away": {"name": "x"}, "home": {"name": "y"}, "tag": "n"}]
+    assert gp.match_chip(chips, {"id": "401910226", "away": "A", "home": "B"})["tag"] == "n"
+    assert gp.match_chip(chips, {"id": "401874429", "away": "Florida Gators", "home": "Nebraska Cornhuskers"})["tag"] == "c"
+    assert gp.match_chip(chips, {"id": "1", "away": "Nebraska Cornhuskers", "home": "Florida Gators"}) is None   # sides must match

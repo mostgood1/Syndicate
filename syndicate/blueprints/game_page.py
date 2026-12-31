@@ -25,7 +25,7 @@ def _live_chip(sport: str, page: dict, live: bool = True) -> dict | None:
 
         date = central_today_iso()
         chips = build_game_chips(date, [sport])
-        chip = next((dict(c) for c in chips if str(c.get("game_key")) == str(page.get("id"))), None)
+        chip = gp.match_chip(chips, page)
         if chip is None:
             return None
         attach_interval_projections([chip], date, live_only=live)
