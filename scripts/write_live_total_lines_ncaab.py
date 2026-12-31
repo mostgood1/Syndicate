@@ -17,6 +17,7 @@ import json
 import os
 import statistics
 import sys
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -312,6 +313,128 @@ def build_pre(quotes, names: dict, now: float, keyfn=key) -> dict:
     return out
 
 
+_EID_RX = re.compile(r'"event_id":"([0-9a-f]+)"')
+
+
+def event_index(paths: list[Path]) -> dict:
+    """{odds event id: (home, away, commence ts)} for game rows, read by streaming each WHOLE quote file once (no tail: a game whose line has not moved lately still has its names here).
+    A line is parsed only the first time its event id is seen, so a pass costs one cheap regex per line."""
+    out: dict = {}
+    for p in paths:
+        try:
+            with open(p, "rb") as f:
+                for raw in f:
+                    if b'"kind":"game"' not in raw:
+                        continue
+                    m = _EID_RX.search(raw.decode("utf-8", "ignore"))
+                    if not m or m.group(1) in out:
+                        continue
+                    try:
+                        r = json.loads(raw)
+                        out[m.group(1)] = (r["home_team"], r["away_team"], _ts(r["commence_time"]))
+                    except (ValueError, KeyError):
+                        continue
+        except OSError:
+            continue
+    return out
+
+
+def _state_rows(states: list[dict], market: str, segs: dict):
+    """Yield (event id, segment, book, side, line, price, seen ts) for the state files' keys of one market: the CURRENT line of every book, as last looked at."""
+    for st in states:
+        for k, v in st.items():
+            parts = k.split("|")
+            if len(parts) < 9 or parts[1] != "game" or parts[5] != market or parts[4] not in segs or len(v) < 3 or not v[2] or v[0] is None or v[1] is None:
+                continue
+            try:
+                yield parts[2], segs[parts[4]], parts[3].lower(), parts[6], float(v[0]), v[1], _ts(v[2])
+            except ValueError:
+                continue
+
+
+def state_pre(states: list[dict], index: dict, names: dict, now: float, keyfn=key) -> dict:
+    """Pure. {espn id: {"tip", "books": [{book, line, over, under, seen}]}} for games not yet started, from the state files: every book's NEWEST-SEEN full-game total with both sides (a book that
+    quoted 208.5 at 06:02 and 206.5 at 16:35 is at 206.5). `seen` is when we last looked at that line, written every pull whether or not it moved, so a steady line is not old."""
+    best: dict = {}
+    for eid_o, seg, book, side, line, price, t in _state_rows(states, "totals", {"full": "g"}):
+        hn = index.get(eid_o)
+        if not hn or hn[2] <= now:
+            continue
+        eid = names.get((keyfn(hn[0]), keyfn(hn[1])))
+        if eid is None:
+            continue
+        cur = best.setdefault((eid, book), {})
+        cur.setdefault(line, {"tip": hn[2]})[side] = price
+        cur[line]["seen"] = max(t, cur[line].get("seen", 0))
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
+    out: dict = {}
+    for (eid, book), lines in best.items():
+        ok = [(ln, d) for ln, d in lines.items() if "over" in d and "under" in d]
+        if not ok:
+            continue
+        ln, d = max(ok, key=lambda x: x[1]["seen"])
+        e = out.setdefault(eid, {"tip": iso(d["tip"]), "books": []})
+        e["books"].append({"book": book, "line": ln, "over": d["over"], "under": d["under"], "seen": iso(d["seen"]), "at": iso(d["seen"]), "at_is_seen": True})   # the state file keeps no move time: `at` is the last look until the tail knows better
+    for e in out.values():
+        e["books"].sort(key=lambda b: 0 if b["book"] == "fanatics" else (1 if b["book"] == "draftkings" else 2))
+    return out
+
+
+def merge_pre(tail_pre: dict, st_pre: dict) -> dict:
+    """The state files supply every book's current line and its `seen`; where the log's tail holds the same book and line, its `at` (when the book last MOVED) is kept. A game only the
+    tail knows keeps its tail rows."""
+    out = {eid: {**e, "books": [dict(b) for b in e["books"]]} for eid, e in st_pre.items()}
+    for eid, e in tail_pre.items():
+        if eid not in out:
+            out[eid] = e
+            continue
+        have = {b["book"]: b for b in out[eid]["books"]}
+        for b in e["books"]:
+            h = have.get(b["book"])
+            if h is None:
+                out[eid]["books"].append(b)
+            elif h.get("line") == b.get("line") and b.get("at"):
+                h["at"] = b["at"]
+                h.pop("at_is_seen", None)
+    return out
+
+
+def state_spreads(states: list[dict], index: dict, names: dict, now: float, keyfn=key) -> dict:
+    """Pure. The same shape as build_spreads, for games NOT yet started, from the state files: each book's newest-seen handicap with both sides at opposite lines; `pre` marks it and `live` is
+    false. {espn id: {segment: {"books": [{book, home_line, home_price, away_price, at, seen, live, gone, pre}], "checked"}}}. Sportsbooks only (no Kalshi / Polymarket)."""
+    best: dict = {}
+    for eid_o, seg, book, side, line, price, t in _state_rows(states, "spreads", SPREAD_SEG):
+        if any(x in book for x in NOT_BOOKS) or side not in ("home", "away"):
+            continue
+        hn = index.get(eid_o)
+        if not hn or hn[2] <= now:
+            continue
+        eid = names.get((keyfn(hn[0]), keyfn(hn[1])))
+        if eid is None:
+            continue
+        d = best.setdefault((eid, seg, book), {})
+        d.setdefault(side, []).append((line, price, t))
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
+    out: dict = {}
+    for (eid, seg, book), d in best.items():
+        pair = None
+        for hl, hp, ht in d.get("home", []):
+            for al, ap, at_ in d.get("away", []):
+                if abs(hl + al) < 1e-9 and (pair is None or min(ht, at_) > pair[0]):
+                    pair = (min(ht, at_), hl, hp, ap)
+        if pair:
+            out.setdefault(eid, {}).setdefault(seg, []).append({"book": book, "home_line": pair[1], "home_price": pair[2], "away_price": pair[3], "at": iso(pair[0]), "seen": iso(pair[0]),
+                                                                  "live": False, "gone": False, "pre": True, "_t": pair[0]})
+    for eid, segs in out.items():
+        for seg, rows in list(segs.items()):
+            newest = max(_ts(r["seen"]) for r in rows)
+            for r in rows:
+                r.pop("_t", None)
+                r["gone"] = newest - _ts(r["seen"]) > GONE_S
+            segs[seg] = {"books": sorted(rows, key=lambda r: r["book"]), "checked": iso(newest)}
+    return out
+
+
 GONE_S = 100.0     # a book whose last check is this far behind the game's newest check is not offering the line in our latest pull
 
 
@@ -405,8 +528,16 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
     games, skipped = build(quotes, names, time.time(), keyfn, seen)
     spreads = {} if NBA else build_spreads(list(spread_quotes(fleet_lines)), names, time.time(), keyfn,
                                            seen_map(states, event_names(fleet_lines), names, keyfn, "spreads", SPREAD_SEG) if states else {})
+    qfiles = [qdir / f"{d}.jsonl" for d in qdays]
+    index = event_index(qfiles) if states else {}
+    st_pre = state_pre(states, index, names, time.time(), keyfn) if states else {}
+    pre = merge_pre(build_pre(quotes, names, time.time(), keyfn), st_pre)
+    if not NBA:       # before tip the tail builder skips every game (at < commence): the state files carry the pregame handicaps
+        for eid, segs in (state_spreads(states, index, names, time.time(), keyfn) if states else {}).items():
+            for seg, entry in segs.items():
+                spreads.setdefault(eid, {}).setdefault(seg, entry)
     doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped,
-           "pre": build_pre(quotes, names, time.time(), keyfn), "spreads": spreads}
+           "pre": pre, "spreads": spreads}
     out = root / "scenario" / OUTNAME
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")

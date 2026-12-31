@@ -39,3 +39,34 @@ def test_board_writer_does_not_fuzzy_join_two_different_clubs():
 def test_college_lines_writer_joins_todays_men_names(odds, espn, monkeypatch):
     monkeypatch.setattr(WL, "FOLDER", "ncaab_source")
     assert WL.canon_key(odds) == WL.canon_key(espn)
+
+
+def _state(rows):
+    return {f"ncaab|game|{e}|{b}|{seg}|{m}|{side}||{ln}": [ln, pr, seen] for e, b, seg, m, side, ln, pr, seen in rows}
+
+
+def test_pregame_rows_come_from_the_state_files_newest_seen_line_with_seen(monkeypatch):
+    monkeypatch.setattr(WL, "FOLDER", "ncaab_source")
+    now = 1_800_000_000.0
+    iso = lambda t: __import__("datetime").datetime.fromtimestamp(t, __import__("datetime").timezone.utc).isoformat()  # noqa: E731
+    old, new = iso(now - 40000), iso(now - 30)
+    st = _state([("e1", "fanatics", "full", "totals", "over", 136.5, -110, new), ("e1", "fanatics", "full", "totals", "under", 136.5, -110, new),
+                 ("e1", "fanatics", "full", "totals", "over", 135.5, -110, old), ("e1", "fanatics", "full", "totals", "under", 135.5, -110, old),
+                 ("e1", "draftkings", "full", "spreads", "home", -8.5, -110, new), ("e1", "draftkings", "full", "spreads", "away", 8.5, -110, new),
+                 ("e1", "kalshi", "full", "spreads", "home", -8.5, -110, new), ("e1", "kalshi", "full", "spreads", "away", 8.5, -110, new)])
+    index = {"e1": ("Appalachian St Mountaineers", "Troy Trojans", now + 1800)}
+    names = {(WL.canon_key("App State Mountaineers"), WL.canon_key("Troy Trojans")): "401"}
+    pre = WL.state_pre([st], index, names, now, WL.canon_key)
+    b = pre["401"]["books"][0]
+    assert (b["book"], b["line"]) == ("fanatics", 136.5) and b["seen"] and b.get("at_is_seen")
+    sp = WL.state_spreads([st], index, names, now, WL.canon_key)["401"]["g"]
+    assert [r["book"] for r in sp["books"]] == ["draftkings"] and sp["books"][0]["home_line"] == -8.5 and sp["books"][0]["pre"] and sp["checked"]
+    # a game already started is not a pregame row
+    assert WL.state_pre([st], {"e1": ("Appalachian St Mountaineers", "Troy Trojans", now - 60)}, names, now, WL.canon_key) == {}
+
+
+def test_tail_move_time_is_kept_when_the_line_is_the_same():
+    st_pre = {"1": {"tip": "t", "books": [{"book": "fanatics", "line": 136.5, "over": -110, "under": -110, "seen": "S", "at": "S", "at_is_seen": True}]}}
+    tail = {"1": {"tip": "t", "books": [{"book": "fanatics", "line": 136.5, "over": -110, "under": -110, "at": "A"}]}, "2": {"tip": "t", "books": [{"book": "x", "line": 1, "at": "A"}]}}
+    out = WL.merge_pre(tail, st_pre)
+    assert out["1"]["books"][0]["at"] == "A" and "at_is_seen" not in out["1"]["books"][0] and out["1"]["books"][0]["seen"] == "S" and "2" in out
