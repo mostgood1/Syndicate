@@ -715,7 +715,8 @@
     [[r.awayLogo, r.awayShort, r.awayPts], [r.homeLogo, r.homeShort, r.homePts]].forEach(function (t, i) {
       var sp = el("span", "sy-desk__team");
       sp.appendChild(t[0] ? logoImg(t[0]) : el("span", "sy-desk__logo sy-desk__logo--none"));
-      sp.appendChild(document.createTextNode(" " + (i && !withScore ? "@ " : "") + (t[1] || "") + (withScore && t[2] != null ? " " + t[2] : "")));
+      sp.appendChild(document.createTextNode(" " + (t[1] || "") + (withScore && t[2] != null ? " " + t[2] : "")));
+      if (i && !withScore) d.appendChild(el("span", "sy-desk__at", "@"));      // "[logo] USM @ [logo] GAST": the @ sits between the two teams
       d.appendChild(sp);
     });
     return d;

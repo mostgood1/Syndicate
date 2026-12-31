@@ -99,3 +99,4 @@
 .sy-desk__reason { font-weight: 400; opacity: .9; }
 .sy-desk__reason--ph { display: none; }
 @container (max-width: 600px) { .sy-desk__reason { display: none; } .sy-desk__reason--ph { display: inline; } }
+.sy-desk__at { margin: 0 8px 0 0; opacity: .7; }
