@@ -153,3 +153,22 @@ def test_pregame_read_block_matched_by_teams_and_shown(tmp_path):
     assert gp.pregame_read(tmp_path / "none", "nba", "Charlotte Hornets", "San Antonio Spurs") is None
     t = gp.players_and_ratings(sample, "San Antonio Spurs", "Charlotte Hornets")
     assert t["away"]["rating"].startswith("offense 115.4") and t["away"]["top"][0]["name"] == "Victor Wembanyama"
+
+
+SAMPLES = Path("/mnt/project-files/espn_samples")
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.skipif(not (SAMPLES / "summary_college_football_NEB_FLA_401874429.json").exists(), reason="ESPN samples live in the project folder")
+def test_real_espn_samples_parse():
+    import json
+
+    s = json.loads((SAMPLES / "summary_college_football_NEB_FLA_401874429.json").read_text(encoding="utf-8"))
+    plays = gp.parse_plays(s, limit=500)
+    assert len(plays) > 30 and any(p["scoring"] for p in plays)
+    sit = gp.parse_situation(s)
+    assert sit["possession_team"] == "Nebraska Cornhuskers" and " & " in sit["down_distance"] and "FLA" in sit["down_distance"]
+    nba = json.loads((SAMPLES / "scoreboard_nba.json").read_text(encoding="utf-8"))
+    assert gp.parse_broadcasts(nba["events"][0]["competitions"][0]) == ["NBA TV", "DAZN SAS"]

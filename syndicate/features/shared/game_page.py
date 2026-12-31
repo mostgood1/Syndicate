@@ -369,13 +369,43 @@ def parse_broadcasts(comp: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _flat_plays(summary: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Basketball and hockey carry top-level `plays`; football carries them inside `drives` (previous drives, then the current one)."""
+    if summary.get("plays"):
+        return list(summary["plays"])
+    drives = summary.get("drives") or {}
+    out: list[Mapping[str, Any]] = []
+    for d in list(drives.get("previous") or []) + ([drives["current"]] if drives.get("current") else []):
+        out += list(d.get("plays") or [])
+    return out
+
+
 def parse_plays(summary: Mapping[str, Any], limit: int = 80) -> list[dict[str, Any]]:
-    """ESPN game-summary `plays` trimmed to what the page needs, oldest first."""
+    """ESPN game-summary plays trimmed to what the page needs, oldest first (checked against real NBA, NHL and football summaries, 2026-12-31)."""
     out = []
-    for p in (summary.get("plays") or [])[-limit:]:
+    for p in _flat_plays(summary)[-limit:]:
         out.append({"text": p.get("text"), "type": (p.get("type") or {}).get("text"), "scoring": bool(p.get("scoringPlay")), "away": p.get("awayScore"), "home": p.get("homeScore"),
                     "period": (p.get("period") or {}).get("number"), "clock": (p.get("clock") or {}).get("displayValue")})
     return out
+
+
+def parse_situation(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """Football possession and down and distance from the current drive's last play (the scoreboard's situation can lack the text; the summary's header situation is null)."""
+    cur = (summary.get("drives") or {}).get("current") or {}
+    plays = cur.get("plays") or []
+    if not plays:
+        return {}
+    team = cur.get("team") or {}
+    end: Mapping[str, Any] = {}
+    for p in reversed(plays):      # the newest play can be a timeout with no down text; take the newest one that has it
+        for key in ("end", "start"):
+            if (p.get(key) or {}).get("downDistanceText"):
+                end = p[key]
+                break
+        if end:
+            break
+    yte = end.get("yardsToEndzone")
+    return {"possession_team": team.get("displayName"), "down_distance": end.get("downDistanceText"), "is_red_zone": bool(yte is not None and yte <= 20)}
 
 
 # ---------------------------------------------------------------- the question engine's pregame read (file the worker writes)

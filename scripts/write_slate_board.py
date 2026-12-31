@@ -135,7 +135,7 @@ def _situation(comp: dict) -> dict:
 
 def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
     """Play-by-play for LIVE games only (one ESPN summary request each, spaced): the page's momentum read. A failure leaves the game without plays."""
-    from syndicate.features.shared.game_page import parse_plays
+    from syndicate.features.shared.game_page import parse_plays, parse_situation
     n = 0
     for g in games:
         if g.get("state") != "in" or n >= limit:
@@ -146,6 +146,9 @@ def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
             print(f"BOARD_PLAYS_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
             continue
         g["plays"] = parse_plays(d)
+        sit = parse_situation(d)
+        if sit.get("down_distance"):
+            g["situation"] = sit
         n += 1
         time.sleep(0.6)
     return n
