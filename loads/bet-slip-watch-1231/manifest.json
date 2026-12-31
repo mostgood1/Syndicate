@@ -1,0 +1,25 @@
+{
+  "name": "bet-slip-watch-1231",
+  "base_commit": "07650b27ae52d02efe4191ee7e4605956a5aea9a",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/blueprints/bet_slip.py",
+      "new_sha256": "800b6d540948e26c234d04a75be9bddd970a684061bb2a7416afa577fd8d5334",
+      "live_sha256": "e273e553882126f8f52abb21d25892038fec68cedf91a5eb1acfaf09d7cadfc1",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers the blueprints. The one new name is a helper that reads a single env key and is called only while serving /bet-slip; no other code mentions it, and a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_bet_slip_watch_worker_safety.py::test_no_other_code_mentions_the_new_name_or_switch"
+    },
+    {
+      "path": "syndicate/templates/bet_slip.html",
+      "new_sha256": "49caa95dd99e5161cef1e5bd48b949b32510934a4f0e3baa0b9170c3f5878cb3",
+      "live_sha256": "68670ad4dc3e2d2098e077293755ceef8c3bcad6a4cc00b42be99434b3edefa7"
+    }
+  ]
+}
