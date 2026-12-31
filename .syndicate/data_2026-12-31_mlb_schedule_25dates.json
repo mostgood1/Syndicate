@@ -1,0 +1,2014 @@
+{
+"2026-07-16": [
+{
+"away": "New York Mets",
+"home": "Philadelphia Phillies",
+"pk": 823440,
+"start": "2026-07-16T22:10:00Z"
+}
+],
+"2026-07-19": [
+{
+"away": "Chicago White Sox",
+"home": "Toronto Blue Jays",
+"pk": 822786,
+"start": "2026-07-19T16:15:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "New York Yankees",
+"pk": 823523,
+"start": "2026-07-19T16:35:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Philadelphia Phillies",
+"pk": 823439,
+"start": "2026-07-19T17:35:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Boston Red Sox",
+"pk": 824739,
+"start": "2026-07-19T17:35:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Atlanta Braves",
+"pk": 824897,
+"start": "2026-07-19T17:35:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Cleveland Guardians",
+"pk": 824411,
+"start": "2026-07-19T17:40:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Milwaukee Brewers",
+"pk": 823764,
+"start": "2026-07-19T18:10:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Kansas City Royals",
+"pk": 824086,
+"start": "2026-07-19T18:10:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Houston Astros",
+"pk": 824168,
+"start": "2026-07-19T18:10:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Chicago Cubs",
+"pk": 824653,
+"start": "2026-07-19T18:20:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Colorado Rockies",
+"pk": 824330,
+"start": "2026-07-19T19:10:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Athletics",
+"pk": 824978,
+"start": "2026-07-19T20:05:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Los Angeles Angels",
+"pk": 824007,
+"start": "2026-07-19T20:07:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Seattle Mariners",
+"pk": 823113,
+"start": "2026-07-19T20:10:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Arizona Diamondbacks",
+"pk": 825057,
+"start": "2026-07-19T20:10:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "New York Yankees",
+"pk": 823521,
+"start": "2026-07-19T23:20:00Z"
+}
+],
+"2026-07-22": [
+{
+"away": "Pittsburgh Pirates",
+"home": "New York Yankees",
+"pk": 823518,
+"start": "2026-07-22T17:05:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Boston Red Sox",
+"pk": 824735,
+"start": "2026-07-22T17:35:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Milwaukee Brewers",
+"pk": 823761,
+"start": "2026-07-22T18:10:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Kansas City Royals",
+"pk": 824083,
+"start": "2026-07-22T18:10:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Colorado Rockies",
+"pk": 824327,
+"start": "2026-07-22T19:10:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Seattle Mariners",
+"pk": 823110,
+"start": "2026-07-22T19:40:00Z"
+},
+{
+"away": "Athletics",
+"home": "Arizona Diamondbacks",
+"pk": 825055,
+"start": "2026-07-22T19:40:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Los Angeles Angels",
+"pk": 824004,
+"start": "2026-07-22T20:07:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Philadelphia Phillies",
+"pk": 823438,
+"start": "2026-07-22T22:40:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Cleveland Guardians",
+"pk": 824408,
+"start": "2026-07-22T22:40:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "New York Yankees",
+"pk": 823519,
+"start": "2026-07-22T23:05:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Toronto Blue Jays",
+"pk": 822784,
+"start": "2026-07-22T23:07:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Boston Red Sox",
+"pk": 824732,
+"start": "2026-07-22T23:10:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Atlanta Braves",
+"pk": 824896,
+"start": "2026-07-22T23:15:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Texas Rangers",
+"pk": 822873,
+"start": "2026-07-23T00:05:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Houston Astros",
+"pk": 824166,
+"start": "2026-07-23T00:10:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Chicago Cubs",
+"pk": 824650,
+"start": "2026-07-23T00:10:00Z"
+}
+],
+"2026-07-25": [
+{
+"away": "Kansas City Royals",
+"home": "Detroit Tigers",
+"pk": 824244,
+"start": "2026-07-25T17:10:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Washington Nationals",
+"pk": 822704,
+"start": "2026-07-25T20:05:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "San Francisco Giants",
+"pk": 823197,
+"start": "2026-07-25T20:05:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Miami Marlins",
+"pk": 823841,
+"start": "2026-07-25T20:10:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Boston Red Sox",
+"pk": 824734,
+"start": "2026-07-25T20:10:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "Philadelphia Phillies",
+"pk": 823435,
+"start": "2026-07-25T22:05:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Tampa Bay Rays",
+"pk": 822948,
+"start": "2026-07-25T22:10:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Pittsburgh Pirates",
+"pk": 823355,
+"start": "2026-07-25T22:40:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Baltimore Orioles",
+"pk": 824811,
+"start": "2026-07-25T23:05:00Z"
+},
+{
+"away": "Athletics",
+"home": "Minnesota Twins",
+"pk": 823679,
+"start": "2026-07-25T23:10:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "Milwaukee Brewers",
+"pk": 823758,
+"start": "2026-07-25T23:10:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "Chicago White Sox",
+"pk": 824571,
+"start": "2026-07-25T23:10:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Texas Rangers",
+"pk": 822869,
+"start": "2026-07-25T23:15:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "St. Louis Cardinals",
+"pk": 823027,
+"start": "2026-07-25T23:15:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "New York Mets",
+"pk": 823600,
+"start": "2026-07-25T23:15:00Z"
+}
+],
+"2026-07-28": [
+{
+"away": "Cleveland Guardians",
+"home": "Cincinnati Reds",
+"pk": 824490,
+"start": "2026-07-28T17:40:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Tampa Bay Rays",
+"pk": 822949,
+"start": "2026-07-28T22:40:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Pittsburgh Pirates",
+"pk": 823350,
+"start": "2026-07-28T22:40:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Miami Marlins",
+"pk": 823838,
+"start": "2026-07-28T22:40:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Detroit Tigers",
+"pk": 824243,
+"start": "2026-07-28T22:40:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Washington Nationals",
+"pk": 822703,
+"start": "2026-07-28T22:45:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Cincinnati Reds",
+"pk": 824489,
+"start": "2026-07-28T23:10:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Minnesota Twins",
+"pk": 823676,
+"start": "2026-07-28T23:40:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "Chicago White Sox",
+"pk": 824569,
+"start": "2026-07-28T23:40:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "St. Louis Cardinals",
+"pk": 823026,
+"start": "2026-07-28T23:45:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "Los Angeles Angels",
+"pk": 824003,
+"start": "2026-07-29T01:38:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "San Diego Padres",
+"pk": 823275,
+"start": "2026-07-29T01:40:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Athletics",
+"pk": 824976,
+"start": "2026-07-29T01:40:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "San Francisco Giants",
+"pk": 823193,
+"start": "2026-07-29T01:45:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Los Angeles Dodgers",
+"pk": 823923,
+"start": "2026-07-29T02:10:00Z"
+}
+],
+"2026-07-31": [
+{
+"away": "New York Yankees",
+"home": "Chicago Cubs",
+"pk": 824651,
+"start": "2026-07-31T18:20:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Cincinnati Reds",
+"pk": 824486,
+"start": "2026-07-31T22:10:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Baltimore Orioles",
+"pk": 824809,
+"start": "2026-07-31T23:05:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Toronto Blue Jays",
+"pk": 822782,
+"start": "2026-07-31T23:07:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Tampa Bay Rays",
+"pk": 822945,
+"start": "2026-07-31T23:10:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "New York Mets",
+"pk": 823593,
+"start": "2026-07-31T23:10:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Cleveland Guardians",
+"pk": 824407,
+"start": "2026-07-31T23:10:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Atlanta Braves",
+"pk": 824892,
+"start": "2026-07-31T23:15:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Houston Astros",
+"pk": 824164,
+"start": "2026-08-01T00:15:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Colorado Rockies",
+"pk": 824325,
+"start": "2026-08-01T00:40:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "Los Angeles Angels",
+"pk": 823999,
+"start": "2026-08-01T01:38:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Athletics",
+"pk": 824975,
+"start": "2026-08-01T01:40:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "San Diego Padres",
+"pk": 823272,
+"start": "2026-08-01T01:45:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Seattle Mariners",
+"pk": 823111,
+"start": "2026-08-01T02:10:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Los Angeles Dodgers",
+"pk": 823922,
+"start": "2026-08-01T02:10:00Z"
+}
+],
+"2026-08-03": [
+{
+"away": "Washington Nationals",
+"home": "Philadelphia Phillies",
+"pk": 823431,
+"start": "2026-08-03T22:40:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "New York Yankees",
+"pk": 823520,
+"start": "2026-08-03T23:05:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Milwaukee Brewers",
+"pk": 823757,
+"start": "2026-08-03T23:40:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Texas Rangers",
+"pk": 822867,
+"start": "2026-08-04T00:05:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Chicago Cubs",
+"pk": 824647,
+"start": "2026-08-04T00:05:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Houston Astros",
+"pk": 824160,
+"start": "2026-08-04T00:10:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Colorado Rockies",
+"pk": 824324,
+"start": "2026-08-04T00:40:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Arizona Diamondbacks",
+"pk": 825095,
+"start": "2026-08-04T01:40:00Z"
+}
+],
+"2026-08-06": [
+{
+"away": "Los Angeles Angels",
+"home": "Baltimore Orioles",
+"pk": 824804,
+"start": "2026-08-06T16:35:00Z"
+},
+{
+"away": "Athletics",
+"home": "Cincinnati Reds",
+"pk": 824481,
+"start": "2026-08-06T16:40:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Cleveland Guardians",
+"pk": 824401,
+"start": "2026-08-06T17:10:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Milwaukee Brewers",
+"pk": 823754,
+"start": "2026-08-06T18:10:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Chicago Cubs",
+"pk": 824664,
+"start": "2026-08-06T18:20:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Seattle Mariners",
+"pk": 823105,
+"start": "2026-08-06T20:10:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Philadelphia Phillies",
+"pk": 823430,
+"start": "2026-08-06T22:05:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Boston Red Sox",
+"pk": 824729,
+"start": "2026-08-06T23:10:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Atlanta Braves",
+"pk": 824885,
+"start": "2026-08-06T23:15:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Kansas City Royals",
+"pk": 824080,
+"start": "2026-08-06T23:40:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Arizona Diamondbacks",
+"pk": 825053,
+"start": "2026-08-07T01:40:00Z"
+}
+],
+"2026-08-09": [
+{
+"away": "Cincinnati Reds",
+"home": "Washington Nationals",
+"pk": 822700,
+"start": "2026-08-09T16:15:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Pittsburgh Pirates",
+"pk": 823345,
+"start": "2026-08-09T17:35:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Philadelphia Phillies",
+"pk": 823425,
+"start": "2026-08-09T17:35:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "New York Yankees",
+"pk": 823513,
+"start": "2026-08-09T17:35:00Z"
+},
+{
+"away": "Athletics",
+"home": "Boston Red Sox",
+"pk": 824724,
+"start": "2026-08-09T17:35:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Miami Marlins",
+"pk": 823835,
+"start": "2026-08-09T17:40:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Milwaukee Brewers",
+"pk": 823751,
+"start": "2026-08-09T18:10:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Kansas City Royals",
+"pk": 824078,
+"start": "2026-08-09T18:10:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Chicago White Sox",
+"pk": 824564,
+"start": "2026-08-09T18:10:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "St. Louis Cardinals",
+"pk": 823020,
+"start": "2026-08-09T18:15:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Texas Rangers",
+"pk": 822862,
+"start": "2026-08-09T18:35:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "San Francisco Giants",
+"pk": 823190,
+"start": "2026-08-09T20:05:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Seattle Mariners",
+"pk": 823104,
+"start": "2026-08-09T20:10:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Arizona Diamondbacks",
+"pk": 825050,
+"start": "2026-08-09T20:10:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "San Diego Padres",
+"pk": 823268,
+"start": "2026-08-10T00:20:00Z"
+}
+],
+"2026-08-12": [
+{
+"away": "Baltimore Orioles",
+"home": "Minnesota Twins",
+"pk": 823672,
+"start": "2026-08-12T17:40:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "St. Louis Cardinals",
+"pk": 823017,
+"start": "2026-08-12T18:15:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Athletics",
+"pk": 824967,
+"start": "2026-08-12T19:05:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "Arizona Diamondbacks",
+"pk": 825047,
+"start": "2026-08-12T19:40:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "San Francisco Giants",
+"pk": 823187,
+"start": "2026-08-12T19:45:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "San Diego Padres",
+"pk": 823263,
+"start": "2026-08-12T20:10:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Miami Marlins",
+"pk": 823833,
+"start": "2026-08-12T22:40:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Detroit Tigers",
+"pk": 824241,
+"start": "2026-08-12T22:40:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Washington Nationals",
+"pk": 822698,
+"start": "2026-08-12T22:45:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "New York Yankees",
+"pk": 823511,
+"start": "2026-08-12T23:05:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Toronto Blue Jays",
+"pk": 822779,
+"start": "2026-08-12T23:07:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Atlanta Braves",
+"pk": 824883,
+"start": "2026-08-12T23:15:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Chicago White Sox",
+"pk": 824562,
+"start": "2026-08-12T23:40:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Los Angeles Dodgers",
+"pk": 823916,
+"start": "2026-08-13T02:10:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Los Angeles Angels",
+"pk": 823994,
+"start": "2026-08-13T02:10:00Z"
+}
+],
+"2026-08-15": [
+{
+"away": "Chicago White Sox",
+"home": "Detroit Tigers",
+"pk": 824239,
+"start": "2026-08-15T17:10:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Chicago Cubs",
+"pk": 824644,
+"start": "2026-08-15T18:20:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "Toronto Blue Jays",
+"pk": 822775,
+"start": "2026-08-15T19:07:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "San Francisco Giants",
+"pk": 823184,
+"start": "2026-08-15T20:05:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "New York Mets",
+"pk": 823588,
+"start": "2026-08-15T20:10:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Tampa Bay Rays",
+"pk": 822941,
+"start": "2026-08-15T22:10:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Cincinnati Reds",
+"pk": 824480,
+"start": "2026-08-15T22:40:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Minnesota Twins",
+"pk": 823671,
+"start": "2026-08-15T23:10:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Houston Astros",
+"pk": 824157,
+"start": "2026-08-15T23:10:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Cleveland Guardians",
+"pk": 824400,
+"start": "2026-08-15T23:10:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Pittsburgh Pirates",
+"pk": 823347,
+"start": "2026-08-15T23:15:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "Los Angeles Dodgers",
+"pk": 823914,
+"start": "2026-08-15T23:15:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Atlanta Braves",
+"pk": 824884,
+"start": "2026-08-15T23:15:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Los Angeles Angels",
+"pk": 823990,
+"start": "2026-08-16T01:38:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Athletics",
+"pk": 824966,
+"start": "2026-08-16T01:40:00Z"
+}
+],
+"2026-08-18": [
+{
+"away": "New York Yankees",
+"home": "Baltimore Orioles",
+"pk": 824803,
+"start": "2026-08-18T22:35:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Tampa Bay Rays",
+"pk": 822938,
+"start": "2026-08-18T22:40:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Pittsburgh Pirates",
+"pk": 823341,
+"start": "2026-08-18T22:40:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Philadelphia Phillies",
+"pk": 823423,
+"start": "2026-08-18T22:40:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Cleveland Guardians",
+"pk": 824398,
+"start": "2026-08-18T22:40:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Cincinnati Reds",
+"pk": 824475,
+"start": "2026-08-18T22:40:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "New York Mets",
+"pk": 823586,
+"start": "2026-08-18T23:10:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Boston Red Sox",
+"pk": 824723,
+"start": "2026-08-18T23:10:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Minnesota Twins",
+"pk": 823667,
+"start": "2026-08-18T23:40:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Milwaukee Brewers",
+"pk": 823749,
+"start": "2026-08-18T23:40:00Z"
+},
+{
+"away": "Athletics",
+"home": "Kansas City Royals",
+"pk": 824075,
+"start": "2026-08-18T23:40:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Texas Rangers",
+"pk": 822859,
+"start": "2026-08-19T00:05:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Chicago Cubs",
+"pk": 824639,
+"start": "2026-08-19T00:05:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Houston Astros",
+"pk": 824154,
+"start": "2026-08-19T00:10:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Colorado Rockies",
+"pk": 824319,
+"start": "2026-08-19T00:40:00Z"
+}
+],
+"2026-08-21": [
+{
+"away": "Atlanta Braves",
+"home": "Milwaukee Brewers",
+"pk": 823746,
+"start": "2026-08-21T20:10:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Philadelphia Phillies",
+"pk": 823420,
+"start": "2026-08-21T22:40:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "New York Yankees",
+"pk": 823510,
+"start": "2026-08-21T23:05:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Miami Marlins",
+"pk": 823830,
+"start": "2026-08-21T23:10:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Boston Red Sox",
+"pk": 824721,
+"start": "2026-08-21T23:10:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Baltimore Orioles",
+"pk": 824800,
+"start": "2026-08-21T23:15:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Chicago White Sox",
+"pk": 824559,
+"start": "2026-08-21T23:40:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Kansas City Royals",
+"pk": 824072,
+"start": "2026-08-22T00:10:00Z"
+},
+{
+"away": "Athletics",
+"home": "Houston Astros",
+"pk": 824152,
+"start": "2026-08-22T00:10:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Texas Rangers",
+"pk": 822857,
+"start": "2026-08-22T00:15:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Colorado Rockies",
+"pk": 824317,
+"start": "2026-08-22T00:40:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "San Diego Padres",
+"pk": 823262,
+"start": "2026-08-22T01:40:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Arizona Diamondbacks",
+"pk": 825045,
+"start": "2026-08-22T01:40:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Seattle Mariners",
+"pk": 823101,
+"start": "2026-08-22T02:10:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Los Angeles Dodgers",
+"pk": 823911,
+"start": "2026-08-22T02:10:00Z"
+}
+],
+"2026-08-24": [
+{
+"away": "Boston Red Sox",
+"home": "Miami Marlins",
+"pk": 823828,
+"start": "2026-08-24T22:40:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Detroit Tigers",
+"pk": 824235,
+"start": "2026-08-24T22:40:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "Washington Nationals",
+"pk": 822695,
+"start": "2026-08-24T22:45:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Chicago White Sox",
+"pk": 824557,
+"start": "2026-08-24T23:40:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Los Angeles Angels",
+"pk": 823992,
+"start": "2026-08-25T01:38:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Seattle Mariners",
+"pk": 823097,
+"start": "2026-08-25T01:40:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "San Diego Padres",
+"pk": 823260,
+"start": "2026-08-25T01:40:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Athletics",
+"pk": 824964,
+"start": "2026-08-25T01:40:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Arizona Diamondbacks",
+"pk": 825041,
+"start": "2026-08-25T01:40:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "San Francisco Giants",
+"pk": 823183,
+"start": "2026-08-25T01:45:00Z"
+}
+],
+"2026-08-27": [
+{
+"away": "Colorado Rockies",
+"home": "Washington Nationals",
+"pk": 822694,
+"start": "2026-08-27T17:05:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "St. Louis Cardinals",
+"pk": 823014,
+"start": "2026-08-27T18:15:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "New York Yankees",
+"pk": 823503,
+"start": "2026-08-27T23:05:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Toronto Blue Jays",
+"pk": 822771,
+"start": "2026-08-27T23:07:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "New York Mets",
+"pk": 823581,
+"start": "2026-08-27T23:10:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Atlanta Braves",
+"pk": 824879,
+"start": "2026-08-27T23:15:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "San Francisco Giants",
+"pk": 823179,
+"start": "2026-08-28T01:45:00Z"
+}
+],
+"2026-08-30": [
+{
+"away": "Miami Marlins",
+"home": "Washington Nationals",
+"pk": 822688,
+"start": "2026-08-30T16:15:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "New York Yankees",
+"pk": 823502,
+"start": "2026-08-30T17:35:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "Atlanta Braves",
+"pk": 824876,
+"start": "2026-08-30T17:35:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Toronto Blue Jays",
+"pk": 822766,
+"start": "2026-08-30T17:37:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Tampa Bay Rays",
+"pk": 822933,
+"start": "2026-08-30T17:40:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Detroit Tigers",
+"pk": 824232,
+"start": "2026-08-30T17:40:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Cleveland Guardians",
+"pk": 824393,
+"start": "2026-08-30T17:40:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Minnesota Twins",
+"pk": 823662,
+"start": "2026-08-30T18:10:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Milwaukee Brewers",
+"pk": 823740,
+"start": "2026-08-30T18:10:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "St. Louis Cardinals",
+"pk": 823010,
+"start": "2026-08-30T18:15:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "New York Mets",
+"pk": 823580,
+"start": "2026-08-30T19:10:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Athletics",
+"pk": 824959,
+"start": "2026-08-30T20:05:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Los Angeles Angels",
+"pk": 823987,
+"start": "2026-08-30T20:07:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Chicago Cubs",
+"pk": 824636,
+"start": "2026-08-30T23:20:00Z"
+}
+],
+"2026-09-02": [
+{
+"away": "San Diego Padres",
+"home": "Cincinnati Reds",
+"pk": 824470,
+"start": "2026-09-02T16:40:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Washington Nationals",
+"pk": 822686,
+"start": "2026-09-02T17:05:00Z"
+},
+{
+"away": "Athletics",
+"home": "Texas Rangers",
+"pk": 822851,
+"start": "2026-09-02T18:35:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Colorado Rockies",
+"pk": 824312,
+"start": "2026-09-02T19:10:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Arizona Diamondbacks",
+"pk": 825037,
+"start": "2026-09-02T19:40:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Boston Red Sox",
+"pk": 824717,
+"start": "2026-09-02T20:10:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Tampa Bay Rays",
+"pk": 822931,
+"start": "2026-09-02T22:40:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Pittsburgh Pirates",
+"pk": 823339,
+"start": "2026-09-02T22:40:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Cleveland Guardians",
+"pk": 824390,
+"start": "2026-09-02T22:40:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Minnesota Twins",
+"pk": 823660,
+"start": "2026-09-02T23:40:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Kansas City Royals",
+"pk": 824068,
+"start": "2026-09-02T23:40:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "Chicago Cubs",
+"pk": 824634,
+"start": "2026-09-02T23:40:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Houston Astros",
+"pk": 824147,
+"start": "2026-09-03T00:10:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "Los Angeles Angels",
+"pk": 823983,
+"start": "2026-09-03T01:38:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Los Angeles Dodgers",
+"pk": 823906,
+"start": "2026-09-03T02:10:00Z"
+}
+],
+"2026-09-05": [
+{
+"away": "San Francisco Giants",
+"home": "New York Mets",
+"pk": 823577,
+"start": "2026-09-05T20:10:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Miami Marlins",
+"pk": 823823,
+"start": "2026-09-05T20:10:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Philadelphia Phillies",
+"pk": 823419,
+"start": "2026-09-05T22:05:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Cleveland Guardians",
+"pk": 824389,
+"start": "2026-09-05T22:10:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Pittsburgh Pirates",
+"pk": 823335,
+"start": "2026-09-05T22:40:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "Cincinnati Reds",
+"pk": 824468,
+"start": "2026-09-05T22:40:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Texas Rangers",
+"pk": 822850,
+"start": "2026-09-05T23:05:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Baltimore Orioles",
+"pk": 824795,
+"start": "2026-09-05T23:05:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Kansas City Royals",
+"pk": 824066,
+"start": "2026-09-05T23:10:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Chicago White Sox",
+"pk": 824553,
+"start": "2026-09-05T23:10:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "San Diego Padres",
+"pk": 823257,
+"start": "2026-09-05T23:15:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Houston Astros",
+"pk": 824145,
+"start": "2026-09-05T23:15:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Colorado Rockies",
+"pk": 824310,
+"start": "2026-09-06T00:10:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "Los Angeles Dodgers",
+"pk": 823904,
+"start": "2026-09-06T01:10:00Z"
+},
+{
+"away": "Athletics",
+"home": "Seattle Mariners",
+"pk": 823094,
+"start": "2026-09-06T01:40:00Z"
+}
+],
+"2026-09-08": [
+{
+"away": "Cleveland Guardians",
+"home": "Baltimore Orioles",
+"pk": 824792,
+"start": "2026-09-08T22:35:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "Philadelphia Phillies",
+"pk": 823414,
+"start": "2026-09-08T22:40:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Miami Marlins",
+"pk": 823821,
+"start": "2026-09-08T22:40:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Detroit Tigers",
+"pk": 824228,
+"start": "2026-09-08T22:40:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Boston Red Sox",
+"pk": 824714,
+"start": "2026-09-08T22:45:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "New York Yankees",
+"pk": 823500,
+"start": "2026-09-08T23:05:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Atlanta Braves",
+"pk": 824875,
+"start": "2026-09-08T23:15:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Milwaukee Brewers",
+"pk": 823738,
+"start": "2026-09-08T23:40:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Kansas City Royals",
+"pk": 824063,
+"start": "2026-09-08T23:40:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Chicago White Sox",
+"pk": 824551,
+"start": "2026-09-08T23:40:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Seattle Mariners",
+"pk": 823092,
+"start": "2026-09-09T01:40:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "San Diego Padres",
+"pk": 823250,
+"start": "2026-09-09T01:40:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Athletics",
+"pk": 824957,
+"start": "2026-09-09T01:40:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "San Francisco Giants",
+"pk": 823174,
+"start": "2026-09-09T01:45:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Los Angeles Dodgers",
+"pk": 823901,
+"start": "2026-09-09T02:10:00Z"
+}
+],
+"2026-09-11": [
+{
+"away": "Pittsburgh Pirates",
+"home": "Chicago Cubs",
+"pk": 824631,
+"start": "2026-09-11T18:20:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "Detroit Tigers",
+"pk": 824227,
+"start": "2026-09-11T22:40:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Washington Nationals",
+"pk": 822684,
+"start": "2026-09-11T22:45:00Z"
+},
+{
+"away": "New York Mets",
+"home": "New York Yankees",
+"pk": 823498,
+"start": "2026-09-11T23:05:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "Toronto Blue Jays",
+"pk": 822767,
+"start": "2026-09-11T23:07:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "Tampa Bay Rays",
+"pk": 822930,
+"start": "2026-09-11T23:10:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Miami Marlins",
+"pk": 823817,
+"start": "2026-09-11T23:10:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Boston Red Sox",
+"pk": 824711,
+"start": "2026-09-11T23:10:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "Atlanta Braves",
+"pk": 824873,
+"start": "2026-09-11T23:15:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Milwaukee Brewers",
+"pk": 823736,
+"start": "2026-09-11T23:45:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Minnesota Twins",
+"pk": 823659,
+"start": "2026-09-12T00:10:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "St. Louis Cardinals",
+"pk": 823012,
+"start": "2026-09-12T00:15:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Athletics",
+"pk": 824954,
+"start": "2026-09-12T01:40:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Arizona Diamondbacks",
+"pk": 825036,
+"start": "2026-09-12T01:40:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "San Francisco Giants",
+"pk": 823173,
+"start": "2026-09-12T02:15:00Z"
+}
+],
+"2026-09-14": [
+{
+"away": "Chicago White Sox",
+"home": "Cleveland Guardians",
+"pk": 824386,
+"start": "2026-09-14T22:40:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Cincinnati Reds",
+"pk": 824465,
+"start": "2026-09-14T22:40:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Toronto Blue Jays",
+"pk": 822765,
+"start": "2026-09-14T23:07:00Z"
+},
+{
+"away": "Baltimore Orioles",
+"home": "New York Mets",
+"pk": 823575,
+"start": "2026-09-14T23:10:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "Minnesota Twins",
+"pk": 823656,
+"start": "2026-09-14T23:40:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Chicago Cubs",
+"pk": 824629,
+"start": "2026-09-14T23:40:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "St. Louis Cardinals",
+"pk": 823006,
+"start": "2026-09-14T23:45:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Colorado Rockies",
+"pk": 824308,
+"start": "2026-09-15T00:40:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Los Angeles Angels",
+"pk": 823981,
+"start": "2026-09-15T01:38:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Arizona Diamondbacks",
+"pk": 825034,
+"start": "2026-09-15T01:40:00Z"
+}
+],
+"2026-09-17": [
+{
+"away": "Milwaukee Brewers",
+"home": "Pittsburgh Pirates",
+"pk": 823334,
+"start": "2026-09-17T16:35:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "Cincinnati Reds",
+"pk": 824464,
+"start": "2026-09-17T16:40:00Z"
+},
+{
+"away": "Athletics",
+"home": "Tampa Bay Rays",
+"pk": 822924,
+"start": "2026-09-17T17:10:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Colorado Rockies",
+"pk": 824305,
+"start": "2026-09-17T19:10:00Z"
+},
+{
+"away": "Philadelphia Phillies",
+"home": "New York Mets",
+"pk": 823573,
+"start": "2026-09-17T23:15:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Houston Astros",
+"pk": 824141,
+"start": "2026-09-17T23:15:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Chicago White Sox",
+"pk": 824548,
+"start": "2026-09-17T23:40:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Texas Rangers",
+"pk": 822845,
+"start": "2026-09-18T00:05:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Los Angeles Angels",
+"pk": 823978,
+"start": "2026-09-18T01:38:00Z"
+}
+],
+"2026-09-20": [
+{
+"away": "Philadelphia Phillies",
+"home": "New York Mets",
+"pk": 823570,
+"start": "2026-09-20T17:10:00Z"
+},
+{
+"away": "Kansas City Royals",
+"home": "Pittsburgh Pirates",
+"pk": 823329,
+"start": "2026-09-20T17:35:00Z"
+},
+{
+"away": "Boston Red Sox",
+"home": "Tampa Bay Rays",
+"pk": 822922,
+"start": "2026-09-20T17:40:00Z"
+},
+{
+"away": "Athletics",
+"home": "Cleveland Guardians",
+"pk": 824381,
+"start": "2026-09-20T17:40:00Z"
+},
+{
+"away": "Chicago Cubs",
+"home": "Cincinnati Reds",
+"pk": 824462,
+"start": "2026-09-20T17:40:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Houston Astros",
+"pk": 824139,
+"start": "2026-09-20T18:10:00Z"
+},
+{
+"away": "Detroit Tigers",
+"home": "Chicago White Sox",
+"pk": 824546,
+"start": "2026-09-20T18:10:00Z"
+},
+{
+"away": "Washington Nationals",
+"home": "St. Louis Cardinals",
+"pk": 823001,
+"start": "2026-09-20T18:15:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Texas Rangers",
+"pk": 822844,
+"start": "2026-09-20T18:35:00Z"
+},
+{
+"away": "Seattle Mariners",
+"home": "Colorado Rockies",
+"pk": 824300,
+"start": "2026-09-20T19:10:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "Los Angeles Angels",
+"pk": 823975,
+"start": "2026-09-20T20:07:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "San Diego Padres",
+"pk": 823247,
+"start": "2026-09-20T20:10:00Z"
+},
+{
+"away": "San Francisco Giants",
+"home": "Los Angeles Dodgers",
+"pk": 823896,
+"start": "2026-09-20T20:10:00Z"
+},
+{
+"away": "New York Yankees",
+"home": "Arizona Diamondbacks",
+"pk": 825028,
+"start": "2026-09-20T20:10:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "Baltimore Orioles",
+"pk": 824789,
+"start": "2026-09-20T23:20:00Z"
+}
+],
+"2026-09-23": [
+{
+"away": "Washington Nationals",
+"home": "Detroit Tigers",
+"pk": 824223,
+"start": "2026-09-23T17:10:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Baltimore Orioles",
+"pk": 824785,
+"start": "2026-09-23T17:35:00Z"
+},
+{
+"away": "Minnesota Twins",
+"home": "San Francisco Giants",
+"pk": 823168,
+"start": "2026-09-23T19:45:00Z"
+},
+{
+"away": "Toronto Blue Jays",
+"home": "Baltimore Orioles",
+"pk": 824784,
+"start": "2026-09-23T22:35:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Pittsburgh Pirates",
+"pk": 823327,
+"start": "2026-09-23T22:40:00Z"
+},
+{
+"away": "Milwaukee Brewers",
+"home": "Philadelphia Phillies",
+"pk": 823410,
+"start": "2026-09-23T22:40:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "New York Yankees",
+"pk": 823492,
+"start": "2026-09-23T23:05:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Boston Red Sox",
+"pk": 824710,
+"start": "2026-09-23T23:10:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Atlanta Braves",
+"pk": 824868,
+"start": "2026-09-23T23:15:00Z"
+},
+{
+"away": "Chicago White Sox",
+"home": "Kansas City Royals",
+"pk": 824060,
+"start": "2026-09-23T23:40:00Z"
+},
+{
+"away": "Miami Marlins",
+"home": "Chicago Cubs",
+"pk": 824625,
+"start": "2026-09-23T23:40:00Z"
+},
+{
+"away": "New York Mets",
+"home": "Texas Rangers",
+"pk": 822841,
+"start": "2026-09-24T00:05:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "Colorado Rockies",
+"pk": 824301,
+"start": "2026-09-24T00:40:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Athletics",
+"pk": 824951,
+"start": "2026-09-24T01:40:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "Seattle Mariners",
+"pk": 823086,
+"start": "2026-09-24T02:10:00Z"
+},
+{
+"away": "San Diego Padres",
+"home": "Los Angeles Dodgers",
+"pk": 823894,
+"start": "2026-09-24T02:10:00Z"
+}
+],
+"2026-09-26": [
+{
+"away": "New York Mets",
+"home": "Washington Nationals",
+"pk": 822678,
+"start": "2026-09-26T16:35:00Z"
+},
+{
+"away": "Pittsburgh Pirates",
+"home": "Detroit Tigers",
+"pk": 824219,
+"start": "2026-09-26T17:10:00Z"
+},
+{
+"away": "Cincinnati Reds",
+"home": "Toronto Blue Jays",
+"pk": 822759,
+"start": "2026-09-26T19:07:00Z"
+},
+{
+"away": "Los Angeles Dodgers",
+"home": "San Francisco Giants",
+"pk": 823165,
+"start": "2026-09-26T20:05:00Z"
+},
+{
+"away": "Texas Rangers",
+"home": "Minnesota Twins",
+"pk": 823653,
+"start": "2026-09-26T20:10:00Z"
+},
+{
+"away": "Atlanta Braves",
+"home": "Miami Marlins",
+"pk": 823813,
+"start": "2026-09-26T20:10:00Z"
+},
+{
+"away": "St. Louis Cardinals",
+"home": "Milwaukee Brewers",
+"pk": 823733,
+"start": "2026-09-26T23:10:00Z"
+},
+{
+"away": "Cleveland Guardians",
+"home": "Kansas City Royals",
+"pk": 824057,
+"start": "2026-09-26T23:10:00Z"
+},
+{
+"away": "Colorado Rockies",
+"home": "Chicago White Sox",
+"pk": 824543,
+"start": "2026-09-26T23:10:00Z"
+},
+{
+"away": "Tampa Bay Rays",
+"home": "Philadelphia Phillies",
+"pk": 823407,
+"start": "2026-09-26T23:15:00Z"
+},
+{
+"away": "Arizona Diamondbacks",
+"home": "San Diego Padres",
+"pk": 823245,
+"start": "2026-09-27T00:40:00Z"
+},
+{
+"away": "Los Angeles Angels",
+"home": "Seattle Mariners",
+"pk": 823083,
+"start": "2026-09-27T01:40:00Z"
+},
+{
+"away": "Houston Astros",
+"home": "Athletics",
+"pk": 824949,
+"start": "2026-09-27T01:40:00Z"
+}
+]
+}
