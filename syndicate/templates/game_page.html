@@ -19,6 +19,8 @@
     .team img{width:48px;height:48px;object-fit:contain}
     .team .pts{font-size:30px}
     .rtg{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+    .badge{width:48px;height:48px;border-radius:50%;background:#16263d;border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+    .badge[hidden]{display:none}
     .at{font-size:28px;color:var(--muted)}
     h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:22px 0 8px;display:flex;justify-content:space-between;font-weight:700}
     h2 small{color:var(--muted);letter-spacing:0;text-transform:none;font-weight:400}
@@ -39,8 +41,12 @@
     .pill.watch{background:#3a2f12;color:var(--gold)}.pill.opportunity,.pill.place{background:#123a26;color:var(--green)}
     .dash{border:1px dashed #38506f;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--muted)}
     .tag{border:1px dashed var(--gold);color:var(--gold);border-radius:999px;font-size:11px;padding:2px 8px;letter-spacing:.06em}
-    .spark{display:flex;align-items:center;height:46px;gap:2px;margin:8px 0}
-    .spark i{display:block;flex:1;min-width:3px;border-radius:1px}
+    .spark{display:flex;height:56px;gap:2px;margin:8px 0;position:relative}
+    .spark::after{content:'';position:absolute;left:0;right:0;top:28px;border-top:1px solid #38506f}
+    .spark .col{flex:1;min-width:3px;display:flex;flex-direction:column}
+    .spark u{height:28px;display:flex;align-items:flex-end;text-decoration:none}
+    .spark u.dn{align-items:flex-start}
+    .spark i{display:block;width:100%;border-radius:1px}
     ul.facts{margin:8px 0 10px;padding-left:18px;font-size:14px;line-height:1.5}
     .note{font-size:12px;color:var(--muted);padding:6px 0 10px}
     @media (max-width:760px){.cols{grid-template-columns:1fr}.hero{flex-direction:column;align-items:stretch}.team,.team.home{flex-direction:row;text-align:left;font-size:19px}.at{display:none}table{font-size:13px}}
@@ -54,18 +60,25 @@
   {% else %}
     <div class="meta">{{ g.title }} · {{ g.start_label }}{% if g.status == 'live' %} · <span class="live">● LIVE</span> {{ g.words }}{% elif g.status == 'final' %} · Final{% endif %}{% if g.tv %} · TV: {{ g.tv|join(', ') }}{% endif %}</div>
     <section class="hero">
-      <div class="team">{% if g.away_logo %}<img src="{{ g.away_logo }}" alt="">{% endif %}<span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
-      <div class="at">@</div>
-      <div class="team home">{% if g.home_logo %}<img src="{{ g.home_logo }}" alt="">{% endif %}<span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
+      <div class="team">{% if g.away_logo %}<img class="logo" src="{{ g.away_logo }}" alt="">{% endif %}<span class="badge" {% if g.away_logo %}hidden{% endif %}>{{ g.away_short }}</span><span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
+      <div class="at">{{ '–' if g.status != 'pre' else '@' }}</div>
+      <div class="team home">{% if g.home_logo %}<img class="logo" src="{{ g.home_logo }}" alt="">{% endif %}<span class="badge" {% if g.home_logo %}hidden{% endif %}>{{ g.home_short }}</span><span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
     </section>
 
     <div class="cols">
     <div>
       {% if g.status == 'live' %}
-      <h2>Live lines <small>ours vs the book · Fanatics first · age of that quote</small></h2>
-      <div class="card">{% if g.live_grid %}<table><tr><th>Market</th><th>Ours</th><th>Book</th><th>Age</th></tr>
-        {% for r in g.live_grid %}<tr><td>{{ r.market|replace('totals','Total')|replace('spreads','Spread')|replace('h2h','Moneyline') }}{% if r.segment and r.segment != 'full' %} · {{ r.segment }}{% endif %} {{ r.side or '' }}</td><td>{{ r.ours if r.ours is not none else '-' }}{% if r.ours_kind == 'win chance' and r.ours is not none %} chance{% endif %}</td><td>{% if r.book %}<span class="{{ 'fan' if r.book == 'Fanatics' }}">{{ r.book }}</span> {{ r.line if r.line is not none else '' }} {{ r.price if r.price is not none else '' }}{% else %}-{% endif %}</td><td>{{ (r.age_s|int ~ 's') if r.age_s is not none else '-' }}</td></tr>{% endfor %}
-      </table>{% else %}<div class="note">The live grid has no rows for this game right now.</div>{% endif %}</div>
+      <h2>Next drive <span class="tag">DESCRIPTION, NOT A PREDICTION</span></h2>
+      <div class="card">{% if g.next_drive.available %}
+        <div class="row"><div><b>{{ g.next_drive.head }}</b></div></div>
+        <ul class="facts">{% for f in g.next_drive.facts %}<li>{{ f }}</li>{% endfor %}</ul>
+      {% else %}<div class="note">{{ g.next_drive.why }}</div>{% endif %}</div>
+      {% endif %}
+      {% if g.status == 'live' %}
+      <h2>Live lines <small>ours vs the book · Fanatics first · last changed = how long the price has stood</small></h2>
+      {% if not g.live_grid %}<div class="note">No live rows for this game right now.</div>{% else %}<div class="card"><table><tr><th>Market</th><th>Ours</th><th>Book</th><th>Last changed</th></tr>
+        {% for r in g.live_grid %}<tr><td>{{ r.market|replace('totals','Total')|replace('spreads','Spread')|replace('h2h','Moneyline') }}{% if r.segment and r.segment != 'full' %} · {{ r.segment }}{% endif %} {{ r.side or '' }}</td><td>{{ r.ours if r.ours is not none else '-' }}{% if r.ours_kind == 'win chance' and r.ours is not none %} chance{% endif %}</td><td>{% if r.book %}<span class="{{ 'fan' if r.book == 'Fanatics' }}">{{ r.book }}</span> {{ r.line if r.line is not none else '' }} {{ r.price if r.price is not none else '' }}{% else %}-{% endif %}</td><td>{{ (r.changed_age_s|int ~ 's ago') if r.changed_age_s is not none else '-' }}</td></tr>{% endfor %}
+      </table></div>{% endif %}
       {% endif %}
       {% if g.status == 'pre' or g.has_lines %}
       <h2>{{ 'Before the game' if g.status != 'pre' else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
@@ -81,22 +94,15 @@
         {% endfor %}
       </table></div>
 
-      {% if g.status == 'live' %}
-      <h2>Next drive <span class="tag">DESCRIPTION, NOT A PREDICTION</span></h2>
-      <div class="card">{% if g.next_drive.available %}
-        <div class="row"><div><b>{{ g.next_drive.head }}</b></div></div>
-        <ul class="facts">{% for f in g.next_drive.facts %}<li>{{ f }}</li>{% endfor %}</ul>
-      {% else %}<div class="note">{{ g.next_drive.why }}</div>{% endif %}</div>
-      {% endif %}
 
       {% endif %}
       {% if g.status != 'pre' %}
       <h2>Momentum <small>{{ g.momentum.label or 'Describes the game so far; not a prediction' }}</small></h2>
       <div class="card">{% if g.momentum.available and g.momentum.margins %}
         <div class="row"><div><b>{{ g.momentum.head }}</b></div></div>
-        <div class="spark" title="Margin after each score (home minus away)">{% set mx = (g.momentum.margins|map('abs')|max) or 1 %}{% for m in g.momentum.margins %}<i style="height:{{ [4, (m|abs)/mx*44]|max }}px;background:{{ 'var(--teal)' if m >= 0 else 'var(--gold)' }};align-self:{{ 'flex-end' if m >= 0 else 'flex-start' }}"></i>{% endfor %}</div>
-        <div class="note">Teal = {{ g.home }} ahead, gold = {{ g.away }} ahead, after each score.</div>
-        {% for s in g.momentum.recent|reverse %}<div class="row"><span class="sub">{{ s.clock }}</span><span>{{ s.team }} +{{ s.pts }}</span></div>{% endfor %}
+        <div class="spark" title="Margin after each score">{% set mx = (g.momentum.margins|map('abs')|max) or 1 %}{% for m in g.momentum.margins %}<b class="col"><u>{% if m > 0 %}<i style="height:{{ [3, (m|abs)/mx*26]|max }}px;background:var(--teal)"></i>{% endif %}</u><u class="dn">{% if m < 0 %}<i style="height:{{ [3, (m|abs)/mx*26]|max }}px;background:var(--gold)"></i>{% endif %}</u></b>{% endfor %}</div>
+        <div class="note">Above the line: {{ g.home_short }} ahead (teal). Below: {{ g.away_short }} ahead (gold). One bar per score.</div>
+        {% for s in g.momentum.recent|reverse %}<div class="row"><span class="sub">{{ s.when }}</span><span>{{ s.team }} +{{ s.pts }}</span></div>{% endfor %}
       {% else %}<div class="note">{{ g.momentum.why or g.momentum.head or 'Appears once the game starts.' }}</div>{% endif %}</div>
 
       {% endif %}
@@ -108,8 +114,8 @@
     </div>
     <aside>
       {% if g.teams.away.top or g.teams.home.top %}
-      <h2>Players <small>from the sim's own list; injuries are not confirmed by a second source</small></h2>
-      <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}{% if t.out %}<span class="sub">Sim's out list: {{ t.out|join(', ') }}</span>{% endif %}</div></div>{% endfor %}</div>
+      <h2>Players <small>top players by minutes; injuries need a second source before we show them</small></h2>
+      <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>
       {% endif %}
       <h2>Game info <small>coming next</small></h2>
       <div class="card" style="padding:10px 16px">
@@ -122,5 +128,12 @@
     <div class="meta">Display only. No bet is placed or changed from this page. Board file written {{ g.updated_label }}.</div>
   {% endif %}
   </main>
+  <script>
+    document.querySelectorAll('img.logo').forEach(function (img) {
+      var show = function () { img.hidden = true; var b = img.nextElementSibling; if (b) b.hidden = false; };
+      img.addEventListener('error', show);
+      if (img.complete && img.naturalWidth === 0) show();
+    });
+  </script>
 </body>
 </html>

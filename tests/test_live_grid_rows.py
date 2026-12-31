@@ -10,5 +10,5 @@ def row(**kw):
 def test_fanatics_first_named_with_age_and_only_this_game():
     rows = [row(), row(event_id="other"), row(quote={"bookmaker": "betmgm"}, market="spreads", segment="1h", live_model_probability=0.27, line=-2.5)]
     got = live_grid_rows(rows, {"event_id": "e1"})
-    assert len(got) == 2 and got[0]["book"] == "Fanatics" and got[0]["price"] == -112 and got[0]["ours"] == 53.7 and got[0]["age_s"] == 44
+    assert len(got) == 2 and got[0]["book"] == "Fanatics" and got[0]["price"] == -112 and got[0]["ours"] == 53.7 and got[0]["changed_age_s"] == 44
     assert got[1]["book"] == "Betmgm" and got[1]["ours_kind"] == "win chance"

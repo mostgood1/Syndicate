@@ -180,3 +180,27 @@ def test_run_duration_and_read_split():
     assert m["run"]["took"] == "2:50 of game time" and "in 2:50 of game time" in m["head"]
     sp = gp.split_read(["Simulation run 18:09 UTC against x.", "Our simulation has Spurs by 7.1.", "Pace 100.5 vs 97.3.", "Part of that is the books' own number: x", "Ratings, offense / defense: a"])
     assert sp["lead"][0].startswith("Pace") and len(sp["fold"]) == 2
+
+
+def test_plain_times_and_single_source_out_list_dropped():
+    assert gp.plain_times("Simulation run 18:09 UTC against the line read at 17:21 UTC", "2026-12-31T18:10:00Z") == "Simulation run 12:09 PM CT against the line read at 11:21 AM CT"
+    assert gp.plain_times("as of 2026-12-30", None) == "as of Dec 30"
+    sp = gp.split_read(["Spurs without Fox (from the simulation's own out list as of 2026-12-30)", "Pace 100.5 vs 97.3."], "2026-12-31T18:10:00Z")
+    assert sp["lead"] == ["Pace 100.5 vs 97.3."]
+
+
+def test_short_names_college_vs_pro():
+    assert gp._abbr("Nebraska Cornhuskers", "ncaaf") == "Nebraska" and gp._abbr("Michigan State Spartans", "ncaab") == "Michigan State" and gp._abbr("San Antonio Spurs", "nba") == "Spurs"
+
+
+def test_drive_base_rate_rows_and_time_guard():
+    r = gp.drive_base_rate(1, 10, 65)
+    assert r and r["down"] == "1st" and r["yards_to_end_zone"] == "61-70" and r["cases"] > 100
+    assert gp.drive_base_rate(3, 2, 30)["down"] == "3rd short" and gp.drive_base_rate(3, 8, 30)["down"] == "3rd long"
+    assert gp.drive_base_rate(None, 10, 30) is None
+    g = {"status": "live", "away": "Florida Gators", "home": "Nebraska Cornhuskers", "away_pts": 7, "home_pts": 5, "period": 2, "clock": "3:21"}
+    sit = {"possession_team": "Nebraska Cornhuskers", "down": 2, "distance": 7, "yards_to_endzone": 32, "down_distance": "2nd & 7 at FLA 32"}
+    facts = gp.next_drive("ncaaf", {**g, "situation": sit}, {"total": 51.5})["facts"]
+    assert facts[0].startswith("NFL rates; we have no college drive data yet.") and "past drives" in facts[0] and "Nebraska 12" in facts[1] and "line 51.5" in facts[1]
+    late = gp.next_drive("nfl", {**g, "clock": "0:20", "situation": sit}, None)["facts"]
+    assert "Too little time" in late[0]

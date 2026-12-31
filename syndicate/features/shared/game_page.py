@@ -14,10 +14,12 @@ Rules this module keeps (Amyn's, 2026-12-25..31):
 from __future__ import annotations
 
 import os
+from functools import lru_cache
 import re
 import time
 import unicodedata
 from collections.abc import Mapping
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -77,9 +79,18 @@ def _team_words(game: Mapping[str, Any]) -> tuple[str, str]:
     return str(game.get("away") or "Away"), str(game.get("home") or "Home")
 
 
-def _abbr(team: str) -> str:
-    """Last word of the team name (Spurs, Bengals): short and unambiguous inside one game. The league code arrives with the shared identity helper."""
-    return str(team).split()[-1] if team else ""
+_SPORT: ContextVar[str] = ContextVar("game_page_sport", default="")
+COLLEGE = ("ncaaf", "ncaab", "wncaab")
+
+
+def _abbr(team: str, sport: str | None = None) -> str:
+    """Short name inside one game: the nickname for pro teams (Spurs, Bengals), the school for college ("Nebraska", "Michigan State": the last word is the mascot). The league
+    code arrives with the shared identity helper."""
+    words = str(team or "").split()
+    if not words:
+        return ""
+    college = (sport or _SPORT.get()) in COLLEGE
+    return " ".join(words[:-1]) if college and len(words) > 1 else words[-1]
 
 
 def _price_text(p: Any) -> str:
@@ -197,8 +208,6 @@ def read_cards(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dic
     """'The read', in sport terms: what our projection says next to the Fanatics numbers. Every card carries a stage word from the registry's four ('Place this bet',
     'Opportunity', 'Watch', 'No pick'); this version can only say 'No pick' because no game-line rule is registered for these sports."""
     cards: list[dict[str, str]] = []
-    if not ours.get("available"):
-        cards.append({"head": "No projection for this game yet", "body": ours.get("why") or "", "stage": "No pick"})
     fan = {r["market"]: r["fanatics"] for r in table}
     s, t = ours.get("spread"), ours.get("total")
     if s and fan.get("spread") and fan["spread"].get("line") is not None:
@@ -262,13 +271,73 @@ def _mins_left(game: Mapping[str, Any], periods: int, period_min: float) -> floa
         return None
 
 
+@lru_cache(maxsize=1)
+def _drive_table() -> dict[str, Any]:
+    import json
+
+    return json.loads((Path(__file__).with_name("football_drive_base_rates.json")).read_text(encoding="utf-8"))
+
+
+def drive_base_rate(down: Any, distance: Any, yards_to_endzone: Any) -> dict[str, Any] | None:
+    """The NFL drive row for this down and field position (past NFL regular-season drives, 2023-2025; see the file's `source` and `rules`). None when the situation is incomplete."""
+    try:
+        d, yte = int(down), int(yards_to_endzone)
+    except (TypeError, ValueError):
+        return None
+    if d not in (1, 2, 3, 4) or not 1 <= yte <= 99:
+        return None
+    name = {1: "1st", 2: "2nd", 4: "4th"}.get(d)
+    if d == 3:
+        try:
+            name = "3rd short" if int(distance) <= 3 else "3rd long"
+        except (TypeError, ValueError):
+            return None
+    rows = [r for r in _drive_table()["rows"] if r["down"] == name]
+    for r in rows:
+        lo, _, hi = str(r["yards_to_end_zone"]).partition("-")
+        if int(lo) <= yte <= int(hi):
+            return r
+    return None
+
+
+def _mmss(sec: float) -> str:
+    sec = int(round(sec))
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def drive_facts(sport: str, game: Mapping[str, Any], sit: Mapping[str, Any], poss: str | None, away: str, home: str, a: int, h: int, total: float | None) -> list[str]:
+    """Base-rate sentences for the next drive: what past NFL drives from this spot did, and what each result does to the score and the total. Past cases only, never a forecast."""
+    row = drive_base_rate(sit.get("down"), sit.get("distance"), sit.get("yards_to_endzone"))
+    if not row:
+        return []
+    clock = _clock_s(game.get("clock"))
+    try:
+        period = int(game.get("period"))
+    except (TypeError, ValueError):
+        period = None
+    if clock is not None and period:
+        left_half = clock + (900 if period in (1, 3) else 0) if period <= 4 else clock
+        if left_half < row["avg_seconds_used"] + 15:
+            return [f"Too little time left in the half for a normal drive here (past drives from this spot used about {_mmss(row['avg_seconds_used'])}), so the rates are not shown."]
+    pct = lambda x: f"{round(x * 100)}%"  # noqa: E731
+    label = "NFL rates; we have no college drive data yet. " if sport == "ncaaf" else ""
+    out = [f"{label}From this spot, past NFL drives ended in a touchdown {pct(row['touchdown'])} of the time, a field goal {pct(row['field_goal'])} and no points {pct(row['no_points'])} "
+           f"({row['cases']:,} past drives, about {_mmss(row['avg_seconds_used'])} of game time)."]
+    if poss:
+        for pts, word, share in ((7, "touchdown", row["touchdown"]), (3, "field goal", row["field_goal"])):
+            na, nh = (a + pts, h) if _norm(poss) in _norm(away) else (a, h + pts)
+            tail = f" and the game total to {na + nh}" + (f" (line {total:g})" if total is not None else "") if True else ""
+            out.append(f"A {word} makes it {_abbr(away, sport)} {na}, {_abbr(home, sport)} {nh}{tail}.")
+    return out
+
+
 def next_drive(sport: str, game: Mapping[str, Any], lines: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One possession (or a few) ahead, in each sport's own terms. DESCRIPTIVE: current facts, what the next scoring event would do to the score and to the total/spread
     we are looking at, never a forecast of the possession. `lines` = {"total": float|None, "spread_home": float|None} from Fanatics' current line."""
     if game.get("status") != "live":
         return {"available": False, "why": "Shows once the game is live." if game.get("status") == "pre" else "The game is over."}
     a, h = game.get("away_pts") or 0, game.get("home_pts") or 0
-    away, home = game.get("away") or "Away", game.get("home") or "Home"
+    away, home = _abbr(game.get("away") or "Away", sport), _abbr(game.get("home") or "Home", sport)
     lines = lines or {}
     facts: list[str] = []
     out: dict[str, Any] = {"available": True, "label": "Description of the game right now, not a prediction", "sport": sport}
@@ -276,7 +345,7 @@ def next_drive(sport: str, game: Mapping[str, Any], lines: Mapping[str, Any] | N
     pts = a + h
     sit = game.get("situation") or {}
     if sport in ("nfl", "ncaaf"):
-        poss = sit.get("possession_team")
+        poss = _abbr(sit.get("possession_team") or "", sport) or None
         dd = sit.get("down_distance") or sit.get("short_down_distance")
         head = f"{poss} ball" if poss else "Possession not in the feed"
         if dd:
@@ -284,7 +353,8 @@ def next_drive(sport: str, game: Mapping[str, Any], lines: Mapping[str, Any] | N
         out["head"] = head
         if sit.get("is_red_zone"):
             facts.append("Inside the red zone: this drive is likely to end in points of some kind or a turnover.")
-        facts.append(f"A touchdown (7) would make it {_score_after(away, home, a, h, poss, 7)}; a field goal (3) {_score_after(away, home, a, h, poss, 3)}.")
+        base = drive_facts(sport, game, sit, poss, away, home, a, h, total)
+        facts += base or [f"A touchdown (7) would make it {_score_after(away, home, a, h, poss, 7)}; a field goal (3) {_score_after(away, home, a, h, poss, 3)}."]
         if total is not None:
             facts.append(f"The game has {pts} points; the total line is {total:g}, so {total - pts:+g} more points are needed to reach it.")
         ml = _mins_left(game, 4, 15)
@@ -327,7 +397,7 @@ def _score_after(away: str, home: str, a: int, h: int, poss: str | None, pts: in
 
 
 # ---------------------------------------------------------------- momentum
-def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str) -> dict[str, Any]:
+def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str, sport: str = "") -> dict[str, Any]:
     """One simple view for every sport, from play-by-play: the scoring run now, the last few scores, and the margin after each score. A DESCRIPTION of the game so far.
     Not a prediction until a test shows it predicts something (none has been run). `plays`: oldest first, each {"away", "home", "scoring": bool, "team": "away"|"home"|None, "text", "clock"}."""
     if not plays:
@@ -349,13 +419,24 @@ def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str) -> dic
             run_team, run_pts, run_n = team, run_pts + d, run_n + 1
         else:
             break
-    name = {"away": away, "home": home}
-    recent = [{"team": name[t], "pts": d, "text": p.get("text"), "clock": p.get("clock")} for (t, d), p in zip(deltas[-5:], scores[-5:])]
+    name = {"away": _abbr(away, sport), "home": _abbr(home, sport)}
+    recent = [{"team": name[t], "pts": d, "text": p.get("text"), "clock": p.get("clock"), "when": f"{period_label(sport, p.get('period'))} {p.get('clock') or ''}".strip()}
+              for (t, d), p in zip(deltas[-5:], scores[-5:])]
     took = _run_took(scores[-run_n:]) if run_team and run_n else None
     head = (f"{name[run_team]} have scored the last {run_pts} points{(' in ' + took) if took else ''}." if run_team and run_pts >= 1 else "No run.")
     pen = next((p.get("text") for p in reversed(plays[-8:]) if "penalty" in str(p.get("type") or p.get("text") or "").lower()), None)
     return {"available": True, "label": "Describes the game so far; not a prediction", "head": head, "run": {"team": name.get(run_team), "points": run_pts, "took": took},
             "recent": recent, "margins": margins[-24:], "last_penalty": pen}
+
+
+def period_label(sport: str, n: Any) -> str:
+    """Q1..Q4 then OT (football, basketball); P1..P3 then OT (hockey); '' when the feed has no period."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return ""
+    reg, letter = (3, "P") if sport == "nhl" else (4, "Q")
+    return f"{letter}{n}" if n <= reg else "OT" if n == reg + 1 else f"{n - reg}OT"
 
 
 def _clock_s(text: Any) -> int | None:
@@ -430,7 +511,8 @@ def parse_situation(summary: Mapping[str, Any]) -> dict[str, Any]:
         if end:
             break
     yte = end.get("yardsToEndzone")
-    return {"possession_team": team.get("displayName"), "down_distance": end.get("downDistanceText"), "is_red_zone": bool(yte is not None and yte <= 20)}
+    return {"possession_team": team.get("displayName"), "down_distance": end.get("downDistanceText"), "is_red_zone": bool(yte is not None and yte <= 20),
+            "down": end.get("down"), "distance": end.get("distance"), "yards_to_endzone": yte}
 
 
 # ---------------------------------------------------------------- the question engine's pregame read (file the worker writes)
@@ -462,8 +544,27 @@ _FOLD_MARKERS = ("Simulation run", "books' own number", "pulls its raw")
 _REASON_FIRST = ("Ratings", "Pace", "Neither team", "back to back", "without")
 
 
-def split_read(sentences: list[str]) -> dict[str, list[str]]:
+def plain_times(text: str, ref_iso: Any = None) -> str:
+    """'18:09 UTC' -> '12:09 PM CT' and '2026-12-30' -> 'Dec 30', so no UTC or ISO text reaches the page."""
+    try:
+        from zoneinfo import ZoneInfo
+        ref = datetime.fromisoformat(str(ref_iso).replace("Z", "+00:00")) if ref_iso else datetime.now(ZoneInfo("UTC"))
+        zone = ZoneInfo("America/Chicago")
+    except Exception:  # noqa: BLE001
+        return text
+
+    def clock(m: re.Match) -> str:
+        dt = ref.astimezone(ZoneInfo("UTC")).replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0).astimezone(zone)
+        return dt.strftime("%I:%M %p CT").lstrip("0")
+
+    text = re.sub(r"\b(\d{1,2}):(\d{2}) UTC\b", clock, text)
+    return re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", lambda m: datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%b %d").replace(" 0", " "), text)
+
+
+def split_read(sentences: list[str], ref_iso: Any = None) -> dict[str, list[str]]:
     """Short read: team facts first (ratings, pace, rest, who is out per the sim), then our number; the 'how much of it comes from the books' text is folded under a tap."""
+    # The sim's out list is ONE source: its names are not shown as out until a second source agrees.
+    sentences = [plain_times(x, ref_iso) for x in sentences if "own out list" not in x]
     fold = [x for x in sentences if any(m in x for m in _FOLD_MARKERS)]
     rest = [x for x in sentences if x not in fold]
     rest.sort(key=lambda x: 0 if any(k in x for k in _REASON_FIRST[:2]) else 1 if any(k in x for k in _REASON_FIRST[2:4]) else 3 if "without" in x else 2)
@@ -480,7 +581,7 @@ def players_and_ratings(read: Mapping[str, Any] | None, away: str, home: str) ->
         off, de = t.get("off_rtg"), t.get("def_rtg")
         out[side] = {"rating": f"offense {off:.1f} · defense {de:.1f} per 100" if off is not None and de is not None else None,
                      "top": [{"name": p.get("name"), "text": f"{p.get('pts'):.1f} pts in {p.get('min'):.0f} min"} for p in t.get("top") or [] if p.get("pts") is not None and p.get("min") is not None],
-                     "out": list(t.get("out") or []), "back_to_back": t.get("back_to_back")}
+                     "back_to_back": t.get("back_to_back")}
     return out
 
 
@@ -489,6 +590,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     from syndicate.features.scenario import slate
 
     now = time.time() if now is None else now
+    _SPORT.set(sport)
     if sport not in SPORTS:
         return {"available": False, "why": "That sport has no game page yet."}
     card = slate.board_card(sport, root, eid, now)
@@ -501,10 +603,10 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     ours = our_numbers(g, projections)
     fan = {r["market"]: r["fanatics"] for r in table}
     cur = {"total": _num((fan.get("total") or {}).get("line")), "spread_home": _num((fan.get("spread") or {}).get("line"))}
-    mom = momentum(raw.get("plays"), g.get("away"), g.get("home"))
+    mom = momentum(raw.get("plays"), g.get("away"), g.get("home"), sport)
     g["momentum"] = mom
     pr = pregame_read(root, sport, g.get("home"), g.get("away"))
-    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": split_read(list((pr or {}).get("sentences") or [])), "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": split_read(list((pr or {}).get("sentences") or []), g.get("start")), "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),

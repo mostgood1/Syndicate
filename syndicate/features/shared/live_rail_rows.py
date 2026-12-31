@@ -349,6 +349,6 @@ def live_grid_rows(rows: list[Mapping[str, Any]], chip: Mapping[str, Any]) -> li
         ours = r.get("live_total") if market.startswith("total") else r.get("live_model_probability")
         age = r.get("book_age_seconds", q.get("book_age_seconds"))
         out.append({"market": market, "segment": r.get("segment"), "side": r.get("side"), "line": r.get("line"), "ours": ours,
-                    "ours_kind": "total" if market.startswith("total") else "win chance", "book": book, "price": price, "age_s": age})
+                    "ours_kind": "total" if market.startswith("total") else "win chance", "book": book, "price": price, "changed_age_s": age})
     out.sort(key=lambda x: (0 if x["segment"] in (None, "full") else 1, x["market"], 0 if x["book"] == "Fanatics" else 1))
     return out
