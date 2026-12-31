@@ -42,7 +42,7 @@
   }
 
   // Team names for the row: the feed's own short name when it sends one, else the full name minus a trailing mascot.
-  var MASCOTS = ["Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
+  var MASCOTS = ["Chargers", "Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
     "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves",
     "Celtics", "Nets", "Hornets", "Bulls", "Cavaliers", "Mavericks", "Nuggets", "Pistons", "Rockets", "Pacers", "Grizzlies", "Heat", "Bucks", "Timberwolves", "Pelicans", "Knicks", "Thunder", "Magic", "76ers", "Suns", "Spurs", "Raptors", "Jazz", "Wizards", "Maple Leafs", "Bruins", "Sabres", "Red Wings", "Lightning", "Canadiens", "Senators", "Blue Jackets", "Devils", "Islanders", "Rangers", "Flyers", "Penguins", "Capitals", "Blackhawks", "Avalanche", "Stars", "Wild", "Predators", "Blues", "Jets", "Flames", "Oilers", "Canucks", "Ducks", "Kraken", "Golden Knights", "Sharks"];
   MASCOTS.sort(function (a, b) { return b.length - a.length; });
@@ -205,7 +205,152 @@
     return (nowMs / 1000 - a.fired_at) <= ALERT_FRESH_S;
   }
 
-  var api = { alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  // The desk's funnel strip is ON by default whenever the desk is on and the server's funnel is on (scenario/ask_funnel.json). /ask?funnel=off hides it in this
+  // browser (kept), /ask?funnel=on shows it again. Pure, so every combination is tested.
+  function funnelWanted(search, stored) {
+    var q = (String(search || "").match(/[?&]funnel=(on|off)\b/) || [])[1];
+    if (q === "off") return { show: false, store: "0" };
+    if (q === "on") return { show: true, store: "1" };
+    return { show: stored !== "0", store: null };
+  }
+  // ---- the betting funnel (second switch, display only). Reads /api/ask/funnel as it is: stages come from the answer, so a fourth "watch" stage just appears when the server sends it.
+  var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
+  function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
+  function bookLabel(b) { return !b ? "" : /^fanatics$/i.test(b) ? "Fanatics" : bookName(b) + " (not Fanatics)"; }
+  // "ncaab|2026-12-31|new_haven@nebraska" -> "New Haven at Nebraska" (the scored list carries the game only in its key)
+  function gameFromKey(k) {
+    var m = /\|([^|@]+)@([^|]+)$/.exec(String(k || ""));
+    if (!m) return "";
+    var t = function (x) { return x.split(/[_-]+/).map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(" "); };
+    return t(m[1]) + " at " + t(m[2]);
+  }
+  function funnelRow(b, nowS) {
+    var price = b.price == null ? null : money(b.price);
+    return { key: b.key, game_key: b.game_key || "", label: b.label || "", fanatics: /^fanatics$/i.test(b.book || ""),
+      priceText: price == null ? "No price saved" : bookLabel(b.book) + " " + price,
+      chanceText: b.p == null ? "" : "Market chance " + Math.round(b.p * 100) + "%",
+      ageText: b.age_s == null ? "quote age not given" : "quote " + ago(b.age_s) + " old",
+      reason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", betText: (b.label || "") + (price == null ? ", no price saved" : ", " + price + " " + bookLabel(b.book)), gameText: gameFromKey(b.game_key), shortReason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", recText: b.p == null ? "" : "Market chance " + Math.round(b.p * 100) + "% (from the books, no edge claimed).", whyLines: [], live: b.phase === "live", sport: b.sport || "", type: b.type || "" };
+  }
+  var SPORT_NAMES = { nba: "NBA", nhl: "NHL", nfl: "NFL", mlb: "MLB", wnba: "WNBA", soccer: "Soccer", ncaaf: "College football", ncaab: "Men's college", ncaamb: "Men's college", wncaab: "Women's college", ncaaw: "Women's college" };
+  function sportName(k) { return SPORT_NAMES[String(k || "").toLowerCase()] || String(k || "").toUpperCase(); }
+  // Rule rows from signal_score/rules.json (schema signal_score_rules_v1): one row per game and rule, counted by game.
+  // "3:29 AM CT" from an ISO time (Central time, the page's own zone); "" when it cannot be read.
+  function centralTime(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return "";
+    try { return new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" }).format(d) + " CT"; } catch (e) { return ""; }
+  }
+  function qualifiedText(forS, firstIso) {
+    var t = centralTime(firstIso);
+    if (forS == null) return t ? "First seen " + t : "";
+    if (forS < 60) return "Just qualified" + (t ? " (first seen " + t + ")" : "");
+    return "Qualified for " + ago(forS) + (t ? " (first seen " + t + ")" : "");
+  }
+  function shortRecordLabel(l) { return String(l || "").replace(/\s*\([^)]*\)/g, ""); }
+  function ruleRow(w, nowS) {
+    var b = w.bet, rec = w.record, sr = w.sport_reason || {}, bits = [];
+    if (sr.text) bits.push(sr.text);
+    var facts = (sr.facts || []).map(function (f) {
+      if (f && typeof f === "object") return String(f.fact || "").replace(/_/g, " ") + ": " + (Array.isArray(f.value) ? f.value.join(" and ") : f.value);
+      return String(f);
+    });
+    if (facts.length) bits.push("Measured: " + facts.join("; ") + ".");
+    (sr.missing || []).forEach(function (m) { bits.push("Missing: " + m + "."); });
+    if (sr.general) bits.push(sr.general);
+    var shortSent = (sr.text || "").split(/(?<=\.)\s+/).filter(function (x) { return /points a minute/.test(x); })[0] || (sr.text || "").split(/(?<=\.)\s+/)[0] || "";
+    var WK = { unproven_record: "Record not above zero yet", getting_close: "Getting close to the rule", line_or_price_fails: "Line or price fails the rule", quote_age_missing: "Quote age unknown" };
+    var line = b ? bookLabel(b.book) + " total " + b.line + ", under " + money(b.under) + (b.line_age_s != null ? " (quote " + ago(b.line_age_s) + " old)" : "")
+      : "No quote on the line now";
+    var sideWord = String(w.side || "under").replace(/^./, function (c) { return c.toUpperCase(); });
+    var atBook = b ? (/^fanatics$/i.test(b.book || "") ? "at Fanatics" : bookName(b.book) + " (not Fanatics)") : "";
+    var betText = b ? sideWord + " " + b.line + " total points, " + money(b.under) + ", " + atBook : "No quote on the total now";
+    var recText = rec ? "Past record: " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% over " + rec.games + " games, this season (" + shortRecordLabel(rec.label || rec.group) + "; range " + rec.low_90 + "% to " + rec.high_90 + "%)." + (rec.note && rec.note.length < 160 ? " " + rec.note : "") : "No past record stored.";
+    var known = b && b.quote_age_known !== false && b.line_age_s != null, qa = known ? b.line_age_s : null;
+    var quoteText = !b ? "" : !known ? "quote age unknown: check your screen" : "quote " + ago(qa) + " old" + (b.seen_age_s != null ? ", checked " + ago(b.seen_age_s) + " ago" : "") + (qa > 60 ? ": old, check your screen" : "");
+    var whyLines = [];
+    if (rec && rec.label && shortRecordLabel(rec.label) !== rec.label) whyLines.push("About this record group: " + rec.label + ".");
+    if (rec && rec.note && rec.note.length >= 160) whyLines.push("About this record: " + rec.note);
+    if (facts.length) whyLines.push("Measured: " + facts.join("; ") + ".");
+    (sr.missing || []).forEach(function (m) { whyLines.push("Missing: " + m + "."); });
+    if (sr.general) whyLines.push(sr.general);
+    var qualText = qualifiedText(w.qualified_for_s, w.first_qualified_at);
+    return { qualText: qualText, movesNote: w.line_moves_note ? String(w.line_moves_note) : "", quoteText: quoteText, betText: betText, gameText: shortName(w.away) + " at " + shortName(w.home), shortReason: shortSent || "No sport reason stored for this bet.", recText: recText, whyLines: whyLines,
+      firedKey: w.box_game_id == null ? "" : String(w.box_game_id),
+      key: String(w.game_key) + "|" + String(w.rule_id), rule: true, sport: w.sport || w.league || "", type: "game", stage: w.stage, game_key: w.game_key, box_game_id: w.box_game_id == null ? "" : String(w.box_game_id),
+      league: w.league, label: shortName(w.away) + " at " + shortName(w.home),
+      scoreText: w.away_pts == null ? "" : (shortName(w.away) + " " + w.away_pts + ", " + shortName(w.home) + " " + w.home_pts),
+      clock: w.clock || "", lead: w.lead, fanatics: !!b && /^fanatics$/i.test(b.book || ""), priceText: line, reason: bits.join(" ") || "No sport reason stored for this bet.",
+      record: rec ? "Past record, " + (rec.label || rec.group) + ": " + rec.games + " games, " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% [" + rec.low_90 + ", " + rec.high_90 + "] at the " + (rec.basis || "price 45 seconds after the trigger") + "." + (rec.note ? " " + rec.note : "") : "No past record stored",
+      tag: w.stage === "watch" ? "Watch: " + (WK[w.watch_kind] ? WK[w.watch_kind].replace(/^./, function (c) { return c.toLowerCase(); }) : "live rule") : w.stage === "place" ? "Live rule: Place" : "Live rule: Opportunity (past record, forward test running)",
+      band: rec ? (rec.label || rec.group || "") : "",
+      notYet: w.stage !== "place" ? (w.why_not_place || "") : "", chanceText: "", ageText: "" };
+  }
+  function rulesView(doc, nowS) {
+    if (!doc || doc.schema !== "signal_score_rules_v1") return null;
+    var age = nowS != null && doc.updated_at ? nowS - Date.parse(doc.updated_at) / 1000 : null;
+    var stale = age == null || age > (doc.stale_after_s || 90), seen = {}, by = { watch: [], opportunity: [], place: [] };
+    // One row per BET: game, market, segment, side and (props) player. Today's rows carry no market/segment/player, so they are full-game totals, under.
+    var groups = {}, order = [];
+    (doc.rows || []).forEach(function (w) {
+      if (!by[w.stage]) return;
+      var base = [w.game_key, w.market || "total", w.segment || "game", w.player || ""].join("|"), side = String(w.side || "under").toLowerCase();
+      var g = groups[base] || (groups[base] = { sides: {}, order: [], first: w }); if (!groups[base].seenOrder) { groups[base].seenOrder = 1; order.push(base); }
+      var sg = g.sides[side] || (g.sides[side] = { rows: [] }); if (!sg.rows.length) g.order.push(side);
+      sg.rows.push(w);
+    });
+    order.forEach(function (base) {
+      var g = groups[base], conflict = g.order.length > 1, rows = [];
+      g.order.forEach(function (sd) { g.sides[sd].rows.forEach(function (w) { rows.push({ w: w, side: sd }); }); });
+      var r0 = ruleRow(rows[0].w, nowS);
+      r0.ruleLines = rows.map(function (x) { var q = ruleRow(x.w, nowS); return { rule_id: x.w.rule_id, tag: q.tag, reason: q.reason, record: q.record, side: x.side }; });
+      r0.key = base; r0.side = rows[0].side; r0.market = rows[0].w.market || "total"; r0.segment = rows[0].w.segment || "game"; r0.player = rows[0].w.player || "";
+      if (!r0.fanatics) rows.forEach(function (x) { var q = ruleRow(x.w, nowS); if (q.fanatics && !r0.fanatics) { r0.fanatics = true; r0.priceText = q.priceText; } });
+      var stage = rows[0].w.stage;
+      if (conflict) { stage = "watch"; r0.conflict = true; r0.tag = "Conflict: rules point both ways. Held at Watch"; r0.priceText = "No bet: the rules disagree"; r0.fanatics = false; }
+      r0.stage = stage; by[stage].push(r0);
+    });
+    var n = {}; Object.keys(by).forEach(function (k) { var g = {}; by[k].forEach(function (r) { g[r.game_key] = 1; }); n[k] = Object.keys(g).length; });
+    return { stale: stale, ageS: age, rows: by, n: n, placeWhy: (doc.place_empty_because || {}).text || "", games: (doc.counts || {}).games_checked };
+  }
+  // An alert whose game is already a rule row is the same item: drop it from the alert strip so a game never shows twice.
+  function alertsNotInRules(alerts, rv) {
+    if (!rv || rv.stale) return alerts;
+    var ids = {}; ["watch", "opportunity", "place"].forEach(function (k) { rv.rows[k].forEach(function (r) { if (r.box_game_id) ids[r.box_game_id] = 1; }); });
+    return alerts.filter(function (a) { return !ids[String(a.id)]; });
+  }
+  // Filters and paging, so a stage with hundreds of rows stays usable. Pure; the page shows PAGE rows and a "show more" button.
+  var PAGE = 12;
+  function funnelFilter(rows, sport, typ, limit) {
+    var keep = rows.filter(function (x) { return (!sport || x.sport === sport) && (!typ || x.type === typ); });
+    return { rows: keep.slice(0, limit || PAGE), total: keep.length, more: Math.max(0, keep.length - (limit || PAGE)) };
+  }
+  function funnelSports(rows) {
+    var seen = {}, out = [];
+    rows.forEach(function (x) { if (x.sport && !seen[x.sport]) { seen[x.sport] = 1; out.push(x.sport); } });
+    return out.sort();
+  }
+  function funnelView(r, phase, rv) {
+    if (!r || r.ok === false || !r.enabled || !r.available) return null;
+    var fs = (r.funnel || []).slice();
+    if (!fs.some(function (f) { return f.stage === "watch"; })) {   // the server's list may not carry a watch stage yet: the rule rows still need one
+      var at = fs.length && fs[0].stage === "all" ? 1 : 0;
+      fs.splice(at, 0, { stage: "watch", label: "Watch", n: 0 });
+    }
+    var stages = fs.map(function (f) {
+      var rows = ((r.lists || {})[f.stage] || []).filter(function (b) { return !phase || phase === "all" || (phase === "live") === (b.phase === "live"); }).map(funnelRow);
+      var rr = rv && !rv.stale && rv.rows[f.stage] ? rv.rows[f.stage].filter(function (x) { return !phase || phase === "all" || phase === "live"; }) : [];
+      var g = rv && !rv.stale && rv.n[f.stage] ? rv.n[f.stage] : 0, n = f.n;   // lines (counts.json) and games (rules.json) are different units: never added
+      var why = n + g === 0 ? (f.stage === "place" && rv && rv.placeWhy ? rv.placeWhy : (rv && !rv.stale && f.stage === "opportunity" ? "No game meets an Opportunity rule right now." : rv && !rv.stale && f.stage === "watch" ? "No game is one gate short of a rule right now." : ((r.why_empty || {})[f.stage] || "Nothing in this stage yet."))) : "";
+      return { stage: f.stage, label: f.label, n: n, games: g, why: why, rows: rr.concat(rows) };
+    });
+    if (rv && rv.stale) stages.forEach(function (st) { if (st.stage !== "all") st.note = "The rule list is not current, so live-rule games are left out."; });
+    // Fanatics-quoted bets first inside a stage; the rest keep the server's order.
+    stages.forEach(function (st) { st.rows = st.rows.filter(function (x) { return x.fanatics; }).concat(st.rows.filter(function (x) { return !x.fanatics; })); });
+    return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
+  }
+
+  var api = { funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -226,21 +371,20 @@
 
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
-  var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
-  function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
   function betKey(b) { return b.selection + "|" + b.odds + "|" + b.stake; }
   function loadAlerts() {
-    return getJSON("/api/ask/alerts").then(function (a) { S.alerts = alertRows(a); paintAlerts(); });
+    return getJSON("/api/ask/alerts").then(function (a) { S.alerts = alertRows(a); paintAlerts(); paintFunnel(); });
   }
   function paintAlerts() {
     var box = S.alertBox;
     if (!box) return;
     if (S.read && S.read.parentNode === box && S.panel) S.panel.appendChild(S.read);   // keep the open read when the box repaints
     box.textContent = "";
-    if (!S.alerts.length) { box.hidden = true; return; }     // alerts off or none open: nothing at all
+    var alerts = alertsNotInRules(S.alerts, F.rv);
+    if (!alerts.length) { box.hidden = true; return; }     // alerts off or none open: nothing at all
     box.hidden = false;
     var now = Date.now(), cur = [], old = [];
-    S.alerts.forEach(function (a) {
+    alerts.forEach(function (a) {
       var row = null;
       S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) row = r; });
       (alertCurrent(a, !!row, now) ? cur : old).push({ a: a, row: row });
@@ -392,12 +536,146 @@
     if (S.sel) placeRead(narrow() ? (selEl || openedRow) : null);
   }
 
+  // ---- funnel strip (shown by default on the desk; /ask?funnel=off hides it, remembered in "syFunnel")
+  var F = { lines: {}, sport: "", typ: "", limit: 12, rv: null, box: null, st: "opportunity", phase: "all", sel: null, view: null, read: null };
+  function funnelOn() {
+    try {
+      var w = funnelWanted(location.search || "", localStorage.getItem("syFunnel"));
+      if (w.store === "1") localStorage.setItem("syFunnel", "1"); else if (w.store === "0") localStorage.setItem("syFunnel", "0");
+      return w.show;
+    } catch (e) { return true; }
+  }
+  function loadFunnel() {
+    return Promise.all([getJSON("/api/ask/funnel" + (F.phase !== "all" ? "?phase=" + F.phase : "")), getJSON("/api/ask/funnel/rules")]).then(function (res) {
+      var r = res[0], rv = rulesView(res[1], Date.now() / 1000);
+      if ((!r || !r.available) && rv) r = { ok: true, enabled: true, available: true, unproven: true, lists: {}, why_empty: {}, funnel: [{ stage: "watch", label: "Watch", n: 0 }, { stage: "opportunity", label: "Opportunity for betting", n: 0 }, { stage: "place", label: "Place this bet", n: 0 }] };
+      F.rv = rv; F.view = funnelView(r, F.phase, rv); paintAlerts(); paintFunnel();
+    });
+  }
+  // Paging the scored lines (GET /api/ask/funnel/list, from PR 613). If the route is not there the five lines of the overview stay as they were.
+  function linesKey(stage) { return [stage, F.sport, F.typ, F.phase].join("|"); }
+  function loadMoreLines(stage) {
+    var key = linesKey(stage), cur = F.lines[key] || { items: [], total: null, partial: false, na: false };
+    var q = "/api/ask/funnel/list?stage=" + encodeURIComponent(stage) + "&offset=" + cur.items.length + "&limit=50" + (F.sport ? "&sport=" + encodeURIComponent(F.sport) : "") + (F.typ ? "&type=" + F.typ : "") + (F.phase !== "all" ? "&phase=" + F.phase : "");
+    return getJSON(q).then(function (r) {
+      if (!r || !r.items) { cur.na = true; }
+      else { cur.items = cur.items.concat(r.items.map(function (b) { return funnelRow(b); })); cur.total = r.total; cur.stage_total = r.stage_total; cur.partial = !!r.partial; }
+      F.lines[key] = cur; paintFunnel();
+    });
+  }
+  function pagedLinesNote(st) {
+    var f = function (n) { return Number(n).toLocaleString("en-US"); };
+    var gone = st.stage_total != null && st.total != null ? st.stage_total - st.total : 0;
+    return "Showing " + f(st.items.length) + " of " + f(st.total) + (st.partial ? " saved lines." : " lines.") + (gone > 0 ? " " + f(gone) + " other lines were scored but are not saved in full and cannot be opened." : "");
+  }
+  // A game that is both an alert and a rule row is one entry: the row carries the alert's time.
+  function alertTimeFor(r) {
+    if (!r.rule) return "";
+    var hit = null;
+    S.alerts.forEach(function (a) { if (String(a.id) === r.firedKey && a.league === r.league) hit = a; });
+    if (!hit || hit.fired_at == null) return hit ? "This is also a live alert." : "";
+    var m = Math.max(0, Math.round((Date.now() / 1000 - hit.fired_at) / 60));
+    return "Alert fired " + (m < 1 ? "under a minute" : m + " min") + " ago.";
+  }
+  function paintFunnel() {
+    var box = F.box; if (!box) return;
+    box.textContent = "";
+    if (!F.view) { box.hidden = true; return; }
+    box.hidden = false;
+    var v = F.view, bar = el("div", "sy-desk__fun");
+    v.stages.forEach(function (st) {
+      var b = el("button", "sy-desk__stage" + (st.stage === F.st ? " is-on" : "") + (st.n + (st.games || 0) ? "" : " is-zero"));
+      b.type = "button";
+      b.appendChild(el("b", null, st.games ? st.games + (st.games === 1 ? " game" : " games") : Number(st.n).toLocaleString("en-US")));
+      b.appendChild(document.createTextNode(st.label));
+      if (!st.games && (st.stage === "all" || st.n)) b.appendChild(el("span", "sy-desk__age", "lines"));
+      else if (st.games && st.n) b.appendChild(el("span", "sy-desk__age", Number(st.n).toLocaleString("en-US") + " scored lines"));
+      b.onclick = function () { F.st = st.stage; F.sel = null; paintFunnel(); };
+      bar.appendChild(b);
+    });
+    box.appendChild(bar);
+    var chips = el("div", "sy-desk__chips");
+    [["all", "Pregame and live"], ["pregame", "Pregame"], ["live", "Live"]].forEach(function (x) {
+      var c = el("button", "sy-desk__chip" + (F.phase === x[0] ? " is-on" : ""), x[1]); c.type = "button";
+      c.onclick = function () { F.phase = x[0]; loadFunnel(); }; chips.appendChild(c);
+    });
+    var cur0 = v.stages.filter(function (x) { return x.stage === F.st; })[0] || { rows: [] };
+    [["", "Games and props"], ["game", "Games"], ["prop", "Props"]].forEach(function (x) {
+      var c = el("button", "sy-desk__chip" + (F.typ === x[0] ? " is-on" : ""), x[1]); c.type = "button";
+      c.onclick = function () { F.typ = x[0]; F.limit = 12; paintFunnel(); }; chips.appendChild(c);
+    });
+    [""].concat(funnelSports(cur0.rows)).forEach(function (sp) {
+      var c = el("button", "sy-desk__chip" + (F.sport === sp ? " is-on" : ""), sp ? sportName(sp) : "All sports"); c.type = "button";
+      c.onclick = function () { F.sport = sp; F.limit = 12; paintFunnel(); }; chips.appendChild(c);
+    });
+    box.appendChild(chips);
+    if (v.stale) box.appendChild(el("div", "sy-desk__note", "The scored list is not current: its last update is older than its limit."));
+    if (F.rv) box.appendChild(el("div", "sy-desk__note" + (F.rv.stale ? " sy-desk__note--bad" : ""), F.rv.stale ? "The rule list is not updating: last update " + (F.rv.ageS == null ? "time unknown" : ago(F.rv.ageS) + " ago") + ". Live-rule games are left out until it updates." : "Rule list updated " + ago(F.rv.ageS) + " ago."));
+    else box.appendChild(el("div", "sy-desk__note sy-desk__note--bad", "The rule list is not available, so live-rule games are not shown."));
+    if (v.unproven) box.appendChild(el("div", "sy-desk__note", "Nothing has passed its forward test yet, so there is no Place this bet. Scored lines show only the market's own chance; no edge is claimed on them. Display only, not a bet call."));
+    var cur = v.stages.filter(function (x) { return x.stage === F.st; })[0];
+    if (!cur) return;
+    var paged = F.lines[linesKey(cur.stage)];
+    var shownRows = paged && paged.items.length ? cur.rows.filter(function (x) { return x.rule; }).concat(paged.items) : cur.rows;
+    var fl = funnelFilter(shownRows, F.sport, F.typ, F.limit);
+    if (!fl.rows.length) box.appendChild(el("div", "sy-desk__empty", cur.label + ": " + (cur.games ? cur.games + " games, " : "") + cur.n + " lines. " + (cur.why || "Nothing for that filter.")));
+    if (cur.note) box.appendChild(el("div", "sy-desk__note", cur.note));
+    var inner = el("div", "sy-desk__fbody"); box.appendChild(inner);
+    fl.rows.forEach(function (r) {
+      var c = el("div", "sy-desk__row" + (F.sel === r.key ? " is-on" : "")); c.setAttribute("role", "button"); c.setAttribute("tabindex", "0");
+      if (r.tag) c.appendChild(el("span", "sy-desk__pill", r.tag));
+      c.appendChild(el("span", "sy-desk__betline" + (r.fanatics ? " sy-desk__fan" : ""), (r.betText || r.priceText) + (r.quoteText ? " \u00b7 " + r.quoteText : "")));
+      if (r.qualText) c.appendChild(el("span", "sy-desk__age", r.qualText));
+      if (r.movesNote) c.appendChild(el("span", "sy-desk__line sy-desk__moves", r.movesNote));
+      var gt = [r.scoreText || r.gameText || r.label].concat(r.clock ? [r.clock] : []).join(" \u00b7 ");
+      c.appendChild(el("span", "sy-desk__title", gt));
+      c.appendChild(el("span", "sy-desk__line", r.shortReason || r.reason));
+      if (r.recText) c.appendChild(el("span", "sy-desk__line", r.recText));
+      var al = alertTimeFor(r); if (al) c.appendChild(el("span", "sy-desk__line sy-desk__alerted", al));
+      if (r.ageText) c.appendChild(el("span", "sy-desk__age", r.ageText));
+      var more = (r.whyLines || []).slice();
+      if (r.ruleLines && r.ruleLines.length > 1) r.ruleLines.forEach(function (x) { more.unshift("Rule " + x.rule_id + (x.side ? " (" + x.side + ")" : "") + ": " + x.record); });
+      if (more.length) {
+        var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "Why, and what's missing"));
+        more.forEach(function (t) { d.appendChild(el("div", "sy-desk__line", t)); });
+        d.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); };
+        c.appendChild(d);
+      }
+      c.onclick = function () { if (r.rule && r.box_game_id && r.league) openGame({ league: r.league, id: r.box_game_id, title: "", shortTitle: "" }, c); else if (!r.rule && !r.noOpen) openFunnelBet(r, c); };
+      inner.appendChild(c);
+      if (F.sel === r.key && F.read) inner.appendChild(F.read);
+    });
+    if (paged && paged.items.length && paged.total != null) box.appendChild(el("div", "sy-desk__note", pagedLinesNote(paged)));
+    var canFetch = cur.n > 0 && !(paged && paged.na) && (!paged || !paged.items.length || paged.items.length < paged.total);
+    if (fl.more || canFetch) {
+      var m = el("button", "sy-desk__chip", "Show more"); m.type = "button";
+      m.onclick = function () { if (fl.more) { F.limit += 12; paintFunnel(); } else loadMoreLines(cur.stage).then(function () { F.limit += 12; paintFunnel(); }); };
+      box.appendChild(m);
+    }
+    if (paged && paged.na) box.appendChild(el("div", "sy-desk__note", "More lines are not available from the server yet; showing the top lines only."));
+  }
+  function openFunnelBet(r, rowEl) {
+    F.sel = F.sel === r.key ? null : r.key; F.read = null;
+    if (!F.sel) { paintFunnel(); return; }
+    F.read = el("div", "sy-desk__bet"); F.read.appendChild(el("div", "sy-desk__line", "Loading the read."));
+    paintFunnel();
+    getJSON("/api/ask/funnel/bet?key=" + encodeURIComponent(r.key) + "&game_key=" + encodeURIComponent(r.game_key)).then(function (a) {
+      var box = el("div", "sy-desk__bet");
+      var bl = a && a.blocks || [];
+      if (!bl.length) box.appendChild(el("div", "sy-desk__line", "The read is not available now."));
+      bl.forEach(function (x) { if (x.type === "text") box.appendChild(el("div", "sy-desk__line", x.text)); });
+      F.read = box; paintFunnel();
+    });
+  }
+
   function mount() {
     var box = document.getElementById("aqCollege");
     if (document.getElementById("syDesk")) return true;
     if (!box) return false;
     var wrap = el("section", "sy-desk"); wrap.id = "syDesk";
     wrap.appendChild(el("div", "sy-desk__kicker", "Live desk"));
+    wrap.className += " sy-desk--funnel";   // the desk is on, so Ask's older funnel strip is hidden whether or not the new one shows
+    if (funnelOn()) { var fb = el("section", "sy-desk__funnel"); fb.hidden = true; F.box = fb; wrap.appendChild(fb); loadFunnel(); setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }
     var al = el("section", "sy-desk__bets"); al.hidden = true; S.alertBox = al; wrap.appendChild(al);
     var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets; wrap.appendChild(bets);
     var grid = el("div", "sy-desk__grid");

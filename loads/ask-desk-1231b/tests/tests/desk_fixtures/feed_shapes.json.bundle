@@ -1,0 +1,8 @@
+{"/api/ask/board_tabs": {"tabs": {"nhl": {"have_file": true}}},
+ "/api/ask/slate?league=ncaamb": {"games": [{"id": "10", "away": "Army Black Knights", "home": "Holy Cross Crusaders", "away_pts": 11, "home_pts": 1, "clock": "2nd half 12:34", "status": "live", "quote": null}, {"id": "11", "away": "Pre", "home": "Game", "status": "pre"}]},
+ "/api/ask/slate?league=ncaaw": {"games": []},
+ "/api/ask/slate?league=nbalive": {"games": [{"id": "20", "away": "Boston Celtics", "home": "New York Knicks", "away_pts": 50, "home_pts": 48, "clock": "Q2 3:00", "status": "live", "quote": {"fanatics": true, "line": 220.5, "over": -110, "under": -110, "age_s": 20}}]},
+ "/api/ask/board?league=nhl": {"games": [{"id": "30", "away": "Toronto", "home": "Boston", "away_pts": 1, "home_pts": 0, "detail": "P2 5:00", "status": "live", "has_lines": true}]},
+ "/api/ask/alerts": {"on": true, "alerts": [{"rule": "blowout_under", "key": "blowout_under:10", "id": "10", "status": "open", "title": "Blowout under: Army 11, Holy Cross 1", "text": "Fanatics under 141.5"}]},
+ "/api/ask/college_bets": {"ok": true, "saving": true, "bets": [{"selection": "Under 141.5 Army Black Knights @ Holy Cross Crusaders (Full game)", "odds": -110, "stake": 50, "book": "fanatics", "result": "open"}]},
+ "/api/ask/card_bet": {"available": true, "rows": [{"label": "Needs", "text": "it can afford 38 more points"}, {"label": "Fair cash-out", "text": "about $61"}]}}

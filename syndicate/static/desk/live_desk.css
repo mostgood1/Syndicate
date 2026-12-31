@@ -37,3 +37,27 @@
 .sy-desk__more2 { font-size: 13px; opacity: .85; }
 .sy-desk__alert.is-old { border-color: rgba(128,128,128,.5); background: rgba(128,128,128,.10); opacity: .75; }
 .sy-desk__oldtag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af; }
+.sy-desk__funnel { display: grid; gap: 6px; margin: 0 0 12px; }
+.sy-desk__funnel[hidden] { display: none; }
+.sy-desk__fun { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@container (max-width: 520px) { .sy-desk__fun { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sy-desk__stage { display: grid; text-align: left; padding: 8px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.sy-desk__stage b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.sy-desk__stage.is-on { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6 inset; }
+.sy-desk__stage.is-zero b { opacity: .55; }
+.sy-desk__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sy-desk__chip { padding: 3px 10px; border: 1px solid rgba(128,128,128,.4); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.sy-desk__chip.is-on { border-color: #3b82f6; background: rgba(59,130,246,.18); }
+.sy-desk__fan { font-weight: 600; opacity: 1; }
+.sy-desk--funnel #aqFunnel { display: none; }
+.sy-desk__fbody { display: grid; gap: 8px; }
+@container (min-width: 900px) { .sy-desk__fbody { max-height: 70vh; overflow-y: auto; } }
+.sy-desk__pill { justify-self: start; width: fit-content; padding: 1px 10px; border-radius: 999px; background: rgba(128,128,128,.25); font-size: 11.5px; }
+.sy-desk__betline { font-weight: 600; font-size: 14.5px; }
+.sy-desk__note--bad { color: #b45309; }
+.sy-desk__alerted { color: #16a34a; }
+.sy-desk__moves { color: #b45309; }
+
+/* The page is capped at 760px by scenario.css (.sc). With the desk on, let it widen so the 900px container query can fire and the read panel sits beside the list.
+   Desk off: this rule matches nothing and the page is unchanged. */
+.sc:has(.sy-desk) { max-width: 1400px; }

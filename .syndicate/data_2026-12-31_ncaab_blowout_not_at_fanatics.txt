@@ -1,0 +1,28 @@
+Men's blowout under, Fanatics left out. Same script (late_rebuild_analyze.py ncaab) and same saved quotes/finals as data_2026-12-30_rebuild_ncaab_blowout_45s.txt (1,973 games), two changes to pick_b only:
+ MODE=pool : Fanatics is dropped from the pool of books (a poll counts if any OTHER book fits).
+ MODE=exact: also skip any poll where Fanatics itself fits the rule, i.e. exactly the funnel's 'not at Fanatics' row (Fanatics fails, another book fits).
+Rule, window, freshness (60 s), -125 price, 45-second entry, bootstrap seed: unchanged. Read 2026-12-31.
+
+##### MODE=exact (headline for the funnel's non-Fanatics rows)
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): ALL dates ===
+  trigger moment                                           games  563 win 0.709 return  +33.5% 90% [+27.3, +39.6] 95% [+26.0, +40.7]  [miss 2]
+  EXECUTABLE (45 s later)                                  games  561 win 0.684 return  +28.3% 90% [+22.2, +34.5] 95% [+21.0, +35.8]  [miss 2]
+  line unchanged at 45 s: 0.44; MISS share 0.00
+  executable, ONLY where the line is unchanged             games  247 win 0.692 return  +29.5% 90% [+20.6, +37.9] 95% [+18.9, +39.7]  [miss 0]
+  executable, where the line CHANGED                       games  314 win 0.678 return  +27.3% 90% [+19.2, +35.6] 95% [+17.9, +37.0]  [miss 0]
+  executable, lead 20-29                                   games  322 win 0.689 return  +28.9% 90% [+21.0, +37.2] 95% [+19.4, +38.6]  [miss 2]
+  executable, lead 30+                                     games  239 win 0.678 return  +27.5% 90% [+18.1, +36.6] 95% [+16.1, +38.2]  [miss 0]
+
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): TRAIN ===
+
+##### MODE=pool (Fanatics simply left out)
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): ALL dates ===
+  trigger moment                                           games  582 win 0.708 return  +33.5% 90% [+27.7, +39.6] 95% [+26.4, +40.7]  [miss 5]
+  EXECUTABLE (45 s later)                                  games  577 win 0.683 return  +27.9% 90% [+21.9, +33.9] 95% [+20.5, +34.8]  [miss 5]
+  line unchanged at 45 s: 0.45; MISS share 0.01
+  executable, ONLY where the line is unchanged             games  259 win 0.676 return  +26.5% 90% [+17.3, +35.4] 95% [+15.5, +37.2]  [miss 0]
+  executable, where the line CHANGED                       games  318 win 0.689 return  +29.0% 90% [+21.1, +37.0] 95% [+19.5, +38.7]  [miss 0]
+  executable, lead 20-29                                   games  336 win 0.676 return  +26.2% 90% [+18.4, +34.1] 95% [+16.8, +35.6]  [miss 2]
+  executable, lead 30+                                     games  241 win 0.693 return  +30.2% 90% [+21.1, +39.7] 95% [+19.3, +41.6]  [miss 3]
+
+=== Men's blowout under (lead 20+, 3-6 min left, 4.2/min, -125 or better, highest qualifying line): TRAIN ===

@@ -30,6 +30,8 @@ TAIL_BYTES = 6_000_000
 PROBE_TAIL_BYTES = 8_000_000
 ENV = "SYNDICATE_COLLEGE_LIVE_LINES"
 NBA = False
+FOOTBALL = False                         # --ncaaf: quote files are named by the game's UTC date, and a bowl's home/away is only ESPN's listing order
+BOX = "live_box_nba.json"                  # the live box that names the games when NBA is set (--nhl points it at the NHL one)
 FOLDER, OUTNAME = "ncaab_source", "live_total_lines_ncaab.json"      # --women switches these to the women's folder and file
 
 
@@ -350,7 +352,7 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
     if NBA:
         # the NBA has no saved scoreboard folder: the live box (ESPN ids with team names) is the id list
         try:
-            lb = json.loads((root / "scenario" / "live_box_nba.json").read_text(encoding="utf-8"))
+            lb = json.loads((root / "scenario" / BOX).read_text(encoding="utf-8"))
             sbs.append({"games": [{"event_id": eid, "home": {"name": g["home"]}, "away": {"name": g["away"]}} for eid, g in (lb.get("games") or {}).items() if g.get("home") and g.get("away")]})
         except (OSError, ValueError):
             pass
@@ -360,16 +362,20 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
         except (OSError, ValueError):
             pass
     names = name_map(sbs, keyfn)
+    if FOOTBALL:      # a game total does not depend on which side is "home": match a neutral-site bowl in either order
+        for (h_, a_), eid_ in list(names.items()):
+            names.setdefault((a_, h_), eid_)
     qdir = root / FOLDER / "tracking" / "book_quotes"
     fleet_lines: list[str] = []
-    for d in days[:2]:
+    qdays = sorted({et.isoformat(), now.date().isoformat(), (now + timedelta(days=1)).date().isoformat()}) if FOOTBALL else days[:2]
+    for d in qdays:
         fleet_lines += tail_lines(qdir / f"{d}.jsonl", TAIL_BYTES)
     probe_lines: list[str] = []
     for p in (probe_files(probe_dir, now) if probe_dir else []):
         probe_lines += tail_lines(p, PROBE_TAIL_BYTES)
     quotes = list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines))
     states: list[dict] = []
-    for d in days[:2]:
+    for d in qdays:
         try:
             st = json.loads((qdir / f"{d}.state.json").read_text(encoding="utf-8"))
             states.append(st if isinstance(st, dict) else {})
@@ -397,13 +403,19 @@ def main() -> int:
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--loop", type=int, default=0)
     ap.add_argument("--nba", action="store_true", help="NBA games (nba_source quotes; ids and names from scenario/live_box_nba.json) into live_total_lines_nba.json")
+    ap.add_argument("--nhl", action="store_true", help="NHL games (nhl_source quotes; ids and names from scenario/live_box_nhl.json) into live_total_lines_nhl.json")
+    ap.add_argument("--ncaaf", action="store_true", help="college football (ncaaf_source quotes; ids and names from scenario/live_box_ncaaf.json) into live_total_lines_ncaaf.json")
     ap.add_argument("--women", action="store_true", help="the women's folder (wncaab_source) and file live_total_lines_wncaab.json")
     a = ap.parse_args()
-    global FOLDER, OUTNAME, NBA
+    global FOLDER, OUTNAME, NBA, BOX, FOOTBALL
     if a.women:
         FOLDER, OUTNAME = "wncaab_source", "live_total_lines_wncaab.json"
     if a.nba:
         FOLDER, OUTNAME, NBA = "nba_source", "live_total_lines_nba.json", True
+    if a.nhl:
+        FOLDER, OUTNAME, NBA, BOX = "nhl_source", "live_total_lines_nhl.json", True, "live_box_nhl.json"
+    if a.ncaaf:
+        FOLDER, OUTNAME, NBA, BOX, FOOTBALL = "ncaaf_source", "live_total_lines_ncaaf.json", True, "live_box_ncaaf.json", True
     if not enabled():
         print(f"{ENV} is not set: nothing written (default off).")
         return 0
