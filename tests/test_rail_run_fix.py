@@ -137,3 +137,29 @@ console.log(JSON.stringify({{ both: chipIntervals(chip), none: chipIntervals(chi
     assert "O/U 150.3" in out["both"] and "77%" in out["both"]
     assert "O/U" not in out["none"] and "77%" not in out["none"] and "H −9.7" not in out["none"]
     assert out["owns"] == {"total": True, "winner": False}
+
+
+def _moved(run, home, away, now, sport="wncaab"):
+    a = _TPL.index("  const RUN_MOVED_LIMITS")
+    b = _TPL.index("  // Which numbers the card's own live lines already show")
+    js = ("const liveRailNum=(v)=>{const n=Number(v);return v===null||v===undefined||!Number.isFinite(n)?null:n;};\n" + _TPL[a:b]
+          + f"\nconsole.log(JSON.stringify(liveRunMoved({{live_run:{json.dumps(run)}}},"
+            f"{{sport:{json.dumps(sport)},home:{{score:{home}}},away:{{score:{away}}}}},Date.parse({json.dumps(now)}))));")
+    return _node(js)
+
+
+RUN = {"as_of": "2026-12-30T18:58:00Z", "home": 28, "away": 25, "period": 3, "clock_s": 600}
+
+
+@pytestmark_node
+def test_moved_by_four_points_or_by_time_but_not_when_fresh_and_level():
+    # The thresholds of the "score has moved" rule (kept here so the bundle's own CI covers them).
+    assert _moved(RUN, 28, 25, "2026-12-30T18:58:30Z") is None
+    assert _moved(RUN, 28, 29, "2026-12-30T18:58:30Z")["points"] == 4
+    assert _moved(RUN, 28, 27, "2026-12-30T18:58:30Z") is None
+    assert _moved(RUN, 28, 27, "2026-12-30T19:00:30Z") is not None
+    assert _moved(RUN, 28, 25, "2026-12-30T19:00:30Z") is None
+    assert _moved(RUN, 28, 25, "2026-12-30T19:04:00Z") is not None
+    assert _moved(RUN, 28, 29, "2026-12-30T18:58:30Z", sport="mlb") is None   # sports without limits are not judged
+    assert _moved(RUN, 28, 25, "2026-12-30T18:58:30Z", sport="nhl") is None
+    assert _moved(None, 28, 25, "2026-12-30T18:58:30Z").get("unconfirmed") is True   # no run on a limited sport: cannot be confirmed
