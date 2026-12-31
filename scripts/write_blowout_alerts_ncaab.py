@@ -24,6 +24,8 @@ def main() -> int:
     from syndicate.features.shared.refresh_state_store import data_root
     root = a.root or data_root()
     sig = BA.code_signature()
+    me = Path(__file__).resolve()
+    sig[str(me)] = (me.stat().st_mtime_ns, me.stat().st_size)       # this script itself, replaced by a later sitting, counts too
     while True:
         try:
             r = BA.update(root)
