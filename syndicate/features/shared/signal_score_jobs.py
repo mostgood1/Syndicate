@@ -101,7 +101,9 @@ def lists_main(argv=None) -> int:
         from syndicate.features.shared import nba_reasons as nr
         from syndicate.features.shared import nhl_reasons as hr
 
-        by_sport = {"nba": nr.lookup(nr.Context(root, date)), "nhl": hr.lookup(hr.Context(root, date))}
+        from syndicate.features.shared import nfl_reasons as fr
+
+        by_sport = {"nba": nr.lookup(nr.Context(root, date)), "nhl": hr.lookup(hr.Context(root, date)), "nfl": fr.lookup(fr.Context(root, date))}
         college = cr.lookup(cr.Context(root, date))
         reasons = lambda rec: by_sport[rec["sport"]](rec) if rec.get("sport") in by_sport else college(rec)   # noqa: E731
     out = ssc.refresh_counts(date, now=now, reports_root=a.reports_root, data_root=root, live_chance=lookup, reasons=reasons)
