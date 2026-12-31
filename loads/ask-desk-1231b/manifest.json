@@ -1397,7 +1397,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.js",
-      "new_sha256": "7865d602b790135282e724fc26167e4dc4d8ec8dd6f043da7f390253baf3ba52",
+      "new_sha256": "271042a587c81009981a7d422f4b9029690d8e527be11a2bbc0d1f9fca97d332",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1231f"

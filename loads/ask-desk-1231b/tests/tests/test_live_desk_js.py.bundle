@@ -407,9 +407,9 @@ def test_rule_row_leads_with_the_bet_and_folds_the_long_text():
     nh = [r for r in rv["rows"]["opportunity"] if "New Haven" in r["label"]][0]
     assert nh["betText"] == "Under 147.5 total points, -110, BetMGM (not Fanatics)"
     assert nh["gameText"] == "New Haven at Nebraska" and "points a minute" in nh["shortReason"] and len(nh["shortReason"]) < 200
-    assert nh["recText"].startswith("Past record: +27.5% over 239 games, this season") and "not at Fanatics" in nh["recText"] and len(nh["recText"]) < 200
+    assert nh["recText"].startswith("Past record: +27.5% over 239 games, this season") and "Men's, not at Fanatics, lead 30+" in nh["recText"] and "Fanatics does not fit" not in nh["recText"] and len(nh["recText"]) < 200
     assert any(l.startswith("About this record:") for l in nh["whyLines"])
-    assert nh["qualText"].startswith("Qualified for") and "line often moves within 45 seconds" in nh["movesNote"]
+    assert nh["qualText"].startswith("Just qualified (first seen ") and nh["qualText"].endswith(" CT)") and "line often moves within 45 seconds" in nh["movesNote"]
     assert any(l.startswith("General reasoning") for l in nh["whyLines"]) and any(l.startswith("Missing:") for l in nh["whyLines"])
     fan = [r for r in rv["rows"]["watch"] if r["fanatics"]][0]
     assert fan["betText"].endswith("at Fanatics")
@@ -486,3 +486,12 @@ def test_show_more_fetches_the_real_route_answer_after_the_loaded_rows(tmp_path)
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_paging_note_uses_thousands_separators():
     assert "83,475 other lines" in _node("d.pagedLinesNote({items:new Array(30),total:30,stage_total:83505,partial:true})")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_qualified_time_is_central_and_first_minute_is_just_qualified():
+    assert _node("d.qualifiedText(0, '2026-12-31T09:29:50Z')") == "Just qualified (first seen 3:29 AM CT)"
+    assert _node("d.qualifiedText(59, '2026-12-31T09:29:50Z')").startswith("Just qualified")
+    assert _node("d.qualifiedText(180, '2026-12-31T09:29:50Z')") == "Qualified for 3 min (first seen 3:29 AM CT)"
+    assert _node("d.qualifiedText(null, '')") == ""
+    assert _node("d.shortRecordLabel(\"Men's, not at Fanatics (Fanatics does not fit; highest qualifying line at another book), lead 30+\")") == "Men's, not at Fanatics, lead 30+"
