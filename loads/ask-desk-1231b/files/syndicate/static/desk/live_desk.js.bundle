@@ -209,13 +209,20 @@
   var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
   function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
   function bookLabel(b) { return !b ? "" : /^fanatics$/i.test(b) ? "Fanatics" : bookName(b) + " (not Fanatics)"; }
+  // "ncaab|2026-12-31|new_haven@nebraska" -> "New Haven at Nebraska" (the scored list carries the game only in its key)
+  function gameFromKey(k) {
+    var m = /\|([^|@]+)@([^|]+)$/.exec(String(k || ""));
+    if (!m) return "";
+    var t = function (x) { return x.split(/[_-]+/).map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(" "); };
+    return t(m[1]) + " at " + t(m[2]);
+  }
   function funnelRow(b, nowS) {
     var price = b.price == null ? null : money(b.price);
     return { key: b.key, game_key: b.game_key || "", label: b.label || "", fanatics: /^fanatics$/i.test(b.book || ""),
       priceText: price == null ? "No price saved" : bookLabel(b.book) + " " + price,
       chanceText: b.p == null ? "" : "Market chance " + Math.round(b.p * 100) + "%",
       ageText: b.age_s == null ? "quote age not given" : "quote " + ago(b.age_s) + " old",
-      reason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", betText: (b.label || "") + (price == null ? ", no price saved" : ", " + price + " " + bookLabel(b.book)), gameText: "", shortReason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", recText: b.p == null ? "" : "Market chance " + Math.round(b.p * 100) + "% (from the books, no edge claimed).", whyLines: [], live: b.phase === "live", sport: b.sport || "", type: b.type || "" };
+      reason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", betText: (b.label || "") + (price == null ? ", no price saved" : ", " + price + " " + bookLabel(b.book)), gameText: gameFromKey(b.game_key), shortReason: b.sport_reason ? String(b.sport_reason) : "No sport reason stored for this bet.", recText: b.p == null ? "" : "Market chance " + Math.round(b.p * 100) + "% (from the books, no edge claimed).", whyLines: [], live: b.phase === "live", sport: b.sport || "", type: b.type || "" };
   }
   var SPORT_NAMES = { nba: "NBA", nhl: "NHL", nfl: "NFL", mlb: "MLB", wnba: "WNBA", soccer: "Soccer", ncaaf: "College football", ncaab: "Men's college", ncaamb: "Men's college", wncaab: "Women's college", ncaaw: "Women's college" };
   function sportName(k) { return SPORT_NAMES[String(k || "").toLowerCase()] || String(k || "").toUpperCase(); }
@@ -237,14 +244,16 @@
     var sideWord = String(w.side || "under").replace(/^./, function (c) { return c.toUpperCase(); });
     var atBook = b ? (/^fanatics$/i.test(b.book || "") ? "at Fanatics" : bookName(b.book) + " (not Fanatics)") : "";
     var betText = b ? sideWord + " " + b.line + " total points, " + money(b.under) + ", " + atBook : "No quote on the total now";
-    var recText = rec ? "Past record: " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% over " + rec.games + " games, this season (" + (rec.label || rec.group) + "; range " + rec.low_90 + "% to " + rec.high_90 + "%)." + (rec.note ? " " + rec.note : "") : "No past record stored.";
+    var recText = rec ? "Past record: " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% over " + rec.games + " games, this season (" + (rec.label || rec.group) + "; range " + rec.low_90 + "% to " + rec.high_90 + "%)." + (rec.note && rec.note.length < 160 ? " " + rec.note : "") : "No past record stored.";
     var known = b && b.quote_age_known !== false && b.line_age_s != null, qa = known ? b.line_age_s : null;
     var quoteText = !b ? "" : !known ? "quote age unknown: check your screen" : "quote " + ago(qa) + " old" + (b.seen_age_s != null ? ", checked " + ago(b.seen_age_s) + " ago" : "") + (qa > 60 ? ": old, check your screen" : "");
     var whyLines = [];
+    if (rec && rec.note && rec.note.length >= 160) whyLines.push("About this record: " + rec.note);
     if (facts.length) whyLines.push("Measured: " + facts.join("; ") + ".");
     (sr.missing || []).forEach(function (m) { whyLines.push("Missing: " + m + "."); });
     if (sr.general) whyLines.push(sr.general);
-    return { quoteText: quoteText, betText: betText, gameText: shortName(w.away) + " at " + shortName(w.home), shortReason: shortSent || "No sport reason stored for this bet.", recText: recText, whyLines: whyLines,
+    var qualText = w.qualified_for_s != null ? "Qualified for " + ago(w.qualified_for_s) + " (first seen " + (w.first_qualified_at || "time not given") + ")" : w.first_qualified_at ? "First qualified " + w.first_qualified_at : "";
+    return { qualText: qualText, movesNote: w.line_moves_note ? String(w.line_moves_note) : "", quoteText: quoteText, betText: betText, gameText: shortName(w.away) + " at " + shortName(w.home), shortReason: shortSent || "No sport reason stored for this bet.", recText: recText, whyLines: whyLines,
       firedKey: w.box_game_id == null ? "" : String(w.box_game_id),
       key: String(w.game_key) + "|" + String(w.rule_id), rule: true, sport: w.sport || w.league || "", type: "game", stage: w.stage, game_key: w.game_key, box_game_id: w.box_game_id == null ? "" : String(w.box_game_id),
       league: w.league, label: shortName(w.away) + " at " + shortName(w.home),
@@ -319,7 +328,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  var api = { gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -533,8 +542,9 @@
     });
   }
   function pagedLinesNote(st) {
+    var f = function (n) { return Number(n).toLocaleString("en-US"); };
     var gone = st.stage_total != null && st.total != null ? st.stage_total - st.total : 0;
-    return "Showing " + st.items.length + " of " + st.total + (st.partial ? " saved lines." : " lines.") + (gone > 0 ? " " + gone + " other lines were scored but are not saved in full and cannot be opened." : "");
+    return "Showing " + f(st.items.length) + " of " + f(st.total) + (st.partial ? " saved lines." : " lines.") + (gone > 0 ? " " + f(gone) + " other lines were scored but are not saved in full and cannot be opened." : "");
   }
   // A game that is both an alert and a rule row is one entry: the row carries the alert's time.
   function alertTimeFor(r) {
@@ -593,6 +603,8 @@
       var c = el("div", "sy-desk__row" + (F.sel === r.key ? " is-on" : "")); c.setAttribute("role", "button"); c.setAttribute("tabindex", "0");
       if (r.tag) c.appendChild(el("span", "sy-desk__pill", r.tag));
       c.appendChild(el("span", "sy-desk__betline" + (r.fanatics ? " sy-desk__fan" : ""), (r.betText || r.priceText) + (r.quoteText ? " \u00b7 " + r.quoteText : "")));
+      if (r.qualText) c.appendChild(el("span", "sy-desk__age", r.qualText));
+      if (r.movesNote) c.appendChild(el("span", "sy-desk__line sy-desk__moves", r.movesNote));
       var gt = [r.scoreText || r.gameText || r.label].concat(r.clock ? [r.clock] : []).join(" \u00b7 ");
       c.appendChild(el("span", "sy-desk__title", gt));
       c.appendChild(el("span", "sy-desk__line", r.shortReason || r.reason));

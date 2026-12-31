@@ -1397,7 +1397,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.js",
-      "new_sha256": "4061bcca953089906c4182904bd42ccc64eb1c457ba1f04fecabcb505d93e1df",
+      "new_sha256": "7865d602b790135282e724fc26167e4dc4d8ec8dd6f043da7f390253baf3ba52",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1231f"
@@ -1409,7 +1409,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.css",
-      "new_sha256": "d342001fa9fdf4729ac3bff20b74ade505a3455c3d5b18217becd1b2f18f98b6",
+      "new_sha256": "eee5542d336a100e398825d27df8f784362243ea306559d02371d3f1e5c4bb9e",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1231f"

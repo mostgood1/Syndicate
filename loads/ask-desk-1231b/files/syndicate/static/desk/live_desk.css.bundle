@@ -56,3 +56,4 @@
 .sy-desk__betline { font-weight: 600; font-size: 14.5px; }
 .sy-desk__note--bad { color: #b45309; }
 .sy-desk__alerted { color: #16a34a; }
+.sy-desk__moves { color: #b45309; }
