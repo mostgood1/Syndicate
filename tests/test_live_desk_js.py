@@ -554,10 +554,10 @@ def test_not_started_now_names_the_nba_and_warns_when_board_prices_are_old():
     res = {"nba": {"games": [{"status": "pre"}], "updated": iso}, "nhl": {"games": [{"status": "pre"}], "updated": (t + 1000 * 3000) / 1000}}
     assert _node("d.notStarted(%s)" % json.dumps(res)) == ["NHL 1", "NBA 1"]
     a = _node("d.boardAges(%s, %d)" % (json.dumps(res), t + 69 * 60000))
-    nba = [z for z in a if z["label"] == "NBA"][0]
+    nba = {k: v for k, v in [z for z in a if z["label"] == "NBA"][0].items() if k != "s"}
     assert nba == {"label": "NBA", "text": "Prices are 69 min old: check your screen", "old": True}
     res["nba"]["checked"] = iso
-    nba = [z for z in _node("d.boardAges(%s, %d)" % (json.dumps(res), t + 69 * 60000)) if z["label"] == "NBA"][0]
+    nba = {k: v for k, v in [z for z in _node("d.boardAges(%s, %d)" % (json.dumps(res), t + 69 * 60000)) if z["label"] == "NBA"][0].items() if k != "s"}
     assert nba == {"label": "NBA", "text": "Prices are 69 min old: check your screen", "old": True}
     b = _node("d.priceAgeText(120)")
     assert b == {"text": "Prices are 2 min old", "old": False}
@@ -775,3 +775,20 @@ def test_blowout_watch_orders_big_leads_near_the_window_and_the_stale_line_is_on
 def test_the_save_sends_the_team_names_with_every_save():
     src = (ROOT / "syndicate" / "static" / "scenario" / "ask.js").read_text(encoding="utf-8")
     assert "away: CP.card && CP.card.away || null, home: CP.card && CP.card.home || null" in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_one_age_rule_for_every_sport_and_one_stale_entry_per_sport():
+    # a men's live total 230 minutes old is not shown, like the women's one
+    row = _node("d.deskRow({key:'ncaamb',label:\"Men's college\",kind:'slate'}, %s)" % json.dumps(
+        {"id": "1", "away": "A", "home": "B", "status": "live", "quote": {"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "age_s": 230 * 60}}))
+    assert row["line"] == "Total is old (230 min): not shown"
+    fresh = _node("d.deskRow({key:'ncaamb',label:\"Men's college\",kind:'slate'}, %s)" % json.dumps(
+        {"id": "1", "away": "A", "home": "B", "status": "live", "quote": {"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "age_s": 40}}))
+    assert fresh["line"].startswith("DraftKings total 150.5") and "no Fanatics line" in fresh["line"]
+    none = _node("d.deskRow({key:'ncaamb',label:\"Men's college\",kind:'slate'}, %s)" % json.dumps({"id": "1", "away": "A", "home": "B", "status": "live"}))
+    assert none["line"] == "No sportsbook total in our feed right now: check your screen"
+    now = 1_800_000_000_000
+    iso = lambda m: _dt.datetime.fromtimestamp((now - m * 60_000) / 1000, _dt.timezone.utc).isoformat()
+    ages = _node("d.boardAges({nba:{games:[1],updated:%s},nbaboard:{games:[1],updated:%s}}, %d)" % (json.dumps(iso(115)), json.dumps(iso(25)), now))
+    assert [a["label"] for a in ages].count("NBA") <= 1
