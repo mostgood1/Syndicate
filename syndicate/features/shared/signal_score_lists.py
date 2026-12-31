@@ -206,7 +206,7 @@ class ListsBuilder:
             if sr is not None:
                 rec = {**rec, "sport_reason": sr}
                 rk = (rk[0], 0 if sr.get("real") else 1, *rk[1:])    # fewest unmet needs first, then a real sport reason, then books and chance
-            elif rec.get("sport") in ("ncaab", "wncaab"):
+            elif rec.get("sport") in ("ncaab", "wncaab", "nba"):
                 rk = (rk[0], 1, *rk[1:])
             else:
                 rk = (rk[0], 0, *rk[1:])
