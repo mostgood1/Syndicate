@@ -150,3 +150,64 @@ def test_cost_estimate():
     assert p.estimated_call_cost("a,b,c") == 3
     assert p.estimated_call_cost(",".join("b%d" % i for i in range(11))) == 6
     assert p.estimated_call_cost(None, "us") == 3
+
+
+def test_college_lines_reach_the_book_grid_with_a_fresh_last_seen(tmp_path, monkeypatch):
+    """End to end on a temp data root: the pass's quote rows (real `append_book_quotes`) land in the college shard,
+    and the grid built from that shard carries them; a second pass with UNCHANGED prices writes no row but moves the
+    last-seen clock, which is what the Bet slip / board staleness rules read."""
+    from syndicate.features.shared import odds_book_quotes as obq
+    from syndicate.features.shared.book_grid_artifact import build_book_grid_artifact
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "data"))
+    monkeypatch.setattr(p, "_state_dir", lambda: tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    for sport in ("ncaab", "wncaab"):
+        p._EVENTS_CACHE.clear()
+        key = "basketball_ncaab" if sport == "ncaab" else "basketball_wncaab"
+        api = FakeApi([_event(1, 7200, key)])
+        cfg = p.Config(sports=(sport,))
+        out1 = p.run_tick(api_key="k", now_epoch=NOW, cfg=cfg, http_get=api, state_dir=tmp_path / "state", env=ON, events_ttl=0)
+        assert out1["credits"] == 3
+        start = datetime.fromtimestamp(NOW + 7200, tz=timezone.utc)
+        date_str = p.central_date(NOW + 7200)
+        seen1 = obq.read_quote_last_seen(sport, date_str)
+        assert seen1, "the quote shard has no last-seen state"
+        p._EVENTS_CACHE.clear()
+        out2 = p.run_tick(api_key="k", now_epoch=NOW + 960, cfg=cfg, http_get=FakeApi([_event(1, 7200 - 960, key)]),
+                          state_dir=tmp_path / "state", env=ON, events_ttl=0)
+        assert out2["credits"] == 3
+        seen2 = obq.read_quote_last_seen(sport, date_str)
+        assert max(seen2.values()) > max(seen1.values())          # looked again, prices unchanged
+        rows = (obq.book_quotes_path(sport, date_str)).read_text().splitlines()
+        assert len(rows) == 3                                       # second pass: prices unchanged, no new rows
+        grid = build_book_grid_artifact(sport, date_str)
+        assert grid is not None and grid.get("rows"), "no grid built from the pass's quotes"
+
+
+def test_default_cap_is_2000_and_near_games_get_what_is_left(tmp_path):
+    assert p.Config().daily_cap == 2000.0
+    cfg = p.Config(daily_cap=10.0, soft_fraction=0.5, sports=("nba", "nhl"))
+    # 3 credits per call: first call (spent 0) fits; after it spent=3 and the soft line is 5
+    events_far = _event(1, 7200)
+    class Two(FakeApi):
+        def __call__(self, url, params):
+            if url.endswith("/events"):
+                key = url.split("/sports/")[1].split("/")[0]
+                lead = 600 if key == "icehockey_nhl" else 7200       # NHL game is inside the near window
+                return [{k: v for k, v in _event(1, lead).items() if k != "_sport_key"}], {}
+            return super().__call__(url, params)
+    # nothing spent yet; both due; NHL served first (soonest), then NBA would pass the soft line -> skipped
+    api = Two([_event(1, 7200)])
+    out = p.run_tick(api_key="k", now_epoch=NOW, cfg=cfg, http_get=api, state_dir=tmp_path, append_quotes=lambda **a: None,
+                     env=ON, events_ttl=0)
+    odds = [c for c in api.calls if c.endswith("/odds")]
+    assert odds and "icehockey_nhl" in odds[0]
+    # force the spend over the soft line, then a near game still runs but a far one does not
+    ledger = p.Ledger.open(NOW, tmp_path); ledger.record("nhl", 3.0, NOW - 3600)
+    api2 = Two([_event(1, 7200)])
+    out2 = p.run_tick(api_key="k", now_epoch=NOW + 400, cfg=cfg, http_get=api2, state_dir=tmp_path, append_quotes=lambda **a: None,
+                      env=ON, events_ttl=0)
+    odds2 = [c for c in api2.calls if c.endswith("/odds")]
+    assert all("icehockey_nhl" in c for c in odds2)
+    assert out2["skipped"].get("nba") in {"soft_cap_near_only", "daily_cap"}

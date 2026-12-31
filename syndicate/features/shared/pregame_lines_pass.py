@@ -16,10 +16,13 @@ same sport is already live (the starting-soon phase flag stops at the first tip;
 comes from the free `/events` call (0 credits).
 
 SPEND CONTROLS (all read per pass).
-  * a HARD daily cap in credits (`DAILY_CREDIT_CAP`, default 1500; replay: all sports average ~1,000 a day, the busiest day ~1,600), counted from the API's own `x-requests-last`
+  * a HARD daily cap in credits (`DAILY_CREDIT_CAP`, default 2000; replay: all sports average ~1,000 a day, the busiest day ~1,600), counted from the API's own `x-requests-last`
     header in a per-day ledger; a pass that could not fit under it does not run;
   * a BALANCE CHECK before spending: the free `/sports` call returns `x-requests-remaining`; below `MIN_REMAINING`
     (default 150000) or an unreadable balance, nothing is spent (fail closed);
+  * PRIORITY near the cap: sports are served soonest-game first, and once the day's spend passes `SOFT_CAP_FRACTION`
+    (default 0.8) of the cap only sports with a game inside the NEAR window (last 30 min) still run, so what is left
+    goes to the games about to start;
   * every call logs `PREGAME_LINES_PASS ... credits= day_spent= cap= remaining=`.
 
 WHAT IT WRITES. Quote rows into the shared book-quote log (`append_book_quotes`, change-only) with each price's own
@@ -95,7 +98,8 @@ class Config:
     near_window: float = 1800.0
     far_interval: float = 900.0
     near_interval: float = 300.0
-    daily_cap: float = 1500.0
+    daily_cap: float = 2000.0
+    soft_fraction: float = 0.8
     min_remaining: float = 150000.0
     soccer: bool = False
     merge_nba_snapshot: bool = True
@@ -110,7 +114,8 @@ class Config:
             near_window=_num("SYNDICATE_PREGAME_LINES_PASS_NEAR_WINDOW_SECONDS", 1800.0, env),
             far_interval=max(60.0, _num("SYNDICATE_PREGAME_LINES_PASS_FAR_INTERVAL_SECONDS", 900.0, env)),
             near_interval=max(60.0, _num("SYNDICATE_PREGAME_LINES_PASS_NEAR_INTERVAL_SECONDS", 300.0, env)),
-            daily_cap=max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_DAILY_CREDIT_CAP", 1500.0, env)),
+            daily_cap=max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_DAILY_CREDIT_CAP", 2000.0, env)),
+            soft_fraction=min(1.0, max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_SOFT_CAP_FRACTION", 0.8, env))),
             min_remaining=max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_MIN_REMAINING", 150000.0, env)),
             soccer=_flag("SYNDICATE_PREGAME_LINES_PASS_SOCCER", env),
             merge_nba_snapshot=not str(_env(env).get("SYNDICATE_PREGAME_LINES_PASS_MERGE_NBA_SNAPSHOT") or "").strip().lower() in {"0", "off", "false", "no"},
@@ -142,6 +147,19 @@ def wanted_interval(lead_seconds: float, cfg: Config) -> float | None:
     if lead_seconds <= cfg.far_window:
         return cfg.far_interval
     return None
+
+
+def soonest_lead(events: Iterable[Mapping[str, Any]], now_epoch: float, cfg: Config) -> float | None:
+    """Seconds to the soonest not-started game inside the far window; None if there is none."""
+    best: float | None = None
+    for event in events:
+        start = _parse_epoch(event.get("commence_time"))
+        if start is None:
+            continue
+        lead = start - now_epoch
+        if wanted_interval(lead, cfg) is not None and (best is None or lead < best):
+            best = lead
+    return best
 
 
 def is_due(events: Iterable[Mapping[str, Any]], now_epoch: float, last_pass_epoch: float | None, cfg: Config) -> tuple[bool, str]:
@@ -475,6 +493,8 @@ def run_tick(
                 summary["skipped"][sport] = why
         if not due:
             return summary
+        # Soonest game first, so whatever the cap leaves goes to the games about to start.
+        due.sort(key=lambda item: soonest_lead(item[2], now, cfg) or 1e12)
 
         remaining = read_balance(api_key, http_get)
         if remaining is None or remaining < cfg.min_remaining:
@@ -489,6 +509,12 @@ def run_tick(
             wanted_keys = sorted({str(e.get("_sport_key")) for e in events if wanted_interval((_parse_epoch(e.get("commence_time")) or 0) - now, cfg)})
             for key in wanted_keys:
                 cost_est = estimated_call_cost(book_list)
+                lead = soonest_lead(events, now, cfg)
+                if ledger.spent + cost_est > cfg.daily_cap * cfg.soft_fraction and not (lead is not None and lead <= cfg.near_window):
+                    if ledger.spent + cost_est <= cfg.daily_cap:
+                        print(f"PREGAME_LINES_SOFT_CAP sport={sport} day_spent={int(ledger.spent)} cap={int(cfg.daily_cap)} lead={int(lead or 0)} -- near-window games only", flush=True)
+                        summary["skipped"][sport] = "soft_cap_near_only"
+                        break
                 if ledger.spent + cost_est > cfg.daily_cap:
                     print(f"PREGAME_LINES_CAP sport={sport} day_spent={int(ledger.spent)} cap={int(cfg.daily_cap)} next_cost={cost_est}", flush=True)
                     summary["skipped"][sport] = "daily_cap"
