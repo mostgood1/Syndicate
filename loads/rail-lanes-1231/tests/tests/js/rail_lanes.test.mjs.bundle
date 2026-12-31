@@ -1,0 +1,48 @@
+// One rail per sport, stacked, and the filters in one row (Amyn 12-31). Display only. Pins the page's OWN railLaneGroups / railLaneHtml
+// (extracted, not restated) and that the card strip is drawn per lane.
+//
+// Run it directly:   node tests/js/rail_lanes.test.mjs
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const template = process.env.TEMPLATE || path.join(here, '..', '..', 'syndicate', 'templates', 'intelligence.html');
+const html = fs.readFileSync(template, 'utf8').split('\r\n').join('\n');
+let failures = 0;
+function check(label, actual, expected) {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!ok) failures += 1;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : `  (got ${JSON.stringify(actual)}, want ${JSON.stringify(expected)})`}`);
+}
+const fn = (name) => { const m = html.match(new RegExp(`  function ${name}\\([\\s\\S]*?\\n  }\\n`)); if (!m) { check(`${name} exists`, false, true); process.exit(1); } return m[0]; };
+const order = html.match(/  const RAIL_SPORT_ORDER = .*\n/)[0];
+const escapeHtml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const { railLaneGroups, railLaneHtml } = new Function('escapeHtml', `${order}; const railExpandedLanes = new Set(); ${fn('railSportOf')}${fn('railSportLabel')}${fn('railLaneGroups')}${fn('railLaneHtml')}; return { railLaneGroups, railLaneHtml };`)(escapeHtml);
+
+const g = (key, sport) => ({ key, sport });
+const games = [g('a', 'nba'), g('b', 'ncaab'), g('c', 'ncaab'), g('d', 'nhl'), g('e', 'nba')];
+const status = new Map([['a', 'not_live'], ['b', 'not_live'], ['c', 'live'], ['d', 'not_live'], ['e', 'not_live']]);
+const start = { a: 3, b: 2, c: 9, d: 1, e: 1 };
+const lanes = railLaneGroups(games, status, (x) => start[x.key], () => false);
+check('a sport with a live game goes first, then the steady order', lanes.map((l) => l.key), ['ncaab', 'nba', 'nhl']);
+check('inside a lane live first, then start time', lanes.map((l) => l.games.map((x) => x.key)), [['c', 'b'], ['e', 'a'], ['d']]);
+check('lane live counts', lanes.map((l) => l.live), [1, 0, 0]);
+const none = railLaneGroups(games, new Map(), () => NaN, () => false);
+check('no live game: steady order, nba before ncaab before nhl', none.map((l) => l.key), ['nba', 'ncaab', 'nhl']);
+check('a sport with no games has no lane', railLaneGroups([], status, () => 0, () => false), []);
+
+const big = { key: 'wncaab', games: Array.from({ length: 8 }, (_, i) => g('w' + i, 'wncaab')), live: 0 };
+const rowHtml = railLaneHtml(big, (x) => `<i>${x.key}</i>`, 'normal', false);
+check('a lane of 8 offers Show all', /data-rail-expand="wncaab"[^>]*>Show all 8</.test(rowHtml), true);
+check('a row lane is not a grid', /game-card-strip game-card-strip--grid/.test(rowHtml), false);
+check('the strip is tagged with its lane and size', /class="game-card-strip" data-rail-size="normal" data-rail-lane="wncaab"/.test(rowHtml), true);
+check('expanded lane becomes a grid', /game-card-strip game-card-strip--grid/.test(railLaneHtml(big, (x) => '', 'normal', true)), true);
+check('a small lane has no expand button', /data-rail-expand/.test(railLaneHtml({ key: 'nfl', games: [g('n', 'nfl')], live: 1 }, () => '', 'normal', false)), false);
+check('heading carries live and game counts', /1 live<\/span> · 1 game</.test(railLaneHtml({ key: 'nfl', games: [g('n', 'nfl')], live: 1 }, () => '', 'normal', false)), true);
+
+check('the card template is drawn per lane through renderCard', /railLaneHtml\(lane, renderCard, railSize, railExpandedLanes\.has\(lane\.key\)\)/.test(html), true);
+check('filters are in one bar', /<div class="game-rail-bar">\$\{liveButton\}\$\{sportFilter\}\$\{edgeFilter\}\$\{colorFilter\}\$\{railColorKey\(\)\}\$\{railSizeControl\(\)\}<\/div>/.test(html), true);
+check('scroll position is kept per lane', /priorScroll/.test(html), true);
+console.log(failures ? `\n${failures} assertion(s) failed` : '\nall passed');
+process.exit(failures ? 1 : 0);

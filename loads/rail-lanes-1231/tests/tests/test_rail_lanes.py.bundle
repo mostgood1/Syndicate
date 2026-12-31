@@ -1,0 +1,23 @@
+"""One rail per sport, stacked, filters in one row: the node harness plus the CSS the layout needs (display only)."""
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
+def test_rail_lanes_node_harness() -> None:
+    result = subprocess.run(["node", str(ROOT / "tests" / "js" / "rail_lanes.test.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_css_has_the_bar_lanes_and_thinner_phone_cards() -> None:
+    css = (ROOT / "syndicate" / "static" / "shared" / "board_cards.css").read_text(encoding="utf-8")
+    for needle in (".game-rail-bar {", ".game-rail-lane {", ".game-rail-lane__head", "#board-game-cards .game-card-strip--grid",
+                   "(100vw - 40px) * 0.56", "position: fixed; left: 8px; right: 8px"):
+        assert needle in css, needle

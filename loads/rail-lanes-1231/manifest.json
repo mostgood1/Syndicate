@@ -1,0 +1,24 @@
+{
+  "name": "rail-lanes-1231",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/templates/intelligence.html",
+      "new_sha256": "606babde6f1f5db876bfa85332be42a77aba1a1a9ce4a30ef73e5893770601b8",
+      "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
+      "after_bundles": [
+        "rail-watch-1231"
+      ]
+    },
+    {
+      "path": "syndicate/static/shared/board_cards.css",
+      "new_sha256": "121141e1ca1f25e6f92fd8b655b2ace624fdf185b25842fd3d5feab58a2fb3d9",
+      "live_sha256": "61051cfb5914addaf1b2203ae956eb25f886d82d808f147ad92515ecb82e482c",
+      "after_bundles": [
+        "rail-card-size-1230b"
+      ]
+    }
+  ]
+}
