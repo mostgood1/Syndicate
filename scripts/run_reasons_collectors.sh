@@ -8,6 +8,8 @@
 #   run_reasons_collectors.sh nfl     refresh the current season of the nflverse pack (snap counts, player stats,
 #                                     injuries, depth charts, PFR advanced, participation, FTN charting, NGS, schedule)
 #   run_reasons_collectors.sh nhl     add newly finished games to the PP/SH-minutes file (about 3 requests a game)
+#   run_reasons_collectors.sh tables  rebuild share of work, with/without, rest/travel and blowout tables and tonight's slate
+#                                     export (reasons_tables.sh; reads the live data read-only over ssh, writes collected/tables)
 #   run_reasons_collectors.sh check   freshness check; writes ALERT_* files and runs ~/data_collectors/alert_cmd if present
 #
 # A flock per job keeps two runs from overlapping (the first NHL run backfills the whole season and can take an hour).
@@ -37,9 +39,12 @@ case "$job" in
     if "$PY" "$HERE/collect_nhl_pp_toi_history.py" --seasons "$s" --out-dir "$NHL" --cache-dir "$NHL/cache" \
         --parser-root "$HERE/parser_root" --stop-after-unplayed 25 >> "$OUT/reasons_nhl.log" 2>&1
     then log "ok nhl"; else rc=$?; log "FAILED nhl (exit $rc)"; exit 1; fi ;;
+  tables)
+    log "start tables"
+    if "$HERE/reasons_tables.sh" >> "$OUT/reasons_tables_run.log" 2>&1; then log "ok tables"; else log "FAILED tables"; exit 1; fi ;;
   check)
     notify=""; [ -x "$HERE/alert_cmd" ] && notify="--notify-cmd $HERE/alert_cmd"
     "$PY" "$HERE/reasons_feeds_check.py" --farm "$OUT" --nfl-pack "$PACK" --nhl "$NHL" $notify >> "$OUT/reasons_check.log" 2>&1
     rc=$?; log "check exit $rc"; exit $rc ;;
-  *) echo "usage: $0 nfl|nhl|check"; exit 2 ;;
+  *) echo "usage: $0 nfl|nhl|tables|check"; exit 2 ;;
 esac

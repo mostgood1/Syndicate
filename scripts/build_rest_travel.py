@@ -213,7 +213,10 @@ def main() -> int:
         x = pd.read_csv(a.extra_games)
         x["game_id"] = x.get("game_id", pd.Series(["x" + str(i) for i in range(len(x))])).astype(str)
         x = x.rename(columns={"date": "game_date"})
-        games = pd.concat([games, x[["game_id", "game_date", "home", "away"]]], ignore_index=True).drop_duplicates(["game_date", "home", "away"])
+        x["season"] = games.sort_values("game_date")["season"].iloc[-1]  # still-to-play games belong to the current season
+        x["neutral"] = False
+        games = pd.concat([games, x[["game_id", "game_date", "home", "away", "season", "neutral"]]], ignore_index=True).drop_duplicates(["game_date", "home", "away"])
+    games["neutral"] = games["neutral"].fillna(False).astype(bool) if "neutral" in games else False
     t = team_rows(games, TABLE.get(a.sport))
     if a.sport == "nfl":
         t = add_nfl_weather(t, games, a.forecast)

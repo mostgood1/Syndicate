@@ -137,6 +137,7 @@ def evaluate(farm: Path, pack: Path, nhl: Path, now: dt.datetime) -> list[dict]:
         feed(f"nfl {kind}", str(pack / kind / f"advstats_week_{kind.split('_')[1]}_{season}.csv.gz"), 72, NFL_MONTHS)
     # participation is not checked: nflverse had published none for the current season on 2026-12-31 (404)
     feed("nhl pp/sh minutes", str(nhl / f"nhl_pp_toi_{season}.csv.gz"), 30, NHL_MONTHS, nhl_extra)
+    feed("daily reasons tables", str(farm / "tables" / "tonight" / "tonight_games.csv"), 20, tuple(range(1, 13)))
     feed("nfl weather forecast", str(farm / "weather" / "nfl_weather_forecast_*.csv"), 30, WEATHER_MONTHS)
     feed("college weather forecast", str(farm / "weather" / "cfb_weather_forecast_*.csv"), 30, (12, 1))
     feed("injury snapshots", str(farm / "injuries" / "*" / "espn_injuries_*.csv"), 30, (9, 10, 11, 12, 1, 2, 3, 4, 5, 6))
