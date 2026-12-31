@@ -107,6 +107,8 @@ th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--rule);
 th { font: 700 12px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); font-size: 13px; padding: 8px 0 12px; }
+.latenote { padding: 10px 12px; margin: 0 0 12px; border: 1px solid var(--rule); border-left: 3px solid var(--red); border-radius: 6px; font-size: 13.5px; }
+#lateNote:empty { display: none; }
 .note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--accent2); padding-left: 10px; }
 .who { display: grid; grid-template-columns: 52px 1fr; gap: 4px 12px; align-items: center; }
 .who .face { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--blue) 10%, var(--bg1)) center/cover no-repeat; border: 2px solid var(--edge); overflow: hidden; display: grid; place-items: center; grid-row: span 3; }
@@ -291,6 +293,7 @@ td.rungs { white-space: normal; }
   </header>
   <div id="gamebar"></div>
   <nav class="jump no-export" id="jump" aria-label="Jump to a section"></nav>
+  <div id="lateNote"></div>
   <main id="sheet" style="display:grid;gap:18px"></main>
   <footer class="foot"><span><b>Data driven</b> · <b>Discipline</b> · <b>Long-term edge</b></span><span class="honest">We post the wins. We post the losses.</span><span class="x">@SyndicateROI</span></footer>
 </div>
@@ -1366,13 +1369,17 @@ function daysNav() {
   if (META.date) document.getElementById("dayLabel").innerHTML = esc((META.date === META.today ? "Today · " : ahead ? "Tomorrow · " : "") + dayName(META.date))
     + (META.beta ? ` <span class="chip beta">Beta</span>` : "") + (ahead ? ` <span class="chip phase">Early look</span>` : "");
   daysNav();
+  if (META.late_for) {
+    const stamp = sports.map(s => (DATA[s] || {}).generated_at).filter(Boolean).sort().pop();
+    const what = META.late_for === META.today ? "Today's sheets are late (they are due at 8:30 AM CT)" : `No sheet was published for ${esc(dayShort(META.late_for))}`;
+    document.getElementById("lateNote").innerHTML = `<div class="latenote"><b>${what}.</b> This is the last sheet we have: ${esc(dayName(META.date))}${stamp ? ` · prices as of ${esc(ctTime(stamp))}` : ""}. Its prices are old; check the book before betting.</div>`;
+  }
   document.getElementById("tabs").innerHTML = sports.map(s => `<button class="tab" role="tab" data-sport="${s}">${SPORT_NAMES[s] || s}</button>`).join("");
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => go(t.dataset.sport, null, true)));
   if (!sports.length) {
-    const last = META.last_sheet ? ` Last sheet: <a href="?date=${esc(META.last_sheet)}">${esc(dayShort(META.last_sheet))}</a>.` : "";
     document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">${META.date && META.date === META.today
-      ? "Not published yet today. Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT; if it is later than that, the publishing job has not delivered." + last
-      : "No cheat sheet was published for this date." + last}</div></section>`;
+      ? "Not published yet today. Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT; if it is later than that, the publishing job has not delivered."
+      : "No cheat sheet was published for this date."}</div></section>`;
     return;
   }
   const q = new URLSearchParams(location.search);

@@ -182,11 +182,23 @@ def cheat_sheets_page():
     meta = {"mode": "app", "date": day, "today": today, "beta": day < pc.OFFICIAL_START,
             "dates": sorted({d for d in dates if d <= _tomorrow(today)} | {today}, reverse=True)[:14],
             "logos": {sport: f"/static/brand/{pc.badge_name(sport)}" for sport in cs.SPORT_ORDER}}
-    if not sheets:
-        # An empty page says why (2026-12-31: the page sat blank with no word): the newest day that has a sheet.
-        earlier = sorted((d for d in dates if d < day), reverse=True)
-        if earlier:
-            meta["last_sheet"] = earlier[0]
+    if not sheets and day <= today:
+        # NEVER AN EMPTY PAGE (2026-12-31: blank at 11:50 AM CT while saying "publish at 8:30"). A day with no sheet shows the
+        # newest earlier day that has one, and the page says plainly that the asked-for day is late. Display only: it
+        # reads sheets already on disk. A day AHEAD of today with no sheet keeps its plain empty message.
+        for earlier in sorted((d for d in dates if d < day), reverse=True):
+            shown = []
+            for sport in _sports():
+                if earlier in _dates(sport):
+                    doc = _read(sport, earlier)
+                    if doc and (doc.get("rows") or doc.get("game_lines") or doc.get("picks")):
+                        shown.append(doc)
+            if shown:
+                sheets = shown
+                meta["date"] = earlier
+                meta["beta"] = earlier < pc.OFFICIAL_START
+                meta["late_for"] = day
+                break
     page = cs.render_page(template, sheets, logo_src=LOGO_SRC, meta=meta)
     # The site menu, the same header every standalone page includes. The page template itself stays plain HTML so
     # `scripts/render_cheat_sheets.py` can render the identical page without Flask (the published artifact).

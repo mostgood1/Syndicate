@@ -78,11 +78,15 @@ def test_the_page_is_todays_sheet_with_the_site_menu_and_past_days_as_records(ht
     assert "recountExport(body, d);" in html and "function recountExport(sec, d)" in html
 
 
-def test_no_sheet_yet_today_is_an_empty_page_not_yesterdays(http):
+def test_no_sheet_yet_today_shows_the_last_sheet_labelled_late_never_an_empty_page(http):
+    # 2026-12-31 (user, via coordinator): the page was blank at 11:50 AM CT. It now shows the last good sheet and says today's is
+    # late. The sheet keeps ITS OWN date (`meta.date`); `late_for` names the day that has no sheet.
     client, root = http
     _write(root, _sheet(day="2026-10-13"))
     html = client.get("/cheatsheets").data.decode()
-    assert _js(html, "DATA") == {} and "publish at 8:30 AM CT" in html
+    meta = _js(html, "META")
+    assert list(_js(html, "DATA")) == ["nfl"] and meta["date"] == "2026-10-13" and meta["late_for"] == TODAY
+    assert "Today's sheets are late" in html
     assert client.get("/cheatsheets?date=yesterday").status_code == 400
 
 
