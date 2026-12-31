@@ -1,0 +1,27 @@
+== all quotes (<=300s)
+betmgm                             bets  192 games  179 ROI  +14.7% [  +1.9, +26.9] hit 61%
+betrivers                          bets  226 games  210 ROI   +9.6% [  -2.8, +20.5] hit 61%
+draftkings                         bets  171 games  160 ROI  +15.7% [  +2.7, +28.8] hit 62%
+fanduel                            bets  173 games  163 ROI  +13.6% [  +0.2, +26.8] hit 61%
+bovada                             bets   96 games   94 ROI  +13.3% [  -3.1, +30.8] hit 61%
+caesars                            bets   45 games   44 ROI   -0.1% [ -27.4, +27.9] hit 53%
+best_other                         bets  249 games  232 ROI  +20.4% [ +10.1, +31.1] hit 65%
+median_other                       bets  249 games  232 ROI  +14.6% [  +3.1, +25.8] hit 62%
+== quote age <=120s
+betmgm                             bets  159 games  150 ROI  +18.4% [  +4.1, +32.1] hit 63%
+betrivers                          bets  197 games  183 ROI   +8.3% [  -4.3, +20.7] hit 60%
+draftkings                         bets  135 games  127 ROI  +17.5% [  +2.2, +32.7] hit 63%
+fanduel                            bets  136 games  131 ROI  +11.5% [  -3.6, +26.7] hit 60%
+bovada                             bets   65 games   64 ROI  +10.2% [ -11.6, +31.5] hit 60%
+caesars                            bets   20 games   20 ROI  -25.2% [ -62.8, +12.5] hit 40%
+best_other                         bets  180 games  170 ROI  +23.1% [ +10.3, +35.5] hit 66%
+median_other                       bets  200 games  191 ROI  +13.1% [  -0.4, +24.8] hit 61%
+== quote seen after reading
+betmgm                             bets   88 games   84 ROI  +26.0% [  +6.4, +44.4] hit 67%
+betrivers                          bets  119 games  114 ROI  +11.0% [  -5.9, +26.5] hit 61%
+draftkings                         bets   72 games   68 ROI  +19.6% [  +0.3, +39.5] hit 64%
+fanduel                            bets   77 games   73 ROI  +16.5% [  -3.3, +36.0] hit 62%
+bovada                             bets   39 games   39 ROI  +17.6% [ -10.5, +42.3] hit 64%
+caesars                            bets   10 games   10 ROI  -25.1% [ -81.3, +31.8] hit 40%
+best_other                         bets   91 games   87 ROI  +33.0% [ +16.1, +48.8] hit 71%
+median_other                       bets  112 games  106 ROI  +17.5% [  +0.5, +33.1] hit 63%

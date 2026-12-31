@@ -243,10 +243,16 @@ def run():
             cands = []
             for k in (-1, 0, 1):
                 cands += by_day.get((d0 + dt.timedelta(days=k)).strftime("%Y-%m-%d"), [])
-            best = max(cands, key=lambda c: difflib.SequenceMatcher(None, key, c[1]).ratio(), default=None)
-            if not best or difflib.SequenceMatcher(None, key, best[1]).ratio() < 0.82:
+            skey = norm(an) + "|" + norm(hn)          # neutral-site games: ESPN and the books can disagree on "home"
+            def score(c):
+                return max(difflib.SequenceMatcher(None, key, c[1]).ratio(), difflib.SequenceMatcher(None, skey, c[1]).ratio())
+            best = max(cands, key=score, default=None)
+            if not best or score(best) < 0.82:
                 stats[f"{sport}_unmatched"] += 1
                 continue
+            swapped = difflib.SequenceMatcher(None, skey, best[1]).ratio() > difflib.SequenceMatcher(None, key, best[1]).ratio()
+            if swapped:
+                stats[f"{sport}_matched_home_away_swapped"] += 1
             stats[f"{sport}_matched"] += 1
             qev = qdata[best[0]]
             fired = set()
@@ -269,6 +275,8 @@ def run():
                     if not sg or sg.get("settled"):
                         continue
                     for market in ("totals", "spreads"):
+                        if swapped and market == "spreads":
+                            continue                    # a swapped game's spread would need its sign flipped; not graded
                         per_book = qev.get((market, seg))
                         if not per_book:
                             continue
@@ -350,7 +358,9 @@ def run():
                             continue
                         best_o = max(others, key=lambda b: (favour(b), choices[b][1]))
                         med_o = st.median([choices[b][0] for b in others])
-                        for tag, bk in (("fanatics", "fanatics"), ("best_other", best_o), ("median_other", None)):
+                        import os
+                        extra = [("book:" + b, b) for b in sorted(choices)] if os.environ.get("PERBOOK") and sport == "wncaab" else []
+                        for tag, bk in (("fanatics", "fanatics"), ("best_other", best_o), ("median_other", None), *extra):
                             if bk is None:
                                 # the book whose line sits nearest the other books' median (a typical book)
                                 bk = min(others, key=lambda b: abs(choices[b][0] - med_o))
@@ -365,7 +375,18 @@ def run():
                                 return x if ((market == "totals" and side == "under") or (market == "spreads" and side == "home")) else -x
                             rest = [choices[b2][0] for b2 in choices if b2 != bk]
                             better_by = fav(line) - fav(st.median(rest)) if rest else 0.0
+                            con2 = consensus(per_book, T + 90, market)
+                            l0 = con[bk][0] if bk in con else None
+                            l45 = con1[bk][0] if bk in con1 else None
+                            l90 = con2[bk][0] if bk in con2 else None
+                            ret90 = None
+                            if market == "totals" and bk in con2:
+                                x2 = (hp + ap) - con2[bk][0]
+                                ret90 = None if x2 == 0 else round(am_ret(con2[bk][1][side], (x2 > 0) == (side == "over")), 4)
                             rows.append(dict(
+                                lead=abs(s["homeScore"] - s["awayScore"]), period=period,
+                                stay45=int(l0 is not None and l45 == l0), stay90=int(l0 is not None and l90 == l0),
+                                ret90="" if ret90 is None else ret90, line0="" if l0 is None else l0,
                                 sport=sport, date=date, game=eid, market=market, segment=seg, side=side, phase=phase,
                                 book=tag, bookname=bk, gap=round(abs(gap), 2), gapband="5-7" if abs(gap) < 7 else "7-10" if abs(gap) < 10 else "10+",
                                 rem=("tip" if pregame else ">75%" if rem > .75 else "50-75%" if rem > .5 else "25-50%" if rem > .25 else "<=25%"),
