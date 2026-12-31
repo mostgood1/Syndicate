@@ -75,7 +75,7 @@ def _delay_banner(out: dict[str, Any], now: dt.datetime) -> str:
     since = out.get("failing_since")
     if not since:
         return ""
-    minutes = max(0, int((now - dt.datetime.fromisoformat(since)).total_seconds() // 60))
+    minutes = max(0, int((now - _when(since)).total_seconds() // 60))
     err = (out.get("last_error") or {}).get("error") or "unknown"
     return (f"DELAYED: the fleet could not send email from {since} for {minutes} min "
             f"({int(out.get('failed_attempts') or 0)} failed attempts; last error: {err}). "
@@ -137,6 +137,14 @@ def smtp_send(config: dict[str, Any], subject: str, body: str) -> None:
 # --------------------------------------------------------------------------
 
 
+def _when(text: str) -> dt.datetime:
+    """A stored time as an AWARE UTC datetime. The outbox holds strings written by callers that passed a naive `now`
+    (board_build_watch) and by ones that pass an aware one; subtracting across the two raised TypeError and dropped the
+    alert (measured 2026-12-31, refused-reads check)."""
+    when = dt.datetime.fromisoformat(text)
+    return when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)
+
+
 def enqueue(outbox: dict[str, Any], *, kind: str, subject: str, body: str, now: dt.datetime) -> dict[str, Any]:
     queue = list(outbox.get("queue") or [])
     queue.append({"id": uuid.uuid4().hex[:12], "kind": kind, "subject": subject, "body": body,
@@ -166,10 +174,11 @@ def flush(outbox: dict[str, Any], config: dict[str, Any], now: dt.datetime,
     """(new outbox, summary). Sends at most one email per kind, within the hourly cap."""
     sender = sender or smtp_send  # looked up at call time, so a drill can swap the transport
     out = dict(outbox)
-    sent_at = [s for s in (out.get("sent_at") or []) if (now - dt.datetime.fromisoformat(s)).total_seconds() < 3600]
+    now = now if now.tzinfo else now.replace(tzinfo=dt.timezone.utc)
+    sent_at = [s for s in (out.get("sent_at") or []) if (now - _when(s)).total_seconds() < 3600]
     queue, expired = [], []
     for item in out.get("queue") or []:
-        age = (now - dt.datetime.fromisoformat(item["queued_at"])).total_seconds()
+        age = (now - _when(item["queued_at"])).total_seconds()
         (expired if age > MAX_QUEUED_SECONDS else queue).append(item)
     summary: dict[str, Any] = {"sent": [], "failed": [], "expired": len(expired), "held": 0,
                                "enabled": config["enabled"], "reason": config["reason"]}
