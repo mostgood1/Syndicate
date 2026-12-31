@@ -23,19 +23,19 @@ def ts(s):
     return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
 
 
-def load_quotes(path, names):
+def load_quotes(path, names, seg="full"):
     """{(home, away): {book: [(captured, changed, line, over, under)]}} for full-game totals of the named games."""
     out = collections.defaultdict(lambda: collections.defaultdict(dict))
     with open(path, encoding="utf-8") as f:
         for ln in f:
-            if '"totals"' not in ln or '"full"' not in ln:
+            if '"totals"' not in ln or f'"{seg}"' not in ln:
                 continue
             try:
                 r = json.loads(ln)
             except ValueError:
                 continue
             k = (r.get("home_team"), r.get("away_team"))
-            if k not in names or r.get("market") != "totals" or r.get("segment") != "full" or r.get("line") is None or not r.get("book_updated_at"):
+            if k not in names or r.get("market") != "totals" or r.get("segment") != seg or r.get("line") is None or not r.get("book_updated_at"):
                 continue
             side = r.get("selection")
             if side not in ("over", "under"):
@@ -88,30 +88,33 @@ def main() -> int:
                 recs = [json.loads(l) for l in p.open()]
                 recs = [r for r in recs if r.get("source") == "live_resim" and r.get("state")]
                 names = {(r["home_name"], r["away_name"]) for r in recs}
-                quotes = load_quotes(qp, names)
+                qseg = {"g": load_quotes(qp, names, "full"), "h1": load_quotes(qp, names, "h1")}
                 fired = set()
                 for r in sorted(recs, key=lambda r: r["observed_at"]):
                     t = ts(r["observed_at"])
                     hours[sport].add(datetime.fromtimestamp(t).strftime("%Y-%m-%d %H") + "Z")
-                    got = GA.PROVIDERS[a.provider](r, "g")
-                    if not got:
-                        continue
                     st = r["state"]
-                    item = {"sport": sport, "league": LEAGUE[sport], "id": r["event_id"], "away": r["away_name"], "home": r["home_name"], "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"),
-                            "clock": f"{st.get('period')}/{int(st.get('clockSeconds') or 0)}", "state": st, "seg": "g", "ours": got[0], "ours_label": got[1],
-                            "rows": rows_at(quotes.get((r["home_name"], r["away_name"]), {}), t, mode)}
-                    al = GA.alert_for(item, t)
-                    if al and al["key"] not in fired:
-                        fired.add(al["key"])
-                        tally[(day, sport)] += 1
-                        if len(examples) < 6:
-                            examples.append((day, sport, item["away"], item["home"], item["clock"], round(got[0], 1), al["line"], al["primary"]))
+                    for seg in GA.SEGMENTS:
+                        got = GA.PROVIDERS[a.provider](r, seg)
+                        if not got:
+                            continue
+                        quotes = qseg.get(seg)
+                        item = {"sport": sport, "league": LEAGUE[sport], "id": r["event_id"], "away": r["away_name"], "home": r["home_name"], "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"),
+                                "clock": f"{st.get('period')}/{int(st.get('clockSeconds') or 0)}", "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "ours_age_s": 0,
+                                "rows": rows_at(quotes.get((r["home_name"], r["away_name"]), {}), t, mode) if quotes is not None else []}
+                        al = GA.alert_for(item, t)
+                        if al and al["key"] not in fired:
+                            fired.add(al["key"])
+                            tally[(day, sport, seg)] += 1
+                            if len(examples) < 6 and seg != "g":
+                                examples.append((day, sport, seg, item["away"], item["home"], item["clock"], round(got[0], 1), al["line"], al["primary"]))
         print(f"== {mode} market reading, provider {a.provider}, full game, gap {a.gap:g}")
         for sport in ("nba", "ncaab", "wncaab"):
-            tot = sum(v for (d, s), v in tally.items() if s == sport)
             hrs = len(hours[sport])
-            per_day = {d: tally.get((d, sport), 0) for d in a.days.split(",")}
-            print(f"  {sport:7s} alerts {tot:4d} over {hrs:3d} hours with live games = {tot / hrs if hrs else 0:.2f}/hour   by day {per_day}")
+            for seg in GA.SEGMENTS:
+                tot = sum(v for (d, sp, sg), v in tally.items() if sp == sport and sg == seg)
+                if tot or seg == "g":
+                    print(f"  {sport:7s} {seg:3s} alerts {tot:4d} over {hrs:3d} hours with live games = {tot / hrs if hrs else 0:.2f}/hour")
         for e in examples:
             print("   e.g.", e)
     return 0

@@ -33,11 +33,12 @@ def enabled(root) -> bool:
 TYPES_FILE = "alert_types.json"
 # Each alert type has its own on/off switch (`scenario/alert_types.json` {"<type>": true|false}); the master switch above still turns everything off. Absent = the type's default.
 TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
-             "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market (5+ points)", False)}
+             "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market, full game (5+ points)", False),
+             "gap_total_h": ("Our number vs the market, halves", False), "gap_total_q": ("Our number vs the market, quarters", False)}
 
 
 # Blowout alerts outrank everything: they are listed first and carry their own sound; gap alerts are a soft look.
-PRIORITY = {"blowout_under": 3, "blowout_under_w": 3, "blowout_close": 2, "blowout_close_w": 2, "gap_total": 1}
+PRIORITY = {"blowout_under": 3, "blowout_under_w": 3, "blowout_close": 2, "blowout_close_w": 2, "gap_total": 1, "gap_total_h": 1, "gap_total_q": 1}
 SOUND = {3: "blowout", 2: "heads_up", 1: "soft"}
 
 
@@ -49,7 +50,7 @@ def type_on(root, name: str) -> bool:
 
 def types(root) -> dict:
     out = {n: {"label": lab, "on": type_on(root, n), "default": d} for n, (lab, d) in TYPE_INFO.items()}
-    out["gap_total"]["coming"] = _gap().COMING
+    out["gap_total_h"]["coming"] = out["gap_total_q"]["coming"] = _gap().COMING
     out["gap_total"]["thresholds"] = {lg: _gap().threshold_for(root, lg) for lg in ("nbalive", "ncaamb", "ncaaw")}
     out["gap_total"]["choices"] = list(_gap().THRESHOLDS)
     return out
@@ -227,7 +228,8 @@ RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "s
          {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle},
          {"name": "blowout_close", "rows": _blowout_rows, "alert": close_alert_for, "settle": _blowout_settle},
          {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle},
-         {"name": "gap_total", "rows": lambda root, now: _gap().rows(root, now), "alert": lambda row, now: _gap().alert_for(row, now), "settle": lambda a, root: _gap().settle(a, root)}]
+         *[{"name": n, "rows": (lambda n: lambda root, now: _gap().rows_for(n)(root, now))(n), "alert": lambda row, now: _gap().alert_for(row, now), "settle": lambda a, root: _gap().settle(a, root)}
+           for n in ("gap_total", "gap_total_h", "gap_total_q")]]
 
 
 def _own_sha() -> str:
@@ -317,7 +319,7 @@ def update(root, now: float | None = None) -> dict:
                 alerts[a["key"]] = a
                 _log(root, {"event": "alert", "at": now, **a})
                 fired += 1
-                if a.get("rule") == "gap_total":      # gap alerts go to phones grouped (below); blowout pushes stay one per game
+                if str(a.get("rule") or "").startswith("gap_total"):      # gap alerts go to phones grouped (below); blowout pushes stay one per game
                     pending = st.setdefault("gap_pending", [])
                     pending.append(a["key"])
                     continue

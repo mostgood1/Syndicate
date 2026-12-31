@@ -21,13 +21,15 @@ GAP_MIN = 5.0                      # the default in every league (Amyn's number)
 THRESHOLDS = (5.0, 7.0, 10.0)
 GROW = 3.0
 FRESH_S = 120.0
-EVIDENCE_MAX_AGE_S = 300.0         # our number must be from within 5 minutes of now
+EVIDENCE_MAX_AGE_S = 200.0         # a re-simulation refreshes about every 3 minutes; the age is always shown in the alert
 TAIL_BYTES = 700_000
 SPORTS = {"nba": "nbalive", "ncaab": "ncaamb", "wncaab": "ncaaw"}      # evidence folder -> slate key
-SEGMENTS = ("g",)                       # live and wired. Half and quarter alerts are built behind the same interface and switched off: no half or quarter number of our own is settled yet.
-DORMANT_SEGMENTS = ("h1", "q1", "q2", "q3", "q4")
-COMING = "Half and quarter alerts are coming; only the full game is watched today. That is not a statement that they have no edges."
-SEG_LABEL = {"g": "Full game", "h1": "1st half", "q1": "1st quarter", "q2": "2nd quarter", "q3": "3rd quarter", "q4": "4th quarter"}
+SEGMENTS = ("g", "h1", "h2", "q1", "q2", "q3", "q4")      # which segments we read; each group has its own switch (default off): full game, halves, quarters
+GROUP = {"g": "gap_total", "h1": "gap_total_h", "h2": "gap_total_h", "q1": "gap_total_q", "q2": "gap_total_q", "q3": "gap_total_q", "q4": "gap_total_q"}
+COMING = "Half and quarter alerts compare our number with the same segment's book line. Where no book quotes that segment (women's college halves and every quarter today) there is no book line to compare, so no alert is made; that is not a statement that there are no edges."
+PERIOD_S = {"nba": 720.0, "wncaab": 600.0, "ncaab": 1200.0}
+HALF_WAIT_S, QUARTER_WAIT_S = 300.0, 180.0        # play in the segment before its alert may fire
+SEG_LABEL = {"g": "Full game", "h1": "1st half", "h2": "2nd half", "q1": "1st quarter", "q2": "2nd quarter", "q3": "3rd quarter", "q4": "4th quarter"}
 FANATICS_FIRST = ("fanatics", "draftkings")
 EXCLUDED = ("kalshi", "polymarket")
 def _num(x):
@@ -44,11 +46,11 @@ def _resim(rec: dict, seg: str):
     if seg == "g":
         v = _num((rec.get("proj") or {}).get("total"))
         return (v, "the live re-simulation, anchored to the market where the model does so") if v is not None else None
-    s = (rec.get("segments") or {}).get("h1") or {}
+    s = (rec.get("segments") or {}).get(seg) or {}
     if s.get("settled"):
         return None
-    v = _num(s.get("total_mean"))
-    return (v, "the live re-simulation (first half)") if v is not None else None
+    v = _num(s.get("total_mean"))               # totals only: the margins are tied to the market or empty
+    return (v, f"the live re-simulation ({SEG_LABEL[seg].lower()})") if v is not None else None
 
 
 def _raw(rec: dict, seg: str):
@@ -63,21 +65,42 @@ PROVIDER = "resim"
 
 
 # ---- hold: a number from a game that has barely started is still the pregame number
-def held(sport: str, state: dict, seg: str) -> str | None:
+def _segment_clock(sport: str, state: dict, seg: str):
+    """(in_progress, seconds_played_in_the_segment) for a segment now; (False, 0) when the segment is over or has not begun."""
     per, left = int((state or {}).get("period") or 0), _num((state or {}).get("clockSeconds"))
     if per < 1 or left is None:
-        return "no clock"
-    if sport == "ncaab":      # two 20-minute halves: 8 minutes played = 12:00 left in the first half
-        played = (20 * 60 - left) if per == 1 else 20 * 60 + (20 * 60 - left)
-        return None if played >= 8 * 60 or per >= 2 else "under 8 minutes played"
-    return None if per >= 2 else "first quarter not over"       # NBA and women's college: four quarters
+        return False, 0.0
+    plen = PERIOD_S[sport]
+    into = plen - left
+    if sport == "ncaab":                      # two halves
+        half = {"g": None, "h1": 1, "h2": 2}.get(seg)
+        if seg == "g":
+            return True, plen * (per - 1) + into
+        return (per == half), into if per == half else 0.0
+    if seg == "g":
+        return True, plen * (per - 1) + into
+    if seg in ("h1", "h2"):
+        want = (1, 2) if seg == "h1" else (3, 4)
+        return (per in want), (plen * (per - want[0]) + into) if per in want else 0.0
+    n = int(seg[1])
+    return (per == n), into if per == n else 0.0
+
+
+def held(sport: str, state: dict, seg: str) -> str | None:
+    ok, played = _segment_clock(sport, state, seg)
+    if not ok:
+        return "no clock" if not (state or {}).get("period") else "that segment is not being played now"
+    if seg == "g":
+        if sport == "ncaab":
+            return None if played >= 8 * 60 else "under 8 minutes played"
+        return None if int((state or {}).get("period") or 0) >= 2 else "first quarter not over"
+    if seg in ("h1", "h2"):
+        return None if played >= HALF_WAIT_S else "under 5 minutes played in the half"
+    return None if played >= QUARTER_WAIT_S else "under 3 minutes played in the quarter"
 
 
 def segment_open(sport: str, state: dict, seg: str) -> bool:
-    per = int((state or {}).get("period") or 0)
-    if seg == "h1":
-        return per <= 2 if sport != "ncaab" else per == 1
-    return per >= 1
+    return _segment_clock(sport, state, seg)[0]
 
 
 # ---- the market line
@@ -143,8 +166,8 @@ def alert_for(item: dict, now: float) -> dict | None:
     word = "above" if gap > 0 else "below"
     text = (f"{SEG_LABEL[seg]} total: our number {float(item['ours']):.1f} ({item['ours_label']}), {book} line {float(row['line']):g}{price_txt}. Our number is {abs(gap):.1f} points {word} the line (it leans {direction}). "
             f"{'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
-            "Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup). Not a bet call. Display only.")
-    return {"rule": "gap_total", "key": f"gap_total:{item['league']}:{item['id']}:{seg}:{direction}:{lvl}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
+            f"Our number is {float(item.get('ours_age_s') or 0):.0f} seconds old. Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup). Not a bet call. Display only.")
+    return {"rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}:{lvl}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
             "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1),
             "threshold": thr, "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "fanatics": None, "alt": None,
             "title": f"Our number vs the market ({SEG_LABEL[seg]}): {score}, {item['clock']}", "text": text,
@@ -185,7 +208,7 @@ def latest_by_game(root, sport: str, now: float) -> dict:
     return out
 
 
-def items(root, now: float, provider: str | None = None) -> list[dict]:
+def items(root, now: float, provider: str | None = None, rule: str | None = None) -> list[dict]:
     """One item per live game and segment where we have our number, from the same record as the score and clock."""
     from syndicate.features.scenario import slate as SL
     prov = PROVIDERS[provider or PROVIDER]
@@ -196,7 +219,13 @@ def items(root, now: float, provider: str | None = None) -> list[dict]:
         lines = SL._load(root, cfg["lines"]).get("games") or {}
         for eid, rec in latest_by_game(root, sport, now).items():
             st = rec.get("state") or {}
+            try:
+                oage = now - datetime.fromisoformat(str(rec.get("observed_at")).replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                oage = None
             for seg in SEGMENTS:
+                if rule and GROUP[seg] != rule:
+                    continue
                 got = prov(rec, seg)
                 if not got:
                     continue
@@ -212,7 +241,7 @@ def items(root, now: float, provider: str | None = None) -> list[dict]:
                 left = float(st.get("clockSeconds") or 0)
                 out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
                             "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
-                            "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "rows": rows, "threshold": thr})
+                            "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "ours_age_s": oage, "rows": rows, "threshold": thr})
     return out
 
 
@@ -221,8 +250,8 @@ GROUP_S = 120.0
 
 def group(alerts: list[dict]) -> list[dict]:
     """Gap alerts that opened within two minutes of each other become ONE entry listing the games, biggest gap first. Everything else passes through unchanged. Display only."""
-    gaps = sorted([a for a in alerts if a.get("rule") == "gap_total"], key=lambda a: -float(a.get("fired_at") or 0))
-    rest = [a for a in alerts if a.get("rule") != "gap_total"]
+    gaps = sorted([a for a in alerts if str(a.get("rule") or "").startswith("gap_total")], key=lambda a: -float(a.get("fired_at") or 0))
+    rest = [a for a in alerts if not str(a.get("rule") or "").startswith("gap_total")]
     groups, cur = [], []
     for a in gaps:
         if cur and float(cur[-1]["fired_at"]) - float(a["fired_at"]) > GROUP_S:
@@ -235,15 +264,15 @@ def group(alerts: list[dict]) -> list[dict]:
         if len(g) == 1:
             out.append(g[0]); continue
         g = sorted(g, key=lambda a: -abs(float(a.get("gap") or 0)))
-        lines = [f"{a['away']} at {a['home']} ({a.get('clock')}): our {a['ours']:g} vs {a['primary']} {a['line']:g}, {abs(float(a['gap'])):.1f} {'above' if a['gap'] > 0 else 'below'}" for a in g]
+        lines = [f"{a['away']} at {a['home']} ({SEG_LABEL.get(a.get('seg'), 'Full game')}, {a.get('clock')}): our {a['ours']:g} vs {a['primary']} {a['line']:g}, {abs(float(a['gap'])):.1f} {'above' if a['gap'] > 0 else 'below'}" for a in g]
         out.append({**g[0], "key": "gap_group:" + g[0]["key"], "grouped": len(g), "items": g, "fired_at": max(float(a["fired_at"]) for a in g),
                     "title": f"{len(g)} games where our number and the market differ (biggest first)", "text": " | ".join(lines) + ". Worth a look, at Watch level: no measured record yet. Not a bet call. Display only.",
                     "link": g[0]["link"]})
     return rest + out
 
 
-def rows(root, now: float) -> list[dict]:
-    return items(root, now)
+def rows_for(rule: str):
+    return lambda root, now: items(root, now, rule=rule)
 
 
 def settle(alert: dict, root):

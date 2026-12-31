@@ -4422,15 +4422,15 @@
     "alerts": true
    },
    "id": "gap_total_5",
-   "name": "Our number vs the market, 5+ points (basketball full game; halves and quarters are coming)",
+   "name": "Our number vs the market, 5+ points (basketball: full game, halves, quarters)",
    "scope": {
     "sport": "nba,ncaab,wncaab",
     "phase": "live",
     "market": "totals",
-    "segment": "full"
+    "segment": "full,h1,h2,q1,q2,q3,q4"
    },
    "trigger": {
-    "text": "our live number (re-simulation, from the same record as the score and clock) differs from the market total by 5+ points; market = Fanatics, then DraftKings, then the freshest other sportsbook, changed or re-checked within 120 s; held until 8 minutes played (men) or the first quarter is over (women, NBA); again only when the gap grows by 3",
+    "text": "our live number for a segment (re-simulation totals, from the same record as the score and clock, under 200 s old) differs from the SAME segment's book total by 5+ points; market = Fanatics, then DraftKings, then the freshest other sportsbook, changed or re-checked within 120 s; full game held until 8 minutes played (men) or the first quarter is over (women, NBA), a half until 5 minutes into it, a quarter until 3 minutes into it; again only when the gap grows by 3; no book line for that segment = no alert",
     "fresh": "quote_120s",
     "evaluator": "syndicate.features.scenario.gap_alerts.alert_for"
    },
@@ -4440,7 +4440,7 @@
    },
    "switch": {
     "file": "scenario/alert_types.json",
-    "key": "gap_total",
+    "key": "gap_total (full game), gap_total_h (halves), gap_total_q (quarters)",
     "default_when_absent": "off"
    }
   }

@@ -123,3 +123,28 @@ def test_gap_pushes_to_phones_are_grouped_one_per_two_minutes(tmp_path, monkeypa
     assert len(sent) == 1 and sent[0]["id"].startswith("gap_group:")
     BA.update(tmp_path, now + 15)                                                     # nothing new: nothing sent
     assert len(sent) == 1
+
+
+def test_half_and_quarter_alerts_wait_inside_their_segment_have_their_own_switches_and_need_a_same_segment_line():
+    r = lambda: [{"book": "draftkings", "line": 70.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]
+    h = lambda **kw: _item(ours=77.0, rows=r(), seg="h1", **kw)
+    assert GA.alert_for(h(sport="nba", per=1, left=500), 1.0) is None                    # 220 s into the half: wait for 5 minutes
+    a = GA.alert_for(h(sport="nba", per=1, left=300), 1.0)                                # 420 s played
+    assert a["rule"] == "gap_total_h" and a["seg"] == "h1" and "1st half total" in a["text"] and "seconds old" in a["text"]
+    assert GA.alert_for(h(sport="nba", per=3, left=300), 1.0) is None                    # the first half is over
+    q = lambda per, left: _item(ours=60.0, rows=[{**r()[0], "line": 53.5}], seg=f"q{per}", sport="nba", per=per, left=left)
+    assert GA.alert_for(q(2, 600), 1.0) is None                                          # 120 s into the quarter
+    assert GA.alert_for(q(2, 500), 1.0)["rule"] == "gap_total_q"                          # 220 s in
+    assert GA.alert_for(_item(ours=60.0, rows=[], seg="q2", sport="nba", per=2, left=400), 1.0) is None     # no book line to compare
+    assert GA.alert_for(_item(ours=80.0, rows=r(), seg="h2", sport="ncaab", per=1, left=300), 1.0) is None    # second half not begun
+    assert BA.types("/nonexistent")["gap_total_h"]["on"] is False and BA.types("/nonexistent")["gap_total_q"]["on"] is False and "no book line to compare" in BA.types("/nonexistent")["gap_total_q"]["coming"]
+
+
+def test_the_segment_readings_come_from_the_same_record_and_skip_settled_segments(tmp_path):
+    now = _root(tmp_path, per=3, left=300)
+    ev = next((tmp_path / "live_evidence" / "wncaab").glob("*.jsonl"))
+    rec = json.loads(ev.read_text().splitlines()[-1])
+    rec["segments"] = {"q1": {"total_mean": 27.0, "settled": True}, "q3": {"total_mean": 40.0, "settled": False}, "h2": {"total_mean": 70.0, "settled": False}}
+    ev.write_text(ev.read_text() + json.dumps(rec) + "\n")
+    segs = sorted(i["seg"] for i in GA.items(tmp_path, now))
+    assert segs == ["g", "h2", "q3"]
