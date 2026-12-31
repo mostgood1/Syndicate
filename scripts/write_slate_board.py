@@ -137,6 +137,7 @@ def _situation(comp: dict) -> dict:
 
 _EXTRAS: dict = {}
 STANDINGS_TTL_S, NEWS_TTL_S = 3 * 3600, 3600
+RETRY_S = 300
 
 
 def league_extras(path: str, fetch=_get, now: float | None = None) -> dict:
@@ -146,16 +147,18 @@ def league_extras(path: str, fetch=_get, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     ex = _EXTRAS.setdefault(path, {"standings": {}, "news": [], "st_at": 0.0, "nw_at": 0.0})
     if now - ex["st_at"] > STANDINGS_TTL_S:
-        ex["st_at"] = now
         try:
             ex["standings"] = parse_standings(fetch(f"https://site.api.espn.com/apis/v2/sports/{path}/standings")) or ex["standings"]
+            ex["st_at"] = now
         except Exception as exc:  # noqa: BLE001
+            ex["st_at"] = now - STANDINGS_TTL_S + RETRY_S          # keep the last good copy, try again in a few minutes
             print(f"BOARD_STANDINGS_FAILED {path} {type(exc).__name__}", file=sys.stderr, flush=True)
     if now - ex["nw_at"] > NEWS_TTL_S:
-        ex["nw_at"] = now
         try:
             ex["news"] = parse_news(fetch(f"https://site.api.espn.com/apis/site/v2/sports/{path}/news")) or ex["news"]
+            ex["nw_at"] = now
         except Exception as exc:  # noqa: BLE001
+            ex["nw_at"] = now - NEWS_TTL_S + RETRY_S
             print(f"BOARD_NEWS_FAILED {path} {type(exc).__name__}", file=sys.stderr, flush=True)
     return ex
 
@@ -200,24 +203,35 @@ def add_rosters(games: list, fetch=_get, now: float | None = None, limit: int = 
     return n
 
 
+_PLAYS: dict = {}
+
+
 def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
     """Play-by-play for LIVE games only (one ESPN summary request each, spaced): the page's momentum read. A failure leaves the game without plays."""
     from syndicate.features.shared.game_page import parse_plays, parse_situation
     n = 0
     for g in games:
-        if g.get("state") != "in" or n >= limit:
+        if g.get("state") != "in":
+            continue
+        last = _PLAYS.get(g["id"])
+        if n >= limit:
+            if last:
+                g.update(last)
             continue
         try:
             d = fetch(f"https://site.api.espn.com/apis/site/v2/sports/{g['espn_path']}/summary?event={g['id']}")
-        except Exception as exc:  # noqa: BLE001 -- plays are an extra
+        except Exception as exc:  # noqa: BLE001 -- plays are an extra: the last good copy stays on the page
             print(f"BOARD_PLAYS_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
+            if last:
+                g.update(last)
             continue
-        g["plays"] = parse_plays(d)
         from syndicate.features.shared.game_page import parse_box
-        g["box"] = parse_box(d)
+        got = {"plays": parse_plays(d), "box": parse_box(d)}
         sit = parse_situation(d)
         if sit.get("down_distance"):
-            g["situation"] = sit
+            got["situation"] = sit
+        _PLAYS[g["id"]] = got
+        g.update(got)
         n += 1
         time.sleep(0.6)
     return n
@@ -450,19 +464,31 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
 
 
 EXTRA_TIMEOUT_S = 6          # one extra ESPN call never holds the loop longer than this
-EXTRA_BUDGET_S = 10          # all extras of one sport in one pass
+EXTRA_BUDGET_S = 10          # ALL sports' extras together, per pass
+COOL_AFTER, COOL_S = 5, 180  # five failed ESPN calls in a row: leave ESPN alone for three minutes
+_STATE = {"fails": 0, "cool_until": 0.0, "cursor": 0}
 
 
-def enrich(rows: list, fetch=_get, budget_s: float = EXTRA_BUDGET_S) -> bool:
-    """The page's extras (standings, news, rosters, live plays) added to already-built board rows AFTER the board is written, so they can only add to it: short timeouts, a time budget for
-    the whole step, and any failure (a feed, a parser) is skipped and counted, never raised. True when anything was added."""
-    deadline = time.monotonic() + budget_s
+def enrich(rows: list, fetch=_get, budget_s: float = EXTRA_BUDGET_S, deadline: float | None = None) -> bool:
+    """The page's extras (standings, news, rosters, live plays) added to already-built board rows AFTER every board is written, so they can only add to it. Cache-first: a call that is
+    skipped (budget spent, cool-down, failure) leaves the last good copy on the rows. Short timeout per call and one deadline for the step; a failure is skipped, never raised.
+    True when anything changed."""
+    deadline = time.monotonic() + budget_s if deadline is None else deadline
 
     def short(url: str) -> dict:
         left = deadline - time.monotonic()
-        if left <= 0:
-            raise TimeoutError("extras budget spent")
-        return fetch(url, timeout=min(EXTRA_TIMEOUT_S, left)) if fetch is _get else fetch(url)
+        if left <= 0 or time.monotonic() < _STATE["cool_until"]:
+            raise TimeoutError("extras budget spent or ESPN cooling down")
+        try:
+            out = fetch(url, timeout=min(EXTRA_TIMEOUT_S, left)) if fetch is _get else fetch(url)
+        except Exception:
+            _STATE["fails"] += 1
+            if _STATE["fails"] >= COOL_AFTER:
+                _STATE["cool_until"], _STATE["fails"] = time.monotonic() + COOL_S, 0
+                print(f"BOARD_EXTRAS_COOLING_DOWN {COOL_S}s", file=sys.stderr, flush=True)
+            raise
+        _STATE["fails"] = 0
+        return out
 
     before = json.dumps(rows, sort_keys=True, default=str)
     for step in (add_extras, add_rosters, add_plays):
@@ -483,17 +509,30 @@ def _write(root: Path, sport: str, doc: dict) -> None:
 
 def one_pass(root: Path, sports: list[str], now: float | None = None, fetch=_get) -> dict:
     now = time.time() if now is None else now
-    done = {}
+    done, docs = {}, {}
     for s in sports:
         try:
             doc = one_sport(root, s, now, fetch)
         except Exception as exc:  # noqa: BLE001 -- one sport failing keeps the others and its own last file
             print(f"BOARD_SPORT_FAILED {s} {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             continue
-        _write(root, s, doc)                       # the board first
-        if enrich(doc["games"], fetch):            # then the extras, which can only add to it
-            _write(root, s, doc)
+        _write(root, s, doc)                       # every sport's board first
+        docs[s] = doc
         done[s] = (doc["espn_games"], doc["with_lines"], doc["with_fanatics"], len(doc["unmatched"]))
+    # then the extras: ONE budget for all sports together, starting where the last pass stopped, so no sport's board waits on another's extras
+    names = list(docs)
+    if names:
+        deadline = time.monotonic() + EXTRA_BUDGET_S
+        start = _STATE["cursor"] % len(names)
+        for i in range(len(names)):
+            sport = names[(start + i) % len(names)]
+            if enrich(docs[sport]["games"], fetch, deadline=deadline):
+                _write(root, sport, docs[sport])
+            if time.monotonic() >= deadline:
+                _STATE["cursor"] = (start + i + 1) % len(names)       # the next pass begins with the sport after the last one reached
+                break
+        else:
+            _STATE["cursor"] = 0
     return done
 
 

@@ -327,3 +327,33 @@ def test_board_is_written_before_extras_and_extras_never_break_it(tmp_path):
     # budget spent: no further calls
     n0 = calls["n"]
     assert w.enrich(rows, fetch, budget_s=0) is False and calls["n"] == n0
+
+
+def test_every_feed_timing_out_keeps_all_boards_on_time_and_cools_down(tmp_path):
+    import importlib.util, json, time
+    spec = importlib.util.spec_from_file_location("wsb3", "scripts/write_slate_board.py"); w = importlib.util.module_from_spec(spec); spec.loader.exec_module(w)
+    import types
+    w.time = types.SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic, time=time.time)   # the existing 0.6 s spacing between scoreboard calls is not under test
+    w.EXTRA_BUDGET_S = 1.0
+    ev = {"events": [{"id": "9", "date": "2027-01-01T00:00Z", "status": {"type": {"state": "in", "shortDetail": "Q1"}, "period": 1, "displayClock": "5:00"},
+                      "competitions": [{"competitors": [{"homeAway": "home", "team": {"id": "1", "displayName": "H", "abbreviation": "H"}, "score": "1"},
+                                                         {"homeAway": "away", "team": {"id": "2", "displayName": "A", "abbreviation": "A"}, "score": "2"}]}]}]}
+    seen = {"extras": 0}
+
+    def fetch(url, timeout=None):
+        if "scoreboard" in url:
+            return ev
+        seen["extras"] += 1
+        time.sleep(0.3)
+        raise TimeoutError("espn slow")
+    sports = ["nba", "nhl", "ncaaf", "nfl"]
+    t0 = time.monotonic()
+    done = w.one_pass(tmp_path, sports, now=time.time(), fetch=fetch)
+    took = time.monotonic() - t0
+    assert set(done) == set(sports) and all((tmp_path / "scenario" / f"slate_board_{s}.json").exists() for s in sports)
+    assert took < 2.5, took                      # one shared 1 s budget (plus the call in flight), not 1 s per sport
+    for _ in range(6):
+        w.one_pass(tmp_path, sports, now=time.time(), fetch=fetch)
+    n = seen["extras"]
+    w.one_pass(tmp_path, sports, now=time.time(), fetch=fetch)
+    assert seen["extras"] == n                   # after repeated failures ESPN is left alone for a while
