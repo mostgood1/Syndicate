@@ -59,6 +59,8 @@
   const note = document.getElementById('note');
   const state = {
     activeTabs: new Map(),
+    // Only one game's detail (tabs and panels) is open at a time; every other card is folded to its header.
+    openCardId: null,
     boardInitialized: false,
     date: '',
     filter: 'all',
@@ -6164,6 +6166,7 @@
     const id = cardId(game);
     const matchup = gameMatchupKey(game);
     const activeTab = state.activeTabs.get(id) || 'game';
+    const isOpen = state.openCardId === id;
     const betting = game?.betting || {};
     const score = game?.sim?.score || {};
     const market = game?.sim?.market || {};
@@ -6190,7 +6193,7 @@
     const propsSummary = propBucketSummary(game);
     const livePropCount = liveOpportunityPropRows(game).length;
     return `
-      <article class="cards-game-card ${liveLens?.overallClass === 'BET' ? 'cards-live-lens--bet' : (liveLens?.overallClass === 'WATCH' ? 'cards-live-lens--watch' : '')}" data-card-id="${escapeHtml(id)}" data-matchup-key="${escapeHtml(matchup)}" id="game-card-${escapeHtml(id)}">
+      <article class="cards-game-card ${isOpen ? 'is-open' : 'is-folded'} ${liveLens?.overallClass === 'BET' ? 'cards-live-lens--bet' : (liveLens?.overallClass === 'WATCH' ? 'cards-live-lens--watch' : '')}" data-card-id="${escapeHtml(id)}" data-matchup-key="${escapeHtml(matchup)}" id="game-card-${escapeHtml(id)}">
         <div class="cards-strip-head">
           <div class="cards-head-left cards-head-matchup">
             <div class="cards-head-team">
@@ -6210,7 +6213,7 @@
             </div>
             <span class="cards-status-badge ${statusClass(game)}">${escapeHtml(statusText(game))}</span>
             <div class="cards-start-time">${escapeHtml(cardStatusDetail)}</div>
-            <a class="cards-game-link" href="#game-card-${encodeURIComponent(id)}">Open game view</a>
+            <button class="cards-game-link cards-game-fold-toggle" type="button" data-toggle-card="${escapeHtml(id)}" aria-expanded="${isOpen ? 'true' : 'false'}">${isOpen ? 'Close game view' : 'Open game view'}</button>
           </div>
         </div>
 
@@ -6230,6 +6233,7 @@
           ${renderMarketTile('Player Props', { detail: propsSummary, probability: null, ev: null, meta: livePropCount ? `${livePropCount} live` : 'Open props board', tabTarget: 'props' }, propTileSummary(game), '', id)}
         </div>
 
+        ${isOpen ? `
         ${renderTabsRail(game, activeTab, id)}
 
         <section class="cards-panel ${activeTab === 'game' ? 'is-active' : ''}" data-panel-id="game">${renderGamePanel(game)}</section>
@@ -6237,6 +6241,7 @@
           ${renderBoxScorePanel(game)}
         </section>
         <section class="cards-panel ${activeTab === 'props' ? 'is-active' : ''}" data-panel-id="props">${renderPropsPanel(game)}</section>
+        ` : ''}
       </article>
     `;
   }
@@ -6457,12 +6462,44 @@
     return;
   }
 
+  function setOpenCard(cardTarget) {
+    state.openCardId = state.openCardId === cardTarget ? null : cardTarget;
+    renderBoard();
+    if (state.openCardId) {
+      const tabKey = state.activeTabs.get(cardTarget) || 'game';
+      if (tabKey === 'box' || tabKey === 'props') {
+        void ensureSimDetail(cardTarget);
+      }
+      const card = findGameCardElement(cardTarget);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }
+
   boardShell.addEventListener('click', (event) => {
+    const foldToggle = event.target.closest('[data-toggle-card]');
+    if (foldToggle) {
+      setOpenCard(foldToggle.getAttribute('data-toggle-card') || '');
+      return;
+    }
+    const stripCard = event.target.closest('.cards-strip-card[data-card-id]');
+    if (stripCard) {
+      event.preventDefault();
+      const stripTarget = stripCard.getAttribute('data-card-id') || '';
+      if (state.openCardId !== stripTarget) {
+        setOpenCard(stripTarget);
+      } else {
+        findGameCardElement(stripTarget)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
     const openCardTab = event.target.closest('[data-open-card-tab]');
     if (openCardTab) {
       const cardTarget = openCardTab.getAttribute('data-card-target') || '';
       const tabKey = openCardTab.getAttribute('data-open-card-tab') || 'game';
       state.activeTabs.set(cardTarget, tabKey);
+      state.openCardId = cardTarget;
       renderBoard();
       if (tabKey === 'box' || tabKey === 'props') {
         void ensureSimDetail(cardTarget);
@@ -6479,6 +6516,7 @@
       const cardTarget = tabButton.getAttribute('data-card-target') || '';
       const tabKey = tabButton.getAttribute('data-card-tab') || 'game';
       state.activeTabs.set(cardTarget, tabKey);
+      state.openCardId = cardTarget;
       renderBoard();
       if (tabKey === 'box' || tabKey === 'props') {
         void ensureSimDetail(cardTarget);
@@ -6501,6 +6539,7 @@
       const cardTarget = marketTab.getAttribute('data-card-target') || '';
       const tabKey = marketTab.getAttribute('data-market-tab-target') || 'game';
       state.activeTabs.set(cardTarget, tabKey);
+      state.openCardId = cardTarget;
       renderBoard();
       if (tabKey === 'box' || tabKey === 'props') {
         void ensureSimDetail(cardTarget);
@@ -6551,6 +6590,7 @@
       if (detail) {
         detail.selectedKey = propSelect.getAttribute('data-prop-select') || null;
         state.activeTabs.set(cardTarget, 'props');
+        state.openCardId = cardTarget;
         renderBoard();
         void ensureSimDetail(cardTarget);
       }
