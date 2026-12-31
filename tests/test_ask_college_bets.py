@@ -72,3 +72,15 @@ def test_a_boosted_bet_and_any_sportsbook_name_are_kept_and_the_capability_flag_
     row = CB.listing(root, ledger_path=led)[0]
     assert row["boosted"] is True and row["book_name"] == "Hard Rock Bet" and row["book"] in ("hardrockbet", "other")
     assert CB.CAPABILITIES["save_any_game"] and CB.CAPABILITIES["womens"] and CB.CAPABILITIES["finished_games"]
+
+
+def test_a_bet_saved_at_8_33_pm_central_gets_the_central_game_date_not_the_utc_one(tmp_path):
+    from datetime import datetime, timezone
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    t = datetime(2026, 12, 31, 2, 33, tzinfo=timezone.utc).timestamp()          # 8:33 PM CT on 12-30 is 02:33 UTC on 12-31
+    CB.save(root, eid="31", seg="g", side="under", line=139.5, price=-122, stake=100, book="betrivers", ledger_path=led, now=t, away="Duke", home="Georgia Tech")
+    row = CB.listing(root, ledger_path=led, now=t)[0]
+    assert row["game_date"] == "2026-12-30" and row["result"] == "open"
+    assert CB.game_date_central({"start": "2026-12-31T02:00Z"}, t) == "2026-12-30"          # the game's own start wins
+    assert CB.game_date_central({"start": "2026-12-31T19:00Z"}, t) == "2026-12-31"
+    assert CB.game_date_central({}, t) == "2026-12-30"

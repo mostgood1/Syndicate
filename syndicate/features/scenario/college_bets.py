@@ -59,7 +59,7 @@ def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledge
     book_key = key if key in AB.BOOKS else "other"          # any sportsbook can be typed: one we do not list is saved as 'other' with the name kept
     sel = f"{side.title()} {line:g} {g.get('away')} @ {g.get('home')} ({SEGS[seg]})"
     t = time.time() if now is None else now
-    date = datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d")
+    date = game_date_central(g, t)
     row = AB.record_placed_ask(sport="ncaab", market="total" if seg == "g" else "total_h1", selection=sel, price=price, stake=stake, book=book_key, boosted=bool(boosted), ref=ref,
                                game_key=f"ncaab|{date}|{eid}", game_date=date, ledger_path=ledger_path, now=datetime.fromtimestamp(t, timezone.utc),
                                extra={"college": True, "event_id": str(eid), "segment": seg, "side": side, "line": line, "book_name": typed or None, "home": g.get("home"), "away": g.get("away"),
@@ -69,6 +69,16 @@ def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledge
 
 def grade_total(side: str, line: float, final_total: float) -> str:
     return ("won" if final_total < line else "push" if final_total == line else "lost") if side == "under" else ("won" if final_total > line else "push" if final_total == line else "lost")
+
+
+def game_date_central(g: dict, saved_at: float) -> str:
+    """The game's own date in Central: from its start time when the game record carries one (box or final), else the Central date of the moment the bet is saved. Never the UTC date, which
+    reads 12-31 for a 12-30 game saved after 6 PM Central."""
+    d = _chicago_date((g or {}).get("start"))
+    if d:
+        return d
+    from zoneinfo import ZoneInfo
+    return datetime.fromtimestamp(saved_at, ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
 
 
 def _chicago_date(start):
@@ -118,7 +128,8 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
     from syndicate.features import prediction_ledger as pl
 
     box, finals = _box(root), _finals(root)
-    today = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime("%Y-%m-%d")
+    from zoneinfo import ZoneInfo
+    today = datetime.fromtimestamp(time.time() if now is None else now, ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
     rows = []
     for r in pl.load_all_predictions(ledger_path=AB.ask_ledger_path(ledger_path)):
         snap = r.get("features_snapshot") or {}
