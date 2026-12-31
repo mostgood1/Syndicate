@@ -224,10 +224,15 @@ def restate_footer(sport: str, chip: dict, line: dict | None) -> str | None:
     """The footer with its book-line parts replaced by the current line (or 'no current line'). Parts that are not a line are kept."""
     keep = [p.strip() for p in str(chip.get("footer") or "").split("\u00b7") if p.strip() and not _is_line_part(p)]
     away, home = str((chip.get("away") or {}).get("abbr") or "AWY"), str((chip.get("home") or {}).get("abbr") or "HOM")
-    parts = list(keep)
+    # THE ODDS ARE ONE LINE; goalies, probables and the NFL slot go on their own line under it (joined by a newline, which the rail draws as a line break)
+    parts: list[str] = []
+    note = " \u00b7 ".join(keep)
+    def done() -> str:
+        odds = " \u00b7 ".join(parts)
+        return f"{odds}\n{note}" if note else odds
     if not line:
         parts.append("no current line")
-        return " \u00b7 ".join(parts)
+        return done()
     sp, tot = line.get("spread_home"), line.get("total")
     if sport == "nhl":
         mh, ma = line.get("ml_home"), line.get("ml_away")
@@ -242,7 +247,7 @@ def restate_footer(sport: str, chip: dict, line: dict | None) -> str | None:
     else:  # only the last change is on file: say that, not "checked"
         ch = line.get("changed_age_s")
         parts.append(f"{line['who']}, last moved {int((ch or 0) // 60)} min ago" if ch is not None and ch < 5400 else f"{line['who']}, last moved {round((ch or 0) / 3600, 1):g} h ago")
-    return " \u00b7 ".join(parts)
+    return done()
 
 
 def attach_current_lines(chips: list, root: Path, now: float | None = None) -> int:

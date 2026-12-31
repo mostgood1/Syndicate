@@ -70,7 +70,7 @@ def test_names_join_with_a_nickname_and_non_line_parts_are_kept(tmp_path):
     chip = {"sport": "nfl", "state": "pregame", "game_key": "2026_17_BAL_CIN", "footer": "TNF \u00b7 CIN \u221210 \u00b7 o/u 50",
             "away": {"abbr": "BAL", "name": "Baltimore Ravens"}, "home": {"abbr": "CIN", "name": "Cincinnati Bengals"}}
     M.attach_current_lines([chip], tmp_path, NOW)
-    assert chip["footer"] == "TNF \u00b7 CIN \u221210.5 \u00b7 o/u 51.5 \u00b7 Fanatics, checked 4 min ago"
+    assert chip["footer"] == "CIN \u221210.5 \u00b7 o/u 51.5 \u00b7 Fanatics, checked 4 min ago\nTNF"   # odds on one line, the slot on its own
 
 
 def test_college_basketball_total_only_and_says_last_moved(tmp_path):
@@ -100,3 +100,9 @@ def test_college_basketball_spread_is_used_when_the_writer_has_one(tmp_path):
     chip = {"sport": "ncaab", "state": "pregame", "game_key": "77", "footer": "", "away": {"abbr": "AAA", "name": "A"}, "home": {"abbr": "BBB", "name": "B"}}
     M.attach_current_lines([chip], tmp_path, NOW)
     assert chip["footer"].startswith("BBB \u22127 \u00b7 o/u 145.5 \u00b7 Fanatics")
+
+
+def test_goalies_sit_on_their_own_line_under_the_odds():
+    chip = _chip(sport="nhl", footer="Goalies: A. Smith \u00b7 B. Jones \u00b7 SAS \u22129")
+    out = M.restate_footer("nhl", chip, None)
+    assert out == "no current line\nGoalies: A. Smith \u00b7 B. Jones"
