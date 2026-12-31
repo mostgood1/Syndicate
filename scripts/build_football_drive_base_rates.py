@@ -105,7 +105,7 @@ def main():
                           "avg_seconds_used": round(sum(t for _, t in rows) / n, 1)})
     doc = {"what": "Past NFL drives from this down and field position: share ending in a touchdown, a field goal or no points, with average game time used. Past games only; DISPLAY ONLY, not a prediction and not a bet signal.",
            "source": f"nflverse play-by-play, NFL regular season {seasons[0]}-{seasons[-1]} ({len(set(zip(d.game_id)))} games, {len(cs)} drive-cell cases), built {datetime.date.today().isoformat()} by scripts/build_football_drive_base_rates.py",
-           "rules": f"a drive counts once per cell (first play there); drives that end a half or the game and drives with a QB kneel are left out; cells under {MIN_CASES} drives are merged with a neighbouring band, or dropped; 3rd short = 3 yards or fewer to go; no_points includes punts, turnovers, turnovers on downs, missed field goals, safeties and opponent touchdowns",
+           "rules": f"a drive counts once per cell (first play there); drives that end a half or the game and drives with a QB kneel are left out; cells under {MIN_CASES} drives are merged with a neighbouring band, or dropped; 3rd short = 3 yards or fewer to go; avg_seconds_used = game seconds from that play to the start of the drive's last play; 4th down counts every play there (go for it, punt, kick); no_points includes punts, turnovers, turnovers on downs, missed field goals, safeties and opponent touchdowns",
            "college_football": "not built: the only college data on this machine is score and clock snapshots, with no down, distance or field position",
            "sample_row": None, "rows": table}
     doc["sample_row"] = next((r for r in table if r["down"] == "1st"), None)
