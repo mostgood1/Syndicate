@@ -49,7 +49,8 @@
     var res = { cards: out, dropped: drop, empty: null, note: tab === "agree" ? AGREE_NOTE : null };
     if (!out.length) {
       var parts = ["No bet is at Opportunity right now."];
-      if (drop.no_reason) parts.push(drop.no_reason + " board pick" + (drop.no_reason === 1 ? " is" : "s are") + " Watch with no sport reason (price only), so " + (drop.no_reason === 1 ? "it stays" : "they stay") + " in the board below.");
+      var bp = cfg && cfg.words && cfg.words.better_price;   /* the one rule's word for a flagged play with no reason of ours (signal_rules.BETTER_PRICE) */
+      if (drop.no_reason) parts.push(drop.no_reason + " board pick" + (drop.no_reason === 1 ? " is" : "s are") + (bp ? " " + bp + " only (a price test passes, no sport reason of ours yet), so " : " Watch with no sport reason (price only), so ") + (drop.no_reason === 1 ? "it stays" : "they stay") + " in the board below.");
       if (drop.sim) parts.push(drop.sim + " held out because our own sim disagrees or contradicts.");
       if (drop.not_a_bet) parts.push(drop.not_a_bet + " held out because the cheat sheet says Not a bet.");
       res.empty = parts.join(" ");

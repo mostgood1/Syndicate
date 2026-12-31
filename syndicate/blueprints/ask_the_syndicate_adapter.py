@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
@@ -569,6 +570,22 @@ def _board_pick_absence_sentence(exclusion: _BoardExclusion) -> str:
     return f"{head}. Of its {exclusion.considered:,} {scope}{noun}, {joined}{overlap}."
 
 
+def _suggested_reason_rule_on() -> bool:
+    """Display only, default OFF (`SYNDICATE_SUGGESTED_REASON_ONLY`): the one meaning of "Suggested" (Amyn 2026-12-31: a play needs a reason of ours;
+    a price-only play is "Better price", a separate list). The word comes from `signal_rules.suggested_label`; nothing here changes which rows are
+    published, their order, the board flag, or any order or plan path."""
+    return str(os.environ.get("SYNDICATE_SUGGESTED_REASON_ONLY") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _suggested_word(row: dict[str, Any]) -> str | None:
+    """"Suggested", "Better price" or None for a board row; the old meaning (the flag alone) while the switch is off."""
+    if not _suggested_reason_rule_on():
+        return "Suggested" if row.get("suggested") is True else None
+    from syndicate.features.shared import signal_rules
+
+    return signal_rules.suggested_label(row)
+
+
 def _board_summary_sentence(rows: Any, excluded_negative: int | _BoardExclusion = 0) -> str:
     """A factual one-liner describing the opportunities actually returned.
 
@@ -601,7 +618,20 @@ def _board_summary_sentence(rows: Any, excluded_negative: int | _BoardExclusion 
                 )
             sentence = f"{leads} bet{'' if leads == 1 else 's'} stand out (proven record and a fresh price); the rest are below the line."
             return sentence
-        sentence = f"Showing the board's top {n} suggested bet{'' if n == 1 else 's'}"
+        better = sum(1 for row in items if _suggested_word(row) == "Better price") if _suggested_reason_rule_on() else 0
+        n_sug = n - better
+        if better and n_sug:
+            sentence = (
+                f"Showing the board's top {n_sug} suggested bet{'' if n_sug == 1 else 's'} (a reason of ours and a price), "
+                f"plus {better} better-price play{'' if better == 1 else 's'} (price only, no reason of ours yet)"
+            )
+        elif better:
+            sentence = (
+                f"Showing {better} better-price play{'' if better == 1 else 's'} from the board: the price tests pass, "
+                "but none has a reason of ours yet, so none is a suggested bet"
+            )
+        else:
+            sentence = f"Showing the board's top {n} suggested bet{'' if n == 1 else 's'}"
         if sports:
             sentence += f" across {', '.join(sports[:4])}" if len(sports) > 1 else f" in {sports[0]}"
         sentence += ", in the board's order."

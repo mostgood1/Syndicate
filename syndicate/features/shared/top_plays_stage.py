@@ -27,7 +27,7 @@ def config() -> dict[str, Any] | None:
 
     vocab = sr.load()["definitions"]["stage"]["vocabulary"]
     return {
-        "words": {"watch": vocab["watch"], "opportunity": "Opportunity", "place": vocab["place"]},
+        "words": {"watch": vocab["watch"], "opportunity": "Opportunity", "place": vocab["place"], "better_price": sr.BETTER_PRICE},
         "colour": {k: sr.COLOUR[k] for k in ("watch", "opportunity", "place")},
         "rule": {"id": "board_suggested", "stage": sr.stage_of("board_suggested")},
         "max_watch": MAX_WATCH,
