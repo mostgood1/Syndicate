@@ -90,8 +90,18 @@ def _low_bound(rule: Mapping[str, Any], group: str | None) -> float | None:
 def stage_of(rule: Mapping[str, Any] | str, group: str | None = None, *, forward_passed: bool = False, stopped: bool = False) -> str:
     """The stage a rule earns when it has FIRED (every trigger condition on now). `group` picks a record group (e.g. men_fanatics_30)."""
     r = get(rule) if isinstance(rule, str) else rule
-    if not r or r.get("status", "live") != "live" or r.get("kind", "signal") != "signal":
+    if not r:
+        return "watch"     # a bet with no registry row can never show above Watch
+    if r.get("status", "live") != "live" or r.get("kind", "signal") != "signal":
         return "none"      # gates, grades, labels and readouts colour nothing
+    stage = _record_stage(r, group, forward_passed, stopped)
+    cap = r.get("max_stage")
+    if cap in ORDER and ORDER[stage] > ORDER[cap]:
+        stage = cap        # a rule that failed its test is held at Watch whatever else is true
+    return stage
+
+
+def _record_stage(r: Mapping[str, Any], group: str | None, forward_passed: bool, stopped: bool) -> str:
     if not r.get("sport_reason"):
         return "watch"
     rec = r.get("record") or {}

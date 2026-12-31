@@ -86,7 +86,8 @@
     "opportunity": "Opportunity for betting",
     "place": "Place this bet",
     "note": "Four stages, approved by Amyn. 'Opportunity' also names the board's opportunity_gate LANE (what select_picks requires): that is a different rule on the same word. In display text the lane is called 'board lane'; the funnel stage keeps the name. (audit finding 13)"
-   }
+   },
+   "absent_rule": "A bet with no registry row is capped at Watch (stage_of returns watch for an unknown id); a rule can carry max_stage to cap it lower than its record would allow."
   },
   "first_sighting": {
    "keyed_by": "team (home/away labels flip on neutral sites)",
@@ -4343,6 +4344,71 @@
    "plain": "Pregame NCAAF segments are push-aware; props and MLB overs count a push as a loss; the live join is strict unless the whole-line switches are on.",
    "pins": [],
    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread); NOT verified by a test"
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "live",
+   "kind": "signal",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": "registered pregame NHL player points test, read 2026-12-31 (fail)",
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "P_nhl_player_points",
+   "name": "NHL pregame player points (failed its registered test)",
+   "scope": {
+    "sport": "nhl",
+    "phase": "pregame",
+    "market": "points",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "our pregame NHL player-points picks"
+   },
+   "record": {
+    "text": "Registered test FAILED (2026-12-31): -3.7% [-7.4, -0.1] on 138 games. Never above Watch; do not bet on our number.",
+    "basis": "price_you_can_take",
+    "games": 138,
+    "return_pct": -3.7,
+    "low": -7.4,
+    "high": -0.1
+   },
+   "max_stage": "watch",
+   "failed_test": true
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "live",
+   "kind": "signal",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": "EPL live win-chance comparison with the market, 20 games, 2026-12",
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "EPL_live_winner",
+   "name": "Premier League live winner on our number (worse than the market)",
+   "scope": {
+    "sport": "soccer",
+    "phase": "live",
+    "market": "h2h",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "our live win chance for English Premier League games"
+   },
+   "record": {
+    "text": "Less accurate than the market over 20 holiday games (PR 391). Totals about even with the market, spreads unproven. Never above Watch; do not bet on our number.",
+    "basis": "calibration_vs_market",
+    "games": 20
+   },
+   "max_stage": "watch",
+   "failed_test": true
   }
  ]
 }
