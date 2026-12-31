@@ -193,3 +193,10 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .sy-pl__msg--error, .sy-pl__msg--more { color: #f0b36a; }
 .sy-pl__marks { margin-top: .3rem; }
 .sy-pl__mark { padding: .35rem .8rem; }
+/* phones: the placed-bet form's wide fields fill the card instead of running off its right edge (display only) */
+.sy-pl__body, .sy-pl__f { max-width: 100%; box-sizing: border-box; }
+.sy-pl__wide input, .sy-pl__wide textarea, .sy-pl__row input { width: 100%; box-sizing: border-box; }
+.sy-pl__f input, .sy-pl__f select, .sy-pl__f textarea { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .sy-pl__f { flex: 1 1 100%; } .sy-pl__f input, .sy-pl__f select { width: 100%; } }
+/* the headline's numbers: larger as well as bold */
+.cp-headline strong { font-size: 1.45rem; }
