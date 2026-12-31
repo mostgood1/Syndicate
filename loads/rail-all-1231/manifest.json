@@ -73,6 +73,55 @@
       ],
       "worker_reason": "Reached by workers only because syndicate.app registers the page blueprints at start-up. Display only: the three chip hooks sit inside the board_game_chips_api request handler, and the proof test checks that no worker-reachable code outside the blueprints uses a new name and that each module imports cleanly and writes nothing.",
       "worker_test": "tests/test_load_rail_all_worker_safety.py::test_each_module_imports_cleanly_in_a_fresh_interpreter_and_writes_nothing"
+    },
+    {
+      "path": "syndicate/features/shared/rail_held_rules.py",
+      "new_sha256": "c7fd708e84a5ac73fb6c279383190293a1a7e4159b4b01bd6d7610ac9a91fcf5",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "A new file in the live tree. Only blueprints bet_slip, rail_watch and intelligence import it; no worker-side code does, and it is pure (same input, same output).",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name",
+      "after_bundles": [
+        "warnings-1225b"
+      ]
+    },
+    {
+      "path": "syndicate/features/shared/honest_edge.py",
+      "new_sha256": "46384e2e44f07fc0fe3b1a013c59f803fc12454ceb85085539f4593af156b79f",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "A new file in the live tree. Nothing a worker imports in the live tree references it (the live layer2_board does not), so a worker never loads it; the web blueprint reads two constants from it.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name",
+      "after_bundles": [
+        "warnings-1225b"
+      ]
+    },
+    {
+      "path": "syndicate/features/shared/live_rail_rows.py",
+      "new_sha256": "858d3e8c65fddaba7ce88d0f1246f7f3a9deaf6ecbdbef2c5a03a1b4fe0bd5d0",
+      "live_sha256": "68aaf3cc7a6dd0186bf66081bb08ef21fa2c7078e48bfa5d7b98e731e0598862",
+      "after_bundles": [
+        "rail-run-fix-1230",
+        "rail-card-size-1230b",
+        "rail-book-lines-1230",
+        "rail-alt-line-1230",
+        "fanatics-first-1230"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers blueprints/intelligence.py, the only caller. The change reads the tail of today's live-gameline ledger and adds one read-only field (live_run) to the rows the live-rail endpoint returns; no worker-reachable code outside the blueprints mentions the new names, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_rail_book_lines_worker_safety.py::test_no_worker_code_outside_the_one_file_mentions_a_changed_name"
     }
   ]
 }
