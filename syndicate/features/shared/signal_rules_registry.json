@@ -1,0 +1,1252 @@
+{
+ "schema": "signal_rules_registry_v1",
+ "version": "2026-12-31",
+ "note": "Display-side registry. Rules marked mirror=true are DEFINED elsewhere (the code named in mirror_of) and read by order paths where order_path is 'reads'; the registry copies them and a parity test fails on drift. It never replaces them. A later move of an order-path rule to read this file is a betting change.",
+ "definitions": {
+  "fresh": {
+   "quote_30s": {
+    "kind": "quote",
+    "limit_s": 30,
+    "measured_at": "check",
+    "applies_to": "rail G1/G5/B1/S2 rules (age of the fair quote at our check)"
+   },
+   "quote_60s_check_70s": {
+    "kind": "quote",
+    "limit_s": 60,
+    "check_limit_s": 70,
+    "measured_at": "check",
+    "applies_to": "blowout-under rules (line last moved within 60 s of our check, our check under 70 s old)"
+   },
+   "quote_120s": {
+    "kind": "quote",
+    "limit_s": 120,
+    "measured_at": "check",
+    "applies_to": "Y rail probation rules"
+   },
+   "rail_display_300s": {
+    "kind": "quote",
+    "limit_s": 300,
+    "measured_at": "now",
+    "applies_to": "slate/rail: a live quote older than this is not shown as a live total"
+   },
+   "funnel_pregame_1800s": {
+    "kind": "quote",
+    "limit_s": 1800,
+    "measured_at": "now",
+    "applies_to": "funnel pregame lines (age at first sighting PLUS time since)"
+   },
+   "funnel_live_180s": {
+    "kind": "quote",
+    "limit_s": 180,
+    "measured_at": "now",
+    "applies_to": "funnel live lines"
+   },
+   "box_90s": {
+    "kind": "box",
+    "limit_s": 90,
+    "measured_at": "now",
+    "applies_to": "live box file behind a rule row; older = no row"
+   }
+  },
+  "started": {
+   "id": "started_game",
+   "rule": "A pregame rule or order is not valid once the game has begun; live rules say so in their scope.phase. Gate: SYNDICATE_GATE_STARTED_GAME_CLOCK (display) and SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME (orders, execution owner).",
+   "mirror_only": true
+  },
+  "edge": {
+   "price_you_can_take": "Return or hit minus the no-vig chance at a price someone could actually get (Fanatics or another named book, at the trigger or 45 s later). The only basis that can earn Opportunity.",
+   "consensus_fair": "Model or hit against the consensus no-vig fair. Not a price. Can earn Watch only.",
+   "fee_net": "Edge after the venue fee (Kalshi, Polymarket).",
+   "clv": "Closing-line value: a price result against the close, not a win/loss result. Watch only."
+  },
+  "proven": {
+   "opportunity": {
+    "needs": "record basis is price_you_can_take, lower bound of the stated interval above 0, a sport_reason present, every trigger condition on now"
+   },
+   "place": {
+    "needs": "the registered forward test passed (its own pass mark), no stop rule hit, Opportunity met"
+   },
+   "model_signal": {
+    "test": "game-clustered log-loss gain on unseen games, lower bound above 0 (the funnel's model path; none passes today)"
+   }
+  },
+  "stage": {
+   "watch": "the rule fired or is close to firing, or it has no sport reason, or its record is not on a takeable price, or two rules on one market disagree",
+   "opportunity": "see proven.opportunity",
+   "place": "see proven.place",
+   "colours": {
+    "place": "green",
+    "opportunity": "green",
+    "watch": "yellow",
+    "none": "none"
+   },
+   "vocabulary": {
+    "all": "All possible bets",
+    "watch": "Watch",
+    "opportunity": "Opportunity for betting",
+    "place": "Place this bet",
+    "note": "Four stages, approved by Amyn. 'Opportunity' also names the board's opportunity_gate LANE (what select_picks requires): that is a different rule on the same word. In display text the lane is called 'board lane'; the funnel stage keeps the name. (audit finding 13)"
+   }
+  },
+  "first_sighting": {
+   "keyed_by": "team (home/away labels flip on neutral sites)",
+   "store": "server (a browser-held first sighting lets two devices disagree)",
+   "status": "not built: the rail keeps it in the browser today"
+  },
+  "line_offered_now": {
+   "rule": "A rule row needs a line a book is offering NOW, at that book. Measured 12-25: 34% of S2 flags (474 of 1,408) sat more than 3 points better than DraftKings' own line at that moment (the consensus row was a stale line from another book); the quote log records changes only, so a closed market still looks open.",
+   "source": ".syndicate/findings_2026-12-25_strategy_hunt.md (branch claude/ask-fanatics-1231b)",
+   "applies_to": [
+    "G1",
+    "G5",
+    "B1",
+    "S2"
+   ]
+  },
+  "as_found": {
+   "_note": "Where the code disagrees with itself: each current value, the one proposed, and why. Nothing here changes behaviour; every proposal is display-side first and any order-path change is a betting change for a window with Amyn's yes.",
+   "proven": {
+    "finding": 4,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": [
+     {
+      "where": "cell_grades.status_for (cell_grades.py:44-47, 82-125, 646-690)",
+      "rule": "PROVEN_BEATS: >=100 bets, >=30 games, lead interval 95% lower bound > 0, ROI upper > 0, family test passed; PROVEN_LOSES: >=30 games and upper < 0; grade expires after 72 h",
+      "switch": "SYNDICATE_CELL_GRADE_READERS per surface, absent=off, unknown value=shadow"
+     },
+     {
+      "where": "live_cell_gate TRIP (X35)",
+      "rule": ">=40 settled bets, >=15 games, flat ROI<0 and game-clustered CI90 upper<0",
+      "switch": "SYNDICATE_LIVE_CELL_TRIP_*"
+     },
+     {
+      "where": "live_cell_gate RE-ARM (X36)",
+      "rule": ">=150 bets, >=40 games, >=14 days, ROI>0, CI95 lower>0 on the paper twin",
+      "switch": "SYNDICATE_LIVE_CELL_REARM_*"
+     },
+     {
+      "where": "bet_slip effective_level",
+      "rule": "30/30 and 100/30 variants"
+     },
+     {
+      "where": "cell_tournament",
+      "rule": "100/30 at z 2.326"
+     },
+     {
+      "where": "cheat_sheet_scorecard",
+      "rule": "30 bets / 5 games"
+     },
+     {
+      "where": "optimizer",
+      "rule": "60/5 with FDR"
+     },
+     {
+      "where": "signal-score funnel (signal_score_counts)",
+      "rule": "game-clustered log-loss gain on unseen games, lower bound > 0"
+     },
+     {
+      "where": "blowout forward test",
+      "rule": "lower 95% game-clustered bound > 0 and return >= +5% at the executable entry, per-record minimum games"
+     }
+    ],
+    "proposed": "cell_grades.status_for is the ONLY 'proven' for a cell. A rule's stage reads its own registered test (a rule is not a cell). The live gate's trip and re-arm stay as written (order path) and are mirrored; their thresholds are named here, not changed. Reason: a cell can be tripped by one rule and 'not proven losing' by another; only the re-arm path reads the shared grade today."
+   },
+   "fresh": {
+    "finding": 5,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current_live_quote_age_s": {
+     "20": "venue websocket (venue_ws_quotes.py:62)",
+     "45": "venue basis edge (venue_basis_edge.py:159, 'a starting position, not a measurement')",
+     "60": "engine paper, college flag, Ask college chat",
+     "90": "bet slip seen age, in-play paper poll age",
+     "120": "live re-sim join per sport (live_gameline_join.py:579/614)",
+     "300": "live cell gate observed age (A1.3), our rail display limit",
+     "600": "join default, rail hold lane ceiling nba/ncaab/wncaab",
+     "900": "engine experts"
+    },
+    "current_pregame_quote_age": {
+     "3600": "NHL/WNBA shortlist, bet slip pregame seen age",
+     "43200": "fair v1, decision policy v1 (12 h)",
+     "50400": "shortlist global (14 h)",
+     "86400": "gate (24 h)"
+    },
+    "current_funnel": {
+     "pregame_s": 1800,
+     "live_s": 180
+    },
+    "proposed": "One freshness policy object with named policies (already started: `definitions.fresh`). A rule row cites a policy id; the funnel's 1800/180 stay as its own policies. Where two surfaces judge the SAME rows (the gate's 300 s observation vs the join's 120 s for basketball/NCAAF), the registry records both and flags the looser one for the owner; no value changes here.",
+    "absent_default_semantics": {
+     "finding": 14,
+     "current": "lane-age gate absent=ON; endgame freshness absent=SHADOW; soccer lane/quote age absent=OFF; stale hold absent=ON; started-game clock absent=OFF but unknown-state demotion absent=ON. Accepted values differ: on | on/live | 1/true/yes/on | tripped.",
+     "proposed": "Every registry row states switch, default-when-absent and accepted values, so the difference is visible; unifying them is a betting change for the order-path ones."
+    }
+   },
+   "fair": {
+    "finding": 6,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": {
+     "SYNDICATE_FAIR_DEVIG_METHOD": "read only at layer2_board:1346 (fleet value: shin per code/memory note)",
+     "odds_book_quotes:2372 and engine_experts:986": "always multiplicative",
+     "anchor tiers": "hard-coded power",
+     "fair v1 and paper policy": "hard-coded shin",
+     "measured": "fair more than 1 pp apart on 25 of 302 joined board-vs-sheet rows (findings_2026-11-23)"
+    },
+    "proposed": "One de-vig entry point honouring one setting. Display surfaces move first; the board, paper policy and anything an order reads are mirrored and move only in a betting-change window. Reason: the same line gets different 'fair' on different pages."
+   },
+   "push_void_roi": {
+    "finding": 7,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "pushes count as a bet in execution and the cell gate, are dropped by the cheat-sheet record and the scorecard; voids handled three ways (paper_settlement, intelligence_evaluation, portfolio_books); prediction_ledger ROI = pnl / prediction count; whole-line over-probabilities count a push as a loss unless the whole-line switches (off when absent) are on",
+    "proposed": "One settle record (won / lost / push / void) and one ROI definition, stated per consumer in the registry until aligned. The choice of how a push counts in a win rate belongs to the grading owner; the registry only makes each consumer's choice visible."
+   },
+   "price_band": {
+    "finding": 3,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "-250..+250 on the cheat sheets only; board, Ask and SGP legs have none",
+    "evidence": "sheet-side only: +250 picks lost 42% on 124 bets",
+    "proposed": "Record the band once with its evidence; applying it to other surfaces is an owner decision (no recorded evidence for the default)."
+   },
+   "ev_floor": {
+    "finding": "hand copies",
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "2.0 in 7 places (one tunable: SYNDICATE_SUGGESTED_MIN_EV_PCT default 2.0); EV>10 cap vs board 5.26% cap; EV bands 0/2/5/10 in 4 files",
+    "proposed": "One named definition; display copies read it, order-path copies mirrored."
+   },
+   "suggested": {
+    "finding": 1,
+    "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)",
+    "current": "stated single definition of a pick (layer2_board._stamp_suggested) re-derived by about 8 other paths; realised return about zero: -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23",
+    "proposed": "Suggested earns Watch, never Opportunity or Place, until its registered first-3-hours read (2027-01-26) says otherwise."
+   }
+  }
+ },
+ "rules": [
+  {
+   "aliases": [
+    "L_ncaab_totals_first",
+    "G1_ncaab_totals_first"
+   ],
+   "owner_lane": "live-rail / decision-engine",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "rail": "yellow",
+    "bet_slip": true
+   },
+   "id": "G1_ncaab_totals_first",
+   "name": "NCAAB live totals, first sighting",
+   "scope": {
+    "sport": "ncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:L_ncaab_totals_first",
+   "trigger": {
+    "text": "sim 10+ points off the line, quote 30 s or newer, first sighting",
+    "min_gap_pp": 10.0,
+    "max_quote_age_s": 30.0,
+    "sighting": "first",
+    "fresh": "quote_30s"
+   },
+   "record": {
+    "text": "Brier gain 0.033 [0.024, 0.042] over the market on 406 games, 11-05..12-02 (a score against the books' fair, not a price)",
+    "basis": "consensus_fair",
+    "games": 406
+   },
+   "real_price_read": {
+    "note": "real-price read on HOLD: 42 of the 150 games needed",
+    "date": "2027-01-07",
+    "source": "prereg_2026-12-25_g1_real_price.md"
+   },
+   "real_price_records": [
+    {
+     "games": 42,
+     "bets": 85,
+     "window": "slates 12-11..12-24",
+     "return_pct": -12.8,
+     "low": -36.3,
+     "high": 11.1,
+     "interval": 90,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 9",
+     "note": "fresh price 30+ s after the flag; registered read HOLD to 01-07 (42 of 150 games); 213 of 217 flags are from 12-11..12-13"
+    }
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
+  },
+  {
+   "aliases": [
+    "L_ncaab_totals_2h",
+    "G1_ncaab_totals_repeat"
+   ],
+   "owner_lane": "live-rail / decision-engine",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "rail": "yellow",
+    "bet_slip": true
+   },
+   "id": "G1_ncaab_totals_repeat",
+   "name": "NCAAB live totals, second half",
+   "scope": {
+    "sport": "ncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:L_ncaab_totals_2h",
+   "trigger": {
+    "text": "sim 10+ points off the line, quote 30 s or newer, second half",
+    "min_gap_pp": 10.0,
+    "max_quote_age_s": 30.0,
+    "sighting": "repeat",
+    "from_period": 2,
+    "fresh": "quote_30s"
+   },
+   "record": {
+    "text": "Brier gain 0.029 over the market on 487 games, 11-05..12-02 (consensus fair, not a price)",
+    "basis": "consensus_fair",
+    "games": 487
+   },
+   "real_price_read": {
+    "note": "second half on fresh state is the one stratum with signal (c 0.39 [0.26, 0.50]); real-price read on HOLD",
+    "date": "2027-01-07"
+   },
+   "real_price_records": [
+    {
+     "games": 417,
+     "bets": 417,
+     "window": "12-08..12-21 (development)",
+     "return_pct": -3.3,
+     "low": -12.3,
+     "high": 5.7,
+     "interval": null,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-26_ncaab_h2_fresh_totals_result.md",
+     "note": "men's second-half fresh-state totals; closed, does not pay at real prices; holdout 12-22.. -8.4% [-30.1, +13.4] on 70 games; interval level not stated in the file (bootstrap by game)"
+    }
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
+  },
+  {
+   "aliases": [
+    "L_ncaaf_totals",
+    "G5_ncaaf_totals_any"
+   ],
+   "owner_lane": "live-rail / college-football",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "rail": "yellow",
+    "bet_slip": true
+   },
+   "id": "G5_ncaaf_totals_any",
+   "name": "NCAAF live totals",
+   "scope": {
+    "sport": "ncaaf",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:L_ncaaf_totals",
+   "trigger": {
+    "text": "sim 10+ points off the line, quote 30 s or newer, any sighting",
+    "min_gap_pp": 10.0,
+    "max_quote_age_s": 30.0,
+    "sighting": "any",
+    "fresh": "quote_30s"
+   },
+   "record": {
+    "text": "Brier gain 0.040 [0.014, 0.065] over the market on 112 games (short record)",
+    "basis": "consensus_fair",
+    "games": 112
+   },
+   "held_by": "SYNDICATE_RAIL_UNPROVEN_RULES / SYNDICATE_NCAAF_TOTALS_GREEN_HOLD",
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
+  },
+  {
+   "aliases": [
+    "B1_wncaab_totals_first",
+    "Y_wncaab_totals"
+   ],
+   "owner_lane": "live-rail / college-basketball",
+   "status": "live",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": {
+    "file": "scripts/live_edge_prereg_1222.py",
+    "read_date": "2027-01-05",
+    "state": "running"
+   },
+   "surfaces": {
+    "rail": "yellow"
+   },
+   "id": "B1_wncaab_totals",
+   "name": "WNCAAB live totals (B1 gap 12+ and probation gap 10+ are ONE rule)",
+   "scope": {
+    "sport": "wncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "sim 10+ points off the line (12+ is the registered B1 band), quote 30 s or newer, first sighting",
+    "min_gap_pp": 10.0,
+    "registered_gap_pp": 12.0,
+    "max_quote_age_s": 30.0,
+    "sighting": "first",
+    "fresh": "quote_30s"
+   },
+   "record": {
+    "text": "+9.5 points over the consensus fair [+1.6, +17.1], 145 games, 12-08..12-21 (one window, consensus not a price) (consensus fair, not a price). At real prices: +7.6% [-12.1, +29.0] on 84 games (97.5%)",
+    "basis": "consensus_fair",
+    "games": 145,
+    "return_pct": 9.5,
+    "low": 1.6,
+    "high": 17.1,
+    "interval": 95
+   },
+   "real_price_records": [
+    {
+     "games": 84,
+     "bets": 459,
+     "window": "12-08..12-21",
+     "return_pct": 7.6,
+     "low": -12.1,
+     "high": 29.0,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "OPEN"
+    },
+    {
+     "games": 99,
+     "bets": 602,
+     "window": "11-08..12-07",
+     "return_pct": 0.8,
+     "low": -17.0,
+     "high": 17.3,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "earlier window"
+    }
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
+  },
+  {
+   "aliases": [],
+   "owner_lane": "live-rail / college-basketball",
+   "status": "live",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": {
+    "file": "scripts/live_edge_prereg_1222_spread.py",
+    "read_date": "2027-01-05",
+    "state": "running"
+   },
+   "surfaces": {
+    "rail": "yellow"
+   },
+   "id": "S2_ncaab_spreads_first",
+   "name": "NCAAB live main spreads, first sighting",
+   "scope": {
+    "sport": "ncaab",
+    "phase": "live",
+    "market": "spreads",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "gap 10+, quote 30 s or newer, first sighting keyed by team",
+    "min_gap_pp": 10.0,
+    "max_quote_age_s": 30.0,
+    "sighting": "first",
+    "fresh": "quote_30s"
+   },
+   "record": {
+    "text": "+14.4 points over the consensus fair [+8.9, +19.9], 175 games, 12-08..12-21; at real prices the 12-25 hunt read +4.8% [-4.4, +14.2] on 323 games and does not pass",
+    "basis": "consensus_fair",
+    "games": 175,
+    "return_pct": 14.4,
+    "low": 8.9,
+    "high": 19.9,
+    "interval": 90
+   },
+   "real_price_records": [
+    {
+     "games": 323,
+     "bets": 1432,
+     "window": "12-08..12-21",
+     "return_pct": 4.8,
+     "low": -4.4,
+     "high": 14.2,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "fresh prices only: +1.6% [-8.6, +12.0] on 285 games"
+    },
+    {
+     "games": 1123,
+     "bets": 10176,
+     "window": "11-08..12-07",
+     "return_pct": -1.0,
+     "low": -4.8,
+     "high": 2.7,
+     "interval": 97.5,
+     "basis": "price_you_can_take",
+     "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
+     "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
+     "note": "fresh only: -2.3% [-6.7, +2.1]; by the registered rule S2 does not pass"
+    }
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
+  },
+  {
+   "aliases": [],
+   "owner_lane": "live-rail",
+   "status": "live",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "rail": "yellow"
+   },
+   "id": "Y_ncaab_totals_q120",
+   "name": "NCAAB live totals on a 31-120 s quote (probation)",
+   "scope": {
+    "sport": "ncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "gap 10+, quote 31-120 s",
+    "min_gap_pp": 10.0,
+    "max_quote_age_s": 120.0,
+    "fresh": "quote_120s"
+   },
+   "record": {
+    "text": "first sighting -0.017 vs -0.041 on a 30 s quote; not certified",
+    "basis": "consensus_fair"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "live-rail",
+   "status": "live",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "rail": "yellow"
+   },
+   "id": "Y_nhl_h2h",
+   "name": "NHL live moneyline (probation)",
+   "scope": {
+    "sport": "nhl",
+    "phase": "live",
+    "market": "h2h",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "gap 10+, quote 120 s or newer",
+    "min_gap_pp": 10.0,
+    "max_quote_age_s": 120.0,
+    "fresh": "quote_120s"
+   },
+   "record": {
+    "text": "on probation, not certified",
+    "basis": "consensus_fair"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": true
+   },
+   "id": "P_ncaaf_ev5_8",
+   "name": "NCAAF pregame at model EV 5-8%",
+   "scope": {
+    "sport": "ncaaf",
+    "phase": "pregame",
+    "market": "game",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:P_ncaaf_ev5_8",
+   "trigger": {
+    "text": "model EV 5-8% at the book's price"
+   },
+   "record": {
+    "text": "+1.34 points CLV (z 3.5, 32 bets)",
+    "basis": "clv",
+    "games": 32
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": true
+   },
+   "id": "P_nhl_assists",
+   "name": "NHL assists pregame at model EV 2-6%",
+   "scope": {
+    "sport": "nhl",
+    "phase": "pregame",
+    "market": "assists",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:P_nhl_assists",
+   "trigger": {
+    "text": "model EV 2-6% (shrunk basis)"
+   },
+   "record": {
+    "text": "+2.78 points fee-net CLV (85 bets / 60 events, mostly unders)",
+    "basis": "clv",
+    "games": 60
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "shadow",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "S_sheet_value_nba",
+   "name": "Cheat-sheet value at DraftKings/Fanatics (nba)",
+   "scope": {
+    "sport": "nba",
+    "phase": "pregame",
+    "market": "props",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:S_sheet_value_nba",
+   "trigger": {
+    "text": "book itself 2%+ over the no-vig fair, sim backs the side"
+   },
+   "record": {
+    "text": "30 rows, -0.7% on 29 graded",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "paper",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "M_sheet_value_nba",
+   "name": "Cheat-sheet value at BetMGM, paper (nba)",
+   "scope": {
+    "sport": "nba",
+    "phase": "pregame",
+    "market": "props",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:M_sheet_value_nba",
+   "trigger": {
+    "text": "BetMGM itself 2%+ over the no-vig fair"
+   },
+   "record": {
+    "text": "paper only",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "shadow",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "S_sheet_value_nhl",
+   "name": "Cheat-sheet value at DraftKings/Fanatics (nhl)",
+   "scope": {
+    "sport": "nhl",
+    "phase": "pregame",
+    "market": "props",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:S_sheet_value_nhl",
+   "trigger": {
+    "text": "book itself 2%+ over the no-vig fair, sim backs the side"
+   },
+   "record": {
+    "text": "10 rows, +13.5% on 8 graded",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "paper",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "M_sheet_value_nhl",
+   "name": "Cheat-sheet value at BetMGM, paper (nhl)",
+   "scope": {
+    "sport": "nhl",
+    "phase": "pregame",
+    "market": "props",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:M_sheet_value_nhl",
+   "trigger": {
+    "text": "BetMGM itself 2%+ over the no-vig fair"
+   },
+   "record": {
+    "text": "paper only",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "shadow",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "S_sheet_value_nfl",
+   "name": "Cheat-sheet value at DraftKings/Fanatics (nfl)",
+   "scope": {
+    "sport": "nfl",
+    "phase": "pregame",
+    "market": "props",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:S_sheet_value_nfl",
+   "trigger": {
+    "text": "book itself 2%+ over the no-vig fair, sim backs the side"
+   },
+   "record": {
+    "text": "15 rows, -28 to -35% on 15 graded, noise",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "decision-engine",
+   "status": "paper",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "bet_slip": false
+   },
+   "id": "M_sheet_value_nfl",
+   "name": "Cheat-sheet value at BetMGM, paper (nfl)",
+   "scope": {
+    "sport": "nfl",
+    "phase": "pregame",
+    "market": "props",
+    "segment": "full"
+   },
+   "mirror_of": "bet_slip.RULES:M_sheet_value_nfl",
+   "trigger": {
+    "text": "BetMGM itself 2%+ over the no-vig fair"
+   },
+   "record": {
+    "text": "paper only",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask / bet-scoring",
+   "status": "live",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": "Game state, not price: a 20+ point lead late in the second half means the leader empties the bench and runs the clock while the book's total still carries the earlier pace. Stored facts shown per game: pace so far vs the pace the line needs, fouls and bonus, free-throw rate. Missing in our feed: substitutions and the last few minutes' pace.",
+   "registered_test": {
+    "file": ".syndicate/prereg_2026-12-30_blowout_under_forward_test.md",
+    "pass_mark": "lower 95% bound > 0 and return >= +5% at the 45 s entry",
+    "min_games": {
+     "fanatics_30": 40,
+     "fanatics_20_29": 60,
+     "other_30": 60,
+     "other_20_29": 100
+    },
+    "read_date": "2027-03-15 latest",
+    "state": "running"
+   },
+   "surfaces": {
+    "ask": true,
+    "alerts": true,
+    "funnel": true
+   },
+   "id": "blowout_under_men",
+   "name": "Men's blowout under",
+   "scope": {
+    "sport": "ncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full",
+    "side": "under"
+   },
+   "trigger": {
+    "text": "second half, lead 20+, 3:00-6:00 left, total 4.2+ points a minute above the score, quote under 60 s old, under -125 or better, Fanatics first",
+    "fresh": "quote_60s_check_70s",
+    "evaluator": "syndicate.features.scenario.blowout.flag"
+   },
+   "record": {
+    "text": "price 45 s after the trigger, this season: Fanatics 30+ +17.1% [+2.4, +30.8] 122 games; Fanatics 20-29 +11.4% [-0.9, +23.8] 151; other books 30+ +30.3% [+21.1, +39.5] 242; 20-29 +25.2% [+17.2, +32.8] 338",
+    "basis": "price_you_can_take",
+    "interval": 90,
+    "source": ".syndicate/data_2026-12-30_rebuild_ncaab_blowout_45s.txt"
+   },
+   "groups": {
+    "men_fanatics_30": {
+     "low": 2.4,
+     "games": 122
+    },
+    "men_fanatics_20_29": {
+     "low": -0.9,
+     "games": 151
+    },
+    "men_other_30": {
+     "low": 21.1,
+     "games": 242
+    },
+    "men_other_20_29": {
+     "low": 17.2,
+     "games": 338
+    }
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask / bet-scoring",
+   "status": "live",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": "Game state, not price: a 20+ point lead late in the second half means the leader empties the bench and runs the clock while the book's total still carries the earlier pace. Stored facts shown per game: pace so far vs the pace the line needs, fouls and bonus, free-throw rate. Missing in our feed: substitutions and the last few minutes' pace.",
+   "registered_test": {
+    "file": ".syndicate/prereg_2026-12-30_womens_blowout_under_forward_test.md",
+    "min_games": {
+     "30": 40,
+     "20_29": 60
+    },
+    "state": "running"
+   },
+   "surfaces": {
+    "ask": true,
+    "alerts": true,
+    "funnel": true
+   },
+   "id": "blowout_under_women",
+   "name": "Women's blowout under",
+   "scope": {
+    "sport": "wncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full",
+    "side": "under"
+   },
+   "trigger": {
+    "text": "4th quarter, lead 20+, 2:00-6:00 left, total 3.8+ points a minute above the score, quote under 60 s old, under -125 or better, any sportsbook",
+    "fresh": "quote_60s_check_70s",
+    "evaluator": "syndicate.features.scenario.blowout.flag_women"
+   },
+   "record": {
+    "text": "price 45 s after the trigger, this season (development result): 30+ +46.5% [+35.3, +58.2] 118 games; 20-29 +11.4% [-5.8, +28.9] 75",
+    "basis": "price_you_can_take",
+    "interval": 90,
+    "source": ".syndicate/data_2026-12-30_rebuild_wncaab_blowout.txt"
+   },
+   "groups": {
+    "women_30": {
+     "low": 35.3,
+     "games": 118
+    },
+    "women_20_29": {
+     "low": -5.8,
+     "games": 75
+    }
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "board",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "cheat_sheet": true,
+    "board": true
+   },
+   "id": "board_suggested",
+   "name": "Board suggested flag (and the cheat sheet's suggested section)",
+   "scope": {
+    "sport": "all",
+    "phase": "pregame",
+    "market": "all",
+    "segment": "all"
+   },
+   "mirror_of": "layer2_board._stamp_suggested (the portfolio buyer reads it)",
+   "trigger": {
+    "text": "opportunity lane, EV floor, fee-net EV, a two-sided fair, 2+ books"
+   },
+   "record": {
+    "text": "real-money record negative: Kalshi pregame -8.7% [-12.4, -4.9] on 1,454 bets; Polymarket pregame -8.1% [-13.7, -2.3] on 760; Suggested set realised -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23 (audit finding 1); first-3-hours read 2027-01-26",
+    "basis": "price_you_can_take"
+   },
+   "switch": {
+    "env": "SYNDICATE_SUGGESTED_MIN_EV_PCT",
+    "default_when_absent": "2.0"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask",
+   "status": "off",
+   "mirror": true,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "ask": false
+   },
+   "id": "ask_leans",
+   "name": "Ask lean text",
+   "scope": {
+    "sport": "nba,nfl",
+    "phase": "live",
+    "market": "totals",
+    "segment": "all"
+   },
+   "mirror_of": "scenario.answer.LEANS_ENABLED = False",
+   "trigger": {
+    "text": "similar games, 5+ points over break-even, within 12 of the market"
+   },
+   "record": {
+    "text": "views: 44 past at 48% (nfl), 179 at 50% (nba)",
+    "basis": "price_you_can_take"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "execution",
+   "status": "off",
+   "mirror": true,
+   "order_path": "reads",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "id": "college_live_C3_C4r",
+   "name": "In-game college entry rules C3 and C4r",
+   "scope": {
+    "sport": "ncaab,wncaab",
+    "phase": "live",
+    "market": "totals,spreads,h2h",
+    "segment": "full"
+   },
+   "mirror_of": "execution_college_live_rules (SYNDICATE_INPLAY_COLLEGE_RULES off|paper|live)",
+   "trigger": {
+    "text": "registered shifts on the books' fair; see the module"
+   },
+   "record": {
+    "text": "forward results vs the books' price, not Kalshi's ask",
+    "basis": "consensus_fair"
+   }
+  },
+  {
+   "id": "cell_grades_status_for",
+   "aliases": [],
+   "name": "Shared cell grade (the one 'proven' for a cell)",
+   "kind": "grade",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "cell_grades.py:44-47,82-125,646-690",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "status_for: CLV, ROI, Brier in that order"
+   },
+   "record": {
+    "text": "PROVEN_BEATS needs >=100 bets, >=30 games, CI95 lower>0; grade expires in 72 h; docs/ai_context/unified_cell_grade_design.md",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_CELL_GRADE_READERS per surface (bet_slip|rail|cheat_sheets|decision_engine)",
+    "default_when_absent": "off; unknown value = shadow"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "live_cell_gate_trip",
+   "aliases": [],
+   "name": "Live cell gate: trip",
+   "kind": "gate",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "live_cell_gate.py:50-52,422-431 (X35)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ">=40 settled bets, >=15 games, flat ROI<0 and game-clustered CI90 upper<0"
+   },
+   "record": {
+    "text": "fleet has the gate on, START and VETO unset (12-30 read)",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_LIVE_CELL_TRIP_{MIN_BETS,MIN_GAMES,CI,LOSS_DOLLARS}",
+    "default_when_absent": "code defaults 40/15/CI90"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "live_cell_gate_rearm",
+   "aliases": [],
+   "name": "Live cell gate: re-arm from the paper twin",
+   "kind": "gate",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "live_cell_gate.py:54-57,434-443 (X36)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ">=150 bets, >=40 games, >=14 days, ROI>0, CI95 lower>0"
+   },
+   "record": {
+    "text": "",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_LIVE_CELL_REARM_*",
+    "default_when_absent": "code defaults 150/40/14d/CI95"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "live_maker_only",
+   "aliases": [],
+   "name": "Live taker pause (maker-only)",
+   "kind": "gate",
+   "status": "live",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "live_maker_only.py:33; inplay_entries_live.py:316 (X5); PR 600 for the in-game path",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "refuse taker entries when on"
+   },
+   "record": {
+    "text": "user 2026-12-08 'Pause now, then earn it'; on in the fleet since 12-11",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_LIVE_MAKER_ONLY",
+    "default_when_absent": "off"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "scale_gate",
+   "aliases": [],
+   "name": "Gate to scale caps",
+   "kind": "readout",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "scripts/live_book_edge_readout.py:60-61,289-335 (X49)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ">=800 independent events since the last betting change, ROI CI95 lower>0, CLV agrees, top stake quartile"
+   },
+   "record": {
+    "text": "user 2026-11-16 'Adopt as drafted'; a readout, no code acts on it",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "none",
+    "default_when_absent": "n/a"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "cheat_sheet_trust_labels",
+   "aliases": [],
+   "name": "Cheat-sheet trust labels (Not a bet / Not proven yet)",
+   "kind": "label",
+   "status": "live",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "cheat_sheets.py:157-287,1765-1830 (C18, C19)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "hard-coded per-sport market sets"
+   },
+   "record": {
+    "text": "per-sport Brier gaps in comments (NHL SOG +0.0095 [+0.0050,+0.0141]; NBA all spans 0); labels gate nothing (audit C-4)",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_CHEATSHEET_{NCAAF,NHL,NBA}_PROP_LABEL, ..._GAME_LINE_LABEL, ..._NFL_TOTAL_LABEL, ..._NCAAF_GAME_LINE_LABEL",
+    "default_when_absent": "on (off/0/false/no disables)"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "ask_graded_headline",
+   "aliases": [],
+   "name": "Ask graded headline",
+   "kind": "label",
+   "status": "off",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "ask_the_syndicate_adapter.py:1371,1403-1425 (A4)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "the shared cell-grade rule"
+   },
+   "record": {
+    "text": "lead only if cell_grades = PROVEN_BEATS and price age < 2,700 s",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_ASK_GRADED_HEADLINE",
+    "default_when_absent": "off"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "signal_score_counts",
+   "aliases": [],
+   "name": "Funnel counts (model signals)",
+   "kind": "signal",
+   "status": "off",
+   "mirror": true,
+   "order_path": "none",
+   "mirror_of": "signal_score_counts.py:34-60 (S7)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": "eligible = has sim and cell not loses_to_market; stale after 1800 s pregame / 180 s live"
+   },
+   "record": {
+    "text": "proven set empty: four registered tests 2026-12-26, none beat the market",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "SYNDICATE_SIGNAL_SCORE_WRITE, SYNDICATE_SIGNAL_SCORE_LISTS",
+    "default_when_absent": "off"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  },
+  {
+   "id": "price_ev_calibration",
+   "aliases": [],
+   "name": "Price-EV calibration (shadow haircut)",
+   "kind": "grade",
+   "status": "shadow",
+   "mirror": true,
+   "order_path": "reads",
+   "mirror_of": "price_ev_calibration.py:42-43 (G15)",
+   "owner_lane": null,
+   "scope": {},
+   "trigger": {
+    "text": ""
+   },
+   "record": {
+    "text": "per cell >=40 orders and >=20 games, game bootstrap 2000 seed 7, BH q 0.10; haircut shadow only; feeds the gate veto and cell_grades",
+    "basis": "n/a"
+   },
+   "switch": {
+    "env": "none",
+    "default_when_absent": "n/a"
+   },
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {},
+   "source": "audit 2026-12-31 at 9de20c30a (code reading by the audit thread; not re-verified here)"
+  }
+ ]
+}

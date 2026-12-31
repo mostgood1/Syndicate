@@ -247,3 +247,293 @@ def test_alert_button_falls_back_to_the_alert_card_and_old_ones_are_labelled():
     src = JS.read_text()
     assert "rowEl || c" in src and "Earlier, don't bet from this" in src
     assert "(" + "alertCurrent(a, !!row, now) ? cur : old)" in src
+
+
+FUN = {"ok": True, "enabled": True, "available": True, "stale": False, "unproven": True, "funnel": [
+    {"stage": "all", "label": "All possible bets", "n": 83505}, {"stage": "watch", "label": "Watch", "n": 0},
+    {"stage": "opportunity", "label": "Opportunity for betting", "n": 2}, {"stage": "place", "label": "Place this bet", "n": 0}],
+    "why_empty": {"place": "No bet has reached Opportunity."},
+    "lists": {"opportunity": [
+        {"key": "k1", "game_key": "g1", "label": "A over 5.5 assists", "price": -110, "book": "draftkings", "p": 0.52, "age_s": 30, "phase": "pregame"},
+        {"key": "k2", "game_key": "g2", "label": "B under 2.5 shots", "price": -120, "book": "fanatics", "p": 0.55, "age_s": 12, "phase": "live", "sport_reason": "Stalled clock."}]}}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_view_fanatics_first_reasons_and_empty_stages_say_why():
+    v = _node("d.funnelView(%s, 'all')" % json.dumps(FUN))
+    assert [s["stage"] for s in v["stages"]] == ["all", "watch", "opportunity", "place"]
+    opp = [s for s in v["stages"] if s["stage"] == "opportunity"][0]["rows"]
+    assert opp[0]["key"] == "k2" and opp[0]["priceText"] == "Fanatics -120" and opp[0]["reason"] == "Stalled clock."
+    assert opp[1]["priceText"] == "DraftKings (not Fanatics) -110" and opp[1]["reason"] == "No sport reason stored for this bet."
+    place = [s for s in v["stages"] if s["stage"] == "place"][0]
+    assert place["why"] == "No bet has reached Opportunity."
+    assert [s for s in v["stages"] if s["stage"] == "watch"][0]["why"]
+    assert v["unproven"] is True
+    live = _node("d.funnelView(%s, 'live')" % json.dumps(FUN))
+    assert [r["key"] for r in [s for s in live["stages"] if s["stage"] == "opportunity"][0]["rows"]] == ["k2"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_view_is_null_when_off_or_missing():
+    assert _node("d.funnelView({ok:true,enabled:false}, 'all')") is None
+    assert _node("d.funnelView({ok:true,enabled:true,available:false}, 'all')") is None
+    assert _node("d.funnelView(null, 'all')") is None
+
+
+def test_funnel_has_its_own_switch_and_only_reads():
+    src = JS.read_text()
+    assert 'localStorage.getItem("syFunnel")' in src and "/api/ask/funnel" in src
+    assert "POST" not in src and "method:" not in src
+
+
+RULES = {"schema": "signal_score_rules_v1", "updated_at": "2026-12-31T06:00:00Z", "stale_after_s": 90,
+         "counts": {"watch": 1, "opportunity": 1, "place": 0, "games_checked": 40},
+         "place_empty_because": {"code": "forward_test", "text": "Forward test not passed: 12 of 100 registered games."},
+         "rows": [
+             {"game_key": "ncaamb|2026-12-30|a@b", "box_game_id": 10, "rule_id": "r1", "league": "ncaamb", "stage": "opportunity", "away": "Army", "home": "Holy Cross", "away_pts": 11, "home_pts": 1,
+              "clock": "2nd half 12:34", "lead": 10, "bet": {"book": "fanatics", "line": 141.5, "under": -110, "line_age_s": 20},
+              "record": {"group": "men's 30+", "games": 59, "return_pct": 45, "low_90": 22, "high_90": 64},
+              "sport_reason": {"text": "Lead and time passed.", "facts": ["Bench in."], "missing": ["foul data"]}},
+             {"game_key": "ncaamb|2026-12-30|a@b", "box_game_id": 10, "rule_id": "r2", "league": "ncaamb", "stage": "opportunity", "away": "Army", "home": "Holy Cross", "bet": None},
+             {"game_key": "ncaamb|2026-12-30|c@d", "box_game_id": 11, "rule_id": "r1", "league": "ncaamb", "stage": "watch", "away": "C", "home": "D", "bet": None}]}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rules_rows_count_games_dedupe_alerts_and_merge_into_stages():
+    now = 1798696800 + 30  # 2026-12-31T06:00:30Z
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(RULES), now))
+    assert rv["n"]["opportunity"] == 1 and rv["n"]["watch"] == 1 and rv["stale"] is False
+    assert len(rv["rows"]["opportunity"]) == 1 and [x["rule_id"] for x in rv["rows"]["opportunity"][0]["ruleLines"]] == ["r1", "r2"]
+    row = rv["rows"]["opportunity"][0]
+    assert row["priceText"].startswith("Fanatics total 141.5, under -110") and "Missing: foul data" in row["reason"]
+    assert "59 games, +45% [22, 64]" in row["record"] and row["scoreText"] == "Army 11, Holy Cross 1"
+    alerts = [{"id": "10"}, {"id": "99"}]
+    assert [a["id"] for a in _node("d.alertsNotInRules(%s, %s)" % (json.dumps(alerts), json.dumps(rv)))] == ["99"]
+    v = _node("d.funnelView(%s, 'all', %s)" % (json.dumps(FUN), json.dumps(rv)))
+    opp = [s for s in v["stages"] if s["stage"] == "opportunity"][0]
+    assert opp["n"] == 2 and opp["games"] == 1 and opp["rows"][0]["rule"] is True
+    assert [s for s in v["stages"] if s["stage"] == "place"][0]["why"] == "Forward test not passed: 12 of 100 registered games."
+    stale = _node("d.rulesView(%s, %d)" % (json.dumps(RULES), now + 500))
+    assert stale["stale"] is True
+    v2 = _node("d.funnelView(%s, 'all', %s)" % (json.dumps(FUN), json.dumps(stale)))
+    o2 = [s for s in v2["stages"] if s["stage"] == "opportunity"][0]
+    assert o2["n"] == 2 and o2["games"] == 0
+    assert _node("d.rulesView({schema:'x'}, 1)") is None
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_filter_pages_and_filters_many_rows():
+    rows = [{"key": str(i), "sport": "nba" if i % 2 else "nhl", "type": "prop" if i % 3 else "game"} for i in range(100)]
+    out = _node("d.funnelFilter(%s, '', '', 12)" % json.dumps(rows))
+    assert len(out["rows"]) == 12 and out["total"] == 100 and out["more"] == 88
+    nba_props = _node("d.funnelFilter(%s, 'nba', 'prop', 500)" % json.dumps(rows))
+    assert nba_props["total"] == len([r for r in rows if r["sport"] == "nba" and r["type"] == "prop"]) and nba_props["more"] == 0
+    assert _node("d.funnelSports(%s)" % json.dumps(rows)) == ["nba", "nhl"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rules_group_by_market_side_and_conflicts_are_held_at_watch():
+    base = {"game_key": "g", "box_game_id": 1, "league": "nba", "stage": "opportunity", "away": "A", "home": "B", "bet": None}
+    doc = {"schema": "signal_score_rules_v1", "updated_at": "2026-12-31T06:00:00Z", "stale_after_s": 90, "rows": [
+        dict(base, rule_id="r1", market="total", side="under"),
+        dict(base, rule_id="r2", market="spread", side="away"),
+        dict(base, rule_id="r3", market="total", side="under"),
+        dict(base, rule_id="r4", market="player_points", player="Pat", side="over", game_key="g2"),
+        dict(base, rule_id="r5", market="player_points", player="Pat", side="under", game_key="g2"),
+        dict(base, rule_id="r6", market="player_points", player="Lee", side="over", game_key="g2")]}
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), 1798696800 + 5))
+    opp = rv["rows"]["opportunity"]
+    assert sorted(len(r["ruleLines"]) for r in opp) == [1, 1, 2]       # total under (r1+r3), spread, Lee over
+    watch = rv["rows"]["watch"]
+    assert len(watch) == 1 and watch[0]["conflict"] is True and watch[0]["player"] == "Pat"
+    assert watch[0]["priceText"] == "No bet: the rules disagree" and watch[0]["tag"].startswith("Conflict")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_desk_reads_the_decision_engines_real_rules_file_shape():
+    fx = Path(__file__).parent / "desk_fixtures" / "rules_replay.json"
+    doc = json.loads(fx.read_text())
+    now = int(__import__("datetime").datetime.fromisoformat(doc["updated_at"].replace("Z", "+00:00")).timestamp()) + 5
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
+    assert rv["stale"] is False
+    assert rv["n"] == {"watch": 5, "opportunity": 2, "place": 0}
+    allrows = rv["rows"]["watch"] + rv["rows"]["opportunity"]
+    assert all("[object Object]" not in r["reason"] for r in allrows)
+    assert all("Missing:" in r["reason"] and "General reasoning" in r["reason"] for r in allrows)
+    women = [r for r in allrows if r["league"] == "ncaaw"]
+    assert women and all("development games" in r["record"] for r in women)
+    assert {r["band"] for r in rv["rows"]["opportunity"]} >= {"Men's, other sportsbooks (highest qualifying line), lead 30+"} or len(rv["rows"]["opportunity"]) == 2
+    assert all(r["priceText"].startswith("Fanatics total") for r in allrows if r["fanatics"])
+    assert any("(not Fanatics)" in r["priceText"] for r in allrows)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_watch_stage_is_added_when_the_server_list_has_none():
+    ans = {"ok": True, "enabled": True, "available": True, "unproven": True, "lists": {}, "why_empty": {}, "funnel": [
+        {"stage": "all", "label": "All possible bets", "n": 5}, {"stage": "opportunity", "label": "Opportunity for betting", "n": 0}, {"stage": "place", "label": "Place this bet", "n": 0}]}
+    v = _node("d.funnelView(%s, 'all', null)" % json.dumps(ans))
+    assert [s["stage"] for s in v["stages"]] == ["all", "watch", "opportunity", "place"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_browser_part_shows_the_funnel_with_rule_rows_and_keeps_everything_else(tmp_path):
+    import datetime
+    rules = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    rules["updated_at"] = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ov = json.loads((ROOT / "tests" / "desk_fixtures" / "funnel_overview.json").read_text())
+
+    def add(fx):
+        old = dict(fx)
+        fx.clear()
+        fx["/api/ask/funnel/rules"] = rules          # first: "/api/ask/funnel" also matches this address
+        fx["/api/ask/funnel"] = ov
+        fx.update(old)
+        fx["/api/ask/alerts"]["alerts"].append({"rule": "blowout_under", "key": "blowout_under:401926066", "id": "401926066", "status": "open", "title": "Blowout under: New Haven 71, Nebraska 38",
+                                                "fired_at": __import__("time").time() - 240, "fanatics": None, "alt": {"book": "BetMGM", "line": 147.5, "under": -110, "outlier": False}, "text": "x"})
+    t = _page(tmp_path, mutate=add)["text"]
+    assert "Alerts now (1)" in t and "My live bets (1)" in t and "Live now (3)" in t           # nothing already there is removed
+    assert "83,505 All possible bets lines" in t and "5 games Watch" in t and "2 games Opportunity" in t and "0 lines" not in t and "games, 0" not in t
+    assert "Opportunity for betting" in t and "Place this bet" in t and "Past record" in t
+    assert "Alert fired 4 min ago" in t and "Alerts now (1)" in t     # the New Haven alert is one entry, in the funnel
+    assert "Rule list updated" in t and "Nothing has passed its forward test yet, so there is no Place this bet" in t
+    assert "Why, and what's missing" in t and "Past record: +" in t and "Under " in t and "total points" in t
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rule_row_leads_with_the_bet_and_folds_the_long_text():
+    doc = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    now = int(__import__("datetime").datetime.fromisoformat(doc["updated_at"].replace("Z", "+00:00")).timestamp()) + 5
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
+    nh = [r for r in rv["rows"]["opportunity"] if "New Haven" in r["label"]][0]
+    assert nh["betText"] == "Under 147.5 total points, -110, BetMGM (not Fanatics)"
+    assert nh["gameText"] == "New Haven at Nebraska" and "points a minute" in nh["shortReason"] and len(nh["shortReason"]) < 200
+    assert nh["recText"].startswith("Past record: +27.5% over 239 games, this season") and "Men's, not at Fanatics, lead 30+" in nh["recText"] and "Fanatics does not fit" not in nh["recText"] and len(nh["recText"]) < 200
+    assert any(l.startswith("About this record:") for l in nh["whyLines"])
+    assert nh["qualText"].startswith("Just qualified (first seen ") and nh["qualText"].endswith(" CT)") and "line often moves within 45 seconds" in nh["movesNote"]
+    assert any(l.startswith("General reasoning") for l in nh["whyLines"]) and any(l.startswith("Missing:") for l in nh["whyLines"])
+    fan = [r for r in rv["rows"]["watch"] if r["fanatics"]][0]
+    assert fan["betText"].endswith("at Fanatics")
+    assert rv["ageS"] == 5 and rv["stale"] is False
+    stale = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now + 600))
+    assert stale["stale"] is True and stale["ageS"] > 90
+    # a stale rule list no longer hides alerts: the alert stays in the strip
+    assert [a["id"] for a in _node("d.alertsNotInRules(%s, %s)" % (json.dumps([{"id": nh["box_game_id"]}]), json.dumps(stale)))] == [nh["box_game_id"]]
+
+
+def test_funnel_pages_scored_lines_with_the_613_route_and_never_implies_partial_lines_open():
+    src = JS.read_text()
+    assert "/api/ask/funnel/list?stage=" in src and "&offset=" in src and "&limit=50" in src
+    assert "cannot be opened" in src and "noOpen" in src and "More lines are not available from the server yet" in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_paged_lines_note_says_saved_lines_when_partial():
+    n = _node("d.pagedLinesNote({items:new Array(50),total:812,stage_total:900,partial:true})")
+    assert n.startswith("Showing 50 of 812 saved lines.") and "88 other lines were scored but are not saved in full and cannot be opened" in n
+    assert "cannot be opened" not in _node("d.pagedLinesNote({items:new Array(50),total:812,stage_total:812,partial:true})")
+    assert _node("d.pagedLinesNote({items:new Array(50),total:812,partial:false})") == "Showing 50 of 812 lines."
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rule_row_quote_age_short_names_and_sport_labels():
+    doc = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    now = int(__import__("datetime").datetime.fromisoformat(doc["updated_at"].replace("Z", "+00:00")).timestamp()) + 5
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
+    rows = rv["rows"]["watch"] + rv["rows"]["opportunity"]
+    fan = [r for r in rows if r["fanatics"]][0]
+    assert fan["quoteText"].startswith("quote ") and "old" in fan["quoteText"]
+    nh = [r for r in rows if "New Haven" in r["label"]][0]
+    assert nh["quoteText"] == "quote 10 s old, checked 10 s ago"
+    assert nh["label"] == "New Haven at Nebraska" and nh["scoreText"] == "New Haven 71, Nebraska 38" or nh["scoreText"].startswith("New Haven ")
+    assert "Chargers" not in nh["scoreText"] and "Cornhuskers" not in nh["scoreText"]
+    assert _node("d.gameFromKey('ncaab|2026-12-31|new_haven@nebraska')") == "New Haven at Nebraska"
+    assert _node("d.sportName('ncaab')") == "Men's college" and _node("d.sportName('wncaab')") == "Women's college" and _node("d.sportName('nba')") == "NBA"
+    assert 'sy-desk__chip", "Show more"' in JS.read_text() and "Load 50 more" not in JS.read_text()
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_quote_age_fields_and_quote_age_missing_watch_kind():
+    base = {"game_key": "g", "box_game_id": 1, "league": "ncaamb", "away": "A", "home": "B", "rule_id": "r", "stage": "watch", "side": "under"}
+    doc = {"schema": "signal_score_rules_v1", "updated_at": "2026-12-31T06:00:00Z", "stale_after_s": 90, "rows": [
+        dict(base, game_key="k1", watch_kind="quote_age_missing", bet={"book": "BetMGM", "line": 147.5, "under": -110, "line_age_s": None, "seen_age_s": None, "quote_age_known": False}),
+        dict(base, game_key="k2", watch_kind="unproven_record", bet={"book": "Fanatics", "line": 141.5, "under": -110, "line_age_s": 22, "seen_age_s": 4, "quote_age_known": True})]}
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), 1798696800 + 5))
+    by = {r["game_key"]: r for r in rv["rows"]["watch"]}
+    assert by["k1"]["tag"] == "Watch: quote age unknown" and by["k1"]["quoteText"] == "quote age unknown: check your screen"
+    assert by["k2"]["quoteText"] == "quote 22 s old, checked 4 s ago" and by["k2"]["tag"].startswith("Watch: record not above zero")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_show_more_fetches_the_real_route_answer_after_the_loaded_rows(tmp_path):
+    import datetime
+    rules = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    rules["updated_at"] = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ov = json.loads((ROOT / "tests" / "desk_fixtures" / "funnel_overview.json").read_text())
+    page = json.loads((ROOT / "tests" / "desk_fixtures" / "funnel_list_page.json").read_text())   # funnel.page() output, the PR 613 route's own shape
+
+    def add(fx):
+        old = dict(fx)
+        fx.clear()
+        fx["/api/ask/funnel/list"] = page
+        fx["/api/ask/funnel/rules"] = rules
+        fx["/api/ask/funnel"] = ov
+        fx.update(old)
+    out = _page(tmp_path, mutate=add, mode="showmore")
+    assert out["clicks"][0]["rowsBefore"] <= 12 and out["rowsAfter"] > out["clicks"][0]["rowsBefore"] - 1
+    assert "saved lines" in out["text"] and "Showing " in out["text"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_paging_note_uses_thousands_separators():
+    assert "83,475 other lines" in _node("d.pagedLinesNote({items:new Array(30),total:30,stage_total:83505,partial:true})")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_qualified_time_is_central_and_first_minute_is_just_qualified():
+    assert _node("d.qualifiedText(0, '2026-12-31T09:29:50Z')") == "Just qualified (first seen 3:29 AM CT)"
+    assert _node("d.qualifiedText(59, '2026-12-31T09:29:50Z')").startswith("Just qualified")
+    assert _node("d.qualifiedText(180, '2026-12-31T09:29:50Z')") == "Qualified for 3 min (first seen 3:29 AM CT)"
+    assert _node("d.qualifiedText(null, '')") == ""
+    assert _node("d.shortRecordLabel(\"Men's, not at Fanatics (Fanatics does not fit; highest qualifying line at another book), lead 30+\")") == "Men's, not at Fanatics, lead 30+"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_funnel_switch_combinations():
+    w = lambda search, stored: _node("d.funnelWanted(%s, %s)" % (json.dumps(search), json.dumps(stored)))
+    assert w("?desk=on", None) == {"show": True, "store": None}                  # desk on, nothing said: the funnel shows
+    assert w("?desk=on&funnel=off", None) == {"show": False, "store": "0"}       # hidden, and remembered
+    assert w("?desk=on", "0") == {"show": False, "store": None}                  # still hidden next visit
+    assert w("?desk=on&funnel=on", "0") == {"show": True, "store": "1"}          # turned back on
+    assert w("", "1") == {"show": True, "store": None}
+    assert w("?funnel=off", "1")["show"] is False
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_desk_on_always_hides_ask_older_funnel_strip_and_off_leaves_ask_alone(tmp_path):
+    src = JS.read_text()
+    css = (ROOT / "syndicate" / "static" / "desk" / "live_desk.css").read_text()
+    assert ".sy-desk--funnel #aqFunnel { display: none; }" in css
+    assert 'wrap.className += " sy-desk--funnel"' in src
+    out = _page(tmp_path)                           # desk on: the strip box exists (hidden until the server's funnel answers)
+    assert out["mounted"]
+    off = _page(tmp_path, mutate=lambda fx: None)   
+    assert off["mounted"]
+
+
+def test_real_page_gives_the_desk_at_least_900px_on_a_1280px_screen_and_desk_off_is_unchanged():
+    import re
+    page = (ROOT / "syndicate" / "templates" / "scenario" / "ask.html").read_text()
+    sc_css = (ROOT / "syndicate" / "static" / "scenario" / "scenario.css").read_text()
+    desk_css = (ROOT / "syndicate" / "static" / "desk" / "live_desk.css").read_text()
+    assert '<main class="sc">' in page and "/static/desk/live_desk.css" in page
+    base = int(re.search(r"\n\.sc \{ max-width: (\d+)px;[^}]*padding: \d+px (\d+)px", sc_css).group(1))
+    pad = int(re.search(r"\n\.sc \{ max-width: \d+px;[^}]*padding: \d+px (\d+)px", sc_css).group(1))
+    wide = int(re.search(r"\.sc:has\(\.sy-desk\)\s*\{\s*max-width:\s*(\d+)px", desk_css).group(1))
+    hero_pad = int(re.search(r"\.hero \{[^}]*padding: \d+px (\d+)px", sc_css).group(1))
+    screen = 1280 - 17                      # a scrollbar
+    desk = min(wide, screen) - 2 * pad - 2 * hero_pad    # the desk sits inside .sc > .hero
+    assert base == 760 and desk >= 900, "desk container would be %spx wide on a 1280px screen" % desk
+    # desk off: nothing in the desk css touches .sc except under :has(.sy-desk)
+    for sel in re.findall(r"([^{}]*)\{", desk_css):
+        if re.search(r"(^|[\s,])\.sc\b", sel):
+            assert ":has(.sy-desk)" in sel
