@@ -57,3 +57,34 @@ in one process at `nice -n 19`, single thread, with an in-process 900 MB watchdo
 - Not included: the smart-sim wrapper around the engine (box score aggregation, prop frames, writing the file) and the fleet's worker pool and load. So this is the
   engine's cost floor, one game on one core: 400 runs is about 42 s of engine time per game, a 10-game slate about 7 core-minutes per refresh; 100 runs is a quarter of that.
 - The fleet's memory problem (94-105% of its 8.96 GB cap) is not made worse by the run count itself in this measurement; it is made worse only by how many games run at once.
+
+## Jan 5 entry: raise the NBA pregame sim from 100 to 400 runs (a betting change; needs Amyn's own yes, in the 01-05 window 2-7 AM CST)
+**The setting.** `REFRESH_PREDICT_PROPS_SMART_SIM_N_SIMS` on the refresh-worker role, now 100 (`scripts/fleet_role_spec.json`; the code default is 500). Env is built only at `up`,
+so the change is a line `REFRESH_WORKER__REFRESH_PREDICT_PROPS_SMART_SIM_N_SIMS=400` in `~/syndicate-prod/local_production.env` (the layer that wins over spec and fleet_env; I cannot read that file,
+so the current layer that holds the 100 is unconfirmed) and a drained full `down` + `Start-ScheduledTask SyndicateLocalProduction`. No code change. A role TERM or a reload does not pick it up.
+
+**How many games run at once today: one.** `REFRESH_PREDICT_PROPS_SMART_SIM_WORKERS` is not in the role spec and the code default is 1, and the file times agree: games in one pass land 16-19 s apart
+(12-29 23:13:18 / :37 / :55; 12-30 02:51:27 / :46 / 02:52:05; 12-31 15:19:27 / :46). So about 18.5 s per game at 100 runs, sequential.
+
+**What a full slate takes.** 18.5 s per game at 100 runs is 0.185 s per run per game, of which the engine is 0.105 s (measured above); the rest is the wrapper around it. At 400 runs one game takes
+50 s if the wrapper's 7.5 s is fixed, 74 s if it scales with runs (I have only one n for the wrapper, so I give both):
+
+| slate | now (100) | 400, wrapper fixed | 400, wrapper scales |
+|---|---|---|---|
+| 9 games (12-31) | 2.8 min | 7.5 min | 11 min |
+| 13 games (largest nights) | 4.0 min | 11 min | 16 min |
+
+A pass re-sims games one by one when something changes (lineup, injury), not the whole slate every cycle, so the usual cost is a few games per refresh.
+The file is 1.1 MB at 100 runs and 1.45 MB at 500 (IND_ORL), so size is not a concern.
+
+**What to watch after the restart.**
+1. First new `smart_sim_*.json`: `n_sims` reads 400 and `score.dist.n` 400 (the load check; NOT_REACHED until a game is re-simmed).
+2. Gap between files written in one pass: about 50-75 s, not 18 s. A gap over 2 min means the engine is contended.
+3. refresh-worker memory and the container line `ALL_PROCESS_MEMORY ... container_memory_pct_of_max` (already 94-105% at times); measured engine memory is flat at 110 MB, so a rise is concurrency, not runs.
+4. Other refresh-worker jobs (odds, props, board) starting on time while a sim pass runs; the props refresh finishing before tip.
+5. The served margin for a game moving less between two re-sims on a quiet day (expected SD of change 1.8 -> 0.9 points of margin).
+6. The `exact-target` check still holds: realized total minus target within +-2 (it has read -0.3 since 12-08).
+
+**Turn it back.** Delete the line (or set it to 100) and run the same drained down/up; the next re-sim writes `n_sims: 100`. No data to restore.
+
+**Register.** `betting_change.py add --kind yes --loaded-at <UTC the role picked it up>`; it restarts the scale-up gate's count. Not before the timing is read on the fleet at 400 for one pass if Amyn wants it.
