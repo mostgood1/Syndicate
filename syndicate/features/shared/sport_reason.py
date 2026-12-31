@@ -97,11 +97,14 @@ def parse_grade(reasons: Sequence[Any] | None) -> tuple[str | None, str | None]:
 
 
 def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = None,
-                    line_history: Sequence[float] | None = None, script_measured: bool = False) -> dict[str, Any]:
+                    line_history: Sequence[float] | None = None, script_measured: bool = False,
+                    usage: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The reason for one NFL player-prop row of the cheat sheet (over or under, one side per row).
 
     `game`: {"underdog_by": float, "total": float | None} for THIS player's team (positive = the team is the underdog).
     `line_history`: earlier weeks' median line for this player and market, oldest first (the current line is not in it).
+    `usage`: the player's USAGE from saved play-by-play (see `nfl_usage_for`): carries, targets, team shares, depth rank. ROLE IS USAGE ONLY:
+    without it the role kind is missing. Averages and hit rates of the stat itself are `history`, never role.
     `script_measured`: False (default) = game script is shown as a fact but stays NEUTRAL, because no measured sign per stat and role
     exists yet (a big deficit can bring a second back more work, not less). True only once past games have measured it.
     """
@@ -119,19 +122,16 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
     values = [v for v in (form10.get("values") or []) if isinstance(v, (int, float))]
     direction = "over" if sign > 0 else "under"
 
-    # ROLE: how much he actually does, last 10 games, against the line.
+    # ROLE = USAGE (carries, targets, team share, depth spot, who shares the work). Never the stat's own average.
+    avg_hist = None
     if len(values) >= 5:
         avg = sum(values) / len(values)
         hit = sum(1 for v in values if (v > line if sign > 0 else v < line))
-        if line > 0 and (avg - line) * sign >= ROLE_MARGIN * line:
-            st = "for"
-        elif line > 0 and (avg - line) * sign <= -ROLE_MARGIN * line:
-            st = "against"
-        else:
-            st = "neutral"
-        facts.append(_fact("role", st, f"Last {len(values)} games, average", f"{avg:.1f} against the line of {_fmt(line)} ({hit} of {len(values)} {direction})", len(values), "cheat sheet form10"))
+        avg_hist = (avg, hit, len(values))
+    if usage:
+        facts.append(_role_fact(market, sign, line, usage))
     else:
-        missing.append({"what": "role", "why": "fewer than 5 recent games saved"})
+        missing.append({"what": "role", "why": "no usage saved for this player (play-by-play carries and targets)"})
     inj = row.get("injury")
     if inj:
         t = str(inj)
@@ -167,22 +167,28 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
         facts.append(_fact("script", st, "Game script", f"his team is the {who}" + (f", total {_fmt(total)}" if total else "") + ("" if script_measured else "; what that does to this stat is not measured, so it is not counted"), None, "game lines"))
     elif volume in ("run", "pass"):
         missing.append({"what": "script", "why": "no spread saved for this game"})
-    # LINE HISTORY: this week's line against the earlier ones, and against his own recent average.
+    # LINE HISTORY: a line that moved. It supports the side only when the line moved in the side's favour on ONE outlier game
+    # (the book reacted to a result his usage does not back). A move against the side is neutral/against unless role explains it.
     if line_history:
         prev = line_history[-1]
         move = line - prev
+        role_st = next((f["stance"] for f in facts if f["kind"] == "role" and f["label"].startswith("Usage")), None)
         if prev > 0 and abs(move) >= LINE_MOVE * prev:
-            raised = move > 0
-            st = "for" if (raised and sign < 0) or (not raised and sign > 0) else "against"
-            if values and len(values) >= 5:
-                avg = sum(values) / len(values)
-                # a move only counts as a reason if his own average still sits on the far side of the new line
-                if (raised and avg >= line) or ((not raised) and avg <= line):
-                    st = "neutral"
+            favourable = (move > 0 and sign < 0) or (move < 0 and sign > 0)
+            last = values[0] if values else None
+            rest = values[1:5]
+            outlier = bool(last is not None and len(rest) >= 3 and sum(rest) / len(rest) > 0 and last >= 1.75 * (sum(rest) / len(rest))) if move > 0 else \
+                bool(last is not None and len(rest) >= 3 and last <= 0.5 * (sum(rest) / len(rest)))
+            if favourable and outlier and role_st != "against":
+                st, why = "for", "moved on one outlier game"
+            elif favourable:
+                st, why = "neutral", "moved our way but not on one outlier game"
+            else:
+                st, why = ("neutral" if role_st == "for" else "against"), "moved against the play" + (", which his usage explains" if role_st == "for" else "")
         else:
-            st = "neutral"
+            st, why = "neutral", "little change"
         hist = ", ".join(_fmt(x) for x in line_history[-3:])
-        facts.append(_fact("line_history", st, "Line, previous weeks to now", f"{hist} to {_fmt(line)}", len(line_history), "opening lines saved by week"))
+        facts.append(_fact("line_history", st, "Line, previous weeks to now", f"{hist} to {_fmt(line)} ({why})", len(line_history), "opening lines saved by week"))
     else:
         missing.append({"what": "line_history", "why": "no earlier line saved for this player and market"})
     # HISTORY: the player's own hit rate on this line, L5 / L10 (/ L20 when supplied) and against tonight's opponent.
@@ -199,6 +205,8 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
     vs = row.get("vs_opponent") if isinstance(row.get("vs_opponent"), Mapping) else None
     if vs and vs.get("games"):
         hist_bits.append(f"vs {row.get('opponent') or 'this opponent'} {int(vs.get('hits') or 0)} of {int(vs['games'])}")
+    if avg_hist:
+        hist_bits.insert(0, f"last {avg_hist[2]} average {avg_hist[0]:.1f} against the line of {_fmt(line)} ({avg_hist[1]} of {avg_hist[2]} {direction})")
     if hist_bits:
         r10 = h_st[1] if len(h_st) > 1 else (h_st[0] if h_st else None)
         st = "neutral" if r10 is None else "for" if r10 >= 0.7 else "against" if r10 <= 0.3 else "neutral"
@@ -221,6 +229,75 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
     if not any(f["stance"] == "against" for f in facts):
         facts.append(_fact("against", "neutral", "Against it", "nothing found against it in the saved data"))
     return _envelope(facts, missing, side, evaluate(facts))
+
+
+def _role_fact(market: str, sign: int, line: float, u: Mapping[str, Any]) -> dict[str, Any]:
+    """Usage-based expectation for the stat against the line. Conservative: for only if BOTH the last-5 and the season usage are past the line on the side."""
+    kind = NFL_MARKETS[market][1]
+    exp_l5, exp_ss, lab = u.get("exp_l5"), u.get("exp_season"), u.get("label", "")
+    st = "neutral"
+    if line > 0 and exp_l5 is not None and exp_ss is not None:
+        d = [(e - line) * sign for e in (exp_l5, exp_ss)]
+        st = "for" if all(x >= ROLE_MARGIN * line for x in d) else "against" if any(x <= -ROLE_MARGIN * line for x in d) else "neutral"
+    return _fact("role", st, "Usage", lab, int(u.get("games_l5") or 0) or None, "play-by-play usage 2026")
+
+
+def nfl_usage_index(usage_json: Mapping[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    """{(initial.last, team): {games: [...sorted lines], teamgames: {week: line}}} from nfl_fantasy_usage_2026.json."""
+    team = {(g["team"], g["week"]): g for g in usage_json.get("team_game_lines") or []}
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in usage_json.get("player_game_lines") or []:
+        e = out.setdefault((r["player_name"], r["team"]), {"games": [], "team": team})
+        e["games"].append(r)
+    for e in out.values():
+        e["games"].sort(key=lambda r: r["week"])
+    return out
+
+
+def _short(name: str) -> str:
+    parts = str(name or "").replace("'", "'").split()
+    return f"{parts[0][0]}.{parts[-1]}" if len(parts) >= 2 else str(name)
+
+
+def nfl_usage_for(row: Mapping[str, Any], idx: Mapping[tuple[str, str], Mapping[str, Any]]) -> dict[str, Any] | None:
+    """The usage numbers behind one row's role fact, or None when the player has no saved lines."""
+    market = str(row.get("market") or "").strip().lower()
+    spec = NFL_MARKETS.get(market)
+    e = idx.get((_short(row.get("player")), str(row.get("team") or "")))
+    if not spec or not e or not e["games"]:
+        return None
+    games = e["games"]
+    l5 = games[-5:]
+    def tot(rs, k): return sum(float(x.get(k) or 0) for x in rs)
+    def team_tot(rs, k): return sum(float((e["team"].get((x["team"], x["week"])) or {}).get(k) or 0) for x in rs)
+    kind = spec[1]
+    n5, ns = len(l5), len(games)
+    team_games = len({w for (t, w) in e["team"] if t == str(row.get("team") or "")})
+    played = f" (played {ns} of the team's {team_games} games)" if team_games and ns < team_games else ""
+    if market in ("rushing attempts", "rushing yards"):
+        c5, cs = tot(l5, "carries") / n5, tot(games, "carries") / ns
+        ypc = tot(games, "rush_yards") / tot(games, "carries") if tot(games, "carries") else None
+        share = tot(l5, "carries") / team_tot(l5, "carries") if team_tot(l5, "carries") else None
+        mates = sorted(((tot([x for x in g2["games"] if x["week"] in {y["week"] for y in l5}], "carries"), k[0]) for k, g2 in ((k, v) for k, v in idx.items() if k[1] == str(row.get("team")) and k[0] != _short(row.get("player")))), reverse=True)[:1]
+        mate = f"; most work-sharing teammate {mates[0][1]} ({mates[0][0] / n5:.1f} a game)" if mates and mates[0][0] else ""
+        e5, es = (c5, cs) if market == "rushing attempts" else (c5 * ypc if ypc else None, cs * ypc if ypc else None)
+        lab = f"{c5:.1f} carries a game over his last {n5} games played ({share:.0%} of the team's carries); season {cs:.1f} a game over {ns}{played}{mate}" if share is not None else f"{c5:.1f} carries a game over his last {n5}; season {cs:.1f}"
+        return {"exp_l5": e5, "exp_season": es, "label": lab, "games_l5": n5}
+    if market in ("receiving yards", "receptions"):
+        t5, ts = tot(l5, "targets") / n5, tot(games, "targets") / ns
+        share = tot(l5, "targets") / team_tot(l5, "targets") if team_tot(l5, "targets") else None
+        r = tot(games, "receptions") / tot(games, "targets") if tot(games, "targets") else None
+        y = tot(games, "rec_yards") / tot(games, "targets") if tot(games, "targets") else None
+        k = r if market == "receptions" else y
+        e5, es = (t5 * k, ts * k) if k is not None else (None, None)
+        lab = f"{t5:.1f} targets a game over his last {n5} games played" + (f" ({share:.0%} of the team's targets)" if share is not None else "") + f"; season {ts:.1f} a game over {ns}{played}"
+        return {"exp_l5": e5, "exp_season": es, "label": lab, "games_l5": n5}
+    if market in ("passing yards", "passing attempts"):
+        a5, a_s = tot(l5, "pass_attempts") / n5, tot(games, "pass_attempts") / ns
+        ypa = tot(games, "pass_yards") / tot(games, "pass_attempts") if tot(games, "pass_attempts") else None
+        e5, es = (a5, a_s) if market == "passing attempts" else ((a5 * ypa, a_s * ypa) if ypa else (None, None))
+        return {"exp_l5": e5, "exp_season": es, "label": f"{a5:.1f} pass attempts a game over his last {n5} games played; season {a_s:.1f} a game over {ns}", "games_l5": n5}
+    return None
 
 
 def _ord(n: int) -> str:
@@ -416,6 +493,11 @@ def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: s
     except OSError:
         hist = {}
     games = nfl_games_from_sheet(sheet)
+    import json as _json
+    try:
+        uidx = nfl_usage_index(_json.loads((Path(data_root) / "nfl_source" / "fantasy" / "nfl_fantasy_usage_2026.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        uidx = {}
     date = str(sheet.get("date") or "")
     counts = {"rows": 0, "supported": 0, "not_supported": 0, "unknown": 0}
     entries: list[dict[str, Any]] = []
@@ -429,10 +511,11 @@ def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: s
         if ub is None and under:
             ub = -max(under.values())          # the other team gets the points: this team is the favourite
         h = hist.get((str(r.get("player") or "").lower(), str(r.get("market") or "").lower()))
-        reason = nfl_prop_reason(r, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None))
+        usage = nfl_usage_for(r, uidx) if uidx else None
+        reason = nfl_prop_reason(r, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None), usage=usage)
         chk = r.get("check") if isinstance(r.get("check"), Mapping) else {}
         ladder = sorted({x.get("line") for x in (sheet.get("rows") or []) if x.get("player") == r.get("player") and x.get("market") == r.get("market") and x.get("side") == r.get("side") and isinstance(x.get("line"), (int, float))})
-        wp = take_up_to(r, lambda rr: nfl_prop_reason(rr, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None)), ladder)
+        wp = take_up_to(r, lambda rr: nfl_prop_reason(rr, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None), usage=(nfl_usage_for(rr, uidx) if uidx else None)), ladder)
         gk = group_key(r)
         r["sport_reason"] = reason
         r["sport_reason_real"] = sport_reason_real(reason)

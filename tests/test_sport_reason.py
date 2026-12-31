@@ -15,11 +15,14 @@ def _hill(**kw):
     return r
 
 
+HILL_USAGE = {"exp_l5": 8.2, "exp_season": 5.1, "label": "8.2 carries a game over his last 5 games played", "games_l5": 5}
+
+
 def test_hill_under_is_supported_by_all_four_and_shows_the_grade():
-    out = sr.nfl_prop_reason(_hill(), game={"underdog_by": 11.0, "total": 51.5}, line_history=[5.5])
+    out = sr.nfl_prop_reason(_hill(), game={"underdog_by": 11.0, "total": 51.5}, line_history=[5.5], usage=HILL_USAGE)
     assert out["side_supported"] is True
     kinds = {f["kind"] for f in out["facts"] if f["stance"] == "for"}
-    assert {"role", "matchup", "line_history"} <= kinds
+    assert {"matchup", "line_history"} <= kinds and "role" not in kinds      # usage: 8.2 last 5 is near the line, so role is neutral
     assert "script" not in kinds                       # shown, but neutral until a measured sign exists
     assert next(f for f in out["facts"] if f["kind"] == "script")["stance"] == "neutral"
     price = next(f for f in out["facts"] if f["kind"] == "against" and f["label"] == "Price")
@@ -90,3 +93,30 @@ def test_take_up_to_price_allowance_and_next_line_only_if_still_backed():
     out2 = sr.take_up_to(row, lambda r: {"side_supported": False}, [7.5])
     assert out2["line"] == 8.5
     assert sr._worse_by(105, 10) == -105 and sr._worse_by(-105, 10) == -115
+
+
+def test_role_is_usage_never_the_stats_own_average():
+    out = sr.nfl_prop_reason(_hill(), game=None, line_history=None, usage=None)
+    assert not [f for f in out["facts"] if f["kind"] == "role"]
+    assert any(m["what"] == "role" for m in out["missing"])
+    hist = next(f for f in out["facts"] if f["kind"] == "history")      # the average and hit rates live here, uncounted
+    assert "average 5.9" in hist["value"]
+
+
+def test_a_line_move_supports_only_on_one_outlier_and_against_the_play_is_not_support():
+    over = _hill(side="over", line=0.5)
+    over["check"]["form10"] = {"games": 10, "hits": 10, "values": [2, 2, 3, 2, 2, 3, 2, 2, 2, 2]}
+    out = sr.nfl_prop_reason(over, game=None, line_history=[1.5], usage={"exp_l5": 2.2, "exp_season": 2.2, "label": "x", "games_l5": 5})
+    lh = next(f for f in out["facts"] if f["kind"] == "line_history")
+    assert lh["stance"] == "neutral" and "not on one outlier" in lh["value"]          # moved our way, no outlier
+    out2 = sr.nfl_prop_reason(over, game=None, line_history=[0.25], usage={"exp_l5": 0.1, "exp_season": 0.1, "label": "x", "games_l5": 5})
+    assert next(f for f in out2["facts"] if f["kind"] == "line_history")["stance"] == "against"   # moved against the play, usage does not explain it
+
+
+def test_usage_index_and_label_for_a_back():
+    uj = {"player_game_lines": [{"player_name": "J.Hill", "team": "BAL", "week": w, "carries": c, "rush_yards": c * 4, "targets": 2, "receptions": 1, "rec_yards": 8}
+                                for w, c in ((1, 3), (2, 4), (3, 5), (4, 6), (5, 16))] +
+                               [{"player_name": "D.Henry", "team": "BAL", "week": w, "carries": 15, "rush_yards": 60, "targets": 1, "receptions": 1, "rec_yards": 3} for w in range(1, 6)],
+          "team_game_lines": [{"team": "BAL", "week": w, "carries": 30, "targets": 30} for w in range(1, 6)]}
+    u = sr.nfl_usage_for({"player": "Justice Hill", "team": "BAL", "market": "Rushing Attempts"}, sr.nfl_usage_index(uj))
+    assert round(u["exp_l5"], 1) == 6.8 and "D.Henry" in u["label"] and "23%" in u["label"]
