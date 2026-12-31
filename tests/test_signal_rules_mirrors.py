@@ -141,3 +141,14 @@ def test_kill_switch_env_values(clean_env):
     assert eg.kill_switch_engaged()["engaged"] is True
     clean_env.setenv("SYNDICATE_EXECUTION_KILL_SWITCH", "1")
     assert eg.kill_switch_engaged()["source"] == "env"
+
+
+def test_blowout_bands_give_the_funnel_stages():
+    """Per band, the registry's stage is the one the funnel gives: Opportunity where the 90% lower bound is above zero, Watch where it is not, never Place
+    until the forward test passes. Men's Fanatics 20-29 and women's 20-29 are Watch; the other four bands are Opportunity."""
+    want = {("blowout_under_men", "men_fanatics_30"): "opportunity", ("blowout_under_men", "men_fanatics_20_29"): "watch",
+            ("blowout_under_men", "men_other_30"): "opportunity", ("blowout_under_men", "men_other_20_29"): "opportunity",
+            ("blowout_under_women", "women_30"): "opportunity", ("blowout_under_women", "women_20_29"): "watch"}
+    for (rid, group), stage in want.items():
+        assert sr.stage_of(rid, group) == stage, (rid, group)
+        assert sr.stage_of(rid, group, forward_passed=False) != "place"
