@@ -1,0 +1,368 @@
+"""Sport reasons for COLLEGE BASKETBALL game lines (men's `ncaab`, women's `wncaab`), pregame and live. DISPLAY DATA ONLY; DEFAULT OFF.
+
+A reason is about the GAME, never the price. It says what supports the side being picked ("for"), what points the other way ("against", shown beside the bet,
+never counted as a reason for it), and plain context. It never changes a stage, a stake or a bet: the record does that.
+
+WHAT COUNTS AS A REAL REASON. At least one DIRECTIONAL fact that supports the picked side: tempo, shot-making, team strength, or (live) pace so far, free-throw
+trouble, blowout lead. Our ratings projection (`pregame_sim`) is shown as EVIDENCE with what drives it (the same tempo and shooting numbers); it is our own
+projection, so it is never the only reason. Rest days are context (no direction is claimed: nothing stored shows it moves a game). A track record (first-half shape
+table) is evidence beside a reason, never a reason, and is not built in yet.
+
+FILES READ (each fact names its file and date). Both leagues: `<league>_source/data/processed/player_game_box_<season>.csv` (team profiles are computed from it with the
+same formulas as `scripts/build_ncaab_team_profiles.py`; the women's league has no profile file of its own, so they are computed here), `<league>_source/data/pregame_sim/
+pregame_sim_<date>.json`, `scenario/live_box_<league>.json`. NOT stored for either league, and always listed under `missing`: an injury source (an injury would need two
+agreeing sources), travel, minutes, referee crew.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import re
+import time
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+SCHEMA = "college_reasons_v1"
+LEAGUES = ("ncaab", "wncaab")
+SEASON = "2027"
+MIN_GAMES = 3
+TEMPO_EDGE = 1.0            # possessions a game above or below the league average that counts as a tempo fact
+EFG_EDGE = 0.012            # shooting (effective field goal share) above or below the league average
+NET_EDGE = 2.0              # points per 100 possessions between the two teams' strength (net rating plus opponents' net)
+NO_REASON = "No sport reason stored"
+MISSING_ALWAYS = (
+    {"what": "injuries", "why": "not checked: no injury source is stored for college basketball (an injury needs two agreeing sources)"},
+    {"what": "travel and minutes", "why": "not stored for this season"},
+    {"what": "referee crew", "why": "not stored"},
+)
+PERIODS = {"ncaab": 2, "wncaab": 4}
+PERIOD_S = {"ncaab": 1200.0, "wncaab": 600.0}
+
+
+_PHRASES = (("int'l golden panthers", "international panthers"), ("int'l", "international"), ("csu ", "cal state "), ("sam houston st ", "sam houston "), ("app state", "appalachian state"),
+            ("n colorado", "northern colorado"), ("se missouri", "southeast missouri"), ("cal baptist", "california baptist"), ("seattle u ", "seattle "))
+
+
+def norm(name: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+def school_key(name: Any) -> str:
+    """A key that two feeds' spellings of one team share: 'St' is State (unless it leads: St John's), common abbreviations are spelled out, the mascot (last word) and
+    'Lady' are dropped. Used only to join a line's game to the ratings and live files by BOTH teams on the same day."""
+    t = " " + re.sub(r"\s+", " ", str(name or "").lower().replace(".", "")) + " "
+    for a, b in _PHRASES:
+        t = t.replace(" " + a, " " + b)
+    words = [w for w in re.sub(r"[^a-z0-9 ]", "", t).split() if w != "lady"]
+    words = [("state" if (w == "st" and i > 0) else w) for i, w in enumerate(words)]
+    if len(words) > 1:
+        words = words[:-1]
+    return "".join(words)
+
+
+def _f(x: Any) -> float:
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+_COLS = ("pts", "fga", "fgm", "threes_att", "threes", "fta", "ftm", "oreb", "dreb", "tov", "min")
+
+
+def _team_games(path: Path) -> dict:
+    out: dict = {}
+    with open(path, newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if r.get("dnp") in ("1", "1.0", "True", "true"):
+                continue
+            k = (r["game_id"], r["team_id"])
+            t = out.setdefault(k, {"opp": r["opp_id"], "date": r["date"], **{c: 0.0 for c in _COLS}})
+            for c in _COLS:
+                t[c] += _f(r.get(c))
+    return out
+
+
+def _poss(t: Mapping[str, float]) -> float:
+    return t["fga"] - t["oreb"] + t["tov"] + 0.475 * t["fta"]
+
+
+def profiles_from_box(path: Path) -> dict[str, Any]:
+    tg = _team_games(path)
+    by_game: dict = defaultdict(dict)
+    for (gid, tid), t in tg.items():
+        by_game[gid][tid] = t
+    acc: dict = defaultdict(lambda: defaultdict(float))
+    games: dict = defaultdict(list)
+    dates: dict = defaultdict(set)
+    for gid, sides in by_game.items():
+        if len(sides) != 2:
+            continue
+        (a, ta), (b, tb) = sorted(sides.items())
+        for tid, me, op, oid in ((a, ta, tb, b), (b, tb, ta, a)):
+            pm, po = _poss(me), _poss(op)
+            if pm <= 20 or po <= 20:
+                continue
+            m = acc[tid]
+            m["games"] += 1
+            m["poss"] += (pm + po) / 2
+            m["pts"] += me["pts"]
+            m["opp_pts"] += op["pts"]
+            for c in ("fga", "fgm", "threes_att", "threes", "fta", "ftm", "oreb", "tov"):
+                m[c] += me[c]
+            m["opp_fga"] += op["fga"]
+            m["opp_fgm"] += op["fgm"]
+            m["opp_threes"] += op["threes"]
+            games[tid].append(oid)
+            dates[tid].add(str(me["date"])[:10])
+    teams: dict = {}
+    for tid, m in acc.items():
+        if m["games"] < MIN_GAMES:
+            continue
+        pos = m["poss"]
+        efg = (m["fgm"] + 0.5 * m["threes"]) / m["fga"] if m["fga"] else None
+        opp_efg = (m["opp_fgm"] + 0.5 * m["opp_threes"]) / m["opp_fga"] if m["opp_fga"] else None
+        teams[tid] = {"games": int(m["games"]), "pace": round(pos / m["games"], 1), "ortg": round(100 * m["pts"] / pos, 1), "drtg": round(100 * m["opp_pts"] / pos, 1),
+                      "efg": None if efg is None else round(efg, 3), "opp_efg": None if opp_efg is None else round(opp_efg, 3),
+                      "last_dates": sorted(dates[tid])[-3:]}
+    for tid, t in teams.items():
+        nets = [teams[o]["ortg"] - teams[o]["drtg"] for o in games[tid] if o in teams]
+        t["net"] = round(t["ortg"] - t["drtg"], 1)
+        t["opp_net"] = round(sum(nets) / len(nets), 1) if nets else None
+
+    def avg(k):
+        v = [t[k] for t in teams.values() if t.get(k) is not None]
+        return round(sum(v) / len(v), 3) if v else None
+    league = {k: avg(k) for k in ("pace", "ortg", "drtg", "efg", "opp_efg")}
+    all_dates = [d for t in teams.values() for d in t["last_dates"]]
+    return {"teams": teams, "league": league, "through": max(all_dates) if all_dates else None}
+
+
+class Context:
+    """Every file read once. `date` is the game day (UTC date of the board day)."""
+
+    def __init__(self, root: Path | str, date: str, now: float | None = None):
+        self.root = Path(root)
+        self.date = str(date)
+        self.now = time.time() if now is None else now
+        self.profiles: dict[str, dict] = {}
+        self.sims: dict[str, dict[tuple[str, str], dict]] = {}
+        self.sim_files: dict[str, str] = {}
+        self.live: dict[str, dict[tuple[str, str], dict]] = {}
+        self.live_files: dict[str, str] = {}
+        self.box_files: dict[str, str] = {}
+        self.live_asof: str | None = None
+        for lg in LEAGUES:
+            self._load(lg)
+
+    @staticmethod
+    def _read(path: Path) -> Any:
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def _load(self, lg: str) -> None:
+        box = self.root / f"{lg}_source" / "data" / "processed" / f"player_game_box_{SEASON}.csv"
+        self.box_files[lg] = f"{lg}_source/data/processed/player_game_box_{SEASON}.csv"
+        try:
+            self.profiles[lg] = profiles_from_box(box) if box.exists() else {}
+        except Exception:
+            self.profiles[lg] = {}
+        self.sim_files[lg] = f"{lg}_source/data/pregame_sim/pregame_sim_{self.date}.json"
+        sim = self._read(self.root / self.sim_files[lg]) or {}
+        idx: dict[tuple[str, str], dict] = {}
+        for rec in (sim.get("games") or {}).values():
+            h, a = rec.get("home") or {}, rec.get("away") or {}
+            idx[(school_key(h.get("name")), school_key(a.get("name")))] = rec
+        self.sims[lg] = idx
+        self.live_files[lg] = f"scenario/live_box_{lg}.json"
+        lb = self._read(self.root / self.live_files[lg]) or {}
+        self.live_asof = lb.get("updated") or self.live_asof
+        self.live[lg] = {(school_key(g.get("home")), school_key(g.get("away"))): g for g in (lb.get("games") or {}).values() if isinstance(g, dict)}
+
+
+def _fact(text: str, direction: str, kind: str, file: str | None, as_of: str | None) -> dict[str, Any]:
+    return {"text": text, "direction": direction, "kind": kind, "file": file, "as_of": as_of}
+
+
+def _days_since(last_dates: list[str], day: str) -> int | None:
+    prior = [d for d in last_dates if d < day]
+    if not prior:
+        return None
+    try:
+        return (datetime.fromisoformat(day) - datetime.fromisoformat(max(prior))).days
+    except ValueError:
+        return None
+
+
+def _dir(favours: str, side: str) -> str:
+    """`favours` is what a fact points to (over, under, home, away); for / against the picked side."""
+    return "for" if favours == side else "against"
+
+
+def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[dict], list[dict]]:
+    facts: list[dict] = []
+    missing: list[dict] = []
+    sim = ctx.sims[lg].get((school_key(meta["ht"]), school_key(meta["at"])))
+    prof = ctx.profiles.get(lg) or {}
+    if not sim:
+        missing.append({"what": "game", "why": f"no pregame ratings record for this game in {ctx.sim_files[lg]}"})
+        return facts, missing
+    hid, aid = str((sim.get("home") or {}).get("espn_id") or ""), str((sim.get("away") or {}).get("espn_id") or "")
+    th, ta = (prof.get("teams") or {}).get(hid), (prof.get("teams") or {}).get(aid)
+    lgavg, through, bf = prof.get("league") or {}, prof.get("through"), ctx.box_files.get(lg)
+    side, market = meta["side"], meta["market"]
+    if not th or not ta:
+        missing.append({"what": "team profiles", "why": f"fewer than {MIN_GAMES} saved games for a team in {bf}"})
+    else:
+        if market == "totals" and side in ("over", "under") and lgavg.get("pace"):
+            comb = (th["pace"] + ta["pace"]) / 2
+            diff = comb - lgavg["pace"]
+            if abs(diff) >= TEMPO_EDGE:
+                fav = "over" if diff > 0 else "under"
+                facts.append(_fact(f"Tempo: the two teams average {th['pace']:g} and {ta['pace']:g} possessions a game, {'above' if diff > 0 else 'below'} the league average of {lgavg['pace']:g}.", _dir(fav, side), "tempo", bf, through))
+            else:
+                facts.append(_fact(f"Tempo is near the league average ({th['pace']:g} and {ta['pace']:g} against {lgavg['pace']:g}).", "neutral", "tempo", bf, through))
+            if None not in (th.get("efg"), ta.get("efg"), th.get("opp_efg"), ta.get("opp_efg")) and lgavg.get("efg"):
+                shoot = ((th["efg"] + ta["efg"]) / 2 + (th["opp_efg"] + ta["opp_efg"]) / 2) / 2 - lgavg["efg"]
+                if abs(shoot) >= EFG_EDGE:
+                    fav = "over" if shoot > 0 else "under"
+                    facts.append(_fact(f"Shooting: the teams' effective field-goal share and the share they allow are {'above' if shoot > 0 else 'below'} the league average ({th['efg']:.3f} and {ta['efg']:.3f} made, {th['opp_efg']:.3f} and {ta['opp_efg']:.3f} allowed, league {lgavg['efg']:.3f}).", _dir(fav, side), "shooting", bf, through))
+        elif market in ("spreads", "h2h") and side in ("home", "away") and th.get("opp_net") is not None and ta.get("opp_net") is not None:
+            sh, sa = th["net"] + th["opp_net"], ta["net"] + ta["opp_net"]
+            gap = sh - sa
+            fav = "home" if gap > 0 else "away"
+            if abs(gap) >= NET_EDGE:
+                facts.append(_fact(f"Team strength (net rating plus the opponents' net rating, per 100 possessions): {meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}; the {fav} team is {abs(gap):.1f} better.", _dir(fav, side), "strength", bf, through))
+            else:
+                facts.append(_fact(f"The teams are close in strength ({meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}).", "neutral", "strength", bf, through))
+        for who, t in (("home", th), ("away", ta)):
+            d = _days_since(t.get("last_dates") or [], ctx.date)
+            if d is not None:
+                facts.append(_fact(f"Rest: the {who} team last played {d} day{'s' if d != 1 else ''} before this game.", "neutral", "rest", bf, through))
+    try:
+        proj_t, proj_m = float(sim.get("total_mean")), float(sim.get("home_margin_mean"))
+        drivers = [f["kind"] for f in facts if f["kind"] in ("tempo", "shooting", "strength") and f["direction"] != "neutral"]
+        txt = f"Our ratings project {proj_t:.1f} total points and the home team by {proj_m:+.1f}"
+        txt += (f"; what drives it is {', '.join(drivers)} (above)." if drivers else "; no tempo, shooting or strength fact is stored for it, so this is our projection alone and not a reason.")
+        facts.append(_fact(txt, "neutral", "projection", ctx.sim_files[lg], str(sim.get("computed_at") or "")[:10]))
+    except (TypeError, ValueError):
+        pass
+    return facts, missing
+
+
+def live_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[dict], list[dict]]:
+    facts: list[dict] = []
+    missing: list[dict] = []
+    g = ctx.live[lg].get((school_key(meta["ht"]), school_key(meta["at"])))
+    f = ctx.live_files[lg]
+    if not g:
+        missing.append({"what": "live game", "why": f"no live box record for this game in {f}"})
+        return facts, missing
+    hp, ap = int(g.get("home_pts") or 0), int(g.get("away_pts") or 0)
+    left = float(g.get("clock_seconds") or 0)
+    periods, plen = PERIODS[lg], PERIOD_S[lg]
+    elapsed = periods * plen - left
+    lead = abs(hp - ap)
+    leader = "home" if hp > ap else "away"
+    side, market, line = meta["side"], meta["market"], meta.get("line")
+    asof = ctx.live_asof
+    if market == "totals" and side in ("over", "under") and line is not None and elapsed >= 360 and left > 0:
+        proj = (hp + ap) + (hp + ap) / elapsed * left
+        if abs(proj - float(line)) >= 3:
+            fav = "over" if proj > float(line) else "under"
+            facts.append(_fact(f"Pace so far: {hp + ap} points in {elapsed / 60:.0f} minutes runs to about {proj:.0f} at the same rate.", _dir(fav, side), "pace", f, asof))
+        else:
+            facts.append(_fact(f"Pace so far runs to about {proj:.0f}, close to the line.", "neutral", "pace", f, asof))
+        bonus = g.get("bonus_teams")
+        if bonus:
+            facts.append(_fact(f"Free throws: {int(bonus)} team{'s are' if int(bonus) != 1 else ' is'} in the bonus ({g.get('home_fouls_half')} and {g.get('away_fouls_half')} fouls this half), which adds free throws and usually points.", _dir("over", side), "fouls", f, asof))
+        if lead >= 20 and left <= 360:
+            facts.append(_fact(f"Blowout: one team leads by {lead} with {left / 60:.0f} minutes left; leaders ease off the pace.", _dir("under", side), "blowout", f, asof))
+    elif market in ("spreads", "h2h") and side in ("home", "away") and lead >= 8 and left <= 600:
+        facts.append(_fact(f"Game state: the {leader} team leads by {lead} with {left / 60:.0f} minutes left.", _dir(leader, side), "lead", f, asof))
+    return facts, missing
+
+
+def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
+    """`meta`: sport (ncaab|wncaab), ht, at, market, side, line, phase (pregame|live). None for any other sport."""
+    lg = str(meta.get("sport") or "")
+    if lg not in LEAGUES:
+        return None
+    phase = "live" if str(meta.get("phase") or "") == "live" else "pregame"
+    facts, missing = (live_facts if phase == "live" else pregame_facts)(ctx, lg, meta)
+    for_ = [f for f in facts if f["direction"] == "for"]
+    against = [f for f in facts if f["direction"] == "against"]
+    context = [f for f in facts if f["direction"] == "neutral"]
+    real = bool(for_)
+    if real:
+        text = " ".join(f["text"] for f in for_)
+        if against:
+            text += " Against it: " + " ".join(f["text"] for f in against)
+    else:
+        text = NO_REASON + (". Against it: " + " ".join(f["text"] for f in against) if against else "")
+    return {"schema": SCHEMA, "real": real, "text": text, "for": for_, "against": against, "context": context,
+            "missing": [*missing, *MISSING_ALWAYS], "general": False, "phase": phase}
+
+
+def lookup(ctx: Context):
+    """f(rec) -> reason dict | None for a population record (cached per game, market, side, line and phase)."""
+    from syndicate.features.shared import signal_score_counts as ssc
+    from syndicate.features.shared.opportunity_population_ledger import parse_population_key
+
+    cache: dict[tuple, dict | None] = {}
+
+    def find(rec: Mapping[str, Any]) -> dict | None:
+        if rec.get("sport") not in LEAGUES or ssc._kind(rec) != "game":
+            return None
+        kp = parse_population_key(str(rec.get("k") or ""))
+        if not kp or kp["market"] not in ("totals", "spreads", "h2h"):
+            return None
+        phase = ssc._phase(rec)
+        key = (rec.get("sport"), rec.get("ht"), rec.get("at"), kp["market"], kp["side"], kp["line"], phase)
+        if key not in cache:
+            cache[key] = reason_for(ctx, {"sport": rec.get("sport"), "ht": rec.get("ht"), "at": rec.get("at"), "market": kp["market"], "side": kp["side"],
+                                          "line": kp["line"], "phase": phase})
+        return cache[key]
+    return find
+
+
+def count_day(ctx: Context, records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """College GAMES (not lines) with at least one line that has a real reason, by league and phase."""
+    find = lookup(ctx)
+    games: dict[tuple, dict[str, set]] = defaultdict(lambda: {"all": set(), "real": set()})
+    for rec in records:
+        r = find(rec)
+        if r is None:
+            continue
+        gk = (rec["sport"], str(rec.get("ct"))[:10], rec.get("ht"), rec.get("at"))
+        b = games[(rec["sport"], r["phase"])]
+        b["all"].add(gk)
+        if r["real"]:
+            b["real"].add(gk)
+    return {f"{lg}|{ph}": {"games": len(v["all"]), "with_real_reason": len(v["real"])} for (lg, ph), v in sorted(games.items())}
+
+
+def main(argv=None) -> int:
+    import argparse
+
+    from syndicate.features.shared import signal_score_counts as ssc
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data-root", required=True)
+    ap.add_argument("--reports-root", default=None)
+    ap.add_argument("--date", default=None)
+    a = ap.parse_args(argv)
+    date = a.date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    root = Path(a.data_root).expanduser()
+    ctx = Context(root, date)
+    out = count_day(ctx, ssc.iter_day_records(date, reports_root=a.reports_root or root / "reports"))
+    print(json.dumps({"date": date, "profiles_through": {lg: (ctx.profiles.get(lg) or {}).get("through") for lg in LEAGUES}, "counts": out}, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
