@@ -390,6 +390,38 @@ def test_browser_part_shows_the_funnel_with_rule_rows_and_keeps_everything_else(
         fx.update(old)
     t = _page(tmp_path, mutate=add)["text"]
     assert "Alerts now (1)" in t and "My live bets (1)" in t and "Live now (3)" in t           # nothing already there is removed
-    assert "5 games" in t and "Watch" in t and "83505 lines" in t.replace(",", "")
+    assert "83,505 All possible bets lines" in t and "5 games Watch" in t and "2 games Opportunity" in t and "0 lines" not in t and "games, 0" not in t
     assert "Opportunity for betting" in t and "Place this bet" in t and "Past record" in t
-    assert "Forward test" not in t or True
+    assert "Rule list updated" in t and "Nothing has passed its forward test yet, so there is no Place this bet" in t
+    assert "Why, and what's missing" in t and "Past record: +" in t and "Under " in t and "total points" in t
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rule_row_leads_with_the_bet_and_folds_the_long_text():
+    doc = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    now = int(__import__("datetime").datetime.fromisoformat(doc["updated_at"].replace("Z", "+00:00")).timestamp()) + 5
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
+    nh = [r for r in rv["rows"]["opportunity"] if "New Haven" in r["label"]][0]
+    assert nh["betText"] == "Under 147.5 total points, -110, BetMGM (not Fanatics)"
+    assert nh["gameText"] == "New Haven Chargers at Nebraska Cornhuskers" and "points a minute" in nh["shortReason"] and len(nh["shortReason"]) < 200
+    assert nh["recText"].startswith("Past record: +30.3% over 242 games, this season")
+    assert any(l.startswith("General reasoning") for l in nh["whyLines"]) and any(l.startswith("Missing:") for l in nh["whyLines"])
+    fan = [r for r in rv["rows"]["watch"] if r["fanatics"]][0]
+    assert fan["betText"].endswith("at Fanatics")
+    assert rv["ageS"] == 5 and rv["stale"] is False
+    stale = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now + 600))
+    assert stale["stale"] is True and stale["ageS"] > 90
+    # a stale rule list no longer hides alerts: the alert stays in the strip
+    assert [a["id"] for a in _node("d.alertsNotInRules(%s, %s)" % (json.dumps([{"id": nh["box_game_id"]}]), json.dumps(stale)))] == [nh["box_game_id"]]
+
+
+def test_funnel_pages_scored_lines_with_the_613_route_and_never_implies_partial_lines_open():
+    src = JS.read_text()
+    assert "/api/ask/funnel/list?stage=" in src and "&offset=" in src and "&limit=50" in src
+    assert "cannot be opened" in src and "x.noOpen = !!r.partial" in src and "More lines are not available from the server yet" in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_paged_lines_note_says_saved_lines_when_partial():
+    assert _node("d.pagedLinesNote({items:new Array(50),total:812,partial:true})").startswith("Showing 50 of 812 saved lines.")
+    assert _node("d.pagedLinesNote({items:new Array(50),total:812,partial:false})") == "Showing 50 of 812 lines."
