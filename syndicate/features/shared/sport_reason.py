@@ -1,0 +1,407 @@
+"""One structure for "why we're looking at this play" (display only; betting change: no).
+
+Written 2026-12-31 after Amyn's "this is EXACTLY the logic all these plays need" (the Justice Hill write-up). Built in
+code from saved facts, no model calls. Nothing here changes what is Suggested, ranked, sized or ordered; the board
+reads `sport_reason` and `sport_reason_real`.
+
+Facts are `{kind, stance, label, value, n}`:
+  kind   role | matchup | script | line_history | history | against | number
+  stance for | against | neutral   (any fact whose stance is "against" is shown under "Against it", whatever its kind)
+
+THE RULE (registered in signal_rules_registry.json `definitions.sport_reason_rule` BEFORE any count was run):
+  side_supported is True only when at least two of role, matchup, script, line_history support the side AND neither
+  role nor matchup argues against it. False when that is not met but at least two of the four have data. None
+  (unknown) when fewer than two of the four have data. A recent hit rate ("7 of last 10") is a fact only, never a
+  reason by itself: `history` (L5/L10/L20 and against tonight's opponent) is shown with its own stance and sample
+  and is NOT in COUNTED (hit rates are already in the price). It can appear under "Against it". Whether history adds
+  anything beyond the line is tested on past data first (`.syndicate/` note to follow); only a stat where it does gets
+  to count. `number` (our chance against the market, and how that market has graded) is shown and never
+  counted. An absent input is unknown, never zero.
+"""
+from __future__ import annotations
+
+import csv
+import statistics
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+SCHEMA = "sport_reason/2"
+SUPPORT_MIN = 2                      # of role, matchup, script, line_history
+COUNTED = ("role", "matchup", "script", "line_history")
+ROLE_MARGIN = 0.15                   # last-10 average must sit this far (of the line) past the line to count
+LINE_MOVE = 0.25                     # the line moved this much against the previous line to count
+DVP_TOP = 8                          # a top-quarter-of-32 rank (fewest or most allowed) counts
+SPREAD_BIG = 7.0
+SPREAD_SMALL = 3.0
+GRADE_LOSES = "loses_to_market"
+
+# NFL market -> (dvp stat, volume kind). Volume kinds decide what game script means for the stat.
+NFL_MARKETS: dict[str, tuple[str | None, str]] = {
+    "rushing attempts": ("carries", "run"),
+    "rushing yards": ("rush_yds", "run"),
+    "receiving yards": ("rec_yds", "pass"),
+    "receptions": ("receptions", "pass"),
+    "passing yards": ("pass_yds", "pass"),
+    "passing attempts": (None, "pass"),
+    "passing tds": ("pass_td", "pass"),
+    "interceptions": ("interceptions", "neutral"),
+}
+
+
+def _num(v: Any) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _fact(kind: str, stance: str, label: str, value: str, n: int | None = None, source: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"kind": kind, "stance": stance, "label": label, "value": value, "n": n}
+    if source:
+        out["source"] = source
+    return out
+
+
+def _side_sign(side: str) -> int | None:
+    s = str(side or "").strip().lower()
+    return 1 if s == "over" else -1 if s == "under" else None
+
+
+def _fmt(x: float) -> str:
+    return f"{x:g}"
+
+
+def evaluate(facts: Sequence[Mapping[str, Any]]) -> bool | None:
+    """The registered rule, on facts that carry a `stance` for the played side. See the module docstring."""
+    by: dict[str, list[str]] = {}
+    for f in facts:
+        k = f.get("kind")
+        if k in COUNTED and f.get("stance") in ("for", "against", "neutral"):
+            by.setdefault(k, []).append(f["stance"])
+    known = {k: ("against" if "against" in v else "for" if "for" in v else "neutral") for k, v in by.items()}
+    if len(known) < 2:
+        return None
+    supports = sum(1 for v in known.values() if v == "for")
+    if known.get("role") == "against" or known.get("matchup") == "against":
+        return False
+    return supports >= SUPPORT_MIN
+
+
+def parse_grade(reasons: Sequence[Any] | None) -> tuple[str | None, str | None]:
+    """The sheet's check carries the market grade only as text ("model loses to the book in this market (measured, +4.4% worse)")."""
+    for r in reasons or []:
+        t = str(r)
+        if "loses to the book in this market" in t:
+            return GRADE_LOSES, t[t.find("(") + 1: t.rfind(")")] if "(" in t else None
+        if "not yet measured" in t:
+            return "unmeasured", None
+    return None, None
+
+
+def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = None,
+                    line_history: Sequence[float] | None = None) -> dict[str, Any]:
+    """The reason for one NFL player-prop row of the cheat sheet (over or under, one side per row).
+
+    `game`: {"underdog_by": float, "total": float | None} for THIS player's team (positive = the team is the underdog).
+    `line_history`: earlier weeks' median line for this player and market, oldest first (the current line is not in it).
+    """
+    side = str(row.get("side") or "").lower()
+    sign = _side_sign(side)
+    market = str(row.get("market") or "").strip().lower()
+    line = _num(row.get("line"))
+    facts: list[dict[str, Any]] = []
+    missing: list[dict[str, str]] = []
+    if sign is None or line is None or market not in NFL_MARKETS:
+        return _envelope(facts, [{"what": "play", "why": "not an over/under on a market with usage facts (anytime TD and similar have none)"}], side, None)
+    dvp_stat, volume = NFL_MARKETS[market]
+    check = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+    form10 = check.get("form10") if isinstance(check.get("form10"), Mapping) else {}
+    values = [v for v in (form10.get("values") or []) if isinstance(v, (int, float))]
+    direction = "over" if sign > 0 else "under"
+
+    # ROLE: how much he actually does, last 10 games, against the line.
+    if len(values) >= 5:
+        avg = sum(values) / len(values)
+        hit = sum(1 for v in values if (v > line if sign > 0 else v < line))
+        if line > 0 and (avg - line) * sign >= ROLE_MARGIN * line:
+            st = "for"
+        elif line > 0 and (avg - line) * sign <= -ROLE_MARGIN * line:
+            st = "against"
+        else:
+            st = "neutral"
+        facts.append(_fact("role", st, f"Last {len(values)} games, average", f"{avg:.1f} against the line of {_fmt(line)} ({hit} of {len(values)} {direction})", len(values), "cheat sheet form10"))
+    else:
+        missing.append({"what": "role", "why": "fewer than 5 recent games saved"})
+    inj = row.get("injury")
+    if inj:
+        t = str(inj)
+        bad = any(w in t.lower() for w in ("out", "doubtful", "questionable"))
+        facts.append(_fact("role", "against" if bad else "neutral", "Injury report", t, None, "nflverse injuries"))
+    # MATCHUP: what the opponent allows to this stat, league rank.
+    dvp = row.get("dvp") if isinstance(row.get("dvp"), Mapping) else None
+    if dvp and dvp.get("stat") == dvp_stat and dvp_stat:
+        fewest, most, of, per, g = _num(dvp.get("rank_fewest")), _num(dvp.get("nth_most")), _num(dvp.get("of")) or 32, dvp.get("per_game"), _num(dvp.get("games"))
+        if fewest is not None and most is None:
+            most = of + 1 - fewest
+        if fewest is not None and fewest <= DVP_TOP:
+            st = "for" if sign < 0 else "against"
+            rk = f"{int(fewest)}{_ord(int(fewest))} fewest of {int(of)}"
+        elif most is not None and most <= DVP_TOP:
+            st = "for" if sign > 0 else "against"
+            rk = f"{int(most)}{_ord(int(most))} most of {int(of)}"
+        else:
+            st, rk = "neutral", f"middle of the league (rank {int(fewest) if fewest else '?'} fewest of {int(of)})"
+        facts.append(_fact("matchup", st, f"{row.get('opponent') or 'Opponent'} allows ({dvp_stat})", f"{per} a game, {rk}", int(g) if g else None, "cheat sheet dvp"))
+    else:
+        missing.append({"what": "matchup", "why": "no defence-vs-position number for this stat"})
+    # SCRIPT: spread and total, and what they mean for this kind of stat.
+    ub = _num((game or {}).get("underdog_by"))
+    if ub is not None and volume in ("run", "pass"):
+        if volume == "run":
+            lean = -1 if ub >= SPREAD_BIG else 1 if ub <= -SPREAD_SMALL else 0      # a big underdog runs less
+        else:
+            lean = 1 if ub >= SPREAD_BIG else -1 if ub <= -SPREAD_BIG else 0        # a big underdog throws more
+        st = "neutral" if lean == 0 else ("for" if lean == sign else "against")
+        who = f"underdog by {_fmt(ub)}" if ub >= 0 else f"favourite by {_fmt(-ub)}"
+        total = _num((game or {}).get("total"))
+        facts.append(_fact("script", st, "Game script", f"his team is the {who}" + (f", total {_fmt(total)}" if total else ""), None, "game lines"))
+    elif volume in ("run", "pass"):
+        missing.append({"what": "script", "why": "no spread saved for this game"})
+    # LINE HISTORY: this week's line against the earlier ones, and against his own recent average.
+    if line_history:
+        prev = line_history[-1]
+        move = line - prev
+        if prev > 0 and abs(move) >= LINE_MOVE * prev:
+            raised = move > 0
+            st = "for" if (raised and sign < 0) or (not raised and sign > 0) else "against"
+            if values and len(values) >= 5:
+                avg = sum(values) / len(values)
+                # a move only counts as a reason if his own average still sits on the far side of the new line
+                if (raised and avg >= line) or ((not raised) and avg <= line):
+                    st = "neutral"
+        else:
+            st = "neutral"
+        hist = ", ".join(_fmt(x) for x in line_history[-3:])
+        facts.append(_fact("line_history", st, "Line, previous weeks to now", f"{hist} to {_fmt(line)}", len(line_history), "opening lines saved by week"))
+    else:
+        missing.append({"what": "line_history", "why": "no earlier line saved for this player and market"})
+    # HISTORY: the player's own hit rate on this line, L5 / L10 (/ L20 when supplied) and against tonight's opponent.
+    # Shown with a stance and a sample; never counted (hit rates are already in the price).
+    hist_bits, h_st = [], []
+    adv_hist = row.get("history") if isinstance(row.get("history"), Mapping) else None
+    for lab, f in (("L5", check.get("form5")), ("L10", check.get("form10")), ("L20", (adv_hist or {}).get("l20"))):
+        if isinstance(f, Mapping) and f.get("games"):
+            hits = f.get("hits")
+            if "hits" in f and isinstance(hits, (int, float)):
+                # the sheet's `hits` is on the row's own side already (form of the played line)
+                hist_bits.append(f"{lab} {int(hits)} of {int(f['games'])}")
+                h_st.append(hits / f["games"])
+    vs = row.get("vs_opponent") if isinstance(row.get("vs_opponent"), Mapping) else None
+    if vs and vs.get("games"):
+        hist_bits.append(f"vs {row.get('opponent') or 'this opponent'} {int(vs.get('hits') or 0)} of {int(vs['games'])}")
+    if hist_bits:
+        r10 = h_st[1] if len(h_st) > 1 else (h_st[0] if h_st else None)
+        st = "neutral" if r10 is None else "for" if r10 >= 0.7 else "against" if r10 <= 0.3 else "neutral"
+        facts.append(_fact("history", st, f"Player history on this line ({direction})", ", ".join(hist_bits), (int(form10.get("games")) if form10.get("games") else None), "cheat sheet form"))
+    # NUMBER: ours against the market, and how the market has graded. Shown, never counted.
+    pm, pk = _num(check.get("p_model")), _num(check.get("p_market"))
+    grade, detail = parse_grade(check.get("reasons"))
+    if pm is not None and pk is not None:
+        st = "for" if pm - pk >= 0.01 else "against" if pm - pk <= -0.01 else "neutral"
+        tail = {"loses_to_market": f"; in this market our number has graded worse than the books ({detail})" if detail else "; in this market our number has graded worse than the books",
+                "unmeasured": "; this market has not been graded"}.get(grade or "", "")
+        facts.append(_fact("number", st, "Our chance against the market", f"we make it {pm:.0%}, the market {pk:.0%}{tail}", None, "cheat sheet check"))
+    elif grade == GRADE_LOSES:
+        facts.append(_fact("number", "neutral", "Our number", "withheld here: it graded worse than the books in this market", None, "cheat sheet check"))
+    if not any(f["stance"] == "against" for f in facts):
+        facts.append(_fact("against", "neutral", "Against it", "nothing found against it in the saved data"))
+    return _envelope(facts, missing, side, evaluate(facts))
+
+
+def _ord(n: int) -> str:
+    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+
+
+def _envelope(facts: list[dict[str, Any]], missing: list[dict[str, str]], side: str, supported: bool | None) -> dict[str, Any]:
+    agree = [f for f in facts if f["kind"] in COUNTED and f["stance"] == "for"]
+    against = [f for f in facts if f["stance"] == "against"]
+    if supported is True:
+        text = "Points the same way as the play: " + "; ".join(f"{f['kind'].replace('_', ' ')}" for f in agree) + "."
+    elif supported is False:
+        text = ("Not supported: " + "; ".join(f"{f['label']}: {f['value']}" for f in against[:2])) if against else "Not enough of the facts point the same way."
+    else:
+        text = "Not enough saved data to say."
+    if against and supported is True:
+        text += " Against it: " + "; ".join(f["label"].lower() for f in against[:2]) + "."
+    return {"schema": SCHEMA, "text": text, "side_supported": supported, "facts": facts, "missing": missing}
+
+
+def sport_reason_real(reason: Mapping[str, Any] | None) -> bool:
+    return bool(reason) and reason.get("side_supported") is True
+
+
+# ---- NFL loaders (saved files only; no network) ----------------------------------------------------------------
+
+def nfl_line_history(root: str | Path) -> dict[tuple[str, str], list[float]]:
+    """{(player, market): median line per weekly opening file, oldest first} from tracking/odds_nfl_player_props_opening_2026_wk*.csv."""
+    base = Path(root) / "nfl_source" / "tracking"
+    files = sorted(base.glob("odds_nfl_player_props_opening_2026_wk*.csv"), key=lambda p: int(p.stem.rsplit("wk", 1)[1]))
+    out: dict[tuple[str, str], list[float]] = {}
+    for f in files:
+        per: dict[tuple[str, str], list[float]] = {}
+        with open(f, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                ln = _num(_try_float(r.get("line")))
+                if ln is None:
+                    continue
+                per.setdefault((r["player_name"].strip().lower(), r["market"].strip().lower()), []).append(ln)
+        for k, v in per.items():
+            out.setdefault(k, []).append(statistics.median(v))
+    return out
+
+
+def _try_float(v: Any) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def nfl_games_from_sheet(sheet: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """{event_id: {underdog: {team_name: points}, total}} from the sheet's game_lines (a spread row names the team getting the points)."""
+    out: dict[str, dict[str, Any]] = {}
+    for g in sheet.get("game_lines") or []:
+        e = out.setdefault(g.get("event_id"), {"underdog": {}, "total": None})
+        ln = _num(g.get("line"))
+        if g.get("market") == "spreads" and ln is not None and ln > 0:
+            e["underdog"].setdefault(g.get("side_name"), ln)
+        elif g.get("market") == "totals" and ln is not None:
+            e["total"] = ln
+    return out
+
+
+# ---- worst price still worth taking, same-bet groups, forward paper log --------------------------------------------
+
+REQUIRED_EDGE_PCT = 2.0        # the board's own Suggested floor (layer2_board.SUGGESTED_MIN_EV_PCT); a price must still clear it
+
+
+def _american(dec: float) -> int:
+    return int(round((dec - 1) * 100)) if dec >= 2 else int(round(-100 / (dec - 1)))
+
+
+def worst_price(p_market: Any, p_model: Any = None, *, required_edge_pct: float = REQUIRED_EDGE_PCT) -> dict[str, Any] | None:
+    """The WORST American price still worth taking: the price at which the market's own fair chance still leaves
+    `required_edge_pct` of edge. Our number is reported beside it, never used to loosen it (our number has graded
+    worse than the books in most markets). A line is not computed: that needs a distribution, and none is stored for
+    every stat. Display only."""
+    pk = _num(p_market)
+    if pk is None or not 0 < pk < 1:
+        return None
+    dec = (1 + required_edge_pct / 100) / pk
+    out: dict[str, Any] = {"worst_price": _american(dec), "basis": f"market fair {pk:.0%} with {required_edge_pct:g}% edge", "worst_line": None}
+    pm = _num(p_model)
+    if pm is not None and 0 < pm < 1:
+        out["break_even_on_our_number"] = _american(1 / pm)
+    return out
+
+
+def group_key(row: Mapping[str, Any]) -> str | None:
+    """Plays that depend on the same thing share a key: same game, same team, same kind of volume (run or pass)."""
+    market = str(row.get("market") or "").strip().lower()
+    spec = NFL_MARKETS.get(market)
+    if not spec or spec[1] not in ("run", "pass") or not row.get("event_id") or not row.get("team"):
+        return None
+    return f"{row['event_id']}|{row['team']}|{spec[1]}"
+
+
+MIN_GRADED_PLAYS = 60          # per sport and per supporting kind, set BEFORE any play was graded
+MIN_GAMES = 20                 # distinct games behind them
+
+
+def paper_record(row: Mapping[str, Any], reason: Mapping[str, Any], *, date: str, sport: str, group: str | None = None) -> dict[str, Any]:
+    """One forward paper-test entry for a play that passed. No stake, no balances: percentages are graded later."""
+    quote = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+    return {
+        "schema": "sport_reason_paper/1", "date": date, "sport": sport, "event_id": row.get("event_id"),
+        "player": row.get("player"), "market": row.get("market"), "side": row.get("side"), "line": row.get("line"),
+        "price": quote.get("price"), "book": quote.get("book"), "group": group,
+        "kinds_for": sorted({f["kind"] for f in reason.get("facts", []) if f["kind"] in COUNTED and f["stance"] == "for"}),
+        "kinds_against": sorted({f["kind"] for f in reason.get("facts", []) if f["stance"] == "against"}),
+        "history_stance": next((f["stance"] for f in reason.get("facts", []) if f["kind"] == "history"), None),
+        "min_graded_plays": MIN_GRADED_PLAYS, "min_games": MIN_GAMES,
+    }
+
+
+def log_passing(path: str | Path, entries: Sequence[Mapping[str, Any]]) -> int:
+    """Append entries not already logged for (date, event, player, market, side, line). The first sighting's price stays."""
+    import json
+    p = Path(path)
+    seen: set[str] = set()
+    if p.exists():
+        for line in p.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            seen.add("|".join(str(r.get(k)) for k in ("date", "event_id", "player", "market", "side", "line")))
+    new = [e for e in entries if "|".join(str(e.get(k)) for k in ("date", "event_id", "player", "market", "side", "line")) not in seen]
+    if new:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a", encoding="utf-8") as fh:
+            for e in new:
+                fh.write(json.dumps(e, sort_keys=True) + "\n")
+    return len(new)
+
+
+ENV_SWITCH = "SYNDICATE_SPORT_REASON"
+
+
+def enabled() -> bool:
+    import os
+    return str(os.environ.get(ENV_SWITCH) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: str | Path | None = None) -> dict[str, int]:
+    """Set `sport_reason`, `sport_reason_real`, `worst_price` and `same_bet_group` on every over/under row of an NFL cheat sheet.
+
+    DEFAULT OFF (env SYNDICATE_SPORT_REASON; absent = off, returns {} and touches nothing). Display only: it never edits
+    `suggested`, ranking, stakes or orders. If `log_path` is given, every play that passes is appended to the forward paper log
+    at its first-sighting price. Returns counts: rows, supported, not_supported, unknown, groups.
+    """
+    if not enabled():
+        return {}
+    try:
+        hist = nfl_line_history(data_root)
+    except OSError:
+        hist = {}
+    games = nfl_games_from_sheet(sheet)
+    date = str(sheet.get("date") or "")
+    counts = {"rows": 0, "supported": 0, "not_supported": 0, "unknown": 0}
+    entries: list[dict[str, Any]] = []
+    groups: set[str] = set()
+    for r in sheet.get("rows") or []:
+        if str(r.get("side") or "").lower() not in ("over", "under"):
+            continue
+        ev = games.get(r.get("event_id")) or {}
+        under = ev.get("underdog") or {}
+        ub = under.get(r.get("team_name"))
+        if ub is None and under:
+            ub = -max(under.values())          # the other team gets the points: this team is the favourite
+        h = hist.get((str(r.get("player") or "").lower(), str(r.get("market") or "").lower()))
+        reason = nfl_prop_reason(r, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None))
+        chk = r.get("check") if isinstance(r.get("check"), Mapping) else {}
+        wp = worst_price(chk.get("p_market"), chk.get("p_model"))
+        gk = group_key(r)
+        r["sport_reason"] = reason
+        r["sport_reason_real"] = sport_reason_real(reason)
+        r["worst_price"] = wp
+        r["same_bet_group"] = gk
+        counts["rows"] += 1
+        ss = reason["side_supported"]
+        counts["supported" if ss is True else "not_supported" if ss is False else "unknown"] += 1
+        if ss is True:
+            if gk:
+                groups.add(gk)
+            entries.append(paper_record(r, reason, date=date, sport="nfl", group=gk))
+    counts["groups"] = len(groups)
+    if log_path and entries:
+        log_passing(log_path, entries)
+    return counts
