@@ -101,7 +101,8 @@
       scoreText: hasScore ? awayS + " " + g.away_pts + ", " + homeS + " " + g.home_pts : "score not in our feed",
       timeText: ck.time || "clock not in our feed: check your screen",
       run: ck.run,
-      ageText: age == null ? "feed age not stated: the TV may be ahead" : "feed " + ago(age) + " behind: the TV may be ahead",
+      ageText: age == null ? "" : "feed " + ago(age) + " behind: the TV may be ahead",
+      ageKnown: age != null,
       league: league.key,
       sport: league.label,
       id: String(g.id),
@@ -180,12 +181,23 @@
     var out = [];
     (answer.alerts || []).forEach(function (a) {
       if (!a || a.status !== "open" || a.id == null) return;
-      out.push({ key: a.key || a.id, league: /_w$/.test(String(a.rule || "")) ? "ncaaw" : "ncaamb", id: String(a.id), title: a.title || "Alert", text: a.text || "" });
+      out.push({ key: a.key || a.id, league: /_w$/.test(String(a.rule || "")) ? "ncaaw" : "ncaamb", id: String(a.id), title: a.title || "Alert", text: a.text || "",
+        fired_at: a.fired_at, fanatics: a.fanatics || null, alt: a.alt || null, stake: a.stake != null ? a.stake : (a.size != null ? a.size : null) });
     });
     return out;
   }
 
-  var api = { alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  // The numbers an alert carries, with their price and age, in words. Nothing is rounded or recomputed.
+  function alertLines(a, nowMs) {
+    var out = [];
+    if (a.fanatics && a.fanatics.line != null) out.push("Fanatics total " + a.fanatics.line + ", under " + money(a.fanatics.under) + (a.fanatics.age_s != null ? " (quote " + ago(a.fanatics.age_s) + " old when it fired)" : ""));
+    if (a.alt && a.alt.line != null) out.push(a.alt.book + " (not Fanatics) total " + a.alt.line + ", under " + money(a.alt.under) + (a.alt.outlier ? " (3+ points above the other books: may move soon)" : ""));
+    if (a.fired_at != null && nowMs != null) { var m = Math.max(0, Math.round((nowMs / 1000 - a.fired_at) / 60)); out.push("Fired " + (m < 1 ? "under a minute" : m + " min") + " ago"); }
+    if (a.stake != null) out.push("Suggested size: $" + a.stake);
+    return out;
+  }
+
+  var api = { alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -222,7 +234,11 @@
     S.alerts.forEach(function (a) {
       var c = el("div", "sy-desk__alert");
       c.appendChild(el("div", "sy-desk__title", a.title));
-      if (a.text) c.appendChild(el("div", "sy-desk__line", a.text));
+      alertLines(a, Date.now()).forEach(function (t) { c.appendChild(el("div", "sy-desk__line", t)); });
+      var cur = null;
+      S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) cur = r; });
+      c.appendChild(el("div", "sy-desk__line", cur ? "Now on the list: " + cur.line : "That game is not on the live list now."));
+      if (a.text) { var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "What the server says")); d.appendChild(el("div", "sy-desk__line", a.text)); c.appendChild(d); }
       var b = el("button", "sy-desk__go", "Open the read here"); b.type = "button";
       b.onclick = function () {
         var row = null;
@@ -264,7 +280,7 @@
       } else {
         c.appendChild(el("div", "sy-desk__score", row.scoreText));
         c.appendChild(el("div", "sy-desk__clock", row.timeText));
-        c.appendChild(el("div", "sy-desk__age", row.ageText));
+        if (row.ageText) c.appendChild(el("div", "sy-desk__age", row.ageText));
         var res = S.betRes[betKey(b)], ls = betLines(res);
         if (!ls.length) c.appendChild(el("div", "sy-desk__line", "No points or cash-out figure from our read right now."));
         ls.forEach(function (l) { var d = el("div", "sy-desk__line"); d.appendChild(el("strong", null, l.label + ": ")); d.appendChild(document.createTextNode(l.text)); c.appendChild(d); });
@@ -333,6 +349,10 @@
     if (S.read.parentNode === list) list.removeChild(S.read);
     list.textContent = "";
     list.appendChild(el("h2", "sy-desk__head", "Live now" + (S.loaded ? " (" + S.rows.length + ")" : "")));
+    if (S.loaded && S.rows.length) {
+      var anyAge = S.rows.some(function (r) { return r.ageKnown; });
+      list.appendChild(el("div", "sy-desk__note", "Scores come from our feed, which can run behind the TV: check your screen before you bet." + (anyAge ? " A row shows the feed's age where the server gives one." : " The server gives no feed age for these games yet.")));
+    }
     if (S.loaded && !S.rows.length) list.appendChild(el("div", "sy-desk__empty", "No game is live right now in any sport we read."));
     var selEl = null;
     S.rows.forEach(function (r) {
@@ -348,7 +368,7 @@
       b.appendChild(el("span", "sy-desk__score", r.scoreText));
       b.appendChild(el("span", "sy-desk__clock", r.timeText));
       if (r.run) b.appendChild(el("span", "sy-desk__run", r.run));
-      b.appendChild(el("span", "sy-desk__age", r.ageText));
+      if (r.ageText) b.appendChild(el("span", "sy-desk__age", r.ageText));
       b.appendChild(el("span", "sy-desk__line", r.line));
       b.onclick = function () { openGame(r, b); };
       list.appendChild(b);
