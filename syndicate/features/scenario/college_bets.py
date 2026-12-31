@@ -6,6 +6,7 @@ so. Nothing here places, sizes, holds or exits a bet, and nothing reads these ro
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +40,7 @@ def _any_game(root, eid: str, away=None, home=None):
     return None
 
 
-def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledger_path=None, now: float | None = None, away=None, home=None) -> dict:
+def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledger_path=None, now: float | None = None, away=None, home=None, boosted=False) -> dict:
     """Write one college total bet. Raises ValueError (message shown to the person) when it cannot."""
     if not AB.enabled(root):
         raise ValueError("saving bets is off")
@@ -53,12 +54,15 @@ def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledge
     except (TypeError, ValueError):
         raise ValueError("the line must be a number") from None
     ref = AB.bet_ref("ncaab", eid, seg, side, f"{line:g}", price)
+    typed = str(book or "").strip()[:60]
+    key = re.sub(r"[^a-z0-9]", "", typed.lower()) or "other"
+    book_key = key if key in AB.BOOKS else "other"          # any sportsbook can be typed: one we do not list is saved as 'other' with the name kept
     sel = f"{side.title()} {line:g} {g.get('away')} @ {g.get('home')} ({SEGS[seg]})"
     t = time.time() if now is None else now
     date = datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d")
-    row = AB.record_placed_ask(sport="ncaab", market="total" if seg == "g" else "total_h1", selection=sel, price=price, stake=stake, book=book, ref=ref,
+    row = AB.record_placed_ask(sport="ncaab", market="total" if seg == "g" else "total_h1", selection=sel, price=price, stake=stake, book=book_key, boosted=bool(boosted), ref=ref,
                                game_key=f"ncaab|{date}|{eid}", game_date=date, ledger_path=ledger_path, now=datetime.fromtimestamp(t, timezone.utc),
-                               extra={"college": True, "event_id": str(eid), "segment": seg, "side": side, "line": line, "home": g.get("home"), "away": g.get("away"),
+                               extra={"college": True, "event_id": str(eid), "segment": seg, "side": side, "line": line, "book_name": typed or None, "home": g.get("home"), "away": g.get("away"),
                                       "grading": "from the final box score" if seg == "g" else "not graded yet (first-half scores are not kept)"})
     return {"ref": ref, "selection": sel, "id": row.get("id") if isinstance(row, dict) else AB.ASK_ID_PREFIX + ref}
 
@@ -137,9 +141,13 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
                 result = "not confirmed"
         elif str(snap.get("game_date") or today) < today:
             result = "not confirmed"
-        rows.append({"id": r.get("id"), "selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "saved_at": snap.get("placed_at"),
+        rows.append({"id": r.get("id"), "selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "book_name": snap.get("book_name") or snap.get("book"), "boosted": bool(snap.get("boosted")), "saved_at": snap.get("placed_at"),
                      "segment": seg, "side": snap.get("side"), "line": snap.get("line"), "event_id": snap.get("event_id"), "away": snap.get("away"), "home": snap.get("home"),
                      "game_date": played, "result": result, "final_score": score, "graded_total": total, "profit": profit_at(r.get("odds"), r.get("stake"), result),
                      "final_source": src})
     rows.sort(key=lambda x: str(x["saved_at"]), reverse=True)
     return rows[:limit]
+
+
+# What saving can do today, for the page to turn its form on (read by /api/ask/college_bets): a bet already placed is saved from the typed game, side, number, price, stake and book, with no line of ours needed.
+CAPABILITIES = {"save_any_game": True, "womens": True, "finished_games": True, "boosted": True, "any_book": True}

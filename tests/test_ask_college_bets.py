@@ -48,7 +48,7 @@ def test_full_game_totals_grade_from_the_final_box_and_first_half_does_not(tmp_p
 
 def test_bad_inputs_are_refused_and_the_game_must_be_on_the_list(tmp_path):
     root = _root(tmp_path); led = tmp_path / "ledger.json"
-    for kw in (dict(price=50), dict(stake=0), dict(stake=20000), dict(book="nonsense"), dict(line="x"), dict(eid="404")):
+    for kw in (dict(price=50), dict(stake=0), dict(stake=20000), dict(line="x"), dict(eid="404")):
         a = dict(eid="9", seg="g", side="under", line=158.5, price=-115, stake=50, book="fanatics"); a.update(kw)
         with pytest.raises(ValueError):
             CB.save(root, ledger_path=led, **a)
@@ -64,3 +64,11 @@ def test_a_placed_bet_saves_for_a_womens_game_and_for_a_game_no_longer_listed(tm
     assert "A @ B" in r2["selection"]
     with pytest.raises(ValueError):
         CB.save(root, eid="556", seg="g", side="under", line=60.5, price=-110, stake=50, book="fanatics", ledger_path=led)
+
+
+def test_a_boosted_bet_and_any_sportsbook_name_are_kept_and_the_capability_flag_is_exposed(tmp_path):
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    r = CB.save(root, eid="9", seg="g", side="under", line=158.5, price=-110, stake=50, book="Hard Rock Bet", boosted=True, ledger_path=led, now=1_800_000_000)
+    row = CB.listing(root, ledger_path=led)[0]
+    assert row["boosted"] is True and row["book_name"] == "Hard Rock Bet" and row["book"] in ("hardrockbet", "other")
+    assert CB.CAPABILITIES["save_any_game"] and CB.CAPABILITIES["womens"] and CB.CAPABILITIES["finished_games"]

@@ -895,7 +895,7 @@ def ask_card_bet_save():
         from syndicate.features.shared.refresh_state_store import data_root
         b = request.get_json(silent=True) or {}
         r = CB.save(data_root(), eid=str(b.get("id") or "")[:40], seg=str(b.get("seg") or "g"), side=str(b.get("side") or ""), line=b.get("line"), price=b.get("price"),
-                    stake=b.get("stake"), book=b.get("book") or "other", away=b.get("away"), home=b.get("home"))
+                    stake=b.get("stake"), book=b.get("book") or "other", away=b.get("away"), home=b.get("home"), boosted=bool(b.get("boosted")))
         return jsonify({"ok": True, "enabled": True, "saved": True, **r})
     except ValueError as exc:
         return jsonify({"ok": True, "enabled": True, "saved": False, "why": str(exc)})
@@ -913,7 +913,7 @@ def ask_college_bets():
         from syndicate.features.scenario import college_bets as CB
         from syndicate.features.shared import ask_bets as AB
         from syndicate.features.shared.refresh_state_store import data_root
-        return jsonify({"ok": True, "enabled": True, "saving": AB.enabled(data_root()), "bets": CB.listing(data_root())})
+        return jsonify({"ok": True, "enabled": True, "saving": AB.enabled(data_root()), "save_any_game": CB.CAPABILITIES["save_any_game"], "can_save": CB.CAPABILITIES, "bets": CB.listing(data_root())})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_COLLEGE_BETS_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": True, "enabled": True, "saving": False, "bets": []})
