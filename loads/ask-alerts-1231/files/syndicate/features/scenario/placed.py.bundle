@@ -193,7 +193,8 @@ def place(root, body: dict, ledger_path=None, now: float | None = None) -> dict:
     for k in ("side", "line", "price", "stake", "book", "boosted", "seg"):         # typed fields win over the sentence
         if b.get(k) not in (None, ""):
             p[k] = b[k]
-    if p.get("unsupported") or str(b.get("kind") or "") == "other":
+    no_total = b.get("text") and p.get("side") is None and p.get("line") is None and not b.get("side")      # no over/under number in the sentence: a spread, prop, parlay or anything else, saved as written
+    if p.get("unsupported") or no_total or str(b.get("kind") or "") == "other":
         return place_other(root, b, p, ledger_path, now)
     try:
         side = "over" if str(p.get("side") or "").lower() in ("over", "o") else "under" if str(p.get("side") or "").lower() in ("under", "u") else None

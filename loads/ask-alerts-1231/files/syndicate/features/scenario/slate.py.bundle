@@ -398,7 +398,8 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
     sim = OR.similar(root, left * 60, score, (pre or {}).get("calibrated_total") or (pre or {}).get("total"), mid) if (seg == "h1" and not women and left) else None
     if league in ("ncaaw", "nbalive") and seg == "g" and left:
         sim = OR.similar_women(root, left * 60, score, mid, nba=nba)
-    ours = OR.lines(g2, seg, score, el, left, pre, c, mid, women, None if women else OR.profiles(root), sim)
+    live_n = _live_ours(root, league, eid, seg, now)
+    ours = OR.lines(g2, seg, score, el, left, pre, c, mid, women, None if women else OR.profiles(root), sim, live=(live_n or {}).get("value"))
     table_n = None
     if isinstance(c, dict) and c.get("to_go") is not None:
         table_n = score + float(c["to_go"])

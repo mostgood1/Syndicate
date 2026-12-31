@@ -258,10 +258,20 @@
   // ---- My live bets (pure parts) ----
   // A saved Ask bet reads "Under 141.5 Away @ Home (Full game)". Only open ones count; nothing is graded or recomputed here.
   var BET_RE = /^(Over|Under) (\d+(?:\.\d+)?) (.+) @ (.+) \((Full game|1st half)\)$/;
+  // Bets the page cannot read as a college total: a spread, moneyline, prop or parlay "as written", or a bet on a sport we do not grade. They stay under My live bets
+  // until the person marks them (Won / Lost / Push / Void), and the server's own wording says they are not graded.
+  var KEEP_LEAGUES = { nba: 1, nhl: 1, ncaaf: 1, nfl: 1 };
+  function keepBet(b) { return !!(b && b.selection && (b.manual || b.kind === "other" || KEEP_LEAGUES[String(b.league || b.sport || "").toLowerCase()])); }
   function parseBet(b) {
     var m = BET_RE.exec(String((b && b.selection) || ""));
-    if (!m) return null;
-    return { side: m[1].toLowerCase(), line: parseFloat(m[2]), away: m[3], home: m[4], seg: m[5] === "1st half" ? "h1" : "g",
+    if (!m || (b && (b.manual || b.kind === "other" || KEEP_LEAGUES[String(b.league || b.sport || "").toLowerCase()]))) {
+      if (!keepBet(b)) return null;
+      var r0 = String(b.result || "open").toLowerCase();
+      return { keep: true, id: b.id || "", side: "", line: null, away: "", home: "", seg: "g", odds: b.odds != null ? b.odds : b.price, stake: b.stake, book: b.book || "", selection: b.selection,
+        savedAt: b.saved_at || null, result: (r0 === "won" || r0 === "lost" || r0 === "push" || r0 === "void") ? r0 : "open", finalScore: null, profit: b.profit != null ? b.profit : null,
+        eventId: b.event_id != null ? String(b.event_id) : "", gameDate: b.game_date || "", gradedTotal: null, finalSource: b.final_source || "", grading: b.grading || "not graded yet", manual: !!b.manual, boosted: !!b.boosted };
+    }
+    return { id: b.id || "", side: m[1].toLowerCase(), line: parseFloat(m[2]), away: m[3], home: m[4], seg: m[5] === "1st half" ? "h1" : "g",
       odds: b.odds, stake: b.stake, book: b.book || "", selection: b.selection, savedAt: b.saved_at || null, result: b.result || "open",
       finalScore: b.final_score != null ? b.final_score : null, profit: b.profit != null ? b.profit : null,
       eventId: b.event_id != null ? String(b.event_id) : "", gameDate: b.game_date || "", gradedTotal: b.graded_total != null ? b.graded_total : null, finalSource: b.final_source || "" };
@@ -286,6 +296,7 @@
       var onLive = (liveRows || []).some(function (r) { return r.title === p.away + " @ " + p.home; });
       var g = known && p.eventId ? known[p.eventId] : null;
       if (p.result !== "open") { settled.push(p); return; }
+      if (p.keep) { live.push(p); return; }
       if (onLive || (g && g !== "final")) { live.push(p); return; }
       if (g === "final") { settled.push(p); return; }
       if (known) {   // the page knows the schedules: an open bet whose game is on none of them
@@ -300,7 +311,7 @@
   }
   function settledText(b) {
     var r = b.result, graded = r === "won" || r === "lost" || r === "push";
-    var out = graded ? (r === "won" ? "Won" : r === "lost" ? "Lost" : "Push") : r === "not confirmed" ? "Not confirmed: check your screen" : "Not graded yet";
+    var out = r === "void" ? "Void: marked by you" : graded ? (r === "won" ? "Won" : r === "lost" ? "Lost" : "Push") : r === "not confirmed" ? "Not confirmed: check your screen" : "Not graded yet";
     if (graded && b.seg === "h1" && b.gradedTotal != null) out += ", first-half total " + b.gradedTotal;
     else if (b.finalScore != null) out += ", final " + b.finalScore;
     if (graded && b.profit != null) out += ", " + (b.profit >= 0 ? "profit $" : "loss $") + Math.abs(b.profit);
@@ -340,6 +351,8 @@
   }
   // Owner only: the saved-bets answer counts only when it is a real JSON answer that says saving is on (a guest or a signed-out visitor gets a refusal or a login page).
   function betsVisible(answer) { return !!(answer && answer.ok === true && answer.saving === true && answer.bets && answer.bets.length); }
+  // The owner's saved-bets answer says saving is on: the "I placed a bet" button shows even with no bet yet. A guest or signed-out visitor never sees it.
+  function formVisible(answer) { return !!(answer && answer.ok === true && answer.saving === true); }
 
   // ---- Alerts (pure parts) ----
   // The server's own blowout alerts (/api/ask/alerts). Only open ones; the league comes from the rule (women's rule ends _w).
@@ -522,7 +535,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
+  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -584,7 +597,7 @@
   function loadBets() {
     return getJSON("/api/ask/college_bets").then(function (a) {
       var sp = betsVisible(a) ? splitBets(a.bets, Date.now(), S.rows, S.known) : { live: [], settled: [] };
-      S.bets = sp.live; S.settledBets = sp.settled;
+      S.bets = sp.live; S.settledBets = sp.settled; S.canLog = formVisible(a);
       var jobs = [];
       S.bets.forEach(function (b) {
         var row = matchBet(b, S.rows);
@@ -600,15 +613,19 @@
     if (!box) return;
     box.textContent = "";
     var sbox = S.settledBox; if (sbox) { sbox.textContent = ""; sbox.hidden = !(S.settledBets || []).length; }
-    if (!S.bets.length) box.hidden = true;
-    if (!S.bets.length && !(S.settledBets || []).length) return;   // no bet (or not the owner): nothing at all
-    if (S.bets.length) box.hidden = false;
-    if (S.bets.length) box.appendChild(el("h2", "sy-desk__head", "My live bets (" + S.bets.length + ")"));
+    if (!S.bets.length && !S.canLog) box.hidden = true;
+    if (!S.bets.length && !S.canLog && !(S.settledBets || []).length) return;   // no bet (or not the owner): nothing at all
+    if (S.bets.length || S.canLog) box.hidden = false;
+    if (S.bets.length || S.canLog) box.appendChild(el("h2", "sy-desk__head", "My live bets (" + S.bets.length + ")"));
+    if (S.canLog && window.SyPlaced) window.SyPlaced.mount(box, "desk", { open: false });   // always there for the owner, even with no bet yet
     S.bets.forEach(function (b) {
-      var row = matchBet(b, S.rows), c = el("div", "sy-desk__bet");
+      var row = b.keep ? null : matchBet(b, S.rows), c = el("div", "sy-desk__bet");
       c.appendChild(el("div", "sy-desk__title", b.selection));
       c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + bookName(b.book) : "") + ". Saved by you; not placed by the app."));
-      if (!row) {
+      if (b.keep) {
+        c.appendChild(el("div", "sy-desk__line", b.grading));
+        if (window.SyPlaced && b.id) c.appendChild(window.SyPlaced.resultButtons({ id: b.id, final_source: b.finalSource }, loadBets));
+      } else if (!row) {
         c.appendChild(el("div", "sy-desk__line" + (b.check ? " sy-desk__note--bad" : ""), b.check ? "Check this bet: we cannot find this game's start time in our schedules. Check your screen." : "Not live in our feed right now: check your screen."));
       } else {
         c.appendChild(el("div", "sy-desk__score", row.scoreText));
@@ -631,12 +648,14 @@
         if (wl) { st.appendChild(el("strong", "sy-desk__res sy-desk__res--" + wl, cut < 0 ? txt : txt.slice(0, cut))); if (cut >= 0) st.appendChild(document.createTextNode(txt.slice(cut))); }
         else st.appendChild(document.createTextNode(txt));
         c.appendChild(st);
+        if (b.keep && window.SyPlaced && b.id) c.appendChild(window.SyPlaced.resultButtons({ id: b.id, final_source: b.finalSource }, loadBets));   // undo a mark
         d.appendChild(c);
       });
       sbox.appendChild(d);
     }
   }
 
+  if (document.addEventListener) document.addEventListener("sy-bet-saved", function () { if (S.betBox) loadBets(); });   // a bet was just saved or marked anywhere on the page: it shows at once
   function load() {
     return getJSON("/api/ask/board_tabs").then(function (t) {
       var tabs = (t && t.tabs) || {}, jobs = [], keys = [];
