@@ -9,7 +9,7 @@
   .sy-desk__panel { position: sticky; top: 8px; }
 }
 .sy-desk__list { display: flex; flex-direction: column; gap: 8px; }
-@container (min-width: 900px) { .sy-desk__list { max-height: 80vh; overflow-y: auto; } }
+@container (min-width: 900px) { .sy-desk__panel { max-height: calc(100vh - 90px); overflow-y: auto; } }
 .sy-desk__head { font-size: 15px; margin: 0 0 2px; }
 .sy-desk__empty, .sy-desk__more { font-size: 13px; opacity: .75; padding: 6px 2px; }
 .sy-desk__row { display: grid; gap: 2px; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
@@ -49,15 +49,54 @@
 .sy-desk__chip { padding: 3px 10px; border: 1px solid rgba(128,128,128,.4); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .sy-desk__chip.is-on { border-color: #3b82f6; background: rgba(59,130,246,.18); }
 .sy-desk__fan { font-weight: 600; opacity: 1; }
-.sy-desk--funnel #aqFunnel { display: none; }
+.sy-desk--funnel #aqFunnel, .sc:has(.sy-desk--funnel) #aqFunnel { display: none; }
 .sy-desk__fbody { display: grid; gap: 8px; }
-@container (min-width: 900px) { .sy-desk__fbody { max-height: 70vh; overflow-y: auto; } }
+
 .sy-desk__pill { justify-self: start; width: fit-content; padding: 1px 10px; border-radius: 999px; background: rgba(128,128,128,.25); font-size: 11.5px; }
 .sy-desk__betline { font-weight: 600; font-size: 14.5px; }
-.sy-desk__note--bad { color: #b45309; }
+.sy-desk__note--bad { color: var(--gold, #ffbf69); }
 .sy-desk__alerted { color: #16a34a; }
-.sy-desk__moves { color: #b45309; }
+.sy-desk__moves { color: var(--gold, #ffbf69); }
+
+.sy-desk__res--won { color: #4ade80; }
+.sy-desk__res--lost { color: #f87171; }
 
 /* The page is capped at 760px by scenario.css (.sc). With the desk on, let it widen so the 900px container query can fire and the read panel sits beside the list.
    Desk off: this rule matches nothing and the page is unchanged. */
 .sc:has(.sy-desk) { max-width: 1400px; }
+
+/* 1231c: the page opens on answers. The long intro shrinks to the title; the Ask box stays in view; the left column carries alerts, bets, live and next games,
+   with the read panel at the top right from the start (computer) and one column on a phone. Desk off: none of these match. */
+.sy-desk__left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sy-desk__left .sy-desk__bets { margin: 0; }
+.sy-desk__row--next .sy-desk__flag { background: rgba(128,128,128,.22); }
+.sy-desk__funnel { margin: 0 0 8px; }
+.sy-desk__stage { padding: 5px 8px; }
+.sy-desk__stage b { font-size: 17px; }
+.sc:has(.sy-desk) .hero .kicker, .sc:has(.sy-desk) .hero .sub { display: none; }
+.sc:has(.sy-desk) .hero h1 { font-size: 1.15rem; margin: 0 0 6px; }
+.sc:has(.sy-desk) .hero .ask { position: sticky; bottom: 0; z-index: 20; background: #08131f; padding: 8px; margin: 8px -6px 0; border-top: 1px solid rgba(132, 166, 196, .3); flex-wrap: nowrap; align-items: center; gap: 6px; }
+.sc:has(.sy-desk) { padding-bottom: 150px; }
+.sc:has(.sy-desk) .hero .ask input { min-height: 40px; }
+.sc:has(.sy-desk) .hero .ask button { min-height: 40px; padding: 6px 12px; }
+.sc:has(.sy-desk) .hero .ask button.alt { font-size: 12px; padding: 4px 8px; white-space: nowrap; }
+.sc:has(.sy-desk) .cp-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.sc:has(.sy-desk) .cp-tabs button { flex: 0 0 auto; white-space: nowrap; }
+.sy-desk__oldgames { margin-top: 16px; font-size: 13px; opacity: .85; }
+.sy-desk__row { gap: 1px; padding: 8px 10px; }
+.sy-desk [hidden] { display: none !important; }
+.sy-desk__chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+.sy-desk__chips .sy-desk__chip { flex: 0 0 auto; white-space: nowrap; }
+.sy-desk__logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.sy-desk__top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sy-desk__ticket { display: none; }
+@media (max-width: 600px) {
+  .sy-desk__ticket { display: inline-block; justify-self: end; font-size: 12px; padding: 3px 10px; min-height: 0; margin: 0 0 6px auto; }
+  .sc:has(.sy-desk) .hero .ask button.alt { display: none; }
+}
+.sy-desk__team { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; }
+.sy-desk__logo--none { display: inline-block; }
+.sy-desk__reason { font-weight: 400; opacity: .9; }
+.sy-desk__reason--ph { display: none; }
+@container (max-width: 600px) { .sy-desk__reason { display: none; } .sy-desk__reason--ph { display: inline; } }
+.sy-desk__at { margin: 0 8px 0 0; opacity: .7; }

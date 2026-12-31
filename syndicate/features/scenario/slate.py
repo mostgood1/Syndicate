@@ -46,6 +46,16 @@ def _ts(s):
         return None
 
 
+def _central_day(v):
+    """The Central calendar day (YYYY-MM-DD) of an ISO time or epoch seconds; None when it cannot be read. "Today's games" in every count means this day."""
+    try:
+        from zoneinfo import ZoneInfo
+        t = float(v) if isinstance(v, (int, float)) else _ts(v)
+        return None if t is None else datetime.fromtimestamp(t, ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _fan(books):
     return next((b for b in books or [] if "fanatic" in str(b.get("book") or "").lower() and b.get("line") is not None), None)
 
@@ -454,9 +464,11 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
 def board_tabs(root, now: float | None = None) -> dict:
     """{sport: {"title", "games", "live"}} for the tab labels: one small read per sport file."""
     now = time.time() if now is None else now
+    today = _central_day(now)
     out = {}
     for s, t in BOARDS.items():
         d = _board_file(root, s)
         gs = d.get("games") or []
-        out[s] = {"title": t, "games": sum(1 for g in gs if not (g.get("final") or g.get("state") == "post")), "live": sum(1 for g in gs if g.get("state") == "in"), "have_file": bool(d)}
+        out[s] = {"title": t, "games": sum(1 for g in gs if not (g.get("final") or g.get("state") == "post")), "live": sum(1 for g in gs if g.get("state") == "in"), "have_file": bool(d),
+                  "today": sum(1 for g in gs if _central_day(g.get("start")) in (None, today))}
     return out
