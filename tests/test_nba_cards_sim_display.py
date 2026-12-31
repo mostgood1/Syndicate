@@ -1,0 +1,156 @@
+"""The /nba page shows OUR projection, never the book's line passed off as the sim (2026-12-31, "one brain").
+
+The bug: `sim.score` falls back to a score worked out from the book's total and spread when the sim payload has none
+(NBA's `cards_sim_detail` carries no `score`), so a card showed "Sim score 108.8 - 99.8" for a -9 / 208.5 game. Held here:
+`sim_display` is the shared smart-sim projection, or "No projection yet", and its numbers are never the line-implied
+ones; `sim.score` and `betting` are unchanged because other code reads them.
+"""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from syndicate.features.nba import cards
+
+DAY = "2026-12-31"
+ROW = {
+    "visitor_team": "San Antonio Spurs", "home_team": "Charlotte Hornets", "away_tri": "SAS", "home_tri": "CHA",
+    "commence_time": "2026-12-31T18:10:00Z", "game_id": "g1", "home_spread": "9.0", "away_spread": "-9.0", "total": "208.5",
+    "home_ml": "306", "away_ml": "-306", "pred_margin": "-6.95", "pred_total": "208.73",
+}
+
+
+class _Index:
+    def __init__(self, entry):
+        self._entry = entry
+
+    def lookup(self, home, away, commence_time=None):
+        return self._entry
+
+
+def _entry(total_home=101.0, total_away=108.1, p=0.69):
+    dist = {"segments": {"full": {"home_mean": total_home, "away_mean": total_away}}}
+    return SimpleNamespace(dist=dist, p_home_win=p, sim_draws=500)
+
+
+def _card(monkeypatch, index, row=None, props=None):
+    cards._display_cache.clear()
+    monkeypatch.setattr(cards, "_projection_index", lambda d: index)
+    if props is not None:
+        monkeypatch.setattr(cards, "_props_fallback_index", lambda d: props)
+    return cards._game_from_row(dict(row or ROW), idx=1, selected_date=DAY, rec_index={}, sim_index={}, props_index={})
+
+
+def test_real_projection_is_shown_and_matches_the_shared_source(monkeypatch):
+    card = _card(monkeypatch, _Index(_entry()))
+    sd = card["sim_display"]
+    assert sd["available"] is True and sd["source"] == "smart_sim"
+    assert round(sd["total_mean"], 1) == 209.1 and round(sd["margin_mean"], 1) == -7.1
+    assert round(sd["home_mean"], 1) == 101.0 and round(sd["away_mean"], 1) == 108.1
+    assert sd["p_home_win"] == 0.69 and round(sd["p_away_win"], 2) == 0.31
+
+
+def test_no_projection_says_so_and_never_fills_from_the_line(monkeypatch):
+    for index in (None, _Index(None), _Index(SimpleNamespace(dist=None, p_home_win=None, sim_draws=None))):
+        card = _card(monkeypatch, index)
+        sd = card["sim_display"]
+        assert sd["available"] is False and sd["label"] == "No projection yet"
+        for key in ("away_mean", "home_mean", "total_mean", "margin_mean", "p_home_win", "p_away_win"):
+            assert sd[key] is None, (key, sd)
+
+
+def test_a_sim_number_equal_to_the_line_implied_score_fails(monkeypatch):
+    """The guard: with no sim payload the old fallback puts the market in `sim.score`; the DISPLAY block must not."""
+    card = _card(monkeypatch, None)
+    fallback = card["sim"]["score"]
+    assert fallback["total_mean"] == 208.5 and fallback["home_mean"] == 99.75  # the fallback exists, as before
+    shown = card["sim_display"]
+    line_implied = {fallback["away_mean"], fallback["home_mean"], fallback["total_mean"], fallback["margin_mean"]}
+    assert not ({shown["away_mean"], shown["home_mean"], shown["total_mean"], shown["margin_mean"]} & line_implied)
+    # and with a real projection whose numbers differ from the line, none of them is the line either
+    real = _card(monkeypatch, _Index(_entry()))["sim_display"]
+    assert real["total_mean"] != 208.5 and real["margin_mean"] != -9.0
+
+
+def test_betting_and_sim_score_are_unchanged(monkeypatch):
+    on = _card(monkeypatch, _Index(_entry()))
+    off = _card(monkeypatch, None)
+    assert on["betting"] == off["betting"] and on["sim"]["score"] == off["sim"]["score"]
+    assert on["betting"]["home_spread_ev"] == 0.0  # hard-coded zero; the page is told it is not an EV
+    assert on["sim_display"]["ev_available"] is False
+
+
+def test_props_fall_back_to_top_by_game_for_a_game_not_yet_started(monkeypatch):
+    props = {("CHA", "SAS"): {"prop_recommendations": {"away": [{"player": "Naz Reid"}], "home": []}}}
+    future = dict(ROW, commence_time="2099-01-01T00:00:00Z")
+    card = _card(monkeypatch, None, row=future, props=props)
+    assert card["prop_recommendations"]["away"] == [{"player": "Naz Reid"}] and card["props_source"] == "top_by_game"
+    started = dict(ROW, commence_time="2020-01-01T00:00:00Z", in_progress="1")
+    assert _card(monkeypatch, None, row=started, props=props)["prop_recommendations"] == {"away": [], "home": []}
+
+
+def test_top_by_game_rows_become_prop_recommendations(monkeypatch, tmp_path):
+    payload = {"data": [
+        {"game_key": "SAS@CHA", "player": "Naz Reid", "team_tricode": "SAS", "opponent": "CHA", "tier": "High", "score": 3.0,
+         "basketball_summary": "model 6 vs line 7.5",
+         "top_play": {"market": "reb", "side": "UNDER", "line": 7.5, "price": -110, "edge": 0.1, "ev": 0.1, "ev_pct": 10.0,
+                      "book": "fanduel", "p_win": 0.6}},
+        {"game_key": "SAS@CHA", "player": "Brandon Miller", "team_tricode": "CHA", "opponent": "SAS", "top_play": {"market": "pts", "side": "OVER", "line": 20.5}},
+        {"game_key": "bad", "player": "x", "top_play": {"market": "pts"}},
+    ]}
+    (tmp_path / f"props_recommendations_top_by_game_{DAY}.json").write_text(json.dumps(payload), encoding="utf-8")
+    cards._display_cache.clear()
+    monkeypatch.setattr(cards, "processed_path", lambda name: tmp_path / name)
+    got = cards._props_fallback_index(DAY)[("CHA", "SAS")]["prop_recommendations"]
+    assert [r["player"] for r in got["away"]] == ["Naz Reid"] and [r["player"] for r in got["home"]] == ["Brandon Miller"]
+    assert got["away"][0]["market"] == "reb" and got["away"][0]["book"] == "fanduel" and got["away"][0]["side"] == "UNDER"
+
+
+# ---- the page: the places that print a "sim" number read `sim_display`, never `sim.score`, and hide the cover chances
+
+JS = (__import__("pathlib").Path(__file__).resolve().parents[1] / "syndicate" / "static" / "nba" / "cards_source.js").read_text(encoding="utf-8")
+
+
+def _function(name: str) -> str:
+    start = JS.index(f"  function {name}(")
+    end = JS.index("\n  function ", start + 10)
+    return JS[start:end]
+
+
+@pytest.mark.parametrize("name", ["renderScoreboardItem"])
+def test_strip_card_shows_our_projection_and_no_cover_chance(name):
+    body = _function(name)
+    assert "simDisplay(game)" in body
+    assert "score.away_mean" not in body and "score.home_mean" not in body
+    assert "betting.p_away_cover" not in body and "betting.p_home_cover" not in body and "betting.p_away_win" not in body
+
+
+def test_game_card_header_and_tiles_show_our_projection_or_no_projection_yet():
+    start = JS.index("const simScoreLabel")
+    block = JS[start - 700: start + 5200]
+    assert "NO_PROJECTION_LABEL" in block and "shownSim.total_mean" in block
+    for needle in ("score.total_mean", "score.margin_mean", "score.away_mean", "betting.p_total_over", "betting.p_home_win"):
+        assert needle not in block, needle
+
+
+def test_probability_rows_drop_the_cover_and_total_chances_when_the_server_sends_sim_display():
+    body = _function("probabilityRows")
+    assert "hidden ? [] : [" in body and "simDisplay(game)" in body
+
+
+def test_market_pick_ev_is_not_shown_when_no_ev_was_computed():
+    body = _function("bestMarketPick")
+    assert body.count("evOf(game, betting.") == 6 and "Number(betting.home_ml_ev)" not in body
+
+
+def test_cards_source_js_parses():
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    path = __import__("pathlib").Path(__file__).resolve().parents[1] / "syndicate" / "static" / "nba" / "cards_source.js"
+    assert subprocess.run([node, "--check", str(path)], capture_output=True).returncode == 0

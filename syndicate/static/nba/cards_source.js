@@ -218,6 +218,37 @@
     return Number.isFinite(number) ? number.toFixed(1) : raw;
   }
 
+  // DISPLAY ONLY (2026-12-31, "one brain"): OUR projection, from the server's `sim_display` (the shared smart-sim the
+  // home rail and the board read), or "No projection yet". `sim.score` falls back to the BOOK's line when the sim has
+  // none, so a number shown as "sim" must never come from it when `sim_display` is present. An older payload without
+  // `sim_display` reads `sim.score` exactly as before.
+  const NO_PROJECTION_LABEL = 'No projection yet';
+  function simDisplay(game) {
+    const shown = game && game.sim_display;
+    if (shown && typeof shown === 'object') {
+      return { ...shown, fromServer: true };
+    }
+    const score = game?.sim?.score || {};
+    const betting = game?.betting || {};
+    return {
+      available: true,
+      fromServer: false,
+      away_mean: score.away_mean,
+      home_mean: score.home_mean,
+      total_mean: score.total_mean,
+      margin_mean: score.margin_mean,
+      p_home_win: betting.p_home_win,
+      p_away_win: betting.p_away_win,
+      ev_available: true,
+    };
+  }
+  // The spread-cover and total-over chances are worked out against an old average line, not the line shown; they are
+  // not shown on this page (the decision engine prices against the real line).
+  const COVER_HIDDEN_TITLE = 'Not shown: this chance is worked out against an older average line, not the line on the card.';
+  function evOf(game, value) {
+    return game?.sim_display && game.sim_display.ev_available === false ? NaN : Number(value);
+  }
+
   function fmtPercent(value, digits = 0) {
     const number = Number(value);
     return Number.isFinite(number) ? `${(number * 100).toFixed(digits)}%` : '--';
@@ -3724,8 +3755,8 @@
       : 'Live line pending.';
     if (marketKey === 'moneyline') {
       const candidates = [
-        { detail: `${home} ML ${fmtAmerican(betting.home_ml)}`, ev: Number(betting.home_ml_ev), probability: betting.p_home_win, tabTarget: 'game' },
-        { detail: `${away} ML ${fmtAmerican(betting.away_ml)}`, ev: Number(betting.away_ml_ev), probability: betting.p_away_win, tabTarget: 'game' },
+        { detail: `${home} ML ${fmtAmerican(betting.home_ml)}`, ev: evOf(game, betting.home_ml_ev), probability: betting.p_home_win, tabTarget: 'game' },
+        { detail: `${away} ML ${fmtAmerican(betting.away_ml)}`, ev: evOf(game, betting.away_ml_ev), probability: betting.p_away_win, tabTarget: 'game' },
       ].filter((item) => Number.isFinite(item.ev));
       const pick = candidates.sort((a, b) => b.ev - a.ev)[0] || null;
       if (pick || !isLiveGame) {
@@ -3743,8 +3774,8 @@
     if (marketKey === 'spread') {
       const spread = Number(betting.home_spread);
       const candidates = [
-        { detail: `${home} ${Number.isFinite(spread) ? fmtSigned(spread) : '--'}`, ev: Number(betting.home_spread_ev), probability: betting.p_home_cover, tabTarget: 'game' },
-        { detail: `${away} ${Number.isFinite(spread) ? fmtSigned(-spread) : '--'}`, ev: Number(betting.away_spread_ev), probability: betting.p_away_cover, tabTarget: 'game' },
+        { detail: `${home} ${Number.isFinite(spread) ? fmtSigned(spread) : '--'}`, ev: evOf(game, betting.home_spread_ev), probability: betting.p_home_cover, tabTarget: 'game' },
+        { detail: `${away} ${Number.isFinite(spread) ? fmtSigned(-spread) : '--'}`, ev: evOf(game, betting.away_spread_ev), probability: betting.p_away_cover, tabTarget: 'game' },
       ].filter((item) => Number.isFinite(item.ev));
       const pick = candidates.sort((a, b) => b.ev - a.ev)[0] || null;
       if (pick || !isLiveGame) {
@@ -3762,8 +3793,8 @@
     if (marketKey === 'total') {
       const total = Number(betting.total);
       const candidates = [
-        { detail: `Over ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: Number(betting.over_ev), probability: betting.p_total_over, tabTarget: 'game' },
-        { detail: `Under ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: Number(betting.under_ev), probability: betting.p_total_under, tabTarget: 'game' },
+        { detail: `Over ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: evOf(game, betting.over_ev), probability: betting.p_total_over, tabTarget: 'game' },
+        { detail: `Under ${Number.isFinite(total) ? fmtNumber(total, 1) : '--'}`, ev: evOf(game, betting.under_ev), probability: betting.p_total_under, tabTarget: 'game' },
       ].filter((item) => Number.isFinite(item.ev));
       const pick = candidates.sort((a, b) => b.ev - a.ev)[0] || null;
       if (pick || !isLiveGame) {
@@ -4431,26 +4462,29 @@
   }
 
   function probabilityRows(game) {
-    const betting = game?.betting || {};
+    const shownSim = simDisplay(game);
+    const hidden = shownSim.fromServer; // an older payload keeps all three rows as before
     const rows = [
       {
         label: 'Moneyline win split',
-        away: Number(betting.p_away_win),
-        home: Number(betting.p_home_win),
-        meta: `${game.away_tri} ${fmtPercent(betting.p_away_win, 0)} · ${game.home_tri} ${fmtPercent(betting.p_home_win, 0)}`,
+        away: Number(shownSim.p_away_win),
+        home: Number(shownSim.p_home_win),
+        meta: `${game.away_tri} ${fmtPercent(shownSim.p_away_win, 0)} · ${game.home_tri} ${fmtPercent(shownSim.p_home_win, 0)}`,
       },
-      {
-        label: 'Spread cover split',
-        away: Number(betting.p_away_cover),
-        home: Number(betting.p_home_cover),
-        meta: `${game.away_tri} ${fmtPercent(betting.p_away_cover, 0)} · ${game.home_tri} ${fmtPercent(betting.p_home_cover, 0)}`,
-      },
-      {
-        label: 'Total split',
-        away: Number(betting.p_total_under),
-        home: Number(betting.p_total_over),
-        meta: `Under ${fmtPercent(betting.p_total_under, 0)} · Over ${fmtPercent(betting.p_total_over, 0)}`,
-      },
+      ...(hidden ? [] : [
+        {
+          label: 'Spread cover split',
+          away: Number((game?.betting || {}).p_away_cover),
+          home: Number((game?.betting || {}).p_home_cover),
+          meta: `${game.away_tri} ${fmtPercent((game?.betting || {}).p_away_cover, 0)} · ${game.home_tri} ${fmtPercent((game?.betting || {}).p_home_cover, 0)}`,
+        },
+        {
+          label: 'Total split',
+          away: Number((game?.betting || {}).p_total_under),
+          home: Number((game?.betting || {}).p_total_over),
+          meta: `Under ${fmtPercent((game?.betting || {}).p_total_under, 0)} · Over ${fmtPercent((game?.betting || {}).p_total_over, 0)}`,
+        },
+      ]),
     ];
     return rows.map((entry) => {
       const away = Number.isFinite(entry.away) ? entry.away : 0.5;
@@ -5140,8 +5174,9 @@
     const compactDetailText = hasStarted
       ? (hasStarted ? (liveState?.status || liveLens?.signals?.total?.detail || 'Monitoring live game lens') : marketCountSummary(game))
       : marketCountSummary(game);
-    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : score.away_mean;
-    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : score.home_mean;
+    const shownSim = simDisplay(game);
+    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : shownSim.away_mean;
+    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : shownSim.home_mean;
     const stripMeta = hasStarted
       ? (hasStarted ? [
         liveLens?.compactSignals?.[0]?.detail,
@@ -5168,8 +5203,8 @@
               <strong>${escapeHtml(game.away_tri || 'AWY')}</strong>
             </div>
             <span class="cards-linescore-stat">${fmtInteger(awayScore)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_away_win, 0)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_away_cover, 0)}</span>
+            <span class="cards-linescore-stat">${fmtPercent(shownSim.p_away_win, 0)}</span>
+            <span class="cards-linescore-stat" title="${escapeHtml(COVER_HIDDEN_TITLE)}">&ndash;</span>
           </div>
           <div class="cards-linescore-row">
             <div class="cards-linescore-team">
@@ -5177,8 +5212,8 @@
               <strong>${escapeHtml(game.home_tri || 'HME')}</strong>
             </div>
             <span class="cards-linescore-stat">${fmtInteger(homeScore)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_home_win, 0)}</span>
-            <span class="cards-linescore-stat">${fmtPercent(betting.p_home_cover, 0)}</span>
+            <span class="cards-linescore-stat">${fmtPercent(shownSim.p_home_win, 0)}</span>
+            <span class="cards-linescore-stat" title="${escapeHtml(COVER_HIDDEN_TITLE)}">&ndash;</span>
           </div>
         </div>
         <div class="cards-strip-meta">${escapeHtml(stripMeta)}</div>
@@ -6093,9 +6128,13 @@
     const liveState = getLiveState(game);
     const liveLens = getLiveLens(game);
     const hasStarted = hasStartedGame(liveState);
-    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : score.away_mean;
-    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : score.home_mean;
-    const simScoreLabel = `Sim score ${game.away_tri} ${fmtNumber(score.away_mean, 1)} - ${fmtNumber(score.home_mean, 1)} ${game.home_tri}`;
+    const shownSim = simDisplay(game);
+    const awayScore = hasStarted && Number.isFinite(Number(liveState?.away_pts)) ? Number(liveState.away_pts) : shownSim.away_mean;
+    const homeScore = hasStarted && Number.isFinite(Number(liveState?.home_pts)) ? Number(liveState.home_pts) : shownSim.home_mean;
+    const simHasNumbers = shownSim.available !== false && Number.isFinite(Number(shownSim.total_mean));
+    const simScoreLabel = simHasNumbers
+      ? `Sim score ${game.away_tri} ${fmtNumber(shownSim.away_mean, 1)} - ${fmtNumber(shownSim.home_mean, 1)} ${game.home_tri}`
+      : NO_PROJECTION_LABEL;
     const liveScoreLabel = hasStarted
       ? `Live score ${game.away_tri} ${fmtInteger(awayScore)} - ${fmtInteger(homeScore)} ${game.home_tri}`
       : simScoreLabel;
@@ -6107,7 +6146,7 @@
     const scoreMetaPrimary = liveDataPending ? 'Loading live box...' : liveScoreLabel;
     const scoreMetaSecondary = liveLensPending
       ? 'Loading live lens...'
-      : `${simScoreLabel} · Total ${fmtNumber(score.total_mean, 1)} · Margin ${fmtSigned(score.margin_mean, 1)}`;
+      : (simHasNumbers ? `${simScoreLabel} · Total ${fmtNumber(shownSim.total_mean, 1)} · Margin ${fmtSigned(shownSim.margin_mean, 1)}` : NO_PROJECTION_LABEL);
     const propsSummary = propBucketSummary(game);
     const livePropCount = liveOpportunityPropRows(game).length;
     return `
@@ -6145,9 +6184,9 @@
 
         <div class="cards-market-row">
           ${renderBoardPickTile(game)}
-          ${renderMarketTile('Moneyline', bestMarketPick(game, 'moneyline'), `${game.home_tri} ${fmtAmerican(betting.home_ml)} / ${game.away_tri} ${fmtAmerican(betting.away_ml)}`, `Home win ${fmtPercent(betting.p_home_win, 0)} · Away win ${fmtPercent(betting.p_away_win, 0)}`, id)}
-          ${renderMarketTile('Spread', bestMarketPick(game, 'spread'), `${game.home_tri} ${fmtSigned(betting.home_spread)} · ${game.away_tri} ${fmtSigned(-Number(betting.home_spread))}`, `Model margin ${fmtSigned(score.margin_mean, 1)} · Market ${fmtSigned(-Number(market.market_home_spread), 1)}`, id)}
-          ${renderMarketTile('Game Total', bestMarketPick(game, 'total'), `Total ${fmtNumber(betting.total, 1)}`, `Model total ${fmtNumber(score.total_mean, 1)} · Over ${fmtPercent(betting.p_total_over, 0)}`, id)}
+          ${renderMarketTile('Moneyline', bestMarketPick(game, 'moneyline'), `${game.home_tri} ${fmtAmerican(betting.home_ml)} / ${game.away_tri} ${fmtAmerican(betting.away_ml)}`, (simHasNumbers ? `Home win ${fmtPercent(shownSim.p_home_win, 0)} · Away win ${fmtPercent(shownSim.p_away_win, 0)}` : NO_PROJECTION_LABEL), id)}
+          ${renderMarketTile('Spread', bestMarketPick(game, 'spread'), `${game.home_tri} ${fmtSigned(betting.home_spread)} · ${game.away_tri} ${fmtSigned(-Number(betting.home_spread))}`, (simHasNumbers ? `Model margin ${fmtSigned(shownSim.margin_mean, 1)} · Market ${fmtSigned(-Number(market.market_home_spread), 1)}` : `${NO_PROJECTION_LABEL} · Market ${fmtSigned(-Number(market.market_home_spread), 1)}`), id)}
+          ${renderMarketTile('Game Total', bestMarketPick(game, 'total'), `Total ${fmtNumber(betting.total, 1)}`, (simHasNumbers ? `Model total ${fmtNumber(shownSim.total_mean, 1)}` : NO_PROJECTION_LABEL), id)}
           ${renderMarketTile('Player Props', { detail: propsSummary, probability: null, ev: null, meta: livePropCount ? `${livePropCount} live` : 'Open props board', tabTarget: 'props' }, propTileSummary(game), '', id)}
         </div>
 
