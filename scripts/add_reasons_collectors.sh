@@ -6,7 +6,7 @@
 # day, nhl twice a day, the written-reasons tables twice a day, the decision engine's paper logger every 30 minutes, a freshness check every 3 hours). It reads free public sites only, writes only into
 # ~/nfl_history_pack, ~/nhl_history, ~/reasons_inputs and ~/data_collectors/collected (tables read the live data read-only over the syndicate-ro login), and touches no worker, no live data file, no bet.
 # Dry run (checks hashes, changes nothing): DRY=1 bash add_reasons_collectors.sh <commit>. Safe by construction: saves the crontab first, adds only missing lines, checks the line count and restores on a miss.
-# Undo (one line):  crontab -l | grep -v '# reasons-collect' | crontab -
+# Undo:  bash ~/data_collectors/undo_reasons_collectors.sh  (same safe edit: backup, new file, check, load)
 set -u
 [ "$(id -un)" = "syndicate-dev" ] || { echo "STOP: run as syndicate-dev; nothing changed."; exit 1; }
 COMMIT="${1:-}"; [ -n "$COMMIT" ] || { echo "usage: $0 <commit>"; exit 2; }
@@ -45,7 +45,7 @@ got="$(sha256sum "$STAGE/logger/line_history_paper_logger.py" | cut -d' ' -f1)"
 [ "$got" = "$LOGGER_SHA" ] || { echo "STOP: paper logger hash $got != recorded $LOGGER_SHA; nothing changed."; exit 1; }
 echo "all $(( ${#SHA[@]} + 1 )) files match the recorded hashes (13th = paper logger at $LOGGER_COMMIT)"
 if [ "${DRY:-0}" = 1 ]; then
-  echo "DRY RUN: hashes verified. Would copy 13 files into $DC (tables builders into $DC/tables_scripts) and add these cron lines (undo: crontab -l | grep -v '# reasons-collect' | crontab -):"
+  echo "DRY RUN: hashes verified. Would copy 13 files into $DC (tables builders into $DC/tables_scripts) and add these cron lines (undo: bash $DC/undo_reasons_collectors.sh):"
   printf '  %s\n' "40 9,21 * * * ... run_reasons_collectors.sh nfl" "30 7,13 * * * ... nhl" "20 14,20 * * * ... tables" "*/30 * * * * $PYV -I $DC/line_history_paper_logger.py ..." "5 */3 * * * ... check"
   exit 0
 fi
@@ -56,6 +56,7 @@ for f in run_reasons_collectors.sh collect_nflverse_history_pack.py collect_nhl_
 mkdir -p "$DC/tables_scripts"
 for f in export_tonight.py export_nba_minutes_known.py build_share_of_work.py build_with_without.py build_rest_travel.py build_blowout_risk.py README_tonight.md; do cp "$STAGE/scripts/$f" "$DC/tables_scripts/$f"; done
 cp "$STAGE/logger/line_history_paper_logger.py" "$DC/line_history_paper_logger.py"
+cp "$STAGE/scripts/undo_reasons_collectors.sh" "$DC/undo_reasons_collectors.sh"
 chmod +x "$DC/run_reasons_collectors.sh" "$DC/reasons_tables.sh"
 LINES=(
 "40 9,21 * * * COLLECT_PYTHON=$PYV $DC/run_reasons_collectors.sh nfl # reasons-collect"
@@ -64,18 +65,51 @@ LINES=(
 "*/30 * * * * $PYV -I $DC/line_history_paper_logger.py >> $DC/collected/paper_logger.log 2>&1 # reasons-collect"
 "5 */3 * * * COLLECT_PYTHON=$PYV $DC/run_reasons_collectors.sh check # reasons-collect"
 )
-BACKUP="/home/syndicate-dev/crontab.before_reasons_collectors.$(date -u +%Y%m%dT%H%M%SZ)"
-if ! old="$($CT -l 2>/dev/null)"; then
-  if $CT -l 2>&1 | grep -qi "no crontab"; then old=""; else echo "STOP: cannot read the schedule; files copied, no schedule change."; exit 1; fi
-fi
-printf '%s\n' "$old" > "$BACKUP" || { echo "STOP: cannot save a backup."; exit 1; }
-old_n=$(printf '%s\n' "$old" | grep -c '[^[:space:]]'); new="$old"; added=0
-for l in "${LINES[@]}"; do
-  if printf '%s\n' "$old" | grep -qF -- "$l"; then echo "already present: $l"; else new="$new"$'\n'"$l"; added=$((added+1)); fi
-done
-[ "$added" = 0 ] && { echo "nothing to add."; exit 0; }
-printf '%s\n' "$new" | $CT - || { echo "install failed; restoring"; $CT "$BACKUP"; exit 1; }
-now_n=$($CT -l | grep -c '[^[:space:]]')
-[ "$now_n" = $((old_n + added)) ] || { echo "COUNT OFF (was $old_n, added $added, now $now_n); restoring"; $CT "$BACKUP"; exit 1; }
-echo "ok: $old_n lines before, $now_n now. Backup: $BACKUP"
+# ---- safe crontab edit: back up first, build the new schedule in a SECOND file, check it, only then load it ----
+TAG='# reasons-collect'
+safe_edit() {  # safe_edit add|remove   (add uses the LINES array)
+  local mode="$1" ts err rc l n_old_untag n_new_untag added=0 BACKUP NEWF AFTER
+  ts="$(date -u +%Y%m%dT%H%M%SZ)"
+  BACKUP="$HOME/crontab.before_reasons_collectors.$ts"; NEWF="$HOME/crontab.new_reasons_collectors.$ts"; AFTER="$HOME/crontab.after_reasons_collectors.$ts"
+  err="$($CT -l 2>&1 >"$BACKUP.read")"; rc=$?
+  if [ $rc -ne 0 ]; then
+    if printf '%s' "$err" | grep -qi "no crontab"; then : > "$BACKUP.read"; else rm -f "$BACKUP.read"; echo "STOP: cannot read the current crontab ($err); nothing changed."; return 1; fi
+  fi
+  mv "$BACKUP.read" "$BACKUP" || { echo "STOP: cannot save the backup; nothing changed."; return 1; }
+  # a second read must agree with the first, or the schedule is being changed by someone else right now
+  $CT -l > "$AFTER" 2>/dev/null
+  if ! cmp -s "$BACKUP" "$AFTER"; then rm -f "$AFTER"; echo "STOP: a second read of the crontab disagrees with the first; nothing changed."; return 1; fi
+  cp "$BACKUP" "$NEWF" || { echo "STOP: cannot write the new file; nothing changed."; return 1; }
+  [ -s "$NEWF" ] && [ -n "$(tail -c1 "$NEWF")" ] && echo >> "$NEWF"
+  if [ "$mode" = add ]; then
+    for l in "${LINES[@]}"; do
+      if grep -qxF -- "$l" "$BACKUP"; then echo "already present: $l"; else printf '%s\n' "$l" >> "$NEWF"; added=$((added+1)); fi
+    done
+    [ "$added" = 0 ] && { echo "nothing to add. Backup: $BACKUP"; rm -f "$NEWF" "$AFTER"; return 0; }
+  else
+    grep -vF -- "$TAG" "$BACKUP" > "$NEWF" || true
+    [ "$(grep -cF -- "$TAG" "$BACKUP")" = 0 ] && { echo "no tagged lines to remove. Backup: $BACKUP"; rm -f "$NEWF" "$AFTER"; return 0; }
+  fi
+  # every untagged line of the old crontab must still be there, in the new file
+  n_old_untag="$(grep -vF -- "$TAG" "$BACKUP" | grep -c '[^[:space:]]')"
+  n_new_untag="$(grep -vF -- "$TAG" "$NEWF" | grep -c '[^[:space:]]')"
+  [ "$n_old_untag" = "$n_new_untag" ] || { echo "STOP: untagged lines $n_old_untag before, $n_new_untag in the new file; nothing loaded."; return 1; }
+  while IFS= read -r l; do
+    [ -z "${l//[[:space:]]/}" ] && continue
+    case "$l" in *"$TAG") continue;; esac
+    grep -qxF -- "$l" "$NEWF" || { echo "STOP: this line would be lost: $l ; nothing loaded."; return 1; }
+  done < "$BACKUP"
+  if ! $CT "$NEWF"; then
+    echo "load failed; restoring the backup"; if [ -s "$BACKUP" ]; then $CT "$BACKUP"; else $CT -r 2>/dev/null; fi; return 1
+  fi
+  $CT -l > "$AFTER" 2>/dev/null
+  if ! cmp -s "$NEWF" "$AFTER"; then
+    echo "the loaded crontab differs from the checked file; restoring the backup"; if [ -s "$BACKUP" ]; then $CT "$BACKUP"; else $CT -r 2>/dev/null; fi; return 1
+  fi
+  echo "ok: untagged lines kept: $n_old_untag; tagged lines now: $(grep -cF -- "$TAG" "$AFTER"). Backup: $BACKUP"
+  rm -f "$NEWF" "$AFTER"
+}
+
+safe_edit add || exit 1
 echo "First NHL run backfills the season (~1 hour, 2 s pauses). Check later: tail $DC/collected/reasons_run.log ; cat $DC/collected/FRESHNESS.json"
+echo "Undo: bash $DC/undo_reasons_collectors.sh   (backs up first; removes only lines tagged '# reasons-collect')"
