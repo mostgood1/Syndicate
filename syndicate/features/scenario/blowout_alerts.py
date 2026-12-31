@@ -129,11 +129,43 @@ def women_alert_for(row: dict, now: float) -> dict | None:
             "link": f"/ask?league=ncaaw&game={row['id']}", "status": "open"}
 
 
+CLOSE_FROM_S, CLOSE_TO_S = 480.0, 360.0      # "getting close": about two minutes before the 6:00 edge of the window (8:00 to 6:00 left), once per game
+
+
+def _close_alert(row: dict, now: float, women: bool) -> dict | None:
+    """A heads-up (not a spot): lead 18+ with 6:00 to 8:00 left and the game not yet in the window. One per game; it never says to bet."""
+    fl = row.get("flag")
+    if not fl or fl.get("state") != "close" or fl.get("left_s") is None:
+        return None
+    left = float(fl["left_s"])
+    if not (CLOSE_TO_S < left <= CLOSE_FROM_S):
+        return None
+    lead = int(fl.get("lead") or 0)
+    score = f"{row.get('away')} {row.get('away_pts')}, {row.get('home')} {row.get('home_pts')}"
+    kind = "Women's" if women else "Men's"
+    return {"rule": "blowout_close_w" if women else "blowout_close", "key": f"{'blowout_close_w' if women else 'blowout_close'}:{row['id']}", "id": str(row["id"]), "fired_at": now,
+            "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"), "home_pts": row.get("home_pts"), "clock": row.get("clock"), "state": "close",
+            "primary": None, "fanatics": None, "alt": None,
+            "title": f"{kind} game getting close to the blowout-under spot: {score}, {row.get('clock')}",
+            "text": f"Lead {lead} with {_fmt_clock(left)} left. The spot opens at 6:00 left with a 20+ lead and a total well above the pace; it may be a few minutes away. Not a bet call. Display only.",
+            "link": f"/ask?league={'ncaaw' if women else 'ncaamb'}&game={row['id']}", "status": "open"}
+
+
+def close_alert_for(row: dict, now: float) -> dict | None:
+    return _close_alert(row, now, False)
+
+
+def women_close_alert_for(row: dict, now: float) -> dict | None:
+    return _close_alert(row, now, True)
+
+
 # A rule is {"name", "rows": (root, now) -> live rows, "alert": (row, now) -> alert dict with "rule", "key", "id", "fired_at", "title", "text", "link", "primary", ... or None,
 # "settle": (alert, root) -> result dict | None (still on) | False (gone without a result)}. A second rule or sport (another spot, another league's box) plugs in HERE with
 # its own row source, trigger and settle; the switch, the one-file store, the log, the banner and the push all stay the same.
 RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "settle": _blowout_settle},
-         {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle}]
+         {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle},
+         {"name": "blowout_close", "rows": _blowout_rows, "alert": close_alert_for, "settle": _blowout_settle},
+         {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle}]
 
 
 def update(root, now: float | None = None) -> dict:
@@ -189,6 +221,28 @@ def update(root, now: float | None = None) -> dict:
     return {"on": True, "fired": fired, "graded": graded}
 
 
+STALE_JOB_S = 180.0
+
+
+def _live_college_games(root) -> int:
+    n = 0
+    for key in ("ncaamb", "ncaaw"):
+        g = (_load(Path(root) / "scenario" / SL.SLATES[key]["box"]).get("games") or {})
+        n += sum(1 for x in g.values() if x.get("state") == "in" and not x.get("final"))
+    return n
+
+
+def job_status(root, updated, now: float) -> dict:
+    """When the alert job last ran, and a warning when that is over 3 minutes ago while college games are live (so a silent page is never mistaken for 'nothing to alert')."""
+    age = None if updated is None else max(0.0, now - float(updated))
+    live = _live_college_games(root)
+    warn = bool(live) and (age is None or age > STALE_JOB_S)
+    out = {"job_age_s": None if age is None else int(age), "live_games": live, "job_warn": warn}
+    if warn:
+        out["job_warn_text"] = ("The alert job has not run in " + (f"{int(age // 60)} min" if age is not None else "a long time") + f" while {live} college games are live: alerts may be missing. Watch the games yourself.")
+    return out
+
+
 def current(root, now: float | None = None) -> dict:
     """What the web shows: the alerts fired in the last SHOW_S seconds, newest first. One small file read; nothing computed."""
     now = time.time() if now is None else now
@@ -198,6 +252,7 @@ def current(root, now: float | None = None) -> dict:
     rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
     rows.sort(key=lambda a: -float(a.get("fired_at") or 0))
     out = {"on": True, "alerts": rows[:10], "updated": st.get("updated")}
+    out.update(job_status(root, st.get("updated"), now))
     try:
         from syndicate.features.scenario import webpush
         key = webpush.public_key(root)
