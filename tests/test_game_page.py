@@ -35,7 +35,7 @@ def test_our_line_is_the_projection_or_withheld(tmp_path):
     without = gp.build("nba", "401000001", tmp_path, now=F.NOW)
     assert without["ours"]["available"] is False and "spread" not in without["ours"]
     with_p = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=F.PROJ["nba"])
-    assert with_p["ours"]["spread"]["text"] == "Spurs -9.4" and with_p["ours"]["ml"]["text"] == "Spurs 76%" and with_p["ours"]["total"]["value"] == 210.6
+    assert with_p["ours"]["spread"]["text"] == "Spurs -7.1" and with_p["ours"]["ml"]["text"] == "Spurs 69%" and with_p["ours"]["total"]["value"] == 209.1
     assert all(c["stage"] == "No pick" for c in with_p["read"])
 
 
@@ -141,3 +141,15 @@ def test_page_projection_equals_the_shared_loader_for_every_slate_game(monkeypat
 
 def test_no_shared_loader_means_withheld_not_guessed():
     assert gp.shared_projection("soccer", "a", "b", None, "2026-12-31") == {}
+
+
+def test_pregame_read_block_matched_by_teams_and_shown(tmp_path):
+    import json
+    sample = json.loads((Path(__file__).parent / "fixtures_pregame_read_nba_sample.json").read_text(encoding="utf-8"))
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "pregame_read_nba.json").write_text(json.dumps({"games": {"x": sample}}), encoding="utf-8")
+    assert gp.pregame_read(tmp_path, "nba", "Charlotte Hornets", "San Antonio Spurs")["our"]["margin"] == -7.1
+    assert gp.pregame_read(tmp_path, "nba", "Utah Jazz", "Denver Nuggets") is None
+    assert gp.pregame_read(tmp_path / "none", "nba", "Charlotte Hornets", "San Antonio Spurs") is None
+    t = gp.players_and_ratings(sample, "San Antonio Spurs", "Charlotte Hornets")
+    assert t["away"]["rating"].startswith("offense 115.4") and t["away"]["top"][0]["name"] == "Victor Wembanyama"

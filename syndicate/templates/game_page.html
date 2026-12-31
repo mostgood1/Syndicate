@@ -18,6 +18,7 @@
     .team.home{flex-direction:row-reverse;text-align:right}
     .team img{width:48px;height:48px;object-fit:contain}
     .team .pts{font-size:30px}
+    .rtg{display:block;font-size:12px;font-weight:400;color:var(--muted)}
     .at{font-size:28px;color:var(--muted)}
     h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:22px 0 8px;display:flex;justify-content:space-between;font-weight:700}
     h2 small{color:var(--muted);letter-spacing:0;text-transform:none;font-weight:400}
@@ -33,7 +34,7 @@
     .row{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
     .row:last-child{border-bottom:0}
     .row b{display:block}
-    .row span.sub{color:var(--muted);font-size:13px}
+    .row span.sub{display:block;color:var(--muted);font-size:13px}
     .pill{font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:999px;padding:4px 10px;height:fit-content;white-space:nowrap;background:#1a2638;color:var(--muted)}
     .pill.watch{background:#3a2f12;color:var(--gold)}.pill.opportunity,.pill.place{background:#123a26;color:var(--green)}
     .dash{border:1px dashed #38506f;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--muted)}
@@ -53,9 +54,9 @@
   {% else %}
     <div class="meta">{{ g.title }} · {{ g.start_label }}{% if g.status == 'live' %} · <span class="live">● LIVE</span> {{ g.words }}{% elif g.status == 'final' %} · Final{% endif %}{% if g.tv %} · TV: {{ g.tv|join(', ') }}{% endif %}</div>
     <section class="hero">
-      <div class="team">{% if g.away_logo %}<img src="{{ g.away_logo }}" alt="">{% endif %}<span>{{ g.away }}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
+      <div class="team">{% if g.away_logo %}<img src="{{ g.away_logo }}" alt="">{% endif %}<span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
       <div class="at">@</div>
-      <div class="team home">{% if g.home_logo %}<img src="{{ g.home_logo }}" alt="">{% endif %}<span>{{ g.home }}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
+      <div class="team home">{% if g.home_logo %}<img src="{{ g.home_logo }}" alt="">{% endif %}<span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
     </section>
 
     <div class="cols">
@@ -92,11 +93,16 @@
 
       {% endif %}
       <h2>The read <small>why, in sport terms</small></h2>
-      <div class="card">{% for c in g.read %}
+      <div class="card">{% if g.pregame_read %}{% for sent in g.pregame_read.sentences %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ sent }}</span></div></div>{% endfor %}{% endif %}
+      {% for c in g.read %}
         <div class="row"><div><b>{{ c.head }}</b><span class="sub">{{ c.body }}</span></div><span class="pill {{ c.stage|lower|replace(' ', '') }}">{{ c.stage|upper }}</span></div>
       {% endfor %}</div>
     </div>
     <aside>
+      {% if g.teams.away.top or g.teams.home.top %}
+      <h2>Players <small>from the sim's own list; injuries are not confirmed by a second source</small></h2>
+      <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}{% if t.out %}<span class="sub">Sim's out list: {{ t.out|join(', ') }}</span>{% endif %}</div></div>{% endfor %}</div>
+      {% endif %}
       <h2>Game info <small>coming next</small></h2>
       <div class="card" style="padding:10px 16px">
         {% for t in g.info_pending %}<div class="dash">{{ t }}</div>{% endfor %}

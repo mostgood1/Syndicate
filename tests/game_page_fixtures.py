@@ -30,7 +30,7 @@ def nfl_game():
                         "total": [{"book": "fanatics", "line": 51.5, "over": -110, "under": -110, "seen": _iso(124)}, {"book": "draftkings", "line": 51.5, "over": -112, "under": -108, "seen": _iso(124)}]}}
 
 
-PROJ = {"nba": {"h2h": {"projected": -9.45, "model_prob_over": 0.2416}, "spreads": {"projected": -9.45, "model_prob_over": 0.5011}, "totals": {"projected": 210.59, "model_prob_over": 0.5014}},
+PROJ = {"nba": {"h2h": {"projected": -7.1, "model_prob_over": 0.31}, "spreads": {"projected": -7.1}, "totals": {"projected": 209.1}},
         "nfl": {"h2h": {"projected": 2.5, "model_prob_over": 0.5667}, "spreads": {"projected": 2.5, "model_prob_over": 0.2767}, "totals": {"projected": 48.273, "model_prob_over": 0.3983}}}
 
 

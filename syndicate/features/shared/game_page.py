@@ -378,6 +378,45 @@ def parse_plays(summary: Mapping[str, Any], limit: int = 80) -> list[dict[str, A
     return out
 
 
+# ---------------------------------------------------------------- the question engine's pregame read (file the worker writes)
+def pregame_read(root: str | Path, sport: str, home: Any, away: Any) -> dict[str, Any] | None:
+    """The sport reasons for a pregame game, from `scenario/pregame_read_<sport>.json` (written by the question engine's `write_pregame_read_nba.py`; ~1.5 KB a game). This page
+    shows its sentences and numbers as they are and writes none of its own. The file may hold a list or a {"games": ...} map; a block is the game's when its sentences name
+    both teams. Missing file, missing game, or an unavailable block: None (the page shows nothing in that spot)."""
+    import json
+
+    try:
+        doc = json.loads((Path(root) / "scenario" / f"pregame_read_{sport}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    games = doc.get("games", doc) if isinstance(doc, dict) else doc
+    blocks = list(games.values()) if isinstance(games, dict) else list(games or [])
+    if isinstance(doc, dict) and "sentences" in doc:
+        blocks = [doc]
+    h, a = _norm(home), _norm(away)
+    for b in blocks:
+        if not isinstance(b, dict) or not b.get("available", True):
+            continue
+        text = _norm(" ".join(str(x) for x in b.get("sentences") or []))
+        if h and a and h in text and a in text:
+            return b
+    return None
+
+
+def players_and_ratings(read: Mapping[str, Any] | None, away: str, home: str) -> dict[str, Any]:
+    """Ratings under the team names and each side's top players, straight from the read block."""
+    if not read:
+        return {"away": {}, "home": {}}
+    out: dict[str, Any] = {}
+    for side, name in (("away", away), ("home", home)):
+        t = read.get(side) or {}
+        off, de = t.get("off_rtg"), t.get("def_rtg")
+        out[side] = {"rating": f"offense {off:.1f} · defense {de:.1f} per 100" if off is not None and de is not None else None,
+                     "top": [{"name": p.get("name"), "text": f"{p.get('pts'):.1f} pts in {p.get('min'):.0f} min"} for p in t.get("top") or [] if p.get("pts") is not None and p.get("min") is not None],
+                     "out": list(t.get("out") or []), "back_to_back": t.get("back_to_back")}
+    return out
+
+
 # ---------------------------------------------------------------- assemble
 def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, projections: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     from syndicate.features.scenario import slate
@@ -397,7 +436,8 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     cur = {"total": _num((fan.get("total") or {}).get("line")), "spread_home": _num((fan.get("spread") or {}).get("line"))}
     mom = momentum(raw.get("plays"), g.get("away"), g.get("home"))
     g["momentum"] = mom
-    return {"available": True, "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
+    pr = pregame_read(root, sport, g.get("home"), g.get("away"))
+    return {"available": True, "pregame_read": pr, "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
