@@ -388,10 +388,13 @@ def test_browser_part_shows_the_funnel_with_rule_rows_and_keeps_everything_else(
         fx["/api/ask/funnel/rules"] = rules          # first: "/api/ask/funnel" also matches this address
         fx["/api/ask/funnel"] = ov
         fx.update(old)
+        fx["/api/ask/alerts"]["alerts"].append({"rule": "blowout_under", "key": "blowout_under:401926066", "id": "401926066", "status": "open", "title": "Blowout under: New Haven 71, Nebraska 38",
+                                                "fired_at": __import__("time").time() - 240, "fanatics": None, "alt": {"book": "BetMGM", "line": 147.5, "under": -110, "outlier": False}, "text": "x"})
     t = _page(tmp_path, mutate=add)["text"]
     assert "Alerts now (1)" in t and "My live bets (1)" in t and "Live now (3)" in t           # nothing already there is removed
     assert "83,505 All possible bets lines" in t and "5 games Watch" in t and "2 games Opportunity" in t and "0 lines" not in t and "games, 0" not in t
     assert "Opportunity for betting" in t and "Place this bet" in t and "Past record" in t
+    assert "Alert fired 4 min ago" in t and "Alerts now (1)" in t     # the New Haven alert is one entry, in the funnel
     assert "Rule list updated" in t and "Nothing has passed its forward test yet, so there is no Place this bet" in t
     assert "Why, and what's missing" in t and "Past record: +" in t and "Under " in t and "total points" in t
 
@@ -403,7 +406,7 @@ def test_rule_row_leads_with_the_bet_and_folds_the_long_text():
     rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
     nh = [r for r in rv["rows"]["opportunity"] if "New Haven" in r["label"]][0]
     assert nh["betText"] == "Under 147.5 total points, -110, BetMGM (not Fanatics)"
-    assert nh["gameText"] == "New Haven Chargers at Nebraska Cornhuskers" and "points a minute" in nh["shortReason"] and len(nh["shortReason"]) < 200
+    assert nh["gameText"] == "New Haven at Nebraska" and "points a minute" in nh["shortReason"] and len(nh["shortReason"]) < 200
     assert nh["recText"].startswith("Past record: +30.3% over 242 games, this season")
     assert any(l.startswith("General reasoning") for l in nh["whyLines"]) and any(l.startswith("Missing:") for l in nh["whyLines"])
     fan = [r for r in rv["rows"]["watch"] if r["fanatics"]][0]
@@ -418,10 +421,28 @@ def test_rule_row_leads_with_the_bet_and_folds_the_long_text():
 def test_funnel_pages_scored_lines_with_the_613_route_and_never_implies_partial_lines_open():
     src = JS.read_text()
     assert "/api/ask/funnel/list?stage=" in src and "&offset=" in src and "&limit=50" in src
-    assert "cannot be opened" in src and "x.noOpen = !!r.partial" in src and "More lines are not available from the server yet" in src
+    assert "cannot be opened" in src and "noOpen" in src and "More lines are not available from the server yet" in src
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_paged_lines_note_says_saved_lines_when_partial():
-    assert _node("d.pagedLinesNote({items:new Array(50),total:812,partial:true})").startswith("Showing 50 of 812 saved lines.")
+    n = _node("d.pagedLinesNote({items:new Array(50),total:812,stage_total:900,partial:true})")
+    assert n.startswith("Showing 50 of 812 saved lines.") and "88 other lines were scored but are not saved in full and cannot be opened" in n
+    assert "cannot be opened" not in _node("d.pagedLinesNote({items:new Array(50),total:812,stage_total:812,partial:true})")
     assert _node("d.pagedLinesNote({items:new Array(50),total:812,partial:false})") == "Showing 50 of 812 lines."
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rule_row_quote_age_short_names_and_sport_labels():
+    doc = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    now = int(__import__("datetime").datetime.fromisoformat(doc["updated_at"].replace("Z", "+00:00")).timestamp()) + 5
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
+    rows = rv["rows"]["watch"] + rv["rows"]["opportunity"]
+    fan = [r for r in rows if r["fanatics"]][0]
+    assert fan["quoteText"].startswith("quote ") and "old" in fan["quoteText"]
+    nh = [r for r in rows if "New Haven" in r["label"]][0]
+    assert nh["quoteText"] == "quote age not given: check your screen"
+    assert nh["label"] == "New Haven at Nebraska" and nh["scoreText"] == "New Haven 71, Nebraska 38" or nh["scoreText"].startswith("New Haven ")
+    assert "Chargers" not in nh["scoreText"] and "Cornhuskers" not in nh["scoreText"]
+    assert _node("d.sportName('ncaab')") == "Men's college" and _node("d.sportName('wncaab')") == "Women's college" and _node("d.sportName('nba')") == "NBA"
+    assert 'sy-desk__chip", "Show more"' in JS.read_text() and "Load 50 more" not in JS.read_text()
