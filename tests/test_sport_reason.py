@@ -133,3 +133,20 @@ def test_line_history_is_per_game_not_per_weekly_file(tmp_path):
     h = sr.nfl_line_history(tmp_path)[("justice hill", "rushing attempts")]
     assert [e for e, _, _ in h] == ["BAL @ PIT", "CLE @ BAL", "BAL @ CIN"]
     assert sr.previous_lines(h, "BAL @ CIN") == [5.5, 5.5]
+
+
+def test_an_outlier_game_that_was_far_more_efficient_than_the_lead_back_is_neutral_and_flagged():
+    u = dict(HILL_USAGE, last_game_shift={"week": 16, "me": [16, 102, 6.4], "mate": "D.Henry", "mate_line": [17, 24, 1.4]})
+    out = sr.nfl_prop_reason(_hill(), game=None, line_history=[5.5], usage=u)
+    lh = next(f for f in out["facts"] if f["kind"] == "line_history")
+    assert lh["stance"] == "neutral" and "role change" in lh["value"]
+    shift = next(f for f in out["facts"] if f["label"] == "Work may have shifted")
+    assert shift["stance"] == "against" and "D.Henry" in shift["value"]
+
+
+def test_usage_for_detects_the_shift_from_the_usage_file():
+    games = lambda n, c, y: [{"player_name": n, "team": "BAL", "week": w, "carries": cc, "rush_yards": yy, "targets": 1, "receptions": 1, "rec_yards": 3}
+                             for w, cc, yy in ((1, 5, 20), (2, 4, 15), (3, 6, 24), (4, 5, 20), (5, c, y))]
+    uj = {"player_game_lines": games("J.Hill", 16, 102) + games("D.Henry", 17, 24), "team_game_lines": [{"team": "BAL", "week": w, "carries": 30, "targets": 30} for w in range(1, 6)]}
+    u = sr.nfl_usage_for({"player": "Justice Hill", "team": "BAL", "market": "Rushing Attempts"}, sr.nfl_usage_index(uj))
+    assert u["last_game_shift"]["mate"] == "D.Henry" and u["last_game_shift"]["me"] == [16, 102, 6.4]
