@@ -42,3 +42,9 @@ Training: 37,022 plays, 369 games, slates 10-20 to 12-13 (`scripts/sport_reason_
 Side bias to remember: overs finish 1.6 points under the no-vig chance on this file, so unders look better than they are; line_history survives removing it (about +2.2).
 Frozen NBA weights: line_history 1.0; role, matchup, teammates_out, script, rest_travel 0 (shown, never counted); history 0.5, number/weather/one_on_one starting guess, all unfit.
 Holdout test (once): line_history same sign with one-sided p < 0.10; Watch (fitted) added rate above 0.
+
+## NBA holdout result (opened once, slates 12-14 to 12-30, 13,305 plays, 127 games)
+line_history: 1,419 plays, win 58.1%, added +2.5 points [-0.7, +5.9], one-sided p 0.068: PASSES the pre-stated test (same sign, p < 0.10). Return at DraftKings -5.0%, at the best price +0.3%.
+Others (none had weight): role -1.5 (p .80), script +1.5 (.12), matchup +0.5, rest_travel +0.9, teammates_out -0.5 (27 games only), history 0.0.
+Watch with the frozen weights: 1,376 plays, added +2.1 [-1.2, +5.5], p .11, return DK -6.3%, best -0.6%. Opportunity: none possible (max fitted score 1.5).
+Starting weights, for comparison: Watch +0.8 (p .19), Opportunity +0.3 (p .45), returns -5.3% / -7.0% at DK.
