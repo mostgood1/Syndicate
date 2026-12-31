@@ -81,6 +81,23 @@
     return s == null || isNaN(s) ? null : s;
   }
 
+  // Games heading for a blowout spot that the server has not flagged yet: a lead of 20+ late in the game, before or inside the 6:00 mark. Men's spot is the 2nd half, 3:00 to 6:00 left;
+  // women's is the 4th quarter, 2:00 to 6:00 left (the server's own rule decides what is a bet; this only orders the list and says when the window opens). Never guessed: no clock, no tag.
+  function blowoutWatch(g, leagueKey) {
+    var men = leagueKey === "ncaamb", wom = leagueKey === "ncaaw";
+    if (!men && !wom) return null;
+    if (g.away_pts == null || g.home_pts == null) return null;
+    var lead = Math.abs(Number(g.home_pts) - Number(g.away_pts));
+    var txt = String(g.clock || g.detail || "");
+    if (!(lead >= 20)) return null;
+    if (men ? !/2nd half|\b2H\b/i.test(txt) : !/4th|\bQ4\b/i.test(txt)) return null;
+    var m = /(\d+):(\d{2})/.exec(txt);
+    if (!m) return null;
+    var left = Number(m[1]) * 60 + Number(m[2]), until = left - 360, end = wom ? 120 : 180;
+    if (left < end) return null;    // the window has closed
+    return { lead: lead, left: left, until: until, tag: until > 0 ? lead + " up, window opens at 6:00" : lead + " up, in the window now (" + m[1] + ":" + m[2] + " left)" };
+  }
+
   // One row per live game. `g` is a row from /api/ask/slate or /api/ask/board.
   function deskRow(league, g) {
     var q = g.quote || null, line = "";
@@ -94,6 +111,7 @@
       line = g.has_lines ? "Lines saved: open the read for the Fanatics numbers" : "No lines saved for this game yet";
     }
     var flag = g.flag && g.flag.state ? g.flag : null;
+    var watch = blowoutWatch(g, league.key);
     var ck = splitClock(g.clock || g.detail || ""), age = scoreAge(g);
     var awayS = shortTeam(g.away, g.away_short), homeS = shortTeam(g.home, g.home_short);
     var hasScore = g.away_pts != null && g.home_pts != null;
@@ -114,7 +132,8 @@
       line: line,
       flagState: flag ? flag.state : null,
       flagTitle: flag ? flag.title : "",
-      rank: flag && FLAG_RANK[flag.state] != null ? FLAG_RANK[flag.state] - (flag.alt ? 0.5 : 0) : 9
+      watchTag: watch && !flag ? watch.tag : "", wuntil: watch ? watch.until : 1e9,
+      rank: flag && FLAG_RANK[flag.state] != null ? FLAG_RANK[flag.state] - (flag.alt ? 0.5 : 0) : (watch ? 4 : 9)
     };
   }
 
@@ -128,6 +147,7 @@
     });
     rows.sort(function (a, b) {
       if (a.rank !== b.rank) return a.rank - b.rank;
+      if (a.rank === 4 && a.wuntil !== b.wuntil) return a.wuntil - b.wuntil;
       var la = leagueIndex(a.league), lb = leagueIndex(b.league);
       if (la !== lb) return la - lb;
       return a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
@@ -289,6 +309,10 @@
     return any ? ": net " + (n >= 0 ? "profit $" : "loss $") + Math.abs(n) : "";
   }
   var PRICE_OLD_S = 600;
+  // One line naming only the sports whose prices are old, instead of one line per sport.
+  function staleLine(olds) {
+    return "Prices are old for " + olds.map(function (x) { return x.label + " (" + String(x.text).replace(/^Prices are /, "").replace(/ old.*$/, "") + ")"; }).join(", ") + ": check your screen.";
+  }
   function priceAgeText(ageS) {
     if (ageS == null || isNaN(ageS)) return { text: "", old: false };
     var old = ageS > PRICE_OLD_S;
@@ -495,7 +519,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, knownGames: knownGames };
+  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -695,6 +719,7 @@
       var top = el("span", "sy-desk__top");
       top.appendChild(el("span", "sy-desk__sport", r.sport));
       if (r.flagTitle) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--" + r.flagState, r.flagTitle));
+      else if (r.watchTag) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--watch", r.watchTag));
       b.appendChild(top);
       if (r.hasScore) b.appendChild(teamsLine(r, true));
       else { b.appendChild(teamsLine(r, false)); b.appendChild(el("span", "sy-desk__score", r.scoreText)); }
@@ -722,7 +747,8 @@
       });
     }
     if (S.notStarted.length) list.appendChild(el("div", "sy-desk__more", "All of today's games not started: " + S.notStarted.join(" \u00b7 ") + ". Every game is under the sport tabs."));
-    (S.boardAges || []).forEach(function (x) { if (x.old) list.appendChild(el("div", "sy-desk__more sy-desk__note--bad", x.label + ": " + x.text)); });
+    var oldAges = (S.boardAges || []).filter(function (x) { return x.old; });
+    if (oldAges.length) list.appendChild(el("div", "sy-desk__more sy-desk__note--bad", staleLine(oldAges)));
     if (S.sel) placeRead(narrow() ? (selEl || openedRow) : null);
     paintFallback();
   }

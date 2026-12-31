@@ -385,7 +385,7 @@
     var info = el("div", "cp-sub", "Only tap this if you really placed it. It saves the bet to your Ask record (market, line, price, stake, book, time). Saving the same bet twice keeps one row." + (p.seg === "h1" ? " First-half totals are saved but not graded yet." : ""));
     var b = cpBtn("I placed this: save it", null, function () {
       b.disabled = true;
-      fetch("/api/ask/card_bet/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, seg: p.seg, side: p.side, line: p.line, price: p.price, stake: p.stake, book: sel.value }) })
+      fetch("/api/ask/card_bet/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, seg: p.seg, side: p.side, line: p.line, price: p.price, stake: p.stake, book: sel.value, away: CP.card && CP.card.away || null, home: CP.card && CP.card.home || null }) })   // the names let a finished game still be saved (server reads them last)
         .then(function (r) { return r.json(); }).then(function (r) { CP.savedMsg = r.saved ? "Saved: " + r.selection : "Not saved: " + (r.why || "try again"); return cpLoadMine(); }).then(cpPaint)
         .catch(function () { CP.savedMsg = "Not saved: couldn't reach the app."; b.disabled = false; cpPaint(); });
     });

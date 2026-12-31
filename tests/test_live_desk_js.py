@@ -748,3 +748,30 @@ def test_open_bet_is_kept_by_its_games_schedule_and_never_settled_silently():
     assert len(r0["live"]) == 1 and not r0["live"][0].get("check")
     assert _node("d.knownGames({})") is None
     assert _node("d.knownGames({ncaamb:{games:[{id:5,status:'final'},{id:6,status:'live'},{id:7}]}})") == {"5": "final", "6": "live", "7": "pre"}
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_blowout_watch_orders_big_leads_near_the_window_and_the_stale_line_is_one_line():
+    def g(a, h, clock, **kw):
+        return dict({"id": "1", "away": "A", "home": "H", "away_pts": a, "home_pts": h, "clock": clock, "status": "live"}, **kw)
+    w = _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "2nd half 9:30")))
+    assert w["tag"] == "24 up, window opens at 6:00" and w["until"] == 210
+    inside = _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "2nd half 5:12")))
+    assert inside["tag"] == "24 up, in the window now (5:12 left)"
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "2nd half 2:30"))) is None     # the window has closed
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 68, "2nd half 9:30"))) is None     # lead under 20
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(g(50, 74, "1st half 9:30"))) is None
+    assert _node("d.blowoutWatch(%s, 'ncaaw')" % json.dumps(g(40, 61, "4th quarter 7:00")))["tag"] == "21 up, window opens at 6:00"
+    assert _node("d.blowoutWatch(%s, 'nba')" % json.dumps(g(50, 74, "2nd half 9:30"))) is None
+    assert _node("d.blowoutWatch(%s, 'ncaamb')" % json.dumps(dict(g(50, 74, "2nd half"), clock="Halftime"))) is None   # no clock, no tag
+    rows = _node("d.deskRows({ncaamb:{games:[%s]}})" % ",".join(json.dumps(x) for x in [
+        g(40, 44, "2nd half 15:00", id="1"), g(50, 71, "2nd half 12:00", id="2"), g(30, 55, "2nd half 7:30", id="3")]))
+    assert [r["id"] for r in rows] == ["3", "2", "1"]     # soonest to the window first, then the rest
+    assert rows[0]["watchTag"].startswith("25 up")
+    line = _node("d.staleLine(%s)" % json.dumps([{"label": "NBA", "text": "Prices are 14 min old: check your screen"}, {"label": "NHL", "text": "Prices are 22 min old"}]))
+    assert line == "Prices are old for NBA (14 min), NHL (22 min): check your screen."
+
+
+def test_the_save_sends_the_team_names_with_every_save():
+    src = (ROOT / "syndicate" / "static" / "scenario" / "ask.js").read_text(encoding="utf-8")
+    assert "away: CP.card && CP.card.away || null, home: CP.card && CP.card.home || null" in src
