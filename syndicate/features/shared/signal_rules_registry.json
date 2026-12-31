@@ -110,7 +110,7 @@
    "sport_reason": null,
    "registered_test": null,
    "surfaces": {
-    "rail": "green",
+    "rail": "yellow",
     "bet_slip": true
    },
    "id": "G1_ncaab_totals_first",
@@ -153,7 +153,8 @@
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 9",
      "note": "fresh price 30+ s after the flag; registered read HOLD to 01-07 (42 of 150 games); 213 of 217 flags are from 12-11..12-13"
     }
-   ]
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
   },
   {
    "aliases": [
@@ -167,7 +168,7 @@
    "sport_reason": null,
    "registered_test": null,
    "surfaces": {
-    "rail": "green",
+    "rail": "yellow",
     "bet_slip": true
    },
    "id": "G1_ncaab_totals_repeat",
@@ -210,7 +211,8 @@
      "source": ".syndicate/findings_2026-12-26_ncaab_h2_fresh_totals_result.md",
      "note": "men's second-half fresh-state totals; closed, does not pay at real prices; holdout 12-22.. -8.4% [-30.1, +13.4] on 70 games; interval level not stated in the file (bootstrap by game)"
     }
-   ]
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
   },
   {
    "aliases": [
@@ -224,7 +226,7 @@
    "sport_reason": null,
    "registered_test": null,
    "surfaces": {
-    "rail": "green",
+    "rail": "yellow",
     "bet_slip": true
    },
    "id": "G5_ncaaf_totals_any",
@@ -248,7 +250,8 @@
     "basis": "consensus_fair",
     "games": 112
    },
-   "held_by": "SYNDICATE_RAIL_UNPROVEN_RULES / SYNDICATE_NCAAF_TOTALS_GREEN_HOLD"
+   "held_by": "SYNDICATE_RAIL_UNPROVEN_RULES / SYNDICATE_NCAAF_TOTALS_GREEN_HOLD",
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
   },
   {
    "aliases": [
@@ -266,7 +269,7 @@
     "state": "running"
    },
    "surfaces": {
-    "rail": "green"
+    "rail": "yellow"
    },
    "id": "B1_wncaab_totals",
    "name": "WNCAAB live totals (B1 gap 12+ and probation gap 10+ are ONE rule)",
@@ -320,7 +323,8 @@
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
      "note": "earlier window"
     }
-   ]
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
   },
   {
    "aliases": [],
@@ -335,7 +339,7 @@
     "state": "running"
    },
    "surfaces": {
-    "rail": "green"
+    "rail": "yellow"
    },
    "id": "S2_ncaab_spreads_first",
    "name": "NCAAB live main spreads, first sighting",
@@ -388,7 +392,8 @@
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
      "note": "fresh only: -2.3% [-6.7, +2.1]; by the registered rule S2 does not pass"
     }
-   ]
+   ],
+   "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
   },
   {
    "aliases": [],

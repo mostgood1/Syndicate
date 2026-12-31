@@ -110,3 +110,10 @@ def test_real_price_records_carry_their_interval_level_and_none_lifts_a_stage():
             assert sr.stage_of(r) == "watch", r["id"]       # G1, S2, B1: records at real prices, none above zero, all Watch
     assert n == 6
     assert "line_offered_now" in sr.load()["definitions"]
+
+
+def test_the_rail_colour_in_the_registry_is_the_one_the_stage_gives():
+    for r in sr.rules():
+        col = (r.get("surfaces") or {}).get("rail")
+        if col:
+            assert col == sr.COLOUR[sr.stage_of(r)], r["id"]     # G1, G5, B1, S2 and the Y rules: yellow, per Amyn's 12-31 06:09Z decision
