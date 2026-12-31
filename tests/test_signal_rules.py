@@ -150,3 +150,13 @@ def test_failed_rules_and_unknown_ids_never_show_above_watch():
     assert sr.validate() == []
     # the pregame NHL points record on file is the failed one
     assert sr.get("P_nhl_player_points")["record"]["low"] < 0 and sr.get("P_nhl_player_points")["record"]["games"] == 138
+
+
+def test_suggested_label_needs_a_reason():
+    assert sr.suggested_label({"suggested": False, "model_edge_pct": 5}) is None
+    assert sr.suggested_label({"suggested": True, "model_edge_pct": 3.0}) == "Suggested"
+    assert sr.suggested_label({"suggested": True, "model_edge_pct": None}) == "Better price"
+    assert sr.suggested_label({"suggested": True, "model_edge_pct": -1}) == "Better price"
+    assert sr.suggested_label({"suggested": True, "suggested_basis": "price_only"}) == "Better price"
+    assert sr.suggested_label({"suggested": True, "suggested_basis": "price_only", "sport_reason_real": True}) == "Suggested"
+    assert sr.suggested_label({"suggested": True, "suggested_basis": "price_plus_reason"}) == "Suggested"

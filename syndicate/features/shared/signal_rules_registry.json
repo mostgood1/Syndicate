@@ -219,6 +219,61 @@
     "current": "stated single definition of a pick (layer2_board._stamp_suggested) re-derived by about 8 other paths; realised return about zero: -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23",
     "proposed": "Suggested earns Watch, never Opportunity or Place, until its registered first-3-hours read (2027-01-26) says otherwise."
    }
+  },
+  "suggested_label": {
+   "decided": "2026-12-31, Amyn, card 'Should a play with no sport reason behind it still be called Suggested?': 'Only plays with a reason'",
+   "rule": "A board row is called Suggested only when the board flag is on AND it has a reason of ours (model edge in the side's favour, or a real sport reason). A flagged row with neither is called Better price and listed apart. One function: signal_rules.suggested_label(row). Display only: the flag, ranking, stakes, orders and plans still read row['suggested'].",
+   "stamp": "layer2_board._stamp_suggested_basis (PR 647): suggested_basis price_only | price_plus_reason, suggested_basis_label",
+   "surfaces": {
+    "board (intelligence page, badges and lists)": {
+     "owner": "live-rail (board bundle)",
+     "says_suggested_for_price_only": true,
+     "status": "board bundle builds the Better price list from the stamp"
+    },
+    "cheat sheets: Syndicate picks section, play cards": {
+     "owner": "intelligence-owner (cheat-sheets)",
+     "files": "cheat_sheet_record.py, play_cards.py, cheat_sheets.html",
+     "says_suggested_for_price_only": true
+    },
+    "Ask the Syndicate: 'top N suggested bets' and the table column": {
+     "owner": "intelligence-owner (Ask)",
+     "files": "ask_the_syndicate_adapter.py:604, ask_the_syndicate_data.py:3756",
+     "says_suggested_for_price_only": true
+    },
+    "home Top plays": {
+     "owner": "intelligence-owner (surfaces)",
+     "files": "top_plays_stage.py",
+     "says_suggested_for_price_only": true
+    },
+    "Bet slip": {
+     "owner": "bet-scoring (me)",
+     "files": "bet_slip.RULES",
+     "says_suggested_for_price_only": false,
+     "note": "The slip runs its own named rules, not the board flag; nothing to relabel."
+    },
+    "funnel / signal-score counts": {
+     "owner": "bet-scoring (me)",
+     "files": "signal_score_*",
+     "says_suggested_for_price_only": false,
+     "note": "Counts stages (Watch, Opportunity, Place), not the word; the population ledger keeps the raw flag as sg."
+    },
+    "most-likely page record": {
+     "owner": "bet-scoring (me)",
+     "files": "most_likely.py:195",
+     "says_suggested_for_price_only": true,
+     "note": "Its record is 'past Suggested picks' under the old price-only flag; wording to change to 'past board-flagged picks'."
+    },
+    "live buyer tags": {
+     "owner": "live-rail",
+     "files": "live_verdict.py:454",
+     "says_suggested_for_price_only": true,
+     "note": "'not a Suggested pick' reads the flag; order path, text only to change."
+    }
+   },
+   "not_changed": [
+    "layer2_board._stamp_suggested flag and its reasons",
+    "paper_ladder, decision_record, portfolio buyer (read row['suggested'])"
+   ]
   }
  },
  "rules": [

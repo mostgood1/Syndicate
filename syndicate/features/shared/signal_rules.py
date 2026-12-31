@@ -168,3 +168,28 @@ def dedupe(hits: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         e["lines"].sort()
     out.sort(key=lambda e: (-ORDER[e["stage"]], str(e["game_key"]), str(e["market"])))
     return out
+
+
+# --- What "Suggested" means (2026-12-31, Amyn's card "Only plays with a reason") --------------------------------
+# Display only. Suggested = the board's flag (a price test) AND a reason of ours (model edge in this side's favour
+# today; a sport reason when the prop/game reasons are wired in). A flagged play with no reason is "Better price":
+# a separate list, never called Suggested. The flag itself, its stamp, ranking, stakes and every order or plan
+# path are unchanged and keep reading `row["suggested"]`.
+SUGGESTED = "Suggested"
+BETTER_PRICE = "Better price"
+
+
+def suggested_label(row: Mapping[str, Any]) -> str | None:
+    """`"Suggested"`, `"Better price"` or None, for a board row. The one place a surface asks what to call a flagged play."""
+    if row.get("suggested") is not True:
+        return None
+    basis = row.get("suggested_basis")
+    if basis is None:
+        try:
+            edge = float(row.get("model_edge_pct"))
+        except (TypeError, ValueError):
+            edge = None
+        basis = "price_plus_reason" if edge is not None and edge > 0 else "price_only"
+    if basis == "price_only" and not row.get("sport_reason_real"):
+        return BETTER_PRICE
+    return SUGGESTED
