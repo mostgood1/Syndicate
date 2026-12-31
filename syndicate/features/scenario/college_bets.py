@@ -50,6 +50,15 @@ def grade_total(side: str, line: float, final_total: float) -> str:
     return ("won" if final_total < line else "push" if final_total == line else "lost") if side == "under" else ("won" if final_total > line else "push" if final_total == line else "lost")
 
 
+def _chicago_date(start):
+    """The game's date in Chicago from ESPN's start time (the saved game_date is the day the bet was saved, in UTC, so a late game reads as the next day)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.fromisoformat(str(start).replace("Z", "+00:00")).astimezone(ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
+    except (TypeError, ValueError, ImportError):
+        return None
+
+
 def _finals(root) -> dict:
     try:
         return json.loads((Path(root) / "scenario" / "ask_finals.json").read_text(encoding="utf-8")).get("games") or {}
@@ -74,10 +83,10 @@ def _final_for(snap: dict, finals: dict, box: dict):
     eid = str(snap.get("event_id"))
     f = finals.get(eid)
     if f and f.get("final") and f.get("away") == snap.get("away") and f.get("home") == snap.get("home"):
-        return f["away"], f["home"], f.get("away_pts"), f.get("home_pts"), f.get("h1_away"), f.get("h1_home"), "ESPN final"
+        return f["away"], f["home"], f.get("away_pts"), f.get("home_pts"), f.get("h1_away"), f.get("h1_home"), "ESPN final", f.get("start")
     g = box.get(eid)
     if g and (g.get("final") or g.get("state") == "post") and g.get("away") == snap.get("away") and g.get("home") == snap.get("home"):
-        return g["away"], g["home"], g.get("away_pts"), g.get("home_pts"), None, None, "live box"
+        return g["away"], g["home"], g.get("away_pts"), g.get("home_pts"), None, None, "live box", None
     return None
 
 
@@ -96,9 +105,10 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
             continue
         seg = "h1" if snap.get("segment") == "h1" else "g"
         fin = _final_for(snap, finals, box)
-        result, score, total, src = "open", None, None, None
+        result, score, total, src, played = "open", None, None, None, snap.get("game_date")
         if fin:
-            away, home, ap, hp, h1a, h1h, src = fin
+            away, home, ap, hp, h1a, h1h, src, start = fin
+            played = _chicago_date(start) or played
             score = f"{away} {ap}, {home} {hp}"
             if seg == "g" and ap is not None and hp is not None:
                 total = float(ap) + float(hp)
@@ -112,7 +122,7 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
             result = "not confirmed"
         rows.append({"id": r.get("id"), "selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "saved_at": snap.get("placed_at"),
                      "segment": seg, "side": snap.get("side"), "line": snap.get("line"), "event_id": snap.get("event_id"), "away": snap.get("away"), "home": snap.get("home"),
-                     "game_date": snap.get("game_date"), "result": result, "final_score": score, "graded_total": total, "profit": profit_at(r.get("odds"), r.get("stake"), result),
+                     "game_date": played, "result": result, "final_score": score, "graded_total": total, "profit": profit_at(r.get("odds"), r.get("stake"), result),
                      "final_source": src})
     rows.sort(key=lambda x: str(x["saved_at"]), reverse=True)
     return rows[:limit]

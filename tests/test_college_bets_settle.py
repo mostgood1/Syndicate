@@ -34,12 +34,13 @@ def test_full_game_and_first_half_settle_from_the_finals_file(tmp_path):
     rows = [_row(1, "1", "g", "under", 138.5, -125, 250, "Duke Blue Devils", "Georgia Tech Yellow Jackets"),
             _row(2, "2", "h1", "under", 85.5, -140, 500, "Oregon Ducks", "Ohio State Buckeyes"),
             _row(3, "3", "g", "under", 155.5, -125, 250, "Chattanooga Mocs", "Western Carolina Catamounts")]
-    finals = {"1": {"final": True, "away": "Duke Blue Devils", "home": "Georgia Tech Yellow Jackets", "away_pts": 80, "home_pts": 60},
+    finals = {"1": {"final": True, "away": "Duke Blue Devils", "home": "Georgia Tech Yellow Jackets", "away_pts": 80, "home_pts": 60, "start": "2026-12-31T00:30Z"},
               "2": {"final": True, "away": "Oregon Ducks", "home": "Ohio State Buckeyes", "away_pts": 76, "home_pts": 94, "h1_away": 39, "h1_home": 54},
               "3": {"final": True, "away": "Chattanooga Mocs", "home": "Western Carolina Catamounts", "away_pts": 72, "home_pts": 73}}
     _setup(tmp_path, rows, finals)
     out = {r["event_id"]: r for r in CB.listing(tmp_path, ledger_path=tmp_path / "ask_ledger.json", now=1798761600.0)}
     assert (out["1"]["result"], out["1"]["profit"], out["1"]["final_score"], out["1"]["graded_total"]) == ("lost", -250.0, "Duke Blue Devils 80, Georgia Tech Yellow Jackets 60", 140.0)
+    assert out["1"]["game_date"] == "2026-12-30"          # tipped 6:30 PM Chicago on the 30th, saved after midnight UTC
     assert (out["2"]["result"], out["2"]["profit"], out["2"]["graded_total"], out["2"]["segment"]) == ("lost", -500.0, 93.0, "h1")
     assert (out["3"]["result"], out["3"]["profit"]) == ("won", 200.0)
 

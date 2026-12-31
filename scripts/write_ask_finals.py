@@ -44,7 +44,7 @@ def record_from_summary(d: dict, league: str) -> dict | None:
         st = comp["status"]["type"]
         side = {c["homeAway"]: c for c in comp["competitors"]}
         out = {"league": league, "away": side["away"]["team"]["displayName"], "home": side["home"]["team"]["displayName"], "away_pts": _num(side["away"]["score"]),
-               "home_pts": _num(side["home"]["score"]), "final": bool(st.get("completed")), "state": st.get("state"), "date": str(comp.get("date") or "")[:10]}
+               "home_pts": _num(side["home"]["score"]), "final": bool(st.get("completed")), "state": st.get("state"), "date": str(comp.get("date") or "")[:10], "start": str(comp.get("date") or "")}
         ls = {k: [_num(x.get("displayValue")) for x in (side[k].get("linescores") or [])] for k in side}
         need = 1 if league == "mens" else 2
         if all(len(ls[k]) >= need and None not in ls[k][:need] for k in ls) and (out["final"] or all(len(ls[k]) > need for k in ls)):
