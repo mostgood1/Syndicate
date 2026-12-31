@@ -187,3 +187,56 @@ def test_js_reads_quarters_from_the_display_block():
     src = open(cards.__file__.replace("features/nba/cards.py", "static/nba/cards_source.js")).read()
     assert "function periodsOf(game)" in src and src.count("const periods = periodsOf(game);") == 3
     assert "const periods = game?.sim?.periods || {};" not in src.replace("return game?.sim?.periods || {};", "")
+
+
+# --- every tile and win bar on the page, rendered by the real JS in node -------------------------------------------
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+_REPO = Path(cards.__file__).resolve().parents[3]
+_HARNESS = _REPO / "tests" / "js" / "nba_cards_render_harness.js"
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+
+
+def _rendered_text(tmp_path, card):
+    payload = tmp_path / "payload.json"
+    payload.write_text(json.dumps({"games": [card]}))
+    out = subprocess.run(
+        ["node", str(_HARNESS), str(_REPO / "syndicate/static/nba/cards_source.js"),
+         str(_REPO / "syndicate/static/shared/sport_cards_utils.js"), str(payload)],
+        capture_output=True, text=True, timeout=60, check=True,
+    ).stdout
+    item = json.loads(out)[0]
+    flat = lambda h: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", h))
+    return flat(item["card"]), flat(item["strip"])
+
+
+@needs_node
+def test_no_projection_page_shows_no_line_number_as_ours_and_no_bet(monkeypatch, tmp_path):
+    """Whole page, no projection: no BET tile, no market or edge without a price, nothing equal to the line-implied
+    score, no 0% / 0.0% Sim stats, no UTC start time."""
+    card = _card(monkeypatch, None, row={k: v for k, v in ROW.items() if k not in ("pred_margin", "pred_total")})
+    for text in _rendered_text(tmp_path, card):
+        assert not re.search(r"\bBET\b", text)
+        for line_implied in ("108.8", "99.8", "Projected margin -9", "Projected margin +9", "Model margin -9", "Total 208.5 | Margin"):
+            assert line_implied not in text, line_implied
+        assert "Sim win 0%" not in text and "Sim EV 0.0%" not in text and "Market 0" not in text and "Market 50" not in text
+        assert "Dec 31" not in text and " UTC" not in text and " EST" not in text
+    assert "No projection yet" in _rendered_text(tmp_path, card)[0]
+
+
+@needs_node
+def test_real_projection_page_agrees_everywhere_and_never_says_bet(monkeypatch, tmp_path):
+    card = _card(monkeypatch, _Index(_entry_with_quarters()))
+    full, strip = _rendered_text(tmp_path, card)
+    for text in (full, strip):
+        assert not re.search(r"\bBET\b", text)
+        assert "108.8" not in text and "99.8" not in text and "74.4" not in text
+        assert "Market 0" not in text and "Market 50" not in text
+    assert "SAS 108.1 - CHA 101.0" in full and "Total 209.1" in full and "SAS 69% · CHA 31%" in full
+    assert "12:10 PM CT" in full and full.count("12:10 PM CT") == 1
+    # quarters: ours, with no market and so no ML tile
+    assert "No market for this period" in full

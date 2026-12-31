@@ -728,7 +728,11 @@ def _props_fallback_index(selected_date: str) -> dict[tuple[str, str], dict[str,
                 "tier": item.get("tier"),
                 "score": item.get("score"),
                 "basketball_summary": item.get("basketball_summary"),
+                "card_bucket": "playable",
             }
+            # The page's prop board reads `best` / `picks`; without it these rows counted in the strip ("+3 playable")
+            # but drew no lane ("No prop lanes are available").
+            rec["best"] = {k: rec.get(k) for k in ("market", "side", "line", "price", "book", "ev_pct", "p_win", "basketball_summary")}
             game = out.setdefault((home, away), {"home_tri": home, "away_tri": away, "prop_recommendations": {"away": [], "home": []}})
             game["prop_recommendations"][side].append(rec)
         return out
