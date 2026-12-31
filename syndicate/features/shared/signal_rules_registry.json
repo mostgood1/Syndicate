@@ -219,6 +219,30 @@
     "current": "stated single definition of a pick (layer2_board._stamp_suggested) re-derived by about 8 other paths; realised return about zero: -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23",
     "proposed": "Suggested earns Watch, never Opportunity or Place, until its registered first-3-hours read (2027-01-26) says otherwise."
    }
+  },
+  "sport_reason_rule": {
+   "registered": "2026-12-31, BEFORE any count was run (Bet scoring owner; Amyn: 'this is EXACTLY the logic all these plays need')",
+   "module": "syndicate/features/shared/sport_reason.py",
+   "facts": "{kind: role|matchup|script|line_history|history|against|number, stance: for|against|neutral, label, value, n}; any fact with stance against shows under 'Against it'",
+   "side_supported": "True only when at least two of role, matchup, script and line_history support the side AND neither role nor matchup argues against it. False when that is not met but at least two of the four have data. None when fewer than two have data. Absent input is unknown, never zero.",
+   "never_counted": "history (L5/L10/L20, vs tonight's opponent; hit rates are already in the price) and number (our chance vs the market and how the market graded). History may count for a stat only after a past-data test shows it adds beyond the line.",
+   "thresholds": {
+    "role_margin_of_line": 0.15,
+    "line_move_vs_previous": 0.25,
+    "dvp_top_rank_of_32": 8,
+    "big_spread": 7,
+    "small_spread": 3
+   },
+   "worst_price": "the price at which the market's own fair chance still leaves a 2% edge; our number shown beside, never loosening it; no worst line until a distribution is stored",
+   "same_bet_groups": "plays sharing game, team and kind of volume (run or pass) are one group, 'pick one', and count once in any tally",
+   "forward_paper_test": {
+    "set_before_grading": true,
+    "min_graded_plays_per_sport_and_kind": 60,
+    "min_distinct_games": 20,
+    "log": "every play that passes, first-sighting price, tagged with the kinds that supported it; graded by kind (role, matchup, script, line_history) separately",
+    "record": "percentages only, no stakes"
+   },
+   "display_only": true
   }
  },
  "rules": [
