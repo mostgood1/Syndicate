@@ -207,3 +207,11 @@ def test_rows_say_when_they_first_qualified_and_that_the_line_moves(tmp_path):
     ssr.write(tmp_path, later)
     gap = ssr.build(tmp_path, NOW + 30 + 10 * 90)       # the row was gone for a long while: a new qualification
     assert not gap["rows"] or gap["rows"][0]["qualified_for_s"] == 0
+
+
+def test_module_entry_points_run_from_the_checkout_and_are_off_by_default(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    for sub in ("rules", "lists"):
+        r = subprocess.run([sys.executable, "-m", "syndicate.features.shared.signal_score_jobs", sub, "--data-root", str(tmp_path)], cwd=root, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0 and "switch off" in r.stdout, (sub, r.stdout, r.stderr)
+    assert not (tmp_path / "signal_score").exists()
