@@ -65,7 +65,48 @@
     return out;
   }
 
-  var api = { marketRow: marketRow, ageNote: ageNote, price: price, tidyRead: tidyRead };
+  // Split one paragraph of our read into parts so the page can bold the key numbers and set ranges, sample sizes and calibration notes in smaller muted text. Pure; text only (the page builds
+  // text nodes from the parts, never HTML). Anything that cannot be split safely (unbalanced brackets) comes back as one plain part.
+  var BOLD = /(number[^:]*: |about |total near |ours |middle |between them is )(\d+(?:\.\d+)?(?: to \d+(?:\.\d+)?)?)/g;
+  var MUTED_CLAUSE = /,? with the middle \d+% of those games from about \d+(?:\.\d+)? to \d+(?:\.\d+)?/g;
+  function readParts(text) {
+    var t = String(text == null ? "" : text), depth = 0, i, out = [], buf = "", mut = false;
+    for (i = 0; i < t.length; i++) { if (t[i] === "(") depth++; else if (t[i] === ")") { depth--; if (depth < 0) return [{ t: t, b: false, m: false }]; } }
+    if (depth !== 0) return [{ t: t, b: false, m: false }];
+    function flush() { if (buf) out.push({ t: buf, b: false, m: mut }); buf = ""; }
+    depth = 0;
+    for (i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (ch === "(") { if (depth === 0) { flush(); mut = true; } depth++; buf += ch; }
+      else if (ch === ")") { buf += ch; depth--; if (depth === 0) { flush(); mut = false; } }
+      else buf += ch;
+    }
+    flush();
+    var res = [];
+    out.forEach(function (seg) {
+      if (seg.m) { res.push(seg); return; }
+      var rest = seg.t, pieces = [], last = 0, m;
+      MUTED_CLAUSE.lastIndex = 0;
+      while ((m = MUTED_CLAUSE.exec(rest))) { pieces.push({ t: rest.slice(last, m.index), m: false }); pieces.push({ t: m[0], m: true }); last = m.index + m[0].length; }
+      pieces.push({ t: rest.slice(last), m: false });
+      pieces.forEach(function (pc) {
+        if (!pc.t) return;
+        if (pc.m) { res.push({ t: pc.t, b: false, m: true }); return; }
+        var at = 0, mm;
+        BOLD.lastIndex = 0;
+        while ((mm = BOLD.exec(pc.t))) {
+          var start = mm.index + mm[1].length;
+          if (start > at) res.push({ t: pc.t.slice(at, start), b: false, m: false });
+          res.push({ t: mm[2], b: true, m: false });
+          at = start + mm[2].length;
+        }
+        if (at < pc.t.length) res.push({ t: pc.t.slice(at), b: false, m: false });
+      });
+    });
+    return res;
+  }
+
+  var api = { marketRow: marketRow, ageNote: ageNote, price: price, tidyRead: tidyRead, readParts: readParts };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SyBoardCard = api;
 })(typeof window !== "undefined" ? window : this);

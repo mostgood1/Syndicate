@@ -419,12 +419,40 @@
     box.appendChild(w);
   }
   function cpNote(w, t) { var n = w.querySelector(".cp-note"); if (!n) { n = el("div", "cp-sub cp-note"); w.appendChild(n); } n.textContent = t; }
+  // A paragraph of our read with the key numbers bold and ranges, sample sizes and calibration notes small and muted. Text nodes only, never HTML.
+  function cpRichP(text) {
+    var p = el("p", null);
+    var parts = window.SyBoardCard && window.SyBoardCard.readParts ? window.SyBoardCard.readParts(text) : [{ t: String(text), b: false, m: false }];
+    parts.forEach(function (x) {
+      if (x.b) p.appendChild(el("strong", null, x.t));
+      else if (x.m) p.appendChild(el("span", "cp-muted", x.t));
+      else p.appendChild(document.createTextNode(x.t));
+    });
+    return p;
+  }
+  // The first line of the read: our number against the market line, larger, with the server's bold parts. No headline from the server, no line.
+  function cpHeadline(box, h) {
+    if (!h || !h.parts || !h.parts.length) return;
+    var d = el("div", "cp-headline");
+    h.parts.forEach(function (x) { d.appendChild(x.b ? el("strong", null, x.t) : document.createTextNode(String(x.t))); });
+    box.appendChild(d);
+    if (h.note) box.appendChild(el("div", "cp-sub cp-headnote", String(h.note)));
+    ["detail", "disagree"].forEach(function (k) { if (typeof h[k] === "string" && h[k]) box.appendChild(el("div", "cp-sub cp-headnote", h[k])); });
+  }
+  // "I placed a bet" on this game, every sport, live or not: the one shared form (desk/placed_form.js), kept alive across repaints, game filled in.
+  function cpPlacedForm(box, away, home) {
+    var PL = window.SyPlaced; if (!PL || !CP.sel) return;
+    var wrap = el("div", "cp-placed");
+    PL.mount(wrap, CP.league + ":" + CP.sel, { league: CP.league, gameId: CP.sel, away: away, home: home, seg: CP.seg });
+    box.appendChild(wrap);
+  }
   function cpPaintCard(box, c) {
     box.appendChild(cpBtn("\u2190 All live games", "cp-back", function () { CP.sel = null; CP.card = null; CP.scr = null; cpPaint(); }));
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "That game is not on right now.")); return; }
     box.appendChild(el("div", "cp-title", c.away + " @ " + c.home));
     box.appendChild(el("div", "cp-bigscore", c.away_pts + " - " + c.home_pts));
     box.appendChild(el("div", "cp-sub", c.clock + ". " + c.points + " points so far." + (c.final ? " Not live any more." : "")));
+    cpPlacedForm(box, c.away, c.home);
     if (!c.final) cpScreenBox(box, c);
     var cf = cpFlag(c.flag, true); if (cf) box.appendChild(cf);
     var mk = el("div", "chips cp-mkt");      // Total or Spread (display only; bets are previewed on the total)
@@ -437,6 +465,7 @@
     keys.forEach(function (k) { var t = cpBtn(segs[k].label, k === CP.seg ? "on" : null, function () { CP.seg = k; CP.pv = null; cpPaint(); }); tabs.appendChild(t); });
     box.appendChild(tabs);
     var s = segs[CP.seg]; if (!s) return;
+    cpHeadline(box, s.headline);
     var fanGone = !!(s.fanatics && s.fanatics.gone), fan = fanGone ? null : s.fanatics, f = el("div", "cp-fan");
     if (fan) {
       f.appendChild(el("div", "cp-fanlabel", "Fanatics " + s.label.toLowerCase() + " total"));
@@ -455,7 +484,7 @@
     if (s.basis) box.appendChild(el("div", "cp-sub cp-basis", s.basis));
     if (s.ours && s.ours.length) {       // OUR data first: this game, our pregame number, our past-game table; then the books
       var op = el("div", "cp-read cp-ours"); op.appendChild(el("div", "cp-h", "What OUR data says (not shown to beat the books)"));
-      var tr = { early: false, fouls: false }; CP.tidySeen = tr; (window.SyBoardCard ? window.SyBoardCard.tidyRead(s.ours, tr) : s.ours).forEach(function (x) { op.appendChild(el("p", null, x)); }); box.appendChild(op);
+      var tr = { early: false, fouls: false }; CP.tidySeen = tr; (window.SyBoardCard ? window.SyBoardCard.tidyRead(s.ours, tr) : s.ours).forEach(function (x) { op.appendChild(cpRichP(x)); }); box.appendChild(op);
     }
     if (s.books_read && s.books_read.lines && s.books_read.lines.length) {
       var bp = el("div", "cp-read cp-booksread"); bp.appendChild(el("div", "cp-h", "What the BOOKS say" + (s.books_read.old ? " (all quotes old)" : "")));
@@ -568,6 +597,7 @@
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "Loading...")); return; }
     var g = c.game; box.appendChild(el("h3", null, g.away + " @ " + g.home));
     box.appendChild(el("div", "cp-sub", g.status === "pre" ? "Starts " + bdStart(g) : g.away_pts + " - " + g.home_pts + "   " + (g.detail || "")));
+    cpPlacedForm(box, g.away, g.home);
     if (!g.has_lines) box.appendChild(el("div", "cp-sub", "No lines saved for this game yet."));
     var BC = window.SyBoardCard, an = BC && BC.ageNote(g.lines);
     if (c.pregame_read) { var pr = el("div", "cp-card"); pr.appendChild(el("div", "cp-flag-t", "Our read")); pr.appendChild(el("div", "cp-sub", String(c.pregame_read))); box.appendChild(pr); }   // shows only when the server sends one
@@ -645,7 +675,7 @@
     if (CP.timer) return;
     CP.timer = setInterval(function () {
       if (document.hidden) return;
-      var ae = document.activeElement; if (ae && (ae.tagName === "INPUT" || ae.tagName === "SELECT") && cpBox().contains(ae)) return;      // do not wipe what is being typed
+      var ae = document.activeElement; if (ae && (ae.tagName === "INPUT" || ae.tagName === "SELECT" || ae.tagName === "TEXTAREA") && cpBox().contains(ae)) return;      // do not wipe what is being typed
       if (CP.sel) {
         cpLoadCard().then(function () { if (CP.pv && CP.pv.res) cpPreviewFetch(); });
       } else cpLoadList();
@@ -703,6 +733,22 @@
       }).catch(function () { /* off */ });
   }
   var LOGRE = /\b(?:i |we )?(?:bet|took|placed|played|got)\b.*?([+-]\s?\d{3,4}).*?\$\s?(\d+(?:\.\d+)?)|\b(?:i |we )?(?:bet|took|placed|played)\b.*?\$\s?(\d+(?:\.\d+)?).*?([+-]\s?\d{3,4})/i;
+  // "I placed / I bet / I took ... over|under N": the sentence goes to the placed-bet route and the app's own answer shows in the box.
+  function placedSentence(q) {
+    var PL = window.SyPlaced; if (!PL || !PL.looksLikePlaced(q)) return false;
+    var out = $("aqOut"); out.textContent = "Saving...";
+    function show(r) {
+      var v = PL.replyView(r); out.textContent = ""; var d = el("div", "card"); d.appendChild(el("div", "head", v.text));
+      if (v.kind === "which_game") v.choices.forEach(function (c) { var b = el("button", null, c.label); b.type = "button"; b.onclick = function () { send({ league: c.league, game_id: c.game_id }); }; d.appendChild(b); });
+      if (v.kind === "duplicate") { var b = el("button", null, "Yes, save another copy"); b.type = "button"; b.onclick = function () { send({ confirm_duplicate: true }); }; d.appendChild(b); }
+      out.appendChild(d);
+      if (v.kind === "saved") document.dispatchEvent(new CustomEvent("sy-bet-saved", { detail: v.row }));
+    }
+    function send(extra) {
+      post("/api/ask/placed", Object.assign({ text: q }, extra)).then(show).catch(function () { out.textContent = "Not saved: could not reach the app."; });
+    }
+    send({}); return true;
+  }
   function funnelLog(q) {
     if (!fOpen) return false;
     var m = LOGRE.exec(q); if (!m) return false;
@@ -767,7 +813,7 @@
     talk(q, null, null, t.textContent.replace(/\s*@\s*/, " at ")).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
     var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
   }, true);
-  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
+  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q && placedSentence(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
   // Hook for the live desk (static/desk/live_desk.js): open one live game's card in place.
   window.SyndicateAsk = { open: function (league, id) { CP.league = league; CP.sel = String(id); CP.seg = "g"; CP.pv = null; CP.card = null; CP.scr = null; cpLoadCard(); } };
 })();

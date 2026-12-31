@@ -765,6 +765,23 @@ def ask_alerts():
         return jsonify({"ok": True, "on": False, "alerts": []})
 
 
+@scenario_bp.route("/api/ask/alerts/type", methods=["POST"])
+def ask_alerts_type():
+    """Turn one alert type on or off from the page: {"type": "gap_total", "on": true}; or set a league's gap: {"league": "ncaamb", "threshold": 7} (5, 7 or 10). Writes one small switch file (`scenario/alert_types.json`); changes nothing else. Display only."""
+    try:
+        from syndicate.features.scenario import blowout_alerts as BA
+        from syndicate.features.shared.refresh_state_store import data_root
+        b = request.get_json(silent=True) or {}
+        if b.get("threshold") is not None:
+            return jsonify({"ok": True, "types": BA.set_threshold(data_root(), str(b.get("league") or "")[:20], b.get("threshold"))})
+        return jsonify({"ok": True, "types": BA.set_type(data_root(), str(b.get("type") or "")[:40], bool(b.get("on")))})
+    except ValueError as exc:
+        return jsonify({"ok": False, "why": str(exc)}), 400
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_ALERT_TYPE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": False, "why": "could not save"}), 500
+
+
 @scenario_bp.route("/api/ask/push/subscribe", methods=["POST"])
 def ask_push_subscribe():
     """A phone's Web Push subscription for the blowout alerts (default off: `scenario/push_alerts.json` {"on": true}). Stores the subscription; sends nothing."""
@@ -878,12 +895,45 @@ def ask_card_bet_save():
         from syndicate.features.shared.refresh_state_store import data_root
         b = request.get_json(silent=True) or {}
         r = CB.save(data_root(), eid=str(b.get("id") or "")[:40], seg=str(b.get("seg") or "g"), side=str(b.get("side") or ""), line=b.get("line"), price=b.get("price"),
-                    stake=b.get("stake"), book=b.get("book") or "other")
+                    stake=b.get("stake"), book=b.get("book") or "other", away=b.get("away"), home=b.get("home"), boosted=bool(b.get("boosted")))
         return jsonify({"ok": True, "enabled": True, "saved": True, **r})
     except ValueError as exc:
         return jsonify({"ok": True, "enabled": True, "saved": False, "why": str(exc)})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_CARD_BET_SAVE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
+
+
+@scenario_bp.route("/api/ask/placed", methods=["POST"])
+def ask_placed():
+    """'I placed a bet' for every sport and game state, from typed fields or one sentence (see features/scenario/placed.py). Record only: nothing is placed. Same switch as the other Ask saves."""
+    if not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import placed as PL
+        from syndicate.features.shared.refresh_state_store import data_root
+        r = PL.place(data_root(), request.get_json(silent=True) or {})
+        return jsonify({"ok": True, "enabled": True, **r})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_PLACED_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
+
+
+@scenario_bp.route("/api/ask/placed/result", methods=["POST"])
+def ask_placed_result():
+    """The person marks a saved bet won, lost, push, void or open. A mark on our own record only."""
+    if not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import placed as PL
+        from syndicate.features.shared import ask_bets as AB
+        from syndicate.features.shared.refresh_state_store import data_root
+        b = request.get_json(silent=True) or {}
+        if not AB.enabled(data_root()):
+            return jsonify({"ok": True, "enabled": True, "saved": False, "why": "saving bets is off"})
+        return jsonify({"ok": True, "enabled": True, **PL.set_result(data_root(), b.get("id"), b.get("result"))})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_PLACED_RESULT_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
 
 
@@ -896,7 +946,7 @@ def ask_college_bets():
         from syndicate.features.scenario import college_bets as CB
         from syndicate.features.shared import ask_bets as AB
         from syndicate.features.shared.refresh_state_store import data_root
-        return jsonify({"ok": True, "enabled": True, "saving": AB.enabled(data_root()), "bets": CB.listing(data_root())})
+        return jsonify({"ok": True, "enabled": True, "saving": AB.enabled(data_root()), "save_any_game": CB.CAPABILITIES["save_any_game"], "can_save": CB.CAPABILITIES, "bets": CB.listing(data_root())})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_COLLEGE_BETS_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": True, "enabled": True, "saving": False, "bets": []})
