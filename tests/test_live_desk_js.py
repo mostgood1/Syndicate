@@ -5,6 +5,7 @@ holds no write call. Skipped when node is not installed.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import shutil
 import subprocess
@@ -692,3 +693,27 @@ def test_phone_reason_uses_the_engines_numbers_and_schedule_time_beats_the_books
     # the league's schedule time wins; the books' own time is only a fallback
     assert _node("d.startMs({start:'2026-12-31T18:00:00Z',commence:'2026-12-31T18:10:00Z'})") == 1798740000000
     assert _node("d.startMs({commence:'2026-12-31T18:10:00Z'})") == 1798740600000
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_next_to_start_row_text_names_both_teams_with_and_without_logos_and_women_have_one_note(tmp_path):
+    def mk(logos):
+        def f(fx):
+            g = {"id": "77", "away": "Southern Miss Golden Eagles", "home": "Georgia State Panthers", "status": "pre", "tip": "2099-01-01T18:00:00Z", "quote": None}
+            if logos:
+                g.update({"away_logo": "data:image/png;base64,AAAA", "home_logo": "data:image/png;base64,BBBB", "away_short": "USM", "home_short": "GSU"})
+            fx["/api/ask/slate?league=ncaaw"] = {"games": [g]}
+            fx["/api/ask/slate?league=ncaamb"] = {"games": []}
+        return f
+    import time as _t
+    for logos in (False, True):
+        def mut(fx, logos=logos):
+            mk(logos)(fx)
+            now = _dt.datetime.now(_dt.timezone.utc)
+            fx["/api/ask/slate?league=ncaaw"]["games"][0]["tip"] = (now + _dt.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        out = _page(tmp_path, mut)
+        t = out["text"]
+        nx = t[t.index("Next to start today"):]
+        want = ("USM", "GSU") if logos else ("Southern Miss", "Georgia State")
+        assert want[0] in nx and want[1] in nx and "@" in nx
+        assert t.count("Women's college: our feed has no Fanatics lines") == 1 and "No line in our feed" in nx

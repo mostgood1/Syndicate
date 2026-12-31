@@ -85,11 +85,11 @@
   function deskRow(league, g) {
     var q = g.quote || null, line = "";
     if (league.kind === "slate") {
-      if (!q) line = "Fanatics total not in our feed right now: check your screen";
+      if (!q) line = league.key === "ncaaw" ? "No line in our feed" : "Fanatics total not in our feed right now: check your screen";
       else if (q.gone) line = "Total not offered in our latest check";
       else if (q.stale) line = "Total is old (" + ago(q.age_s) + "): not shown";
       else line = (q.fanatics ? "Fanatics total " : bookName(q.book || "another book") + " total ") + q.line +
-        " (over " + money(q.over) + ", under " + money(q.under) + ")" + (q.age_s != null ? ", " + ago(q.age_s) + " old" : "") + (q.fanatics ? "" : " (no Fanatics line)");
+        " (over " + money(q.over) + ", under " + money(q.under) + ")" + (q.age_s != null ? ", " + ago(q.age_s) + " old" : "") + (q.fanatics || league.key === "ncaaw" ? "" : " (no Fanatics line)");
     } else {
       line = g.has_lines ? "Lines saved: open the read for the Fanatics numbers" : "No lines saved for this game yet";
     }
@@ -160,8 +160,9 @@
     return out;
   }
   // The line the next-to-start rows show: Fanatics' own total (slate quote or board line), else its spread or moneyline, else a plain "not in our feed".
-  function fanaticsText(g) {
+  function fanaticsText(g, leagueKey) {
     var q = g.quote;
+    if (leagueKey === "ncaaw") return q && !q.stale && !q.gone && q.line != null ? bookName(q.book || "another book") + " total " + q.line + " (over " + money(q.over) + ", under " + money(q.under) + ")" : "No line in our feed";
     if (q && q.fanatics && q.line != null) return "Fanatics total " + q.line + " (over " + money(q.over) + ", under " + money(q.under) + ")";
     var L = g.lines || {}, t = L.total && L.total.fanatics, sp = L.spread && L.spread.fanatics, ml = L.ml && L.ml.fanatics;
     if (t && t.line != null) return "Fanatics total " + t.line + " (over " + money(t.over) + ", under " + money(t.under) + ")";
@@ -181,7 +182,7 @@
         if (t != null && t < nowMs - 3600000) return;     // an hour past its start and still "pregame": the live list or the tabs carry it, not this one
         var read = g.pregame_read || g.read || "";
         rows.push({ league: lg.key, id: String(g.id), title: g.away + " @ " + g.home, shortTitle: shortName(g.away) + " @ " + shortName(g.home), sport: lg.label, t: t,
-          timeText: t == null ? "time not listed" : startTime(t), awayLogo: g.away_logo || "", homeLogo: g.home_logo || "", fanatics: fanaticsText(g), hasFan: fanaticsText(g) !== "No Fanatics line", read: typeof read === "string" ? read : "", lgKind: lg.kind });
+          awayShort: shortTeam(g.away, g.away_short), homeShort: shortTeam(g.home, g.home_short), timeText: t == null ? "time not listed" : startTime(t), awayLogo: g.away_logo || "", homeLogo: g.home_logo || "", fanatics: fanaticsText(g, lg.key), hasFan: fanaticsText(g, lg.key) !== "No Fanatics line" && fanaticsText(g, lg.key) !== "No line in our feed" && lg.key !== "ncaaw", read: typeof read === "string" ? read : "", lgKind: lg.kind });
       });
     });
     // soonest first; among games starting together the ones with a Fanatics line come first, and sports take turns so one sport does not fill the list
@@ -678,6 +679,8 @@
       list.appendChild(b);
       if (on) selEl = b;
     });
+    if (S.loaded && (S.rows.some(function (r) { return r.league === "ncaaw"; }) || (S.next || []).some(function (r) { return r.league === "ncaaw"; })))
+      list.appendChild(el("div", "sy-desk__note", "Women's college: our feed has no Fanatics lines, so the line shown is another book's."));
     var nx = S.next || [];
     if (S.loaded && nx.length) {
       list.appendChild(el("h2", "sy-desk__head", "Next to start today"));
