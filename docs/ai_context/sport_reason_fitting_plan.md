@@ -61,3 +61,9 @@ Forward paper test: line_history on NBA props from 2027-01-01, at the best avail
 a/b. line_history 3,084 plays: all +2.7 (Holm over the 14 cells .045; after taking out the side bias +2.4, Holm .099). By side: UNDERS 1,865 plays, added +4.6 [+1.8, +7.3] (Holm <.001; bias-adjusted +3.0, Holm .16), return DK +2.7%, best price +3.8%, expected at market prices -3.7%; OVERS 1,219 plays, -0.2 (adjusted +1.4, not significant), return DK -6.0%.
 Move size, minutes steady and stat cells all share the sign and none is separable from the rest after correction (steady +3.7 vs not +2.0; assists +4.1; steals +4.3 over 440 plays). Fanatics quotes the consensus line on only 143 plays: added +2.1 vs its own no-vig, return -3.7%, too few to say anything.
 c. not run: the fact table dates no teammate status change, only the status at 3 h, so "first reading after the news" cannot be built from it.
+
+## Forward paper test: NBA line_history (registered 2026-12-31, before any 2027-01-01 result)
+PRIMARY hypothesis: NBA player-prop UNDERS where the consensus line is at least max(0.5, 25% of the median) above his previous five lines and his work is steady (|minutes_l5 - minutes_season| <= 1.0). Everything else (overs, steady not met, other stats) is secondary and reported as such.
+Measure: win rate minus the first-sighting no-vig chance, and return at the best price and at DraftKings at first sight and at the 3 h reading. Minimum 600 graded primary plays over 60 games, graded once at that point.
+Early stop, checked weekly from 150 graded primary plays over 25 games: stop and report if the upper 95% bound (games resampled) of the added rate is below 0, or the return at the best price is below -10%.
+Logger: `scripts/line_history_paper_logger.py` (every 30 minutes on game days, reads live files read-only, writes only ~/syndicate_private/paper). Slate 2027-01-01 on only. Proxies: opening-quote lines for the prior lines, steady joined at grading from the fact table.
