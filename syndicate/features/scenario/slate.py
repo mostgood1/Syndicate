@@ -416,6 +416,10 @@ def _board_game(g, now, full=False):
     if not full:
         for v in out["lines"].values():
             v.pop("all", None)
+    else:
+        from syndicate.features.scenario import board_summary as BS
+        for k, v in out["lines"].items():
+            v["summary"] = BS.summary(k, v.get("all") or [])
     return out
 
 
