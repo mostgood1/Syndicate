@@ -106,6 +106,31 @@ def read_fleet(globs: list[str], retries: int = 4) -> dict[str, list[float]]:
     raise RuntimeError(f"wsl read failed after {retries} tries: {last[:200]!r}")
 
 
+FARM_FRESHNESS = Path(os.environ.get(
+    "SYNDICATE_REASONS_FRESHNESS", "/home/syndicate-dev/data_collectors/collected/FRESHNESS.json"))
+FARM_CHECK_MAX_H = 9.0  # the check runs every 3 h; older than this means the check itself stopped
+
+
+def farm_rows(now: dt.datetime, path: Path = FARM_FRESHNESS) -> list[dict[str, Any]]:
+    """The reason-data collectors' own freshness file as alarm rows (one alert path, 2026-12-31).
+
+    Absent file = not installed yet = no rows. Present but not rewritten for 9 h = a dead-man row, because a
+    check that stopped says nothing about the feeds it watches.
+    """
+    try:
+        doc = json.loads(path.read_text())
+        checked = dt.datetime.fromisoformat(str(doc["checked_at"]).replace("Z", "+00:00"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, KeyError):
+        return [{"sport": "reasons", "feed": "collector check unreadable", "files": 0, "age_h": None, "max_h": FARM_CHECK_MAX_H, "status": "STALE"}]
+    age = round((now - checked).total_seconds() / 3600, 2)
+    if age > FARM_CHECK_MAX_H:
+        return [{"sport": "reasons", "feed": "collector check stopped", "files": 0, "age_h": age, "max_h": FARM_CHECK_MAX_H, "status": "STALE"}]
+    return [{"sport": "reasons", "feed": f"collector: {f['feed']}", "files": int(f.get("files") or 0), "age_h": f.get("age_h"),
+             "max_h": f.get("max_age_h"), "status": f["status"]} for f in doc.get("feeds", [])]
+
+
 def judge(found: dict[str, list[float]], now: dt.datetime, feeds=FEEDS) -> list[dict[str, Any]]:
     rows = []
     ts = now.timestamp()
@@ -158,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     try:
         rows = judge(read_fleet([f[2] for f in feeds]), now, feeds)
+        if not keep or "reasons" in keep:
+            rows += farm_rows(now)
     except Exception as exc:
         print(f"UNKNOWN: {type(exc).__name__}: {exc}")
         return 2

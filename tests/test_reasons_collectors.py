@@ -95,3 +95,20 @@ def test_nhl_daily_mode_stops_after_unplayed_games(tmp_path, monkeypatch):
                                       "--cache-dir", str(tmp_path / "c"), "--pause", "0", "--stop-after-unplayed", "4"])
     assert mod.main() == 0
     assert len(calls) == 4  # not 1,312
+
+
+def test_fleet_alarm_reads_the_collectors_freshness_file(tmp_path):
+    ff = _load("feed_freshness")
+    now = dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc)
+    p = tmp_path / "FRESHNESS.json"
+    assert ff.farm_rows(now, p) == []  # not installed yet: silent
+    import json
+    p.write_text(json.dumps({"checked_at": "2026-12-31T10:00:00+00:00", "feeds": [
+        {"feed": "nfl snap_counts", "status": "STALE", "age_h": 60, "max_age_h": 36, "files": 1},
+        {"feed": "nhl pp/sh minutes", "status": "FRESH", "age_h": 2, "max_age_h": 30, "files": 1}]}))
+    rows = ff.farm_rows(now, p)
+    assert [r["status"] for r in rows] == ["STALE", "FRESH"]
+    old = now + dt.timedelta(hours=10)
+    assert ff.farm_rows(old, p)[0]["feed"] == "collector check stopped"
+    p.write_text("not json")
+    assert ff.farm_rows(now, p)[0]["status"] == "STALE"
