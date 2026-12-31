@@ -94,6 +94,7 @@ def test_a_second_rule_plugs_into_the_same_alert_path(tmp_path, monkeypatch):
     done["v"] = {"final_total": 1}
     assert BA.update(tmp_path, now + 30)["graded"] == 1
     ev = [json.loads(l) for l in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    ev = [e for e in ev if e["event"] != "watch"]
     assert [(e["event"], e["key"]) for e in ev] == [("alert", "other_spot:77"), ("result", "other_spot:77")]
 
 
@@ -146,3 +147,10 @@ def test_alert_job_age_warns_only_while_college_games_are_live(tmp_path):
     assert late["job_warn"] is True and "alerts may be missing" in late["job_warn_text"]
     (tmp_path / "scenario" / "live_box_wncaab.json").write_text(json.dumps({"games": {}}))
     assert BA.current(tmp_path, now + 400)["job_warn"] is False
+
+
+def test_a_game_in_the_spot_with_no_fitting_book_leaves_one_watch_line_not_silence(tmp_path):
+    now = _women(tmp_path, left=240, home=85, away=60, books=[("betmgm", 150.5, -115)])      # in the spot, but only 2.4 points a minute above the score
+    assert BA.update(tmp_path, now)["fired"] == 0 and BA.update(tmp_path, now + 15)["fired"] == 0
+    log = [json.loads(l) for l in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    assert [x["event"] for x in log] == ["watch"] and log[0]["state"] == "no_book" and any("2.4" in w or "only" in w for w in log[0]["why"])

@@ -168,6 +168,24 @@ RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "s
          {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle}]
 
 
+WATCH_STATES = ("no_book", "fails_fanatics")
+WATCH_EVERY_S = 45.0
+
+
+def _watch(root, st: dict, row: dict, rule: str, now: float) -> None:
+    """A game that is IN the spot but fired nothing: one log line (at most every 45 s per game) with the flag's own reasons, so a quiet job can always be explained afterwards."""
+    fl = row.get("flag")
+    if not fl or fl.get("state") not in WATCH_STATES or not rule.startswith("blowout_under"):
+        return
+    w = st.setdefault("watch", {})
+    key = f"{rule}:{row.get('id')}"
+    if now - float(w.get(key) or 0) < WATCH_EVERY_S:
+        return
+    w[key] = now
+    _log(root, {"event": "watch", "at": now, "rule": rule, "id": str(row.get("id")), "away": row.get("away"), "home": row.get("home"), "score": [row.get("away_pts"), row.get("home_pts")],
+                "clock": row.get("clock"), "state": fl["state"], "why": (fl.get("lines") or [])[:5]})
+
+
 def update(root, now: float | None = None) -> dict:
     """One pass over every rule: fire new alerts (once per rule and game), note when Fanatics starts to qualify after a second-book-only alert, settle the finished games.
     Returns {"fired": n, "graded": n, "on": bool}."""
@@ -185,6 +203,7 @@ def update(root, now: float | None = None) -> dict:
         for row in rule["rows"](root, now):
             a = rule["alert"](row, now)
             if not a:
+                _watch(root, st, row, rule["name"], now)
                 continue
             have = alerts.get(a["key"])
             if not have:
@@ -213,7 +232,7 @@ def update(root, now: float | None = None) -> dict:
         elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
             a["status"] = "unknown"          # the game left the box without a final we saw
             _log(root, {"event": "result_unknown", "at": now, "key": key})
-    st = {"updated": now, "alerts": alerts}
+    st = {"updated": now, "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600}}
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")
