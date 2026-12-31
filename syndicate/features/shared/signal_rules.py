@@ -217,15 +217,26 @@ def _row_probs(row: Mapping[str, Any]) -> tuple[float | None, float | None]:
     return p_model, p_market
 
 
+def cell_beats_market(row: Mapping[str, Any]) -> bool:
+    """Our number counts as a reason only where the graded cell says it BEAT the market (verdict_class beats_market).
+
+    `loses_to_market`, `parity`, unmeasured and absent all fail: a number that tied or lost to the book on graded
+    games, or was never graded, adds nothing the price does not already say (Amyn's rule: price is never the reason).
+    """
+    proj = row.get("projection") if isinstance(row.get("projection"), Mapping) else {}
+    skill = proj.get("model_skill") if isinstance(proj.get("model_skill"), Mapping) else {}
+    return str(skill.get("verdict_class") or "").strip().lower() == "beats_market"
+
+
 def has_reason_of_ours(row: Mapping[str, Any]) -> bool:
     """The one test for "a reason of ours" on a board row. Display only.
 
-    The sim backs the side (`sim_backs`), OR a real sport reason is on the row and our number is not on the other
+    The sim backs the side (`sim_backs`) in a cell it has graded as beating the market (`cell_beats_market`), OR a real sport reason is on the row and our number is not on the other
     side. An edge of 0.1 is not a reason; a missing probability is not one either (unknown is never a reason).
     """
     p_model, p_market = _row_probs(row)
     view = row.get("sim_view")
-    if sim_backs(view, row.get("sport"), row.get("market"), p_model, p_market):
+    if cell_beats_market(row) and sim_backs(view, row.get("sport"), row.get("market"), p_model, p_market):
         return True
     if row.get("sport_reason_real"):
         against = str(view or "").strip().lower() in SIM_AGAINST or (p_model is not None and p_market is not None and p_model < p_market)

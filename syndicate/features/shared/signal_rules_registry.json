@@ -222,7 +222,7 @@
   },
   "suggested_label": {
    "decided": "2026-12-31, Amyn, card 'Should a play with no sport reason behind it still be called Suggested?': 'Only plays with a reason'",
-   "rule": "A board row is called Suggested only when the board flag is on AND it has a reason of ours (our sim clears the market's fair by at least 1 point, does not disagree, and the market is graded, e.g. not NHL spreads; or a real sport reason where our number is not on the other side). A flagged row with neither is called Better price and listed apart. One function: signal_rules.suggested_label(row). Display only: the flag, ranking, stakes, orders and plans still read row['suggested'].",
+   "rule": "A board row is called Suggested only when the board flag is on AND it has a reason of ours (our sim clears the market's fair by at least 1 point, does not disagree, and the cell is graded as BEATING the market, so parity, loses_to_market, unmeasured and NHL spreads all fail; or a real sport reason where our number is not on the other side). A flagged row with neither is called Better price and listed apart. One function: signal_rules.suggested_label(row). Display only: the flag, ranking, stakes, orders and plans still read row['suggested'].",
    "stamp": "layer2_board._stamp_suggested_basis (PR 647): suggested_basis price_only | price_plus_reason, suggested_basis_label",
    "surfaces": {
     "board (intelligence page, badges and lists)": {
