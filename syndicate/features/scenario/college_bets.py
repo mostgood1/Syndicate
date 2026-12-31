@@ -22,7 +22,7 @@ def _box(root) -> dict:
         return {}
 
 
-def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledger_path=None, now: float | None = None) -> dict:
+def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, boosted: bool = False, ledger_path=None, now: float | None = None) -> dict:
     """Write one college total bet. Raises ValueError (message shown to the person) when it cannot."""
     if not AB.enabled(root):
         raise ValueError("saving bets is off")
@@ -40,7 +40,7 @@ def save(root, *, eid: str, seg: str, side: str, line, price, stake, book, ledge
     t = time.time() if now is None else now
     date = datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d")
     row = AB.record_placed_ask(sport="ncaab", market="total" if seg == "g" else "total_h1", selection=sel, price=price, stake=stake, book=book, ref=ref,
-                               game_key=f"ncaab|{date}|{eid}", game_date=date, ledger_path=ledger_path, now=datetime.fromtimestamp(t, timezone.utc),
+                               game_key=f"ncaab|{date}|{eid}", game_date=date, boosted=bool(boosted), ledger_path=ledger_path, now=datetime.fromtimestamp(t, timezone.utc),
                                extra={"college": True, "event_id": str(eid), "segment": seg, "side": side, "line": line, "home": g.get("home"), "away": g.get("away"),
                                       "grading": "from the final box score" if seg == "g" else "not graded yet (first-half scores are not kept)"})
     return {"ref": ref, "selection": sel, "id": row.get("id") if isinstance(row, dict) else AB.ASK_ID_PREFIX + ref}

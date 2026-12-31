@@ -62,15 +62,54 @@ def _chicago(ts: str | None) -> str | None:
 def _boxes(root) -> dict[str, dict]:
     """Live box games (men's and women's), keyed by event id, each tagged with its league's period length. Missing files are fine."""
     out: dict[str, dict] = {}
-    for fname, periods, per_min in (("live_box_ncaab.json", 2, 20.0), ("live_box_wncaab.json", 4, 10.0)):
+    for fname, periods, per_min, sport in (("live_box_ncaab.json", 2, 20.0, "ncaab"), ("live_box_wncaab.json", 4, 10.0, "wncaab")):
         try:
             games = json.loads((Path(root) / "scenario" / fname).read_text(encoding="utf-8")).get("games") or {}
         except (OSError, ValueError):
             continue
         for eid, g in games.items():
             if isinstance(g, dict):
-                out[str(eid)] = {**g, "_periods": periods, "_per_min": per_min}
+                out[str(eid)] = {**g, "_periods": periods, "_per_min": per_min, "_sport": sport}
     return out
+
+
+def our_number(root, sport: str, event_id: Any, away: Any, home: Any, now: float) -> dict | None:
+    """OUR projected final total for a game in play, read from the SAME live snapshot the rail's evidence log reads (`live/<sport>_live_resim.json`, one small file, no network):
+    the first lane of the game with a fresh scalar `projection.total`. Returns {"total", "age_s"} or None; never a guess, and a refused or missing lane is None."""
+    from syndicate.features.shared import live_evidence_log as LE
+    from syndicate.features.shared.refresh_state_store import read_json_file
+
+    name = LE.LIVE_SNAPSHOTS.get(sport)
+    if not name:
+        return None
+    try:
+        snap = read_json_file(Path(root) / "live" / name)
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(snap, dict):
+        return None
+
+    def norm(x: Any) -> str:
+        return "".join(ch for ch in str(x or "").lower() if ch.isalnum())
+
+    for game in snap.get("games") or []:
+        if not isinstance(game, dict):
+            continue
+        same = str(game.get("event_id") or "") == str(event_id) or (norm(game.get("away_name") or game.get("away")) == norm(away) and norm(game.get("home_name") or game.get("home")) == norm(home))
+        if not same:
+            continue
+        for lane in game.get("gameLens") or []:
+            proj = lane.get("projection") if isinstance(lane, dict) and isinstance(lane.get("projection"), dict) else {}
+            tot = proj.get("total")
+            if isinstance(tot, (int, float)) and not (lane.get("liveResimRefusal") or lane.get("refusal")):
+                as_of = lane.get("liveStateAsOf") or snap.get("generatedAt")
+                age = None
+                try:
+                    age = max(0, round(now - datetime.fromisoformat(str(as_of).replace("Z", "+00:00")).timestamp()))
+                except (TypeError, ValueError):
+                    pass
+                return {"total": round(float(tot), 1), "age_s": age}
+    return None
 
 
 def live_read(row: dict, box: dict | None) -> dict | None:
@@ -84,7 +123,7 @@ def live_read(row: dict, box: dict | None) -> dict | None:
     periods, per_min = box["_periods"], box["_per_min"]
     label = f"{'H' if periods == 2 else 'Q'}{per}" if per <= periods else "OT"
     clock = f"{int(secs // 60)}:{int(secs % 60):02d}"
-    out = {"away_pts": int(ap), "home_pts": int(hp), "period_label": label, "clock": clock}
+    out = {"away_pts": int(ap), "home_pts": int(hp), "period_label": label, "clock": clock, "sport": box.get("_sport")}
     if row.get("segment") == "g" and per <= periods:
         total_min = periods * per_min
         left_min = (periods - per) * per_min + secs / 60.0
@@ -135,6 +174,11 @@ def build(root, ledger_path=None, now: float | None = None, today: str | None = 
         row["pick"] = row["pick"][:1].upper() + row["pick"][1:]
         if row["result"] == "open":
             row["live"] = live_read(row, boxes.get(str(r.get("event_id"))))
+            if row["live"] and row["live"].get("total_now") is not None:
+                try:
+                    row["live"]["ours"] = our_number(root, row["live"].get("sport") or "ncaab", r.get("event_id"), r.get("away"), r.get("home"), t)
+                except Exception:  # noqa: BLE001 -- our number is an extra: the tile says "none yet"
+                    row["live"]["ours"] = None
         rows.append(row)
     open_rows = [r for r in rows if r["result"] == "open"]
     waiting = [r for r in rows if r["result"] == "not confirmed"]
@@ -178,3 +222,29 @@ def build_empty() -> dict:
             "tiles": {"today": z, "yesterday": z, "all": z, "since": None},
             "results": [{"label": "Today", "date": None, "groups": []}, {"label": "Yesterday", "date": None, "groups": []}, {"label": "Earlier", "date": None, "groups": []}],
             "total_saved": 0}
+
+
+LOG_LEAGUES = (("ncaamb", "Men's college", True), ("ncaaw", "Women's college", False))
+
+
+def log_games(root, now: float | None = None) -> list[dict]:
+    """Today's games for the Log a bet form: live first, then upcoming, with the Fanatics (else best-listed) line and prices when we have them. `can_save` is True only where the saved-bets
+    route can take the game today (men's college games on the live list); every other game carries `why_not`, so the form explains instead of failing."""
+    from syndicate.features.scenario import slate as SL
+
+    out: list[dict] = []
+    for league, label, can in LOG_LEAGUES:
+        try:
+            sl = SL.build(league, root, now=now)
+        except Exception:  # noqa: BLE001
+            continue
+        for g in sl.get("games") or []:
+            q = g.get("quote") or {}
+            live = g.get("status") == "live"
+            ok = bool(can and live)
+            out.append({"id": str(g.get("id")), "league": league, "label": label, "away": g.get("away"), "home": g.get("home"), "status": g.get("status"),
+                        "when": g.get("clock") if live else g.get("tip"), "line": None if q.get("stale") else q.get("line"), "over": q.get("over"), "under": q.get("under"),
+                        "book": q.get("book"), "can_save": ok,
+                        "why_not": None if ok else ("Women's college games can't be saved yet." if not can else "Only games in play can be saved today; this one hasn't started.")})
+    out.sort(key=lambda r: (r["status"] != "live", str(r["when"] or "")))
+    return out

@@ -37,7 +37,7 @@
 <style>
   .site-nav { position: relative; }
   .site-nav__menu-btn, .site-nav__sports-btn { display: none; }
-  .site-nav__games-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; }
+  .site-nav__games-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; }
   .site-nav__games { display: none; }
   .site-nav[data-games-open="true"] .site-nav__games {
     display: block; position: absolute; right: 0; top: calc(100% + 6px); z-index: 80;
@@ -51,7 +51,7 @@
   .site-nav__count--live { color: #3ddc84; opacity: 1; }
   .site-nav__games-list [hidden] { display: none; }
   @media (max-width: 767px) {
-    .site-nav__menu-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; min-height: 44px; }
+    .site-nav__menu-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; min-height: 44px; }
     .site-nav > a, .site-nav__games-btn, .site-nav__games { display: none; }
     .site-nav[data-menu-open="true"] { flex-wrap: wrap; }
     .site-nav[data-menu-open="true"] > a, .site-nav[data-menu-open="true"] .site-nav__games-btn { display: inline-flex; }

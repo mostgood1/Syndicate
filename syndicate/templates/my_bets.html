@@ -7,8 +7,8 @@
   syndicate.features.scenario.my_bets. Open holds only unfinished games; results are one line per bet, grouped by game; the all-time tile says
   "Saved bets since <date>" because earlier bets were never saved. The automated Kalshi/Polymarket book is on /portfolio, linked from its own tab.
 #}
-{% macro logo(url, name) -%}
-  <span class="mb-logo" title="{{ name }}">{% if url %}<img src="{{ url }}" alt="" loading="lazy" width="22" height="22">{% else %}<span class="mb-logo__ph">{{ (name or '?')[:1] }}</span>{% endif %}</span>
+{% macro logo(url, name, big=false) -%}
+  <span class="mb-logo{% if big %} mb-logo--big{% endif %}" title="{{ name }}">{% if url %}<img src="{{ url }}" alt="" loading="lazy" width="{{ 40 if big else 22 }}" height="{{ 40 if big else 22 }}">{% else %}<span class="mb-logo__ph">{{ (name or '?')[:1] }}</span>{% endif %}</span>
 {%- endmacro %}
 
 {% macro tile(label, t, note=None) -%}
@@ -42,6 +42,29 @@
   .mb-game__score { color: var(--cards-text-soft); font-weight: 400; margin-left: auto; }
   .mb-logo { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #e8eef4; flex: none; }
   .mb-logo img { width: 22px; height: 22px; object-fit: contain; }
+  .mb-logo--big { width: 56px; height: 56px; } .mb-logo--big img { width: 40px; height: 40px; }
+  .mb-btn--go { background: linear-gradient(135deg, var(--cards-accent), var(--cards-accent-strong)); color: #04202a; border-color: transparent; font-size: 1rem; cursor: pointer; }
+  .mb-btn--go:hover { filter: brightness(1.06); border-color: transparent; }
+  .mb-open { padding: 16px; }
+  .mb-open__top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .mb-badge { background: #d93a3a; color: #fff; font-weight: 700; font-size: .75rem; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
+  .mb-open__clock { color: var(--cards-text-soft); }
+  .mb-open__teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+  .mb-team { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
+  .mb-team--home { justify-content: flex-end; text-align: right; }
+  .mb-score { font-size: 2rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+  .mb-open__bet { margin: 12px 0 10px; font-size: 1.05rem; }
+  .mb-open__bet b { font-size: 1.15rem; }
+  .mb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .mb-stat { padding: 9px 11px; border-radius: 10px; background: var(--cards-surface-soft); border: 1px solid var(--cards-line); }
+  .mb-stat__k { color: var(--cards-text-dim); font-size: .78rem; } .mb-stat__v { font-size: 1.25rem; font-weight: 700; } .mb-stat__s { color: var(--cards-text-soft); font-size: .8rem; }
+  .mb-log { display: none; margin: 0 0 16px; } .mb-log[data-open="true"] { display: block; }
+  .mb-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .mb-form label { display: flex; flex-direction: column; gap: 4px; color: var(--cards-text-soft); font-size: .85rem; }
+  .mb-form .w6 { grid-column: span 6; } .mb-form .w3 { grid-column: span 3; } .mb-form .w2 { grid-column: span 2; }
+  .mb-form select, .mb-form input[type=number], .mb-form input[type=text] { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--cards-line-strong); background: var(--cards-surface-strong); color: var(--cards-text); font: inherit; }
+  .mb-form__check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+  .mb-form__msg { grid-column: span 6; min-height: 1.3em; color: var(--cards-text-soft); } .mb-form__msg[data-bad="true"] { color: #ffb3b3; } .mb-form__msg[data-ok="true"] { color: #6ee7a0; }
   .mb-logo__ph { color: #234; font-weight: 700; font-size: .8rem; }
   .mb-bet { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 7px 0 0; margin-top: 7px; border-top: 1px solid var(--cards-line); }
   .mb-bet__pick { font-weight: 600; } .mb-bet__meta { color: var(--cards-text-dim); font-size: .88rem; }
@@ -51,7 +74,7 @@
   .mb-day { margin: 16px 0 8px; color: var(--cards-text-soft); font-size: .92rem; text-transform: uppercase; letter-spacing: .04em; }
   .mb-empty { color: var(--cards-text-soft); padding: 12px 2px; }
   .mb-foot { color: var(--cards-text-dim); font-size: .85rem; margin-top: 18px; }
-  @media (max-width: 640px) { .mb-tiles { grid-template-columns: 1fr; } .mb-game__score { margin-left: 0; width: 100%; } }
+  @media (max-width: 640px) { .mb-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mb-open__teams { grid-template-columns: 1fr; } .mb-team--home { justify-content: flex-start; text-align: left; } .mb-form .w3, .mb-form .w2 { grid-column: span 6; } .mb-tiles { grid-template-columns: 1fr; } .mb-game__score { margin-left: 0; width: 100%; } }
 </style>
 {% endblock %}
 
@@ -60,8 +83,31 @@
 <div class="mb" data-my-bets>
   <div class="mb-head">
     <h1>My bets</h1>
-    <a class="mb-btn" href="/ask{{ '?date=' ~ nav_date if nav_date else '' }}" data-log-bet>Log a bet</a>
+    <button type="button" class="mb-btn mb-btn--go" data-log-toggle aria-expanded="false">Log a bet</button>
   </div>
+
+  <section class="mb-card mb-log" data-log-form>
+    <div class="mb-game">Log a bet you placed</div>
+    <p class="mb-bet__meta">This only records a bet you already placed so it shows up here and gets graded. It does not place anything.</p>
+    {% if not saving %}<p class="mb-bet__meta">Saving is off right now, so a save will be refused.</p>{% endif %}
+    <form class="mb-form" data-form autocomplete="off">
+      <label class="w6">Game
+        <select name="id" data-game required>
+          <option value="">Pick a game</option>
+          {% for g in games %}<option value="{{ g.id }}" data-save="{{ 1 if g.can_save else 0 }}" data-why="{{ g.why_not or '' }}" data-line="{{ g.line if g.line is not none else '' }}" data-over="{{ g.over if g.over is not none else '' }}" data-under="{{ g.under if g.under is not none else '' }}">{{ g.label }}: {{ g.away }} @ {{ g.home }}{% if g.status == 'live' %} (live {{ g.when }}){% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="w2">Part of game<select name="seg"><option value="g">Full game</option><option value="h1">1st half</option></select></label>
+      <label class="w2">Side<select name="side"><option value="over">Over</option><option value="under">Under</option></select></label>
+      <label class="w2">Line<input type="number" step="0.5" name="line" required></label>
+      <label class="w2">Price (American)<input type="number" step="1" name="price" placeholder="-110" required></label>
+      <label class="w2">Stake ($)<input type="number" step="1" min="1" name="stake" required></label>
+      <label class="w2">Book<select name="book"><option value="fanatics">Fanatics</option><option value="draftkings">DraftKings</option><option value="fanduel">FanDuel</option><option value="betmgm">BetMGM</option><option value="other">Other</option></select></label>
+      <label class="w3 mb-form__check"><input type="checkbox" name="boosted"> Boosted bet</label>
+      <div class="w3"><button type="submit" class="mb-btn mb-btn--go" data-save-btn>Save bet</button></div>
+      <div class="mb-form__msg" data-msg></div>
+    </form>
+  </section>
 
   <div class="mb-tiles">
     {{ tile("Today", t.today) }}
@@ -81,20 +127,28 @@
     {% else %}
       <p class="mb-empty">{{ m.open_count }} open &middot; {{ m.at_risk_text }} at risk, on games not yet finished.</p>
       {% for g in m.open %}
-      <div class="mb-card">
-        <div class="mb-game">{{ logo(g.away_logo, g.bets[0].away) }}{{ g.bets[0].away }} <span>@</span> {{ logo(g.home_logo, g.bets[0].home) }}{{ g.bets[0].home }}</div>
-        {% for b in g.bets %}
-        <div class="mb-bet">
-          <span class="mb-bet__pick">{{ b.pick }}</span>
-          <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book|replace("_"," ")|title }}{% endif %}</span>
-        </div>
-        {% if b.live %}
-        <div class="mb-live">
-          {{ b.away }} {{ b.live.away_pts }}, {{ b.home }} {{ b.live.home_pts }} &middot; {{ b.live.period_label }} {{ b.live.clock }}
-          {% if b.live.total_now is defined %}<br>Total now {{ b.live.total_now }} vs {{ '%g' % b.live.line }}: room left {{ '%g' % b.live.room }} in {{ b.live.minutes_left }} min{% if b.live.pace_needed %}, needs {{ b.live.pace_needed }} a minute against {{ b.live.pace_so_far }} so far{% endif %}.{% endif %}
-        </div>
+      {% set first = g.bets[0] %}
+      <div class="mb-card mb-open">
+        {% if first.live %}
+        <div class="mb-open__top"><span class="mb-badge">LIVE</span><span class="mb-open__clock">{{ first.live.period_label }} &middot; {{ first.live.clock }} left</span></div>
         {% else %}
-        <div class="mb-bet__meta">Not started or no live score yet.</div>
+        <div class="mb-open__top"><span class="mb-open__clock">Not started, or no live score yet</span></div>
+        {% endif %}
+        <div class="mb-open__teams">
+          <div class="mb-team">{{ logo(g.away_logo, first.away, true) }}<span>{{ first.away }}</span></div>
+          <div class="mb-score">{% if first.live %}{{ first.live.away_pts }} &ndash; {{ first.live.home_pts }}{% else %}@{% endif %}</div>
+          <div class="mb-team mb-team--home"><span>{{ first.home }}</span>{{ logo(g.home_logo, first.home, true) }}</div>
+        </div>
+        {% for b in g.bets %}
+        <div class="mb-open__bet"><b>{{ b.pick }}</b> <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book|replace("_"," ")|title }}{% endif %}</span></div>
+        {% if b.live and b.live.total_now is defined %}
+        {% set o = b.live.ours %}
+        <div class="mb-stats">
+          <div class="mb-stat"><div class="mb-stat__k">Total now</div><div class="mb-stat__v">{{ b.live.total_now }}</div><div class="mb-stat__s">{{ b.live.period_label }} {{ b.live.clock }}</div></div>
+          <div class="mb-stat"><div class="mb-stat__k">Line vs our number</div><div class="mb-stat__v">{{ '%g' % b.live.line }} vs {% if o %}{{ '%g' % o.total }}{% else %}&mdash;{% endif %}</div><div class="mb-stat__s">{% if o %}our projected final{% if o.age_s is not none %}, {{ o.age_s }} s old{% endif %}{% else %}no live number from us yet{% endif %}</div></div>
+          <div class="mb-stat"><div class="mb-stat__k">Room left</div><div class="mb-stat__v">{{ '%g' % b.live.room }}</div><div class="mb-stat__s">points before the line, {{ b.live.minutes_left }} min left</div></div>
+          <div class="mb-stat"><div class="mb-stat__k">Pace needed</div><div class="mb-stat__v">{% if b.live.pace_needed %}{{ b.live.pace_needed }}{% else %}&mdash;{% endif %}</div><div class="mb-stat__s">a minute{% if b.live.pace_so_far %} vs {{ b.live.pace_so_far }} so far{% endif %}</div></div>
+        </div>
         {% endif %}
         {% endfor %}
       </div>
@@ -153,6 +207,31 @@
       tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-tab') === name ? 'true' : 'false'); });
       panels.forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
     }
+    var box = document.querySelector('[data-log-form]'), tog = document.querySelector('[data-log-toggle]');
+    tog.addEventListener('click', function () { var o = box.getAttribute('data-open') !== 'true'; box.setAttribute('data-open', o ? 'true' : 'false'); tog.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    var form = document.querySelector('[data-form]'), msg = document.querySelector('[data-msg]'), sel = document.querySelector('[data-game]');
+    function say(t, kind) { msg.textContent = t; msg.setAttribute('data-bad', kind === 'bad'); msg.setAttribute('data-ok', kind === 'ok'); }
+    sel.addEventListener('change', function () {
+      var o = sel.options[sel.selectedIndex]; if (!o || !o.value) { say('', ''); return; }
+      if (o.getAttribute('data-line')) form.line.value = o.getAttribute('data-line');
+      say(o.getAttribute('data-save') === '1' ? '' : o.getAttribute('data-why'), o.getAttribute('data-save') === '1' ? '' : 'bad');
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var o = sel.options[sel.selectedIndex];
+      if (!o || !o.value) { say('Pick a game first.', 'bad'); return; }
+      if (o.getAttribute('data-save') !== '1') { say(o.getAttribute('data-why') || "This game can't be saved yet.", 'bad'); return; }
+      var body = { id: sel.value, seg: form.seg.value, side: form.side.value, line: parseFloat(form.line.value), price: parseInt(form.price.value, 10), stake: parseFloat(form.stake.value), book: form.book.value, boosted: form.boosted.checked };
+      say('Saving...', '');
+      fetch('/api/ask/card_bet/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.saved) { say('Saved. Reloading...', 'ok'); setTimeout(function () { location.reload(); }, 700); }
+          else if (j && j.enabled === false) { say('Saving is turned off for this league.', 'bad'); }
+          else { say((j && j.why) ? j.why.charAt(0).toUpperCase() + j.why.slice(1) + '.' : "Couldn't save that bet.", 'bad'); }
+        })
+        .catch(function () { say("Couldn't reach the server, nothing was saved.", 'bad'); });
+    });
     window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
     show(location.hash.slice(1));
   })();
