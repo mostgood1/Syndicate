@@ -47,7 +47,7 @@ def test_missing_game_is_unavailable(tmp_path):
 
 def test_momentum_run_and_label():
     m = gp.momentum(F.live_plays(), "Spurs", "Hornets")
-    assert m["run"] == {"team": "Spurs", "points": 11} and "not a prediction" in m["label"] and len(m["recent"]) == 5
+    assert m["run"]["team"] == "Spurs" and m["run"]["points"] == 11 and "not a prediction" in m["label"] and len(m["recent"]) == 5
     assert gp.momentum([], "a", "b")["available"] is False
 
 
@@ -172,3 +172,11 @@ def test_real_espn_samples_parse():
     assert sit["possession_team"] == "Nebraska Cornhuskers" and " & " in sit["down_distance"] and "FLA" in sit["down_distance"]
     nba = json.loads((SAMPLES / "scoreboard_nba.json").read_text(encoding="utf-8"))
     assert gp.parse_broadcasts(nba["events"][0]["competitions"][0]) == ["NBA TV", "DAZN SAS"]
+
+
+def test_run_duration_and_read_split():
+    plays = F.live_plays()
+    m = gp.momentum(plays, "Spurs", "Hornets")
+    assert m["run"]["took"] == "2:50 of game time" and "in 2:50 of game time" in m["head"]
+    sp = gp.split_read(["Simulation run 18:09 UTC against x.", "Our simulation has Spurs by 7.1.", "Pace 100.5 vs 97.3.", "Part of that is the books' own number: x", "Ratings, offense / defense: a"])
+    assert sp["lead"][0].startswith("Pace") and len(sp["fold"]) == 2

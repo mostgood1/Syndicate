@@ -67,6 +67,7 @@
         {% for r in g.live_grid %}<tr><td>{{ r.market|replace('totals','Total')|replace('spreads','Spread')|replace('h2h','Moneyline') }}{% if r.segment and r.segment != 'full' %} · {{ r.segment }}{% endif %} {{ r.side or '' }}</td><td>{{ r.ours if r.ours is not none else '-' }}{% if r.ours_kind == 'win chance' and r.ours is not none %} chance{% endif %}</td><td>{% if r.book %}<span class="{{ 'fan' if r.book == 'Fanatics' }}">{{ r.book }}</span> {{ r.line if r.line is not none else '' }} {{ r.price if r.price is not none else '' }}{% else %}-{% endif %}</td><td>{{ (r.age_s|int ~ 's') if r.age_s is not none else '-' }}</td></tr>{% endfor %}
       </table>{% else %}<div class="note">The live grid has no rows for this game right now.</div>{% endif %}</div>
       {% endif %}
+      {% if g.status == 'pre' or g.has_lines %}
       <h2>{{ 'Before the game' if g.status != 'pre' else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
       <div class="card"><table>
         <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line{% if g.ours.sim_ran_label %}<span class="age">{{ g.ours.sim_ran_label }}</span>{% endif %}</th></tr>
@@ -88,6 +89,7 @@
       {% else %}<div class="note">{{ g.next_drive.why }}</div>{% endif %}</div>
       {% endif %}
 
+      {% endif %}
       {% if g.status != 'pre' %}
       <h2>Momentum <small>{{ g.momentum.label or 'Describes the game so far; not a prediction' }}</small></h2>
       <div class="card">{% if g.momentum.available and g.momentum.margins %}
@@ -99,7 +101,7 @@
 
       {% endif %}
       <h2>The read <small>why, in sport terms</small></h2>
-      <div class="card">{% if g.pregame_read %}{% for sent in g.pregame_read.sentences %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ sent }}</span></div></div>{% endfor %}{% endif %}
+      <div class="card">{% if g.read_split %}{% for sent in g.read_split.lead %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ sent }}</span></div></div>{% endfor %}{% if g.read_split.fold %}<details class="row" style="display:block"><summary class="sub" style="cursor:pointer">How much of our number comes from the books</summary>{% for sent in g.read_split.fold %}<span class="sub" style="padding-top:8px">{{ sent }}</span>{% endfor %}</details>{% endif %}{% endif %}
       {% for c in g.read %}
         <div class="row"><div><b>{{ c.head }}</b><span class="sub">{{ c.body }}</span></div><span class="pill {{ c.stage|lower|replace(' ', '') }}">{{ c.stage|upper }}</span></div>
       {% endfor %}</div>

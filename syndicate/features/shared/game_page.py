@@ -343,17 +343,38 @@ def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str) -> dic
         a, h = int(p.get("away") or 0), int(p.get("home") or 0)
         deltas.append(("away", a - prev_a) if a > prev_a else ("home", h - prev_h))
         prev_a, prev_h = a, h
+    run_n = 0
     for team, d in reversed(deltas):
         if run_team in (None, team):
-            run_team, run_pts = team, run_pts + d
+            run_team, run_pts, run_n = team, run_pts + d, run_n + 1
         else:
             break
     name = {"away": away, "home": home}
     recent = [{"team": name[t], "pts": d, "text": p.get("text"), "clock": p.get("clock")} for (t, d), p in zip(deltas[-5:], scores[-5:])]
-    head = (f"{name[run_team]} have scored the last {run_pts} points." if run_team and run_pts >= 1 else "No run.")
+    took = _run_took(scores[-run_n:]) if run_team and run_n else None
+    head = (f"{name[run_team]} have scored the last {run_pts} points{(' in ' + took) if took else ''}." if run_team and run_pts >= 1 else "No run.")
     pen = next((p.get("text") for p in reversed(plays[-8:]) if "penalty" in str(p.get("type") or p.get("text") or "").lower()), None)
-    return {"available": True, "label": "Describes the game so far; not a prediction", "head": head, "run": {"team": name.get(run_team), "points": run_pts},
+    return {"available": True, "label": "Describes the game so far; not a prediction", "head": head, "run": {"team": name.get(run_team), "points": run_pts, "took": took},
             "recent": recent, "margins": margins[-24:], "last_penalty": pen}
+
+
+def _clock_s(text: Any) -> int | None:
+    hit = re.search(r"(\d+):(\d{2})(?:\.\d+)?\s*$", str(text or ""))
+    return int(hit.group(1)) * 60 + int(hit.group(2)) if hit else None
+
+
+def _run_took(run_scores: list[Mapping[str, Any]]) -> str | None:
+    """'3:10 of game time' for a run inside one period (the clocks count down), else 'N scores' when it crosses a period or the clock is missing."""
+    if not run_scores:
+        return None
+    first, last = run_scores[0], run_scores[-1]
+    if first.get("period") is not None and first.get("period") == last.get("period"):
+        a, b = _clock_s(first.get("clock")), _clock_s(last.get("clock"))
+        if a is not None and b is not None and a >= b:
+            sec = a - b
+            return f"{sec // 60}:{sec % 60:02d} of game time" if sec else "one play"
+    n = len(run_scores)
+    return f"{n} score{'s' if n != 1 else ''}"
 
 
 def parse_broadcasts(comp: Mapping[str, Any]) -> list[str]:
@@ -437,6 +458,18 @@ def pregame_read(root: str | Path, sport: str, home: Any, away: Any) -> dict[str
     return None
 
 
+_FOLD_MARKERS = ("Simulation run", "books' own number", "pulls its raw")
+_REASON_FIRST = ("Ratings", "Pace", "Neither team", "back to back", "without")
+
+
+def split_read(sentences: list[str]) -> dict[str, list[str]]:
+    """Short read: team facts first (ratings, pace, rest, who is out per the sim), then our number; the 'how much of it comes from the books' text is folded under a tap."""
+    fold = [x for x in sentences if any(m in x for m in _FOLD_MARKERS)]
+    rest = [x for x in sentences if x not in fold]
+    rest.sort(key=lambda x: 0 if any(k in x for k in _REASON_FIRST[:2]) else 1 if any(k in x for k in _REASON_FIRST[2:4]) else 3 if "without" in x else 2)
+    return {"lead": rest, "fold": fold}
+
+
 def players_and_ratings(read: Mapping[str, Any] | None, away: str, home: str) -> dict[str, Any]:
     """Ratings under the team names and each side's top players, straight from the read block."""
     if not read:
@@ -471,9 +504,9 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     mom = momentum(raw.get("plays"), g.get("away"), g.get("home"))
     g["momentum"] = mom
     pr = pregame_read(root, sport, g.get("home"), g.get("away"))
-    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": split_read(list((pr or {}).get("sentences") or [])), "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
-            "lines": table, "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
+            "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
             "info_pending": ["Who is out (shown only when two sources agree; none yet)", "Standings and last 5", "News"]}
 
