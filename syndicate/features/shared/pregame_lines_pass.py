@@ -19,7 +19,7 @@ SPEND CONTROLS (all read per pass).
   * a HARD daily cap in credits (`DAILY_CREDIT_CAP`, default 2000; replay: all sports average ~1,000 a day, the busiest day ~1,600), counted from the API's own `x-requests-last`
     header in a per-day ledger; a pass that could not fit under it does not run;
   * a BALANCE CHECK before spending: the free `/sports` call returns `x-requests-remaining`; below `MIN_REMAINING`
-    (default 150000) or an unreadable balance, nothing is spent (fail closed);
+    (default 50000: about 8 hours of the fleet's own burn; the cycle runs to the 1st of the month and the balance normally ends it near 100-250k) or an unreadable balance, nothing is spent (fail closed);
   * PRIORITY near the cap: sports are served soonest-game first, and once the day's spend passes `SOFT_CAP_FRACTION`
     (default 0.8) of the cap only sports with a game inside the NEAR window (last 30 min) still run, so what is left
     goes to the games about to start;
@@ -100,7 +100,7 @@ class Config:
     near_interval: float = 300.0
     daily_cap: float = 2000.0
     soft_fraction: float = 0.8
-    min_remaining: float = 150000.0
+    min_remaining: float = 50000.0
     soccer: bool = False
     merge_nba_snapshot: bool = True
     sports: tuple[str, ...] = tuple(SPORT_KEYS)
@@ -116,7 +116,7 @@ class Config:
             near_interval=max(60.0, _num("SYNDICATE_PREGAME_LINES_PASS_NEAR_INTERVAL_SECONDS", 300.0, env)),
             daily_cap=max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_DAILY_CREDIT_CAP", 2000.0, env)),
             soft_fraction=min(1.0, max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_SOFT_CAP_FRACTION", 0.8, env))),
-            min_remaining=max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_MIN_REMAINING", 150000.0, env)),
+            min_remaining=max(0.0, _num("SYNDICATE_PREGAME_LINES_PASS_MIN_REMAINING", 50000.0, env)),
             soccer=_flag("SYNDICATE_PREGAME_LINES_PASS_SOCCER", env),
             merge_nba_snapshot=not str(_env(env).get("SYNDICATE_PREGAME_LINES_PASS_MERGE_NBA_SNAPSHOT") or "").strip().lower() in {"0", "off", "false", "no"},
             sports=sports,
