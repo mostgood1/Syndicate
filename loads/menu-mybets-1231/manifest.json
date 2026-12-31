@@ -1,0 +1,91 @@
+{
+  "name": "menu-mybets-1231",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/features/nba/live_prop_label.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/templates/bet_slip.html": "369d87069f9e4da026be400b3ca13a04190c0f75",
+    "syndicate/blueprints/ops_dashboards.py": "513529a9cfd89cff8ac9f58bda4b36069c5f3eb7"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/app.py",
+      "new_sha256": "068d36835fdecb715736e253d248a96d9852ea89b16e8522b2ef4d2d12ca3fa3",
+      "live_sha256": "a3ea65a5077f467bd3b4df2068cc8417fe0110369190659915fbfea4654d37eb",
+      "after_bundles": [
+        "ask-desk-1231d",
+        "ask-alerts-1231"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display-only code: the new top menu and My bets page read only when a person opens a page (the menu's counts come from the browser, the page reads the saved-bets list and one live snapshot file on request); nothing is read or written at import. The switches SYNDICATE_NAV_V2 and SYNDICATE_MY_BETS are on by default (display only) and off with =off. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/blueprints/home.py",
+      "new_sha256": "f4c6ff2dc93f2c9458a3b06c432240ec87fbe96bdae0186a54afe85eda89182b",
+      "live_sha256": "5db58216092ac2b7d425d9b39ad51bba713788f21bb78530e1ece553e012a22b",
+      "after_bundles": [
+        "ask-desk-1231d",
+        "ask-alerts-1231"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display-only code: the new top menu and My bets page read only when a person opens a page (the menu's counts come from the browser, the page reads the saved-bets list and one live snapshot file on request); nothing is read or written at import. The switches SYNDICATE_NAV_V2 and SYNDICATE_MY_BETS are on by default (display only) and off with =off. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/my_bets.py",
+      "new_sha256": "316faf1776a2176de8a2cabceca6c25dd71baeed6b49727df29f45803d36184c",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display-only code: the new top menu and My bets page read only when a person opens a page (the menu's counts come from the browser, the page reads the saved-bets list and one live snapshot file on request); nothing is read or written at import. The switches SYNDICATE_NAV_V2 and SYNDICATE_MY_BETS are on by default (display only) and off with =off. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/static/scenario/scenario.css",
+      "new_sha256": "fb1ba07925961755925e67d5e54dd78c9a93d36e19082268408ef2a304aaa125",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "ask-desk-1231d",
+        "ask-alerts-1231"
+      ]
+    },
+    {
+      "path": "syndicate/templates/market_board_hub.html",
+      "new_sha256": "bbd61ef4e1c321104d9132c5072709269711cf21eb0498f6f62072683c52723f",
+      "live_sha256": "7a6f37ad3aebaf80da88158d233f57ee10f28bf165cc689c3e6e4c0f354dc004"
+    },
+    {
+      "path": "syndicate/templates/my_bets.html",
+      "new_sha256": "7dee5d25c071260ec042e003c8bf38fbc1a2e85facadb250fd3205cefc904473",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/templates/shared/_site_nav.html",
+      "new_sha256": "773f3713ce846b70df0b152ea1bbba90ff8d89d4dee099e28a1a0cc6a00f125f",
+      "live_sha256": "0d7165e0c976b6b32b086a1fa7ef17d3215ae74d7b6de2fcb36d2481cb473020",
+      "after_bundles": [
+        "ask-desk-1231d",
+        "ask-alerts-1231"
+      ]
+    },
+    {
+      "path": "syndicate/templates/shared/_site_nav_v2.html",
+      "new_sha256": "94dad3e7d05db1028f6fee13fd0acf02f918492149bb9a19e758dacd4cc784d4",
+      "live_sha256": "absent"
+    }
+  ]
+}
