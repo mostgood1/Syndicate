@@ -1,0 +1,24 @@
+// The rail's sport chips are multi-select (Amyn 2026-12-31): tap several, only those lanes show, "All" resets, the pick is remembered on the device,
+// and live games in hidden sports are counted beside the chips. Pins the page's OWN code. Run: node tests/js/rail_sport_multi.test.mjs
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const here = path.dirname(fileURLToPath(import.meta.url));
+const html = fs.readFileSync(path.join(here, '..', '..', 'syndicate', 'templates', 'intelligence.html'), 'utf8').split('\r\n').join('\n');
+let failures = 0;
+const check = (label, actual, expected) => { const ok = JSON.stringify(actual) === JSON.stringify(expected); if (!ok) failures += 1; console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : `  (got ${JSON.stringify(actual)}, want ${JSON.stringify(expected)})`}`); };
+const grab = (re) => { const m = html.match(re); if (!m) { console.log('FAIL  source block missing: ' + re); process.exit(1); } return m[0]; };
+const src = grab(/ {2}function railSportSet\(railSport\)[\s\S]*?\n {2}}\n\n {2}function railSportMatches[\s\S]*?\n {2}}\n\n {2}\/\/ "NBA, NHL"[\s\S]*?\n {2}}\n\n {2}\/\/ The click[\s\S]*?\n {2}}\n/);
+const api = new Function('railSportOf', 'railSportLabel', `${src}; return { railSportSet, railSportMatches, railSportsText, railSportToggle };`)((g) => g.sport, (s) => String(s).toUpperCase());
+check('all matches everything', api.railSportMatches({ sport: 'nba' }, 'all'), true);
+check('two picked sports match only those', ['nba', 'nhl', 'mlb'].map((s) => api.railSportMatches({ sport: s }, 'nba,nhl')), [true, true, false]);
+check('tapping a second sport adds it', api.railSportToggle('nba', 'nhl'), 'nba,nhl');
+check('tapping a picked sport drops it', api.railSportToggle('nba,nhl', 'nba'), 'nhl');
+check('dropping the last one is all', api.railSportToggle('nba', 'nba'), 'all');
+check('All resets', api.railSportToggle('nba,nhl', 'all'), 'all');
+check('first tap from all picks just that sport', api.railSportToggle('all', 'nhl'), 'nhl');
+check('names for the empty line', api.railSportsText('nba,nhl'), 'NBA, NHL');
+check('the choice is remembered on the device', /localStorage\.setItem\("syndicate\.rail_sports", state\.railSport\)/.test(html), true);
+check('hidden live games are counted', /live in hidden sports/.test(html) && /!railSportMatches\(game, railSport\) && liveStatusOf\.get\(game\.key\) === "live"/.test(html), true);
+console.log(failures ? `\n${failures} assertion(s) failed` : '\nall assertions passed');
+process.exit(failures ? 1 : 0);
