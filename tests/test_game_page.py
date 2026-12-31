@@ -276,3 +276,18 @@ def test_live_our_line_is_the_rail_chip_and_never_compared_with_a_pregame_number
     live_no_chip = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=F.PROJ["nba"])
     assert "Our total" not in live_no_chip["read"][0]["body"] and "Our margin" not in live_no_chip["read"][0]["body"]
     assert gp.build("nhl", "x", tmp_path)["available"] is False
+
+
+def test_league_time_wins_over_books_time_and_empty_box_and_momentum_are_honest(tmp_path):
+    g = F.nba_game("pre")
+    g["start"] = "2026-12-31T18:00Z"      # ESPN league time
+    g["detail"] = "12:10 PM CT"           # the books' time
+    F.write_board(tmp_path, "nba", [g])
+    page = gp.build("nba", "401000001", tmp_path, now=F.NOW)
+    assert "12:00 PM CT" in page["start_label"] and "12:10" not in page["start_label"]
+    live = F.nba_game("in")
+    live["box"] = [{"label": "FG", "away": "0-0", "home": "0-0"}, {"label": "Rebounds", "away": "0", "home": "0"}]
+    F.write_board(tmp_path, "nba", [live])
+    page = gp.build("nba", "401000001", tmp_path, now=F.NOW)
+    assert page["box"] == [] and page["box_pending"] is True
+    assert page["momentum"]["available"] is False and "not reached" in page["momentum"]["why"]
