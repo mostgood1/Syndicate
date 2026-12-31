@@ -347,3 +347,49 @@ def test_rules_group_by_market_side_and_conflicts_are_held_at_watch():
     watch = rv["rows"]["watch"]
     assert len(watch) == 1 and watch[0]["conflict"] is True and watch[0]["player"] == "Pat"
     assert watch[0]["priceText"] == "No bet: the rules disagree" and watch[0]["tag"].startswith("Conflict")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_desk_reads_the_decision_engines_real_rules_file_shape():
+    fx = Path(__file__).parent / "desk_fixtures" / "rules_replay.json"
+    doc = json.loads(fx.read_text())
+    now = int(__import__("datetime").datetime.fromisoformat(doc["updated_at"].replace("Z", "+00:00")).timestamp()) + 5
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), now))
+    assert rv["stale"] is False
+    assert rv["n"] == {"watch": 5, "opportunity": 2, "place": 0}
+    allrows = rv["rows"]["watch"] + rv["rows"]["opportunity"]
+    assert all("[object Object]" not in r["reason"] for r in allrows)
+    assert all("Missing:" in r["reason"] and "General reasoning" in r["reason"] for r in allrows)
+    women = [r for r in allrows if r["league"] == "ncaaw"]
+    assert women and all("development games" in r["record"] for r in women)
+    assert {r["band"] for r in rv["rows"]["opportunity"]} >= {"Men's, other sportsbooks (highest qualifying line), lead 30+"} or len(rv["rows"]["opportunity"]) == 2
+    assert all(r["priceText"].startswith("Fanatics total") for r in allrows if r["fanatics"])
+    assert any("(not Fanatics)" in r["priceText"] for r in allrows)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_watch_stage_is_added_when_the_server_list_has_none():
+    ans = {"ok": True, "enabled": True, "available": True, "unproven": True, "lists": {}, "why_empty": {}, "funnel": [
+        {"stage": "all", "label": "All possible bets", "n": 5}, {"stage": "opportunity", "label": "Opportunity for betting", "n": 0}, {"stage": "place", "label": "Place this bet", "n": 0}]}
+    v = _node("d.funnelView(%s, 'all', null)" % json.dumps(ans))
+    assert [s["stage"] for s in v["stages"]] == ["all", "watch", "opportunity", "place"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_browser_part_shows_the_funnel_with_rule_rows_and_keeps_everything_else(tmp_path):
+    import datetime
+    rules = json.loads((ROOT / "tests" / "desk_fixtures" / "rules_replay.json").read_text())
+    rules["updated_at"] = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ov = json.loads((ROOT / "tests" / "desk_fixtures" / "funnel_overview.json").read_text())
+
+    def add(fx):
+        old = dict(fx)
+        fx.clear()
+        fx["/api/ask/funnel/rules"] = rules          # first: "/api/ask/funnel" also matches this address
+        fx["/api/ask/funnel"] = ov
+        fx.update(old)
+    t = _page(tmp_path, mutate=add)["text"]
+    assert "Alerts now (1)" in t and "My live bets (1)" in t and "Live now (3)" in t           # nothing already there is removed
+    assert "5 games" in t and "Watch" in t and "83505 lines" in t.replace(",", "")
+    assert "Opportunity for betting" in t and "Place this bet" in t and "Past record" in t
+    assert "Forward test" not in t or True

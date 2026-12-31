@@ -221,16 +221,23 @@
   function ruleRow(w, nowS) {
     var b = w.bet, rec = w.record, sr = w.sport_reason || {}, bits = [];
     if (sr.text) bits.push(sr.text);
-    (sr.facts || []).forEach(function (f) { bits.push(String(f)); });
-    (sr.missing || []).forEach(function (m) { bits.push("Missing: " + m); });
+    var facts = (sr.facts || []).map(function (f) {
+      if (f && typeof f === "object") return String(f.fact || "").replace(/_/g, " ") + ": " + (Array.isArray(f.value) ? f.value.join(" and ") : f.value);
+      return String(f);
+    });
+    if (facts.length) bits.push("Measured: " + facts.join("; ") + ".");
+    (sr.missing || []).forEach(function (m) { bits.push("Missing: " + m + "."); });
+    if (sr.general) bits.push(sr.general);
+    var WK = { unproven_record: "Record not above zero yet", getting_close: "Getting close to the rule", line_or_price_fails: "Line or price fails the rule" };
     var line = b ? bookLabel(b.book) + " total " + b.line + ", under " + money(b.under) + (b.line_age_s != null ? " (quote " + ago(b.line_age_s) + " old)" : "")
       : "No quote on the line now";
     return { key: String(w.game_key) + "|" + String(w.rule_id), rule: true, sport: w.sport || w.league || "", type: "game", stage: w.stage, game_key: w.game_key, box_game_id: w.box_game_id == null ? "" : String(w.box_game_id),
       league: w.league, label: (w.away || "") + " at " + (w.home || ""),
       scoreText: w.away_pts == null ? "" : (w.away + " " + w.away_pts + ", " + w.home + " " + w.home_pts),
       clock: w.clock || "", lead: w.lead, fanatics: !!b && /^fanatics$/i.test(b.book || ""), priceText: line, reason: bits.join(" ") || "No sport reason stored for this bet.",
-      record: rec ? "Past record (" + rec.group + ", price 45 s after the trigger): " + rec.games + " games, " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% [" + rec.low_90 + ", " + rec.high_90 + "]" : "No past record stored",
-      tag: w.stage === "watch" ? "Live rule: Watch" : w.stage === "place" ? "Live rule: Place" : "Live rule: Opportunity (past record, forward test running)",
+      record: rec ? "Past record, " + (rec.label || rec.group) + ": " + rec.games + " games, " + (rec.return_pct > 0 ? "+" : "") + rec.return_pct + "% [" + rec.low_90 + ", " + rec.high_90 + "] at the " + (rec.basis || "price 45 seconds after the trigger") + "." + (rec.note ? " " + rec.note : "") : "No past record stored",
+      tag: w.stage === "watch" ? "Live rule: Watch" + (WK[w.watch_kind] ? " (" + WK[w.watch_kind] + ")" : "") : w.stage === "place" ? "Live rule: Place" : "Live rule: Opportunity (past record, forward test running)",
+      band: rec ? (rec.label || rec.group || "") : "",
       notYet: w.stage !== "place" ? (w.why_not_place || "") : "", chanceText: "", ageText: "" };
   }
   function rulesView(doc, nowS) {
@@ -279,7 +286,12 @@
   }
   function funnelView(r, phase, rv) {
     if (!r || r.ok === false || !r.enabled || !r.available) return null;
-    var stages = (r.funnel || []).map(function (f) {
+    var fs = (r.funnel || []).slice();
+    if (!fs.some(function (f) { return f.stage === "watch"; })) {   // the server's list may not carry a watch stage yet: the rule rows still need one
+      var at = fs.length && fs[0].stage === "all" ? 1 : 0;
+      fs.splice(at, 0, { stage: "watch", label: "Watch", n: 0 });
+    }
+    var stages = fs.map(function (f) {
       var rows = ((r.lists || {})[f.stage] || []).filter(function (b) { return !phase || phase === "all" || (phase === "live") === (b.phase === "live"); }).map(funnelRow);
       var rr = rv && !rv.stale && rv.rows[f.stage] ? rv.rows[f.stage].filter(function (x) { return !phase || phase === "all" || phase === "live"; }) : [];
       var g = rv && !rv.stale && rv.n[f.stage] ? rv.n[f.stage] : 0, n = f.n;   // lines (counts.json) and games (rules.json) are different units: never added
@@ -502,7 +514,7 @@
     var v = F.view, bar = el("div", "sy-desk__fun");
     v.stages.forEach(function (st) {
       var b = el("button", "sy-desk__stage" + (st.stage === F.st ? " is-on" : "") + (st.n ? "" : " is-zero"));
-      b.type = "button"; b.appendChild(el("b", null, st.games ? st.games + (st.games === 1 ? " game" : " games") : String(st.n))); b.appendChild(document.createTextNode(st.label)); if (st.games || st.stage === "all") b.appendChild(el("span", "sy-desk__age", st.n + " lines"));
+      b.type = "button"; b.appendChild(el("b", null, st.games ? st.games + (st.games === 1 ? " game" : " games") : String(st.n))); b.appendChild(document.createTextNode(st.label)); if (st.games || st.stage === "all") b.appendChild(el("span", "sy-desk__age", Number(st.n).toLocaleString("en-US") + " lines"));
       b.onclick = function () { F.st = st.stage; F.sel = null; paintFunnel(); };
       bar.appendChild(b);
     });
