@@ -159,7 +159,7 @@ def _w(ours, lead_home=80, lead_away=55, books=None, oage=100.0, sport="wncaab",
 
 def test_womens_lead_under_paper_rule_follows_the_registration():
     a = GA.lead_under_alert(_w(137.0), 1.0)                       # lead 25; median of 4 books = 141; ours 4 under; DraftKings seen 40 s ago (reading 100 s ago, so after reading + 45)
-    assert a["rule"] == "women_lead_under" and a["primary"] == "DraftKings" and a["direction"] == "under" and a["text"].startswith("Paper test: +22% at one bet a game, 140 games this season, found looking back")
+    assert a["rule"] == "women_lead_under" and a["primary"] == "DraftKings" and a["direction"] == "under" and a["text"].startswith("Paper test: plan on about +10% (0 to +20%), 140 games this season, found looking back")
     assert GA.lead_under_alert(_w(139.0), 1.0) is None                                                       # only 2 under
     assert GA.lead_under_alert(_w(137.0, lead_home=70), 1.0) is None                                          # lead 15: never on the gap alone
     assert GA.lead_under_alert(_w(137.0, sport="ncaab"), 1.0) is None and GA.lead_under_alert(_w(137.0, sport="nba"), 1.0) is None

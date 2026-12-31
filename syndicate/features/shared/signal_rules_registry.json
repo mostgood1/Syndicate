@@ -4473,7 +4473,7 @@
     "evaluator": "syndicate.features.scenario.gap_alerts.lead_under_alert"
    },
    "record": {
-    "text": "Paper test: +22% at one bet a game, 140 games this season, found looking back (development result, not proof)",
+    "text": "Paper test: plan on about +10% (0 to +20%), 140 games this season, found looking back (development result, not proof)",
     "basis": "consensus_fair"
    },
    "switch": {
