@@ -152,3 +152,15 @@ def test_blowout_bands_give_the_funnel_stages():
     for (rid, group), stage in want.items():
         assert sr.stage_of(rid, group) == stage, (rid, group)
         assert sr.stage_of(rid, group, forward_passed=False) != "place"
+
+
+def test_every_real_price_record_says_whether_it_is_this_exact_rule():
+    """A study counts as this rule's record only if its trigger, market, period and price basis match the rule. Otherwise it is labelled a nearby test and says how it differs."""
+    n = 0
+    for r in sr.rules():
+        for x in r.get("real_price_records") or []:
+            n += 1
+            assert isinstance(x.get("exact_rule"), bool), r["id"]
+            if not x["exact_rule"]:
+                assert str(x.get("differs") or "").strip(), f"{r['id']}: a nearby test must say how it differs from the rule"
+    assert n >= 6

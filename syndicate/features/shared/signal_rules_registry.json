@@ -274,7 +274,9 @@
      "basis": "price_you_can_take",
      "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 9",
-     "note": "fresh price 30+ s after the flag; registered read HOLD to 01-07 (42 of 150 games); 213 of 217 flags are from 12-11..12-13"
+     "note": "fresh price 30+ s after the flag; registered read HOLD to 01-07 (42 of 150 games); 213 of 217 flags are from 12-11..12-13",
+     "exact_rule": false,
+     "differs": "The study's flags come from a rebuild with quote age up to 120 s (the rule says 30 s), main line only, priced at the first book poll 30 s or more after the flag. Registered read is on hold to 01-07 (prereg_2026-12-25_g1_real_price.md)."
     }
    ],
    "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
@@ -332,7 +334,9 @@
      "basis": "price_you_can_take",
      "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
      "source": ".syndicate/findings_2026-12-26_ncaab_h2_fresh_totals_result.md",
-     "note": "men's second-half fresh-state totals; closed, does not pay at real prices; holdout 12-22.. -8.4% [-30.1, +13.4] on 70 games; interval level not stated in the file (bootstrap by game)"
+     "note": "men's second-half fresh-state totals; closed, does not pay at real prices; holdout 12-22.. -8.4% [-30.1, +13.4] on 70 games; interval level not stated in the file (bootstrap by game)",
+     "exact_rule": false,
+     "differs": "The study tests a different trigger: the first row per game past a 2-standard-error edge with a refitted constant, not a 10+ point gap on a repeat sighting in the second half."
     }
    ],
    "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
@@ -431,7 +435,9 @@
      "basis": "price_you_can_take",
      "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
-     "note": "OPEN"
+     "note": "OPEN",
+     "exact_rule": false,
+     "differs": "Tests the registered B1 band (gap 12+) only, on the raw ledger gap, priced at the first book poll 30 s or more after the flag; the registry rule also covers the 10+ probation band."
     },
     {
      "games": 99,
@@ -444,7 +450,9 @@
      "basis": "price_you_can_take",
      "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
-     "note": "earlier window"
+     "note": "earlier window",
+     "exact_rule": false,
+     "differs": "Same as the later window, earlier dates."
     }
    ],
    "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
@@ -500,7 +508,9 @@
      "basis": "price_you_can_take",
      "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
-     "note": "fresh prices only: +1.6% [-8.6, +12.0] on 285 games"
+     "note": "fresh prices only: +1.6% [-8.6, +12.0] on 285 games",
+     "exact_rule": false,
+     "differs": "Same gap size (10+), quote age (30 s) and first sighting, but on the raw ledger gap rather than the served gap, and priced at the first book poll 30 s or more after the flag (prereg_2026-12-25_college_live_at_book_prices.md)."
     },
     {
      "games": 1123,
@@ -513,7 +523,9 @@
      "basis": "price_you_can_take",
      "unit": "flat 1 unit at DraftKings/Fanatics prices, by game",
      "source": ".syndicate/findings_2026-12-25_strategy_hunt.md section 1",
-     "note": "fresh only: -2.3% [-6.7, +2.1]; by the registered rule S2 does not pass"
+     "note": "fresh only: -2.3% [-6.7, +2.1]; by the registered rule S2 does not pass",
+     "exact_rule": false,
+     "differs": "Same differences as the later window; it is the earlier window the rule was partly found on."
     }
    ],
    "rail_colour_decision": "Amyn 2026-12-31T06:09Z (decision card): college greens show as Watch (yellow) until they have a winning record at real prices; display only, loads only when Amyn loads it"
