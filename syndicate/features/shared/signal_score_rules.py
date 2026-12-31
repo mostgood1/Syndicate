@@ -197,7 +197,7 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
     q = game.get("quote") or {}
     if rid == "blowout_under_women":
         if state in ("qualifies", "weaker") and fl.get("line") is not None:
-            bet = {"book": fl.get("book"), "line": fl["line"], "under": fl.get("under")}
+            bet = {"book": fl.get("book"), "line": fl["line"], "under": fl.get("under"), "line_age_s": fl.get("age_s"), "seen_age_s": fl.get("seen_age_s")}
             conditions_on, group = True, _group(rid, lead, False)
         elif state == "no_book":
             watch_kind = "line_or_price_fails"
@@ -212,7 +212,7 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
             group = _group(rid, lead, True)
         elif state == "fails_fanatics" and fl.get("alt"):
             alt = fl["alt"]
-            bet = {"book": alt["book"], "line": alt["line"], "under": alt["under"], "outlier": bool(alt.get("outlier"))}
+            bet = {"book": alt["book"], "line": alt["line"], "under": alt["under"], "outlier": bool(alt.get("outlier")), "line_age_s": alt.get("age_s"), "seen_age_s": alt.get("seen_age_s")}
             conditions_on, group = True, _group(rid, lead, False)
         elif state == "fails_fanatics":
             watch_kind = "line_or_price_fails"
@@ -226,7 +226,13 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
         mins = left / 60.0
         bet["gap_per_min"] = round((float(bet["line"]) - pts) / mins, 2)
         bet["need_per_min"] = BO.W_RATE_MIN if rid == "blowout_under_women" else BO.RATE_MIN
+    if bet is not None:
+        age = bet.get("line_age_s")
+        bet["quote_time"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - float(age))) if age is not None else None
+        bet["quote_age_known"] = age is not None
     record = _record(group) if group else None
+    if conditions_on and group and bet is not None and bet["line_age_s"] is None:
+        conditions_on, watch_kind = False, "quote_age_missing"   # the under-60-seconds condition cannot be shown, so it is not met: Watch only
     if conditions_on and group:
         if RECORDS[group]["lo"] > 0:
             stage = "opportunity"

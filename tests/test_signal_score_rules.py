@@ -168,3 +168,20 @@ def test_stage_per_record_group_matches_the_registry_bands_and_women_carry_the_d
         assert (ssr.RECORDS[g]["lo"] > 0) == (st == "opportunity"), g
         note = ssr._record(g).get("note")
         assert bool(note) == g.startswith("women") and (not note or "development games" in note)
+
+
+def test_other_book_rows_carry_quote_age_and_time(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=150.5, alt=(175.5, -115))   # Fanatics fails the pace; BetMGM fits
+    doc = ssr.build(tmp_path, NOW)
+    (row,) = [r for r in doc["rows"] if r["bet"] and r["bet"]["book"] != "Fanatics"]
+    assert row["bet"]["line_age_s"] is not None and row["bet"]["quote_age_known"] is True and row["bet"]["quote_time"]
+    assert row["stage"] == "opportunity"
+
+
+def test_a_quote_without_a_usable_age_cannot_be_opportunity():
+    rule = ssr.RULES[0]
+    game = {"id": "g1", "home": "H", "away": "A", "home_pts": 60, "away_pts": 95, "score_age_s": 5, "quote": {},
+            "flag": {"state": "fails_fanatics", "alt": {"book": "BetMGM", "line": 175.5, "under": -115, "age_s": None}}}
+    row = ssr.row_for(rule, game, {"clock_seconds": 240}, NOW, ssr.forward_status("/nonexistent"), "2026-12-30")
+    assert row["stage"] == "watch" and row["watch_kind"] == "quote_age_missing"
+    assert row["bet"]["quote_age_known"] is False and row["bet"]["quote_time"] is None

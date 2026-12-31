@@ -123,7 +123,7 @@ def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
     if outlier:
         lines.append(f"{name}'s total is {line - max(others):g} points above every other book's right now, so it may move soon. Check it before you act.")
     lines.append(f"Check that your {name} screen shows the same line and price. Fanatics comes first for you; this is the second line. Display only: this never places a bet.")
-    return {"book": name, "line": line, "under": under, "outlier": outlier, "title": f"Fits at {name}: under {line:g} at {under:+d}", "lines": lines}
+    return {"book": name, "line": line, "under": under, "age_s": r.get("age_s"), "seen_age_s": r.get("seen_age_s"), "outlier": outlier, "title": f"Fits at {name}: under {line:g} at {under:+d}", "lines": lines}
 
 
 def flag(g: dict, fan: dict | None, now: float | None = None, others: list[dict] | None = None) -> dict | None:
@@ -268,7 +268,7 @@ def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> di
     age = f"last moved {int(r['age_s'])} s ago" if r.get("age_s") is not None else "age unknown"
     if r.get("seen_age_s") is not None:
         age += f", checked {int(r['seen_age_s'])} s ago"
-    out = {"state": "qualifies" if strong else "weaker", "book": nm, "line": line, "under": under,
+    out = {"state": "qualifies" if strong else "weaker", "book": nm, "line": line, "under": under, "age_s": r.get("age_s"), "seen_age_s": r.get("seen_age_s"),
            "title": f"Women's blowout-under spot: qualifies at {nm}" if strong else f"Women's blowout-under spot at {nm}, weaker (lead 20 to 29): not proven",
            "lines": [head, f"{nm} total {line:g}, under {under:+d} ({age}): {gap:.1f} points a minute above the score; the rule needs {W_RATE_MIN:g}.",
                      W_RECORD_STRONG if strong else W_RECORD_WEAK, W_STAKE_STRONG if strong else W_STAKE_WEAK, W_NO_FANATICS,
