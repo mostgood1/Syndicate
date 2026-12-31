@@ -99,9 +99,11 @@ def lists_main(argv=None) -> int:
         from syndicate.features.shared import college_reasons as cr
 
         from syndicate.features.shared import nba_reasons as nr
+        from syndicate.features.shared import nhl_reasons as hr
 
-        college, nba = cr.lookup(cr.Context(root, date)), nr.lookup(nr.Context(root, date))
-        reasons = lambda rec: nba(rec) if rec.get("sport") == "nba" else college(rec)   # noqa: E731
+        by_sport = {"nba": nr.lookup(nr.Context(root, date)), "nhl": hr.lookup(hr.Context(root, date))}
+        college = cr.lookup(cr.Context(root, date))
+        reasons = lambda rec: by_sport[rec["sport"]](rec) if rec.get("sport") in by_sport else college(rec)   # noqa: E731
     out = ssc.refresh_counts(date, now=now, reports_root=a.reports_root, data_root=root, live_chance=lookup, reasons=reasons)
     print(f"signal_score_job: {json.dumps({k: v for k, v in out.items() if k != 'totals'}, default=str)}", flush=True)
     return 0

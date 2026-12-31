@@ -278,11 +278,11 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
                 elif isinstance(line, (int, float)):
                     cover = (implied if side == stronger else -implied) + line      # points of room beyond the number
                     if cover >= SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", clearly more than the {line:+g} on this side.", "for", "strength", bf, through))
+                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.0f} points.", "for", "strength", bf, through))
                     elif cover <= -SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", which clearly beats the {line:+g} on this side.", "against", "strength", bf, through))
+                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.0f} points.", "against", "strength", bf, through))
                     else:
-                        facts.append(_fact(phrase + f", but that does not clearly beat the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", bf, through))
+                        facts.append(_fact(phrase + f", but that is within {SPREAD_CUSHION:g} points of the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", bf, through))
             else:
                 facts.append(_fact(f"The teams are close in strength ({meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}).", "neutral", "strength", bf, through))
         for who, t in (("home", th), ("away", ta)):

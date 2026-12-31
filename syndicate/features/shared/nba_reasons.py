@@ -120,11 +120,11 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
                 elif isinstance(line, (int, float)):
                     cover = (implied if side == stronger else -implied) + line
                     if cover >= SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", clearly more than the {line:+g} on this side.", "for", "strength", f, a))
+                        facts.append(_fact(phrase + f", which clears the {line:+g} on this side by about {cover:.0f} points.", "for", "strength", f, a))
                     elif cover <= -SPREAD_CUSHION:
-                        facts.append(_fact(phrase + f", which clearly beats the {line:+g} on this side.", "against", "strength", f, a))
+                        facts.append(_fact(phrase + f", which falls short of the {line:+g} on this side by about {-cover:.0f} points.", "against", "strength", f, a))
                     else:
-                        facts.append(_fact(phrase + f", but that does not clearly beat the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", f, a))
+                        facts.append(_fact(phrase + f", but that is within {SPREAD_CUSHION:g} points of the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", f, a))
             else:
                 facts.append(_fact(f"The teams are close in strength (net rating {meta['ht']} {th['net']:+.1f}, {meta['at']} {ta['net']:+.1f}).", "neutral", "strength", f, a))
     for_ = [x for x in facts if x["direction"] == "for"]
