@@ -8,6 +8,7 @@ Proxy vs the fitted table: prior lines are the saved OPENING main lines per game
 `steady` is NOT decided here: the live files carry no player minutes, so the grader joins |minutes_l5 - minutes_season| <= 1.0 from the
 past-games fact table (both known before the game). Every line_history firing is logged; the grader marks the primary subset.
 Only games starting at or after CLEAN_FROM are logged (the 2027-01-01 slate on). `--dry` prints and writes nothing.
+NHL role forward test is a second log in the same run (see nhl()).
 Records (jsonl): kind first (first sighting) and t3h (first run with start - now <= 3 h), with best price and book, DraftKings and Fanatics
 prices on the consensus line for the supported side. Percentages only in any report; no stakes."""
 import csv, io, json, os, statistics, subprocess, sys
@@ -17,6 +18,9 @@ ROOT = "/home/mostgood/syndicate-prod/data"
 RAW = f"{ROOT}/nba_source/data/raw"
 OUT = os.path.expanduser("~/syndicate_private/paper")
 LOG = f"{OUT}/line_history_nba_forward.jsonl"
+NHL_LOG = f"{OUT}/role_nhl_forward.jsonl"
+NHL_PROPS = f"{ROOT}/nhl_source/data/props/player_props_lines"
+NHL_CLEAN_FROM = "2027-01-01T12:00:00Z"
 CACHE = f"{OUT}/_cache"
 LOOKBACK_DAYS = 24
 LINE_MOVE = 0.25
@@ -104,8 +108,80 @@ def snap_prices(books, line, side):
     return {"best_price": px[bb], "best_book": bb, "draftkings": px.get("draftkings"), "fanatics": px.get("fanatics"), "books_on_line": len(px)}
 
 
+def nhl_schedule(today):
+    """{(home commonName, away commonName): startTimeUTC} for today and tomorrow from the NHL schedule API."""
+    import urllib.request
+    out = {}
+    for k in (0, 1):
+        day = (today + timedelta(days=k)).strftime("%Y-%m-%d")
+        try:
+            d = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api-web.nhle.com/v1/schedule/{day}", headers={"User-Agent": "paper-logger"}), timeout=20))
+        except Exception as e:
+            print("schedule fetch failed", day, e, flush=True)
+            continue
+        for w in d.get("gameWeek", []):
+            for g in w.get("games", []):
+                out[(g["homeTeam"]["commonName"]["default"], g["awayTeam"]["commonName"]["default"])] = g["startTimeUTC"]
+    return out
+
+
+def nhl(now, today):
+    """NHL role forward test (plan: docs/ai_context/sport_reason_fitting_plan.md). Logs EVERY GOALS/ASSISTS/POINTS/SOG prop group for games from
+    NHL_CLEAN_FROM on, at first sight and at the first run within 3 h of the start: consensus line (the line most books quote), best price and
+    book per side, DraftKings, Fanatics, both sides. The grader joins the role stance (time on ice and expected stat, known before the game) from
+    the past-games fact table; role is not decided here. SOG is logged but graded separately."""
+    sched = nhl_schedule(today)
+    done = set()
+    if os.path.exists(NHL_LOG):
+        for ln in open(NHL_LOG):
+            r = json.loads(ln); done.add((r["key"], r["reading"]))
+    groups = {}
+    for k in (0, 1):
+        day = (today + timedelta(days=k)).strftime("%Y-%m-%d")
+        for rec in csv.DictReader(io.StringIO(ro(f"cat {NHL_PROPS}/date={day}/oddsapi.csv"))):
+            if rec.get("is_current") != "True" or rec["market"] not in ("GOALS", "ASSISTS", "POINTS", "SOG"):
+                continue
+            try:
+                ln, op = float(rec["line"]), float(rec["over_price"])
+                up = float(rec["under_price"]) if rec.get("under_price") else None
+            except ValueError:
+                continue
+            start = next((v for (h, a), v in sched.items() if h in rec["home_team"] and a in rec["away_team"]), None)
+            if start is None or start < NHL_CLEAN_FROM:
+                continue
+            groups.setdefault((rec["player_name"], rec["market"], rec["home_team"], rec["away_team"], start), []).append((rec["book"], ln, op, up, rec["last_seen_at"]))
+    new = []
+    for (pl, mkt, ht, at, start), recs in groups.items():
+        lines = [r[1] for r in recs]
+        line = max(set(lines), key=lines.count)
+        on = [r for r in recs if r[1] == line]
+        st = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        key = f"{ht}|{at}|{mkt}|{pl}"
+        for reading in ("first", "t3h"):
+            if (key, reading) in done or (reading == "t3h" and not (timedelta(0) <= st - now <= timedelta(hours=3))):
+                continue
+            pay = lambda p: p / 100 if p > 0 else 100 / -p
+            side = {}
+            for nm, ix in (("over", 2), ("under", 3)):
+                px = {r[0]: r[ix] for r in on if r[ix] is not None}
+                if px:
+                    b = max(px, key=lambda b_: pay(px[b_]))
+                    side[nm] = {"best_price": px[b], "best_book": b, "draftkings": px.get("draftkings"), "fanatics": px.get("fanatics"), "books": len(px), "newest_quote": max(r[4] for r in on)}
+            new.append({"key": key, "reading": reading, "logged_at": now.isoformat(timespec="seconds"), "player": pl, "market": mkt, "home": ht, "away": at, "start": start, "line": line, "prices": side})
+    if "--dry" in sys.argv:
+        print(f"nhl dry: would log {len(new)}", json.dumps(new[:1])[:600]); return len(new)
+    if new:
+        os.makedirs(OUT, exist_ok=True)
+        with open(NHL_LOG, "a") as fh:
+            for r in new:
+                fh.write(json.dumps(r) + "\n")
+    print(f"nhl groups {len(groups)} logged {len(new)}", flush=True)
+    return len(new)
+
+
 def main():
     now = datetime.now(timezone.utc)
+    nhl(now, now.replace(hour=0, minute=0, second=0, microsecond=0))
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     done = {}
     if os.path.exists(LOG):
