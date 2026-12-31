@@ -58,6 +58,7 @@
   {% if not g.available %}
     <div class="card"><div class="row"><div><b>Game not found</b><span class="sub">{{ g.why }}</span></div></div></div>
   {% else %}
+    {% if g.started_waiting %}<div class="dash" style="border-color:var(--gold);color:var(--gold)">This game has started. The live feed has not reached this page yet, so the lines below are from before the game.</div>{% endif %}
     <div class="meta">{{ g.title }} · {{ g.start_label }}{% if g.status == 'live' %} · <span class="live">● LIVE</span> {{ g.words }}{% elif g.status == 'final' %} · Final{% endif %}{% if g.tv %} · TV: {{ g.tv|join(', ') }}{% endif %}</div>
     <section class="hero">
       <div class="team">{% if g.away_logo %}<img class="logo" src="{{ g.away_logo }}" alt="">{% endif %}<span class="badge" {% if g.away_logo %}hidden{% endif %}>{{ g.away_code }}</span><span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
@@ -81,7 +82,7 @@
       </table></div>{% endif %}
       {% endif %}
       {% if g.status == 'pre' or g.has_lines %}
-      <h2>{{ 'Before the game' if g.status != 'pre' else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
+      <h2>{{ 'Before the game' if (g.status != 'pre' or g.started_waiting) else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
       <div class="card"><table>
         <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line{% if g.ours.sim_ran_label %}<span class="age">{{ g.ours.sim_ran_label }}</span>{% endif %}</th></tr>
         {% for r in g.lines %}
@@ -114,14 +115,14 @@
     </div>
     <aside>
       {% if g.teams.away.top or g.teams.home.top %}
-      <h2>Players <small>top players by minutes; injuries need a second source before we show them</small></h2>
+      <h2>Players <small>top players by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list for this game{% else %}, from the sim's team file, not yet checked against ESPN's list{% endif %}; injuries need a second source before we show them</small></h2>
       <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>
       {% endif %}
       <h2>Game info</h2>
       <div class="card" style="padding:10px 16px">
         {% if g.records.away or g.records.home %}<div class="row"><div><b>Standings</b>{% for side in ['away','home'] %}{% set r = g.records[side] %}{% if r %}<span class="sub">{{ g[side + '_short'] }} {{ r.overall }}{% if r.streak %} · {{ r.streak }}{% endif %}{% if r.last10 %} · last 10: {{ r.last10 }}{% endif %}{% if r.seed %} · seed {{ r.seed }}{% endif %}</span>{% endif %}{% endfor %}</div></div>{% endif %}
         {% if g.box %}<div class="row"><div><b>Box score</b><table style="margin-top:6px"><tr><th></th><th>{{ g.away_code }}</th><th>{{ g.home_code }}</th></tr>{% for r in g.box %}<tr><td>{{ r.label }}</td><td>{{ r.away }}</td><td>{{ r.home }}</td></tr>{% endfor %}</table></div></div>{% endif %}
-        {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub"><a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
+        {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub">{% if n.label %}{{ n.label }}: {% endif %}<a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
         <div class="dash">Who is out (shown only when two sources agree; none yet)</div>
       </div>
       <h2>Your bets on this game</h2>

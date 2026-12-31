@@ -170,6 +170,34 @@ def add_extras(games: list, fetch=_get) -> None:
                 g["news"] = ex["news"]
 
 
+_ROSTER: dict = {}
+ROSTER_TTL_S = 1800
+
+
+def add_rosters(games: list, fetch=_get, now: float | None = None, limit: int = 40) -> int:
+    """The game's own player list for each team (ESPN summary boxscore players) for games not yet started, so the page can check the sim's top players against it (a traded player must not
+    show on the wrong team). One summary call per game per 30 minutes, NBA only for now."""
+    from syndicate.features.shared.game_page import parse_roster
+
+    now = time.time() if now is None else now
+    n = 0
+    for g in games:
+        if g.get("state") != "pre" or g.get("espn_path") != "basketball/nba" or n >= limit:
+            continue
+        hit = _ROSTER.get(g["id"])
+        if not hit or now - hit[0] > ROSTER_TTL_S:
+            try:
+                r = parse_roster(fetch(f"https://site.api.espn.com/apis/site/v2/sports/{g['espn_path']}/summary?event={g['id']}"))
+            except Exception as exc:  # noqa: BLE001
+                print(f"BOARD_ROSTER_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
+                continue
+            hit = _ROSTER[g["id"]] = (now, r)
+            n += 1
+            time.sleep(0.6)
+        g["roster"] = {"home": hit[1].get(g.get("home_id")), "away": hit[1].get(g.get("away_id"))}
+    return n
+
+
 def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
     """Play-by-play for LIVE games only (one ESPN summary request each, spaced): the page's momentum read. A failure leaves the game without plays."""
     from syndicate.features.shared.game_page import parse_plays, parse_situation
@@ -409,6 +437,7 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
     dates = [f"{et:%Y%m%d}", f"{(et + timedelta(days=1)):%Y%m%d}"]
     games = espn_games(cfg["espn"], dates, fetch)
     add_extras(games, fetch)
+    add_rosters(games, fetch)
     add_plays(games, fetch)
     qdir = root / cfg["src"] / "tracking" / "book_quotes"
     sfiles = _state_files(qdir, cfg, now)

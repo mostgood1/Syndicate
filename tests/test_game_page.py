@@ -229,3 +229,34 @@ def test_tv_drops_radio():
 def test_reasons_missing_module_says_so_in_one_line(tmp_path):
     r = gp.with_reason({"lead": ["Pace 1 vs 2.", "Neither team is on a back to back."], "fold": []}, {"available": False, "real": [], "context": []}, "On the season, x.")
     assert r["lead"][0].startswith("No clear sport reason") and r["lead"][1] == "On the season, x." and "Pace 1 vs 2." not in r["lead"]
+
+
+@pytest.mark.skipif(not (SAMPLES / "news_nba.json").exists(), reason="ESPN samples live in the project folder")
+def test_news_prefers_team_tagged_and_drops_picks():
+    import json
+
+    news = gp.parse_news(json.loads((SAMPLES / "news_nba.json").read_text(encoding="utf-8")), limit=25)
+    assert news[0]["picks"] is True                      # "Fantasy adds, NBA bets to make..." is another site's picks
+    got = gp.pick_news(news, "20", "4", "NBA")           # Sixers at Bulls: a team-tagged, non-picks story first
+    assert got and all(not n["picks"] for n in got) and got[0]["label"] is None
+    other = gp.pick_news(news, "30", "24", "NBA")        # Hornets, Spurs: no tagged story -> one league story, labelled
+    assert len(other) == 1 and other[0]["label"] == "Around the NBA" and not other[0]["picks"]
+
+
+@pytest.mark.skipif(not (SAMPLES / "summary_nba_SAS_at_CHA_401910226.json").exists(), reason="ESPN samples live in the project folder")
+def test_players_checked_against_the_games_own_roster():
+    import json
+
+    roster = gp.parse_roster(json.loads((SAMPLES / "summary_nba_SAS_at_CHA_401910226.json").read_text(encoding="utf-8")))
+    assert "Julian Champagnie" in roster["24"] and len(roster["30"]) >= 8
+    read = {"away": {"top": [{"name": "Victor Wembanyama", "min": 30.0, "pts": 30.0}, {"name": "Someone Traded", "min": 30.0, "pts": 20.0}], "off_rtg": 1.0, "def_rtg": 1.0}, "home": {"top": []}}
+    t = gp.players_and_ratings(read, "Spurs", "Hornets", {"away": roster["24"], "home": roster["30"]})
+    assert [p["name"] for p in t["away"]["top"]] == ["Victor Wembanyama"] and t["away"]["checked"]
+    assert gp.players_and_ratings(read, "Spurs", "Hornets", {})["away"]["checked"] is False
+
+
+def test_started_game_without_live_data_is_flagged(tmp_path):
+    g = F.nba_game()
+    g["start"] = "2020-01-01T00:00:00Z"
+    F.write_board(tmp_path, "nba", [g])
+    assert gp.build("nba", "401000001", tmp_path)["started_waiting"] is True

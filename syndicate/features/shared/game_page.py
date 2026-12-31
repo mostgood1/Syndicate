@@ -564,8 +564,29 @@ def parse_news(doc: Mapping[str, Any], limit: int = 3) -> list[dict[str, Any]]:
     for a in (doc.get("articles") or [])[:limit]:
         link = (((a.get("links") or {}).get("web")) or {}).get("href")
         if a.get("headline") and link:
-            out.append({"headline": a["headline"], "link": link, "published": a.get("published")})
+            cats = a.get("categories") or []
+            out.append({"headline": a["headline"], "link": link, "published": a.get("published"), "team_ids": [str(c.get("teamId")) for c in cats if c.get("type") == "team" and c.get("teamId") is not None],
+                        "picks": _is_picks(a, cats)})
     return out
+
+
+_PICKS_WORDS = ("bet", "pick", "odds", "prop", "parlay", "fantasy", "dfs", "sportsbook", "wager", "prediction")
+
+
+def _is_picks(article: Mapping[str, Any], cats: list[Mapping[str, Any]]) -> bool:
+    """Betting and fantasy-pick articles are kept out of the page: another site's picks never sit beside our read."""
+    text = " ".join([str(article.get("headline") or ""), str(((article.get("links") or {}).get("web") or {}).get("href") or "")] + [str(c.get("description") or "") for c in cats if c.get("type") in ("topic", "league")]).lower()
+    return any(w in text for w in _PICKS_WORDS)
+
+
+def pick_news(news: list[Mapping[str, Any]], home_id: Any, away_id: Any, league_title: str) -> list[dict[str, Any]]:
+    """Stories tagged with either team first; with none, ONE league story labelled 'Around the <league>'. Never a betting or fantasy-picks story."""
+    ok = [n for n in news or [] if not n.get("picks")]
+    ids = {str(home_id), str(away_id)}
+    mine = [dict(n, label=None) for n in ok if ids & set(n.get("team_ids") or [])][:3]
+    if mine:
+        return mine
+    return [dict(ok[0], label=f"Around the {league_title}")] if ok else []
 
 
 def _flat_plays(summary: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -681,7 +702,16 @@ def with_reason(sp: dict[str, list[str]], reasons: Mapping[str, Any], ratings: s
     return {**sp, "lead": head + rest}
 
 
-def players_and_ratings(read: Mapping[str, Any] | None, away: str, home: str) -> dict[str, Any]:
+def parse_roster(summary: Mapping[str, Any]) -> dict[str, list[str]]:
+    """{ESPN team id: [player names]} from the summary's boxscore players (the game's own list for each team, filled before tip-off for the NBA)."""
+    out: dict[str, list[str]] = {}
+    for t in (summary.get("boxscore") or {}).get("players") or []:
+        names = [((a.get("athlete") or {}).get("displayName")) for st in t.get("statistics") or [] for a in st.get("athletes") or []]
+        out[str((t.get("team") or {}).get("id"))] = [n for n in names if n]
+    return out
+
+
+def players_and_ratings(read: Mapping[str, Any] | None, away: str, home: str, roster: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Ratings under the team names and each side's top players, straight from the read block."""
     if not read:
         return {"away": {}, "home": {}}
@@ -690,7 +720,9 @@ def players_and_ratings(read: Mapping[str, Any] | None, away: str, home: str) ->
         t = read.get(side) or {}
         off, de = t.get("off_rtg"), t.get("def_rtg")
         out[side] = {"rating": f"offense {off:.1f} · defense {de:.1f} per 100" if off is not None and de is not None else None,
-                     "top": [{"name": p.get("name"), "text": f"{p.get('pts'):.1f} pts in {p.get('min'):.0f} min"} for p in t.get("top") or [] if p.get("pts") is not None and p.get("min") is not None],
+                     "top": [{"name": p.get("name"), "text": f"{p.get('pts'):.1f} pts in {p.get('min'):.0f} min"} for p in t.get("top") or [] if p.get("pts") is not None and p.get("min") is not None
+                         and (not (roster or {}).get(side) or p.get("name") in roster[side])],
+                     "checked": bool((roster or {}).get(side)),
                      "back_to_back": t.get("back_to_back")}
     return out
 
@@ -716,12 +748,19 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     mom = momentum(raw.get("plays"), g.get("away"), g.get("home"), sport)
     g["momentum"] = mom
     pr = pregame_read(root, sport, g.get("home"), g.get("away"))
-    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": raw.get("news") or [], "box": raw.get("box") or [], "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": raw.get("box") or [], "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
             "info_pending": ["Who is out (shown only when two sources agree; none yet)", "Standings and last 5", "News"]}
+
+
+def _started(start: Any, now: float) -> bool:
+    try:
+        return datetime.fromisoformat(str(start).replace("Z", "+00:00")).timestamp() <= now
+    except ValueError:
+        return False
 
 
 def _slate_date(start: Any) -> str:
