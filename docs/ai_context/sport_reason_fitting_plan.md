@@ -48,3 +48,11 @@ line_history: 1,419 plays, win 58.1%, added +2.5 points [-0.7, +5.9], one-sided 
 Others (none had weight): role -1.5 (p .80), script +1.5 (.12), matchup +0.5, rest_travel +0.9, teammates_out -0.5 (27 games only), history 0.0.
 Watch with the frozen weights: 1,376 plays, added +2.1 [-1.2, +5.5], p .11, return DK -6.3%, best -0.6%. Opportunity: none possible (max fitted score 1.5).
 Starting weights, for comparison: Watch +0.8 (p .19), Opportunity +0.3 (p .45), returns -5.3% / -7.0% at DK.
+
+## Follow-up tests registered 2026-12-31 (after the holdout was spent; training file only; confirming data = games from 1-1 on)
+Three families, Holm-corrected together over every cell reported (each cell is one hypothesis: added rate > 0):
+a. line_history split by direction (line moved down for overs / up for unders), size of move (<50%, >=50% of the prior median), stat (points, rebounds, assists, threes, combos), minutes steady (minutes_l5 within 1.0 of minutes_season) vs not, and over vs under.
+b. line_history return at the best price across books and at Fanatics where it quotes the exact consensus line (return and added rate against that book's own no-vig chance), and at DraftKings.
+c. teammates_out by the time the price was taken: the 3 h reading vs the first reading after the teammate's status change, from `quotes_long_nba` and the injury log (only where the status change is dated). Not run if status changes are not dated in the table.
+A cell counts only with >= 300 plays over >= 100 games (c: >= 100 over >= 30), the same sign in both halves of training, Holm p < 0.05.
+Forward paper test: line_history on NBA props from 2027-01-01, at the best available price at first sighting; minimum 600 graded plays over 60 games set now, graded once, percentages only.
