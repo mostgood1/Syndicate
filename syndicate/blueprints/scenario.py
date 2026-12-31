@@ -904,6 +904,21 @@ def ask_card_bet_save():
         return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
 
 
+@scenario_bp.route("/api/ask/placed", methods=["POST"])
+def ask_placed():
+    """'I placed a bet' for every sport and game state, from typed fields or one sentence (see features/scenario/placed.py). Record only: nothing is placed. Same switch as the other Ask saves."""
+    if not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import placed as PL
+        from syndicate.features.shared.refresh_state_store import data_root
+        r = PL.place(data_root(), request.get_json(silent=True) or {})
+        return jsonify({"ok": True, "enabled": True, **r})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_PLACED_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
+
+
 @scenario_bp.route("/api/ask/college_bets")
 def ask_college_bets():
     """The college totals bets saved from the card, newest first, with the result when it can be graded. Read-only."""

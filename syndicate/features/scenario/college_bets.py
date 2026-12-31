@@ -133,7 +133,7 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
     rows = []
     for r in pl.load_all_predictions(ledger_path=AB.ask_ledger_path(ledger_path)):
         snap = r.get("features_snapshot") or {}
-        if snap.get("source") != "ask" or not snap.get("college"):
+        if snap.get("source") != "ask" or not (snap.get("college") or snap.get("placed_api")):      # college saves, and every sport's 'I placed a bet' rows (placed.py)
             continue
         seg = "h1" if snap.get("segment") == "h1" else "g"
         fin = _final_for(snap, finals, box)
@@ -150,12 +150,14 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
                 result = grade_total(snap.get("side"), float(snap.get("line")), total)
             else:
                 result = "not confirmed"
+        elif not snap.get("college"):
+            result = "open" if str(snap.get("game_date") or today) >= today else "not graded yet"      # other sports have no finals source yet
         elif str(snap.get("game_date") or today) < today:
             result = "not confirmed"
         rows.append({"id": r.get("id"), "selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "book_name": snap.get("book_name") or snap.get("book"), "boosted": bool(snap.get("boosted")), "saved_at": snap.get("placed_at"),
                      "segment": seg, "side": snap.get("side"), "line": snap.get("line"), "event_id": snap.get("event_id"), "away": snap.get("away"), "home": snap.get("home"),
                      "game_date": played, "result": result, "final_score": score, "graded_total": total, "profit": profit_at(r.get("odds"), r.get("stake"), result),
-                     "final_source": src})
+                     "final_source": src, "sport": r.get("sport"), "league": snap.get("league"), "college": bool(snap.get("college")), "grading": snap.get("grading"), "backdated": bool(snap.get("backdated"))})
     rows.sort(key=lambda x: str(x["saved_at"]), reverse=True)
     return rows[:limit]
 
