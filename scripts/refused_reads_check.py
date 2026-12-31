@@ -26,7 +26,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import os
+
+# A copy run from outside the checkout (the scheduled task) points at the checkout with SYNDICATE_REPO_ROOT.
+ROOT = Path(os.environ.get("SYNDICATE_REPO_ROOT") or Path(__file__).resolve().parents[1])
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
