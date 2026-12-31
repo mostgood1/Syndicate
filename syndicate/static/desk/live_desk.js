@@ -237,12 +237,25 @@
     if (!doc || doc.schema !== "signal_score_rules_v1") return null;
     var age = nowS != null && doc.updated_at ? nowS - Date.parse(doc.updated_at) / 1000 : null;
     var stale = age == null || age > (doc.stale_after_s || 90), seen = {}, by = { watch: [], opportunity: [], place: [] };
+    // One row per BET: game, market, segment, side and (props) player. Today's rows carry no market/segment/player, so they are full-game totals, under.
+    var groups = {}, order = [];
     (doc.rows || []).forEach(function (w) {
       if (!by[w.stage]) return;
-      var r = ruleRow(w, nowS), prev = seen[w.stage + "|" + w.game_key];
-      var lineOf = { rule_id: w.rule_id, tag: r.tag, reason: r.reason, record: r.record };
-      if (prev) { prev.ruleLines.push(lineOf); if (!prev.fanatics && r.fanatics) { prev.fanatics = true; prev.priceText = r.priceText; } return; }   // one bet, several rules
-      r.ruleLines = [lineOf]; seen[w.stage + "|" + w.game_key] = r; by[w.stage].push(r);
+      var base = [w.game_key, w.market || "total", w.segment || "game", w.player || ""].join("|"), side = String(w.side || "under").toLowerCase();
+      var g = groups[base] || (groups[base] = { sides: {}, order: [], first: w }); if (!groups[base].seenOrder) { groups[base].seenOrder = 1; order.push(base); }
+      var sg = g.sides[side] || (g.sides[side] = { rows: [] }); if (!sg.rows.length) g.order.push(side);
+      sg.rows.push(w);
+    });
+    order.forEach(function (base) {
+      var g = groups[base], conflict = g.order.length > 1, rows = [];
+      g.order.forEach(function (sd) { g.sides[sd].rows.forEach(function (w) { rows.push({ w: w, side: sd }); }); });
+      var r0 = ruleRow(rows[0].w, nowS);
+      r0.ruleLines = rows.map(function (x) { var q = ruleRow(x.w, nowS); return { rule_id: x.w.rule_id, tag: q.tag, reason: q.reason, record: q.record, side: x.side }; });
+      r0.key = base; r0.side = rows[0].side; r0.market = rows[0].w.market || "total"; r0.segment = rows[0].w.segment || "game"; r0.player = rows[0].w.player || "";
+      if (!r0.fanatics) rows.forEach(function (x) { var q = ruleRow(x.w, nowS); if (q.fanatics && !r0.fanatics) { r0.fanatics = true; r0.priceText = q.priceText; } });
+      var stage = rows[0].w.stage;
+      if (conflict) { stage = "watch"; r0.conflict = true; r0.tag = "Conflict: rules point both ways. Held at Watch"; r0.priceText = "No bet: the rules disagree"; r0.fanatics = false; }
+      r0.stage = stage; by[stage].push(r0);
     });
     var n = {}; Object.keys(by).forEach(function (k) { var g = {}; by[k].forEach(function (r) { g[r.game_key] = 1; }); n[k] = Object.keys(g).length; });
     return { stale: stale, rows: by, n: n, placeWhy: (doc.place_empty_because || {}).text || "", games: (doc.counts || {}).games_checked };
@@ -524,7 +537,7 @@
       if (r.scoreText) c.appendChild(el("span", "sy-desk__score", r.scoreText + (r.clock ? " \u00b7 " + r.clock : "")));
       if (!(r.ruleLines && r.ruleLines.length > 1)) c.appendChild(el("span", "sy-desk__line", r.reason));
       if (r.ruleLines && r.ruleLines.length > 1) {
-        r.ruleLines.forEach(function (x) { c.appendChild(el("span", "sy-desk__line", "Rule " + x.rule_id + ": " + x.reason + " " + x.record)); });
+        r.ruleLines.forEach(function (x) { c.appendChild(el("span", "sy-desk__line", "Rule " + x.rule_id + (x.side ? " (" + x.side + ")" : "") + ": " + x.reason + " " + x.record)); });
       } else if (r.record) c.appendChild(el("span", "sy-desk__line", r.record));
       c.appendChild(el("span", "sy-desk__line" + (r.fanatics ? " sy-desk__fan" : ""), r.priceText));
       c.appendChild(el("span", "sy-desk__age", r.ageText + (r.chanceText ? " \u00b7 " + r.chanceText : "")));

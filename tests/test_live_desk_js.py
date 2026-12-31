@@ -329,3 +329,21 @@ def test_funnel_filter_pages_and_filters_many_rows():
     nba_props = _node("d.funnelFilter(%s, 'nba', 'prop', 500)" % json.dumps(rows))
     assert nba_props["total"] == len([r for r in rows if r["sport"] == "nba" and r["type"] == "prop"]) and nba_props["more"] == 0
     assert _node("d.funnelSports(%s)" % json.dumps(rows)) == ["nba", "nhl"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_rules_group_by_market_side_and_conflicts_are_held_at_watch():
+    base = {"game_key": "g", "box_game_id": 1, "league": "nba", "stage": "opportunity", "away": "A", "home": "B", "bet": None}
+    doc = {"schema": "signal_score_rules_v1", "updated_at": "2026-12-31T06:00:00Z", "stale_after_s": 90, "rows": [
+        dict(base, rule_id="r1", market="total", side="under"),
+        dict(base, rule_id="r2", market="spread", side="away"),
+        dict(base, rule_id="r3", market="total", side="under"),
+        dict(base, rule_id="r4", market="player_points", player="Pat", side="over", game_key="g2"),
+        dict(base, rule_id="r5", market="player_points", player="Pat", side="under", game_key="g2"),
+        dict(base, rule_id="r6", market="player_points", player="Lee", side="over", game_key="g2")]}
+    rv = _node("d.rulesView(%s, %d)" % (json.dumps(doc), 1798696800 + 5))
+    opp = rv["rows"]["opportunity"]
+    assert sorted(len(r["ruleLines"]) for r in opp) == [1, 1, 2]       # total under (r1+r3), spread, Lee over
+    watch = rv["rows"]["watch"]
+    assert len(watch) == 1 and watch[0]["conflict"] is True and watch[0]["player"] == "Pat"
+    assert watch[0]["priceText"] == "No bet: the rules disagree" and watch[0]["tag"].startswith("Conflict")
