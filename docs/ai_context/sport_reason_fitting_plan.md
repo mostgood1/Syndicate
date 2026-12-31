@@ -56,3 +56,8 @@ b. line_history return at the best price across books and at Fanatics where it q
 c. teammates_out by the time the price was taken: the 3 h reading vs the first reading after the teammate's status change, from `quotes_long_nba` and the injury log (only where the status change is dated). Not run if status changes are not dated in the table.
 A cell counts only with >= 300 plays over >= 100 games (c: >= 100 over >= 30), the same sign in both halves of training, Holm p < 0.05.
 Forward paper test: line_history on NBA props from 2027-01-01, at the best available price at first sighting; minimum 600 graded plays over 60 games set now, graded once, percentages only.
+
+### Follow-up result (training file, `scripts/sport_reason_fit_nba_followup.py`)
+a/b. line_history 3,084 plays: all +2.7 (Holm over the 14 cells .045; after taking out the side bias +2.4, Holm .099). By side: UNDERS 1,865 plays, added +4.6 [+1.8, +7.3] (Holm <.001; bias-adjusted +3.0, Holm .16), return DK +2.7%, best price +3.8%, expected at market prices -3.7%; OVERS 1,219 plays, -0.2 (adjusted +1.4, not significant), return DK -6.0%.
+Move size, minutes steady and stat cells all share the sign and none is separable from the rest after correction (steady +3.7 vs not +2.0; assists +4.1; steals +4.3 over 440 plays). Fanatics quotes the consensus line on only 143 plays: added +2.1 vs its own no-vig, return -3.7%, too few to say anything.
+c. not run: the fact table dates no teammate status change, only the status at 3 h, so "first reading after the news" cannot be built from it.
