@@ -60,3 +60,27 @@ def test_moneyline_best_prices():
     s = BS.moneyline(rows)
     assert s["best_other_home"]["price"] == 310 and s["best_other_away"]["price"] == -360 and s["fanatics"]["home"] == 300
     assert BS.moneyline([])["fanatics"] is None
+
+
+def test_ladder_rung_is_never_the_best_other_line_nebraska_florida_example():
+    """2026-12-31 Nebraska-Florida: Polymarket listed a 39.5 total beside a board at 47.5-50.5; it must not show as the best under/over line."""
+    lines = {"fanduel": 48.5, "williamhill_us": 48.5, "prophetx": 48.5, "coolbet": 49.5, "gtbets": 48.5, "novig": 49.5, "draftkings": 50.5, "betmgm": 47.5,
+             "fanatics": 49.5, "kalshi": 49.5, "polymarket": 39.5}
+    rows = [{"book": b, "line": ln, "over": -112, "under": -112} for b, ln in lines.items()]
+    rows[-1].update(over=-900, under=+600)          # the Polymarket rung is also nowhere near even money
+    out = BS.total(rows)
+    assert out["fanatics"]["line"] == 49.5
+    assert out["best_other_over"]["line"] == 47.5 and out["best_other_over"]["book"] != "polymarket"
+    assert out["best_other_under"]["line"] == 50.5
+    assert out["middle"] == 49.0
+    # even when the rung is priced like a main line, being 10 points from the board keeps it out
+    rows[-1].update(over=-112, under=-112)
+    assert BS.total(rows)["best_other_over"]["line"] == 47.5
+
+
+def test_far_spread_rung_is_not_the_best_other_spread():
+    rows = [{"book": "fanatics", "home_line": -3.5, "home_price": -110, "away_price": -110},
+            {"book": "draftkings", "home_line": -3.5, "home_price": -108, "away_price": -112},
+            {"book": "kalshi", "home_line": -12.5, "home_price": -110, "away_price": -110}]
+    out = BS.spread(rows)
+    assert out["best_other_away"]["away_line"] == 3.5 and out["best_other_home"]["home_line"] == -3.5

@@ -27,6 +27,29 @@ def _ages(rows):
     return {"newest_age_s": min(a) if a else None, "oldest_age_s": max(a) if a else None}
 
 
+MAIN_DEC_LO, MAIN_DEC_HI = 1.62, 2.45      # about -160 .. +145: a book's MAIN line is priced near even money on both sides
+TOTAL_TOL, SPREAD_TOL = 3.0, 3.0           # points away from the middle of the board before a line is treated as another rung
+
+
+def _near_even(r, keys):
+    for k in keys:
+        v = r.get(k)
+        if v is not None and not MAIN_DEC_LO <= dec_of(v) <= MAIN_DEC_HI:
+            return False
+    return True
+
+
+def main_rows(rows, line_key, price_keys, tol, board=None):
+    """Rows that carry a book's MAIN line: priced near even money and within `tol` points of the middle of the board. A Kalshi / Polymarket ladder rung
+    (e.g. an over 39.5 beside a board at 47.5-50.5) fails one or both tests, so it can never be shown as the best other line."""
+    rows = [r for r in rows if r.get(line_key) is not None]
+    ref = [r for r in (board if board is not None else rows) if r.get(line_key) is not None]
+    if not rows or not ref:
+        return []
+    mid = statistics.median(float(r[line_key]) for r in ref)
+    return [r for r in rows if abs(float(r[line_key]) - mid) <= tol and _near_even(r, price_keys)]
+
+
 def total(rows: list[dict]) -> dict:
     live = [r for r in rows if r.get("line") is not None]
     fan = next((r for r in live if str(r.get("book")).lower() == "fanatics"), None)
@@ -34,9 +57,11 @@ def total(rows: list[dict]) -> dict:
     out = {"kind": "total", "n_books": len(live), **_ages(live), "fanatics": _entry(fan, line=fan["line"], over=fan.get("over"), under=fan.get("under")) if fan else None,
            "fanatics_note": None if fan else "not in our feed, check your screen"}
     if live:
-        out["middle"] = float(statistics.median(float(r["line"]) for r in live))
-    ov = [r for r in others if r.get("over") is not None]
-    un = [r for r in others if r.get("under") is not None]
+        mn = main_rows(live, "line", (), TOTAL_TOL) or live
+        out["middle"] = float(statistics.median(float(r["line"]) for r in mn))
+    main = main_rows(others, "line", ("over", "under"), TOTAL_TOL, board=live)
+    ov = [r for r in main if r.get("over") is not None]
+    un = [r for r in main if r.get("under") is not None]
     if ov:     # best over = the LOWEST line, then the best price at it
         r = min(ov, key=lambda x: (float(x["line"]), -dec_of(x["over"])))
         out["best_other_over"] = _entry(r, line=float(r["line"]), price=r["over"])
@@ -44,7 +69,7 @@ def total(rows: list[dict]) -> dict:
         r = max(un, key=lambda x: (float(x["line"]), dec_of(x["under"])))
         out["best_other_under"] = _entry(r, line=float(r["line"]), price=r["under"])
     if fan and fan.get("over") is not None:
-        same = [r for r in others if r.get("line") == fan["line"]]
+        same = [r for r in main if r.get("line") == fan["line"]]
         bo, bu = _best_price(same, "over"), _best_price(same, "under")
         out["same_line_as_fanatics"] = {"line": fan["line"], "n": len(same), "best_over": _entry(bo, line=bo["line"], price=bo["over"]) if bo else None,
                                        "best_under": _entry(bu, line=bu["line"], price=bu["under"]) if bu else None}
@@ -57,13 +82,14 @@ def spread(rows: list[dict]) -> dict:
     others = [r for r in live if str(r.get("book")).lower() != "fanatics"]
     out = {"kind": "spread", "n_books": len(live), **_ages(live), "fanatics": _entry(fan, home_line=fan["home_line"], home_price=fan.get("home_price"), away_price=fan.get("away_price")) if fan else None,
            "fanatics_note": None if fan else "not in our feed, check your screen"}
-    if others:     # best home = the HIGHEST home line (most points), then price; best away = the LOWEST home line (away gets the most points), then price
-        h = max(others, key=lambda x: (float(x["home_line"]), dec_of(x["home_price"]) if x.get("home_price") is not None else 0))
-        a = min(others, key=lambda x: (float(x["home_line"]), -(dec_of(x["away_price"]) if x.get("away_price") is not None else 0)))
+    main = main_rows(others, "home_line", ("home_price", "away_price"), SPREAD_TOL, board=live)
+    if main:     # best home = the HIGHEST home line (most points), then price; best away = the LOWEST home line (away gets the most points), then price
+        h = max(main, key=lambda x: (float(x["home_line"]), dec_of(x["home_price"]) if x.get("home_price") is not None else 0))
+        a = min(main, key=lambda x: (float(x["home_line"]), -(dec_of(x["away_price"]) if x.get("away_price") is not None else 0)))
         out["best_other_home"] = _entry(h, home_line=float(h["home_line"]), price=h.get("home_price"))
         out["best_other_away"] = _entry(a, away_line=-float(a["home_line"]), price=a.get("away_price"))
     if fan:
-        same = [r for r in others if r.get("home_line") == fan["home_line"]]
+        same = [r for r in main if r.get("home_line") == fan["home_line"]]
         bh, ba = _best_price(same, "home_price"), _best_price(same, "away_price")
         out["same_line_as_fanatics"] = {"home_line": fan["home_line"], "n": len(same), "best_home": _entry(bh, home_line=bh["home_line"], price=bh["home_price"]) if bh else None,
                                        "best_away": _entry(ba, away_line=-ba["home_line"], price=ba["away_price"]) if ba else None}
