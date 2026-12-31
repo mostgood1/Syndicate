@@ -34,12 +34,13 @@ TYPES_FILE = "alert_types.json"
 # Each alert type has its own on/off switch (`scenario/alert_types.json` {"<type>": true|false}); the master switch above still turns everything off. Absent = the type's default.
 TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
              "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market, full game (5+ points)", False),
-             "gap_total_h": ("Our number vs the market, halves", False), "gap_total_q": ("Our number vs the market, quarters", False)}
+             "gap_total_h": ("Our number vs the market, halves", False), "gap_total_q": ("Our number vs the market, quarters", False),
+             "women_lead_under": ("Women's lead 20+, our total 3+ under the books (paper test)", False)}
 
 
 # Blowout alerts outrank everything: they are listed first and carry their own sound; gap alerts are a soft look.
-PRIORITY = {"blowout_under": 3, "blowout_under_w": 3, "blowout_close": 2, "blowout_close_w": 2, "gap_total": 1, "gap_total_h": 1, "gap_total_q": 1}
-SOUND = {3: "blowout", 2: "heads_up", 1: "soft"}
+PRIORITY = {"blowout_under": 3, "blowout_under_w": 3, "blowout_close": 2, "blowout_close_w": 2, "gap_total": 1, "gap_total_h": 1, "gap_total_q": 1, "women_lead_under": 2.5}
+SOUND = {3: "blowout", 2.5: "paper_test", 2: "heads_up", 1: "soft"}
 
 
 def type_on(root, name: str) -> bool:
@@ -229,7 +230,8 @@ RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "s
          {"name": "blowout_close", "rows": _blowout_rows, "alert": close_alert_for, "settle": _blowout_settle},
          {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle},
          *[{"name": n, "rows": (lambda n: lambda root, now: _gap().rows_for(n)(root, now))(n), "alert": lambda row, now: _gap().alert_for(row, now), "settle": lambda a, root: _gap().settle(a, root)}
-           for n in ("gap_total", "gap_total_h", "gap_total_q")]]
+           for n in ("gap_total", "gap_total_h", "gap_total_q")],
+         {"name": "women_lead_under", "rows": lambda root, now: _gap().lead_rows(root, now), "alert": lambda row, now: _gap().lead_under_alert(row, now), "settle": lambda a, root: _gap().lead_settle(a, root)}]
 
 
 def _own_sha() -> str:
@@ -396,7 +398,7 @@ def current(root, now: float | None = None) -> dict:
     st = _load(Path(root) / "scenario" / STATE)
     rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
     rows = _gap().group(rows)
-    rows.sort(key=lambda a: (-int(a.get("priority") or PRIORITY.get(a.get("rule"), 2)), -float(a.get("fired_at") or 0)))
+    rows.sort(key=lambda a: (-float(a.get("priority") or PRIORITY.get(a.get("rule"), 2)), -float(a.get("fired_at") or 0)))
     out = {"on": True, "alerts": rows[:10], "updated": st.get("updated"), "code": st.get("code")}
     out.update(job_status(root, st.get("updated"), now))
     out["types"] = types(root)

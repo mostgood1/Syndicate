@@ -148,3 +148,31 @@ def test_the_segment_readings_come_from_the_same_record_and_skip_settled_segment
     ev.write_text(ev.read_text() + json.dumps(rec) + "\n")
     segs = sorted(i["seg"] for i in GA.items(tmp_path, now))
     assert segs == ["g", "h2", "q3"]
+
+
+def _w(ours, lead_home=80, lead_away=55, books=None, oage=60.0, sport="wncaab", seg="g"):
+    b = lambda name, line, seen=20: {"book": name, "line": line, "over": -110, "under": -112, "age_s": seen + 5, "seen_age_s": seen, "gone": False}
+    rows = books if books is not None else [b("betrivers", 140.5), b("fanduel", 141.5), b("draftkings", 140.5), b("fanatics", 139.5)]
+    return {"sport": sport, "league": "ncaaw", "id": "7", "away": "A", "home": "B", "away_pts": lead_away, "home_pts": lead_home, "clock": "Q3 5:00", "state": {"period": 3, "clockSeconds": 300},
+            "seg": seg, "ours": ours, "ours_label": "x", "ours_age_s": oage, "rows": rows}
+
+
+def test_womens_lead_under_paper_rule_fires_once_only_for_the_registered_spot():
+    a = GA.lead_under_alert(_w(137.0), 1.0)                                             # lead 25, middle 140.5, ours 3.5 under
+    assert a["rule"] == "women_lead_under" and a["primary"] == "DraftKings" and a["direction"] == "under" and a["text"].startswith("Paper test: +22% at one bet a game, 140 games this season, found looking back")
+    assert GA.lead_under_alert(_w(138.0), 1.0) is None                                 # only 2.5 under
+    assert GA.lead_under_alert(_w(137.0, lead_home=70), 1.0) is None                   # lead 15: never on the gap alone
+    assert GA.lead_under_alert(_w(137.0, sport="ncaab"), 1.0) is None and GA.lead_under_alert(_w(137.0, sport="nba"), 1.0) is None
+    stale = [{"book": "draftkings", "line": 140.5, "over": -110, "under": -112, "age_s": 70, "seen_age_s": 100, "gone": False}, {"book": "fanduel", "line": 141.5, "over": -110, "under": -112, "age_s": 70, "seen_age_s": 100, "gone": False}]
+    assert GA.lead_under_alert(_w(137.0, books=stale), 1.0) is None                    # quotes seen before our reading (100 s ago vs reading 60 s ago)
+    one = [{"book": "betmgm", "line": 140.5, "over": -110, "under": -112, "age_s": 10, "seen_age_s": 5, "gone": False}]
+    assert GA.lead_under_alert(_w(137.0, books=one), 1.0) is None                      # one book is not a middle
+    nb = [{"book": "fanatics", "line": 140.5, "over": -110, "under": -112, "age_s": 10, "seen_age_s": 5, "gone": False}, {"book": "bovada", "line": 141.5, "over": -110, "under": -112, "age_s": 10, "seen_age_s": 5, "gone": False}]
+    assert GA.lead_under_alert(_w(137.0, books=nb), 1.0) is None                       # none of the four named books has a fresh line
+    mg = [{"book": "betrivers", "line": 140.5, "over": -110, "under": -112, "age_s": 10, "seen_age_s": 5, "gone": False}, {"book": "betmgm", "line": 141.5, "over": -110, "under": -112, "age_s": 10, "seen_age_s": 5, "gone": False}]
+    assert GA.lead_under_alert(_w(137.0, books=mg), 1.0)["primary"] == "BetMGM"        # BetMGM comes before BetRivers
+
+
+def test_the_paper_rule_has_its_own_switch_default_off_and_ranks_between_blowouts_and_the_rest(tmp_path):
+    assert BA.types(tmp_path)["women_lead_under"]["on"] is False
+    assert BA.PRIORITY["women_lead_under"] < BA.PRIORITY["blowout_under_w"] and BA.PRIORITY["women_lead_under"] > BA.PRIORITY["blowout_close_w"]

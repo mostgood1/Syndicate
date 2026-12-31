@@ -296,3 +296,70 @@ def settle(alert: dict, root):
         return {"final_total": None, "note": "first-half totals are not kept, so this one is not graded"}
     ours, line = float(alert["ours"]), float(alert["line"])
     return {"final_total": total, "ours": ours, "line": line, "closer": "ours" if abs(total - ours) < abs(total - line) else ("market" if abs(total - ours) > abs(total - line) else "tie")}
+
+
+# ---- Women's college, lead 20+ in any quarter, our live total at least 3 under the books' middle line: the under (a registered paper test, own switch, default off)
+LEAD_MIN = 20
+UNDER_BY = 3.0
+NAMED_ORDER = ("draftkings", "fanduel", "betmgm", "betrivers")
+NAMED = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers"}
+PAPER = "Paper test: +22% at one bet a game, 140 games this season, found looking back"
+
+
+def lead_rows(root, now: float) -> list[dict]:
+    return [i for i in items(root, now, rule="gap_total") if i["sport"] == "wncaab" and i["seg"] == "g"]
+
+
+def lead_under_alert(item: dict, now: float) -> dict | None:
+    """Women's only, full game. Fires when the lead is 20+, our live total is 3+ under the middle of the fresh sportsbook lines (at least two books, each quote seen AFTER our reading), once per game, at the first of
+    DraftKings, FanDuel, BetMGM, BetRivers (in that order) with a fresh line. Never on the lead alone, never men's or NBA."""
+    if item.get("sport") != "wncaab" or item.get("seg") != "g":
+        return None
+    st = item["state"]
+    lead = abs(int(item.get("home_pts") or 0) - int(item.get("away_pts") or 0))
+    oage = item.get("ours_age_s")
+    if lead < LEAD_MIN or oage is None or int(st.get("period") or 0) < 1:
+        return None
+    fresh = []
+    for r in item["rows"]:
+        key = str(r.get("book") or "").lower().replace(" ", "")
+        if any(x in key for x in EXCLUDED) or r.get("line") is None or r.get("gone"):
+            continue
+        seen = r.get("seen_age_s") if r.get("seen_age_s") is not None else r.get("age_s")
+        if seen is None or seen > FRESH_S or seen >= oage:      # fresh, and seen after our reading was made
+            continue
+        fresh.append((key, r))
+    if len(fresh) < 2:
+        return None
+    lines = sorted(float(r["line"]) for _, r in fresh)
+    mid = lines[len(lines) // 2] if len(lines) % 2 else (lines[len(lines) // 2 - 1] + lines[len(lines) // 2]) / 2
+    gap = mid - float(item["ours"])
+    if gap < UNDER_BY:
+        return None
+    named = next(((k, r) for want in NAMED_ORDER for k, r in fresh if want in k), None)
+    if not named:
+        return None
+    key, row = named
+    book = NAMED[next(w for w in NAMED_ORDER if w in key)]
+    under = row.get("under")
+    price_txt = f", under {int(under):+d}" if under is not None else ""
+    score = f"{item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}"
+    text = (f"{PAPER}. Lead {lead}; our live total {float(item['ours']):.1f} is {gap:.1f} under the middle of the books' lines ({mid:g}, {len(fresh)} fresh sportsbooks). "
+            f"{book} total {float(row['line']):g}{price_txt}. Not Fanatics (our feed has no Fanatics women's lines): check your {book} screen. Watch level, a paper test and not a proven rule. Not a bet call. Display only.")
+    return {"rule": "women_lead_under", "key": f"women_lead_under:{item['league']}:{item['id']}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
+            "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": "g", "direction": "under", "gap": round(gap, 1),
+            "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "fanatics": None, "alt": {"book": book, "line": float(row["line"]), "under": under, "outlier": False},
+            "title": f"Women's lead {lead}, our total under the books: {score}, {item['clock']}", "text": text, "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
+
+
+def lead_settle(alert: dict, root):
+    from syndicate.features.scenario import slate as SL
+    box = json.loads((Path(root) / "scenario" / SL.SLATES["ncaaw"]["box"]).read_text(encoding="utf-8")) if (Path(root) / "scenario" / SL.SLATES["ncaaw"]["box"]).exists() else {}
+    g = (box.get("games") or {}).get(alert["id"])
+    if not g:
+        return False
+    if not (g.get("final") or g.get("state") == "post"):
+        return None
+    total = float(g.get("home_pts") or 0) + float(g.get("away_pts") or 0)
+    line = float(alert["line"])
+    return {"final_total": total, "line": line, "under": "won" if total < line else "push" if total == line else "lost"}

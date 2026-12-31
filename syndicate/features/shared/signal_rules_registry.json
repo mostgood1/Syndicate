@@ -4443,6 +4443,44 @@
     "key": "gap_total (full game), gap_total_h (halves), gap_total_q (quarters)",
     "default_when_absent": "off"
    }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask / bet-scoring",
+   "status": "off",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": {
+    "file": "evaluation thread, registered 2026-12-31 2:27 PM CT",
+    "state": "paper"
+   },
+   "surfaces": {
+    "alerts": true
+   },
+   "id": "women_lead_under_paper",
+   "name": "Women's lead 20+, our live total 3+ under the books' middle (paper test)",
+   "scope": {
+    "sport": "wncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full",
+    "side": "under"
+   },
+   "trigger": {
+    "text": "women's college, lead 20+ in any quarter, our live total (re-simulation, same record as the score and clock, under 200 s old) at least 3 points under the middle of the fresh sportsbook full-game totals (at least two books, each quote seen after our reading, under 120 s old); once per game; the book named is the first of DraftKings, FanDuel, BetMGM, BetRivers with a fresh line; never on the lead alone, never men's or NBA",
+    "fresh": "quote_120s",
+    "evaluator": "syndicate.features.scenario.gap_alerts.lead_under_alert"
+   },
+   "record": {
+    "text": "Paper test: +22% at one bet a game, 140 games this season, found looking back (development result, not proof)",
+    "basis": "consensus_fair"
+   },
+   "switch": {
+    "file": "scenario/alert_types.json",
+    "key": "women_lead_under",
+    "default_when_absent": "off"
+   }
   }
  ]
 }
