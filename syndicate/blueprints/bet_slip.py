@@ -61,10 +61,11 @@ def bet_slip_placed():
 
 
 def _watch_label_enabled() -> bool:
-    """Display only, default OFF: adds a 'Watch' line to college totals picks. It never hides a pick or changes a stake, price or grade."""
+    """Display only. ON unless SYNDICATE_BET_SLIP_WATCH_LABEL is 0/off/false/no: adds the rail's 'Watch' line to college totals picks.
+    It never hides a pick or changes a stake, price or grade."""
     import os
 
-    return str(os.environ.get("SYNDICATE_BET_SLIP_WATCH_LABEL") or "").strip().lower() in {"1", "on", "true", "yes"}
+    return str(os.environ.get("SYNDICATE_BET_SLIP_WATCH_LABEL") or "").strip().lower() not in {"0", "off", "false", "no"}
 
 
 @bet_slip_bp.get("/bet-slip")
