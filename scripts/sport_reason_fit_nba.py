@@ -128,7 +128,7 @@ def main(path):
     X = pd.DataFrame({k: x[k] for k in KINDS + ["history"]}).astype(float)
     yv = d.y_over - d.base_over
     Xm = np.column_stack([np.ones(len(d)), X.to_numpy()]); b = np.linalg.lstsq(Xm, yv.to_numpy(), rcond=None)[0]
-    res = yv.to_numpy() - Xm @ b; XtXi = np.linalg.inv(Xm.T @ Xm)
+    res = yv.to_numpy() - Xm @ b; XtXi = np.linalg.pinv(Xm.T @ Xm)
     meat = np.zeros((Xm.shape[1],) * 2)
     for _, ix in d.groupby("game_id").indices.items():
         sc = Xm[ix].T @ res[ix]; meat += np.outer(sc, sc)
