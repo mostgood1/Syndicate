@@ -1066,6 +1066,9 @@ def _reason_sentences(
     sim term.
     """
     parts: list[str] = []
+    verdict = row.get("sheet_verdict")
+    if isinstance(verdict, dict) and verdict.get("text"):
+        parts.append(str(verdict["text"]))  # the cheat sheet's own words, first (default-off stamp)
     side = facts.get("side")
     line = facts.get("line")
     projected = sim.get("projected")
@@ -1697,6 +1700,9 @@ def _board_top_opportunities(
         exclusion = replace(exclusion, graded_headline=True, graded_considered=len(rows),
                             graded_leads=sum(1 for v in tiers.values() if v[0]))
     top: list[dict[str, Any]] = []
+    from syndicate.features.shared import surface_verdict
+
+    rows = list(surface_verdict.stamp_rows(rows))  # display only, default off: the sheet's own "Not a bet" words
     for rank, row in enumerate(rows[:5], start=1):
         model_pct, market_pct = _board_row_probabilities(row)
         score = _mapping_or_empty(row.get("score"))
@@ -1734,6 +1740,7 @@ def _board_top_opportunities(
                 # a reader can match the headline to the board line for line.
                 "suggested": True,
                 "board_rank": rank,
+                **({"sheet_verdict": row["sheet_verdict"]} if row.get("sheet_verdict") else {}),
                 # #861 step 3b: the board's own pick id and the LIVE BUYER's verdict on it (bought / buying /
                 # passed and why), from the buyer's own build -- the same chip the board shows.
                 **_live_buyer_fields(row, board_date),
