@@ -50,23 +50,69 @@ def grade_total(side: str, line: float, final_total: float) -> str:
     return ("won" if final_total < line else "push" if final_total == line else "lost") if side == "under" else ("won" if final_total > line else "push" if final_total == line else "lost")
 
 
-def listing(root, ledger_path=None, limit: int = 40) -> list[dict]:
-    """The saved college bets, newest first, each with its result when it can be graded: full-game totals once the box shows the game final, else 'open' or 'not graded yet'."""
+def _finals(root) -> dict:
+    try:
+        return json.loads((Path(root) / "scenario" / "ask_finals.json").read_text(encoding="utf-8")).get("games") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def profit_at(price, stake, result: str):
+    """Profit at the saved price for a settled bet (None while open or not confirmed): a win pays stake*100/|price| on a minus price, stake*price/100 on a plus price."""
+    if result == "push":
+        return 0.0
+    if result == "lost":
+        return -round(float(stake or 0), 2)
+    if result != "won" or price is None or not stake:
+        return None
+    p = float(price)
+    return round(float(stake) * (100.0 / abs(p) if p < 0 else p / 100.0), 2)
+
+
+def _final_for(snap: dict, finals: dict, box: dict):
+    """(away, home, away_pts, home_pts, h1_away, h1_home, source) from a final that matches the saved game by id AND both team names, or None."""
+    eid = str(snap.get("event_id"))
+    f = finals.get(eid)
+    if f and f.get("final") and f.get("away") == snap.get("away") and f.get("home") == snap.get("home"):
+        return f["away"], f["home"], f.get("away_pts"), f.get("home_pts"), f.get("h1_away"), f.get("h1_home"), "ESPN final"
+    g = box.get(eid)
+    if g and (g.get("final") or g.get("state") == "post") and g.get("away") == snap.get("away") and g.get("home") == snap.get("home"):
+        return g["away"], g["home"], g.get("away_pts"), g.get("home_pts"), None, None, "live box"
+    return None
+
+
+def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -> list[dict]:
+    """The saved college bets, newest first, each settled when a final is on file: result (won, lost, push, open, or not confirmed when the game date has passed and no final matches the
+    saved game by id and team names), final_score, graded total, profit at the saved price and game date. Full-game totals from the final score; first-half totals from the first-half
+    line score. Never guessed: no matching final means 'open' (game not over yet) or 'not confirmed'."""
     from syndicate.features import prediction_ledger as pl
 
-    box = _box(root)
+    box, finals = _box(root), _finals(root)
+    today = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime("%Y-%m-%d")
     rows = []
     for r in pl.load_all_predictions(ledger_path=AB.ask_ledger_path(ledger_path)):
         snap = r.get("features_snapshot") or {}
         if snap.get("source") != "ask" or not snap.get("college"):
             continue
-        g = box.get(str(snap.get("event_id")))
-        if snap.get("segment") == "h1":
-            result = "not graded yet"
-        elif g and (g.get("final") or g.get("state") == "post"):
-            result = grade_total(snap.get("side"), float(snap.get("line")), float(g.get("home_pts") or 0) + float(g.get("away_pts") or 0))
-        else:
-            result = "open"
-        rows.append({"selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "saved_at": snap.get("placed_at"), "result": result})
+        seg = "h1" if snap.get("segment") == "h1" else "g"
+        fin = _final_for(snap, finals, box)
+        result, score, total, src = "open", None, None, None
+        if fin:
+            away, home, ap, hp, h1a, h1h, src = fin
+            score = f"{away} {ap}, {home} {hp}"
+            if seg == "g" and ap is not None and hp is not None:
+                total = float(ap) + float(hp)
+            elif seg == "h1" and h1a is not None and h1h is not None:
+                total = float(h1a) + float(h1h)
+            if total is not None:
+                result = grade_total(snap.get("side"), float(snap.get("line")), total)
+            else:
+                result = "not confirmed"
+        elif str(snap.get("game_date") or today) < today:
+            result = "not confirmed"
+        rows.append({"id": r.get("id"), "selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "saved_at": snap.get("placed_at"),
+                     "segment": seg, "side": snap.get("side"), "line": snap.get("line"), "event_id": snap.get("event_id"), "away": snap.get("away"), "home": snap.get("home"),
+                     "game_date": snap.get("game_date"), "result": result, "final_score": score, "graded_total": total, "profit": profit_at(r.get("odds"), r.get("stake"), result),
+                     "final_source": src})
     rows.sort(key=lambda x: str(x["saved_at"]), reverse=True)
     return rows[:limit]
