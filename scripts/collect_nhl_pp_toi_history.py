@@ -68,6 +68,10 @@ def main() -> int:
     ap.add_argument("--pause", type=float, default=2.0)
     ap.add_argument("--stop-after-errors", type=int, default=5)
     ap.add_argument("--max-games", type=int, default=GAMES_PER_SEASON)
+    ap.add_argument("--stop-after-unplayed", type=int, default=0,
+                    help="daily mode: stop the season after this many boxscores in a row that have not been played "
+                         "(0 = off, walk every id). Game ids run roughly in date order, so 25 reaches the end of the "
+                         "played games and skips ~600 requests of a half-finished season.")
     args = ap.parse_args()
 
     sys.path.insert(0, str(args.parser_root))
@@ -83,6 +87,7 @@ def main() -> int:
     for season in (int(s) for s in args.seasons.split(",") if s.strip()):
         rows: list[dict] = []
         skipped = 0
+        unplayed_run = 0
         try:
             for n in range(1, args.max_games + 1):
                 gid = f"{season}02{n:04d}"
@@ -93,11 +98,18 @@ def main() -> int:
                 box_text = _fetch(f"https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore", args.pause, state, args.stop_after_errors)
                 if not box_text:
                     skipped += 1
+                    unplayed_run += 1
+                    if args.stop_after_unplayed and unplayed_run >= args.stop_after_unplayed:
+                        break
                     continue
                 box = json.loads(box_text)
                 if box.get("gameState") not in ("OFF", "FINAL"):
                     skipped += 1
+                    unplayed_run += 1 if box.get("gameState") in ("FUT", "PRE") else 0
+                    if args.stop_after_unplayed and unplayed_run >= args.stop_after_unplayed:
+                        break
                     continue
+                unplayed_run = 0
                 texts = [_fetch(h.report_url(gid, side), args.pause, state, args.stop_after_errors) for side in ("home", "away")]
                 if not all(texts):
                     skipped += 1
