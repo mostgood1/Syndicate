@@ -22,11 +22,14 @@
     var s = item && item.signal_stage && item.signal_stage.stage;
     return String(s || (cfg && cfg.rule && cfg.rule.stage) || "watch");
   }
+  /* Fanatics' own line and price comes from ONE kept field, `item.fanatics_line` ({line, price}, or {has:false} when the board checked and
+   * Fanatics has no quote). It must NOT be read from a per-book price map on the quote: the served strip drops those fields (`_UNCONSUMED_QUOTE_FIELDS` in blueprints/intelligence.py).
+   * A row with no `fanatics_line` says nothing. The current-line helper (audit step "current line") is the producer. */
   function fanaticsLine(item) {
-    var bp = item && item.book_prices;
-    if (!bp || typeof bp !== "object") return null;            /* the row carries no per-book prices: say nothing */
-    var f = bp.fanatics;
-    if (f === undefined || f === null || f === "") return { has: false };
+    var f = item && item.fanatics_line;
+    if (f === undefined || f === null || f === "") return null;
+    if (typeof f === "object" && f.has === false) return { has: false };
+    if (typeof f === "object") return { has: true, price: { line: f.line, price: f.price } };
     return { has: true, price: f };
   }
   function select(ordered, cfg, tab, limit) {

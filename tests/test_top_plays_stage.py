@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -65,10 +66,20 @@ def test_empty_row_says_why_and_agree_tab_carries_note():
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_watch_capped_and_fanatics_only_when_row_carries_prices():
-    items = [{"id": str(i), "sport_reason": "r", "book_prices": {"draftkings": -110}} for i in range(9)]
+    items = [{"id": str(i), "sport_reason": "r", "fanatics_line": {"has": False}} for i in range(9)]
     out = _select(items)
     assert len(out["cards"]) == 6 and out["cards"][0]["fanatics"] == {"has": False}
     assert _select([{"id": "z", "sport_reason": "r"}])["cards"][0]["fanatics"] is None
+    got = _select([{"id": "y", "sport_reason": "r", "fanatics_line": {"line": 4.5, "price": -110}}])["cards"][0]["fanatics"]
+    assert got == {"has": True, "price": {"line": 4.5, "price": -110}}
+
+
+def test_the_stage_script_never_reads_a_field_the_served_strip_drops():
+    from syndicate.blueprints import intelligence as intel
+
+    text = JS.read_text(encoding="utf-8")
+    for name in intel._UNCONSUMED_QUOTE_FIELDS:
+        assert not re.search(rf"\.{name}\b|[\"']{name}[\"']", text), name
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
