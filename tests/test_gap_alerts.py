@@ -111,3 +111,15 @@ def test_threshold_per_league_blowouts_rank_first_and_close_gaps_group_into_one(
     (tmp_path / "scenario" / BA.STATE).write_text(json.dumps(st))
     top = BA.current(tmp_path, now)["alerts"][0]
     assert top["rule"] == "blowout_under" and top["sound"] == "blowout"                       # older, but it outranks a gap alert
+
+
+def test_gap_pushes_to_phones_are_grouped_one_per_two_minutes(tmp_path, monkeypatch):
+    from syndicate.features.scenario import webpush
+    sent = []
+    monkeypatch.setattr(webpush, "broadcast", lambda root, p: sent.append(p) or {"sent": 1})
+    now = _root(tmp_path)
+    BA.set_type(tmp_path, "gap_total", True)
+    BA.update(tmp_path, now)
+    assert len(sent) == 1 and sent[0]["id"].startswith("gap_group:")
+    BA.update(tmp_path, now + 15)                                                     # nothing new: nothing sent
+    assert len(sent) == 1

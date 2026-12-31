@@ -317,6 +317,10 @@ def update(root, now: float | None = None) -> dict:
                 alerts[a["key"]] = a
                 _log(root, {"event": "alert", "at": now, **a})
                 fired += 1
+                if a.get("rule") == "gap_total":      # gap alerts go to phones grouped (below); blowout pushes stay one per game
+                    pending = st.setdefault("gap_pending", [])
+                    pending.append(a["key"])
+                    continue
                 try:        # phones: only when its own switch is on (default off); counts only in the log, never an endpoint
                     from syndicate.features.scenario import webpush
                     r = webpush.broadcast(root, {"id": a["key"], "title": a["title"], "body": a["text"][:300], "link": a["link"]})
@@ -327,6 +331,18 @@ def update(root, now: float | None = None) -> dict:
             elif have.get("primary") != "Fanatics" and a["primary"] == "Fanatics" and not have.get("fanatics_later"):
                 have["fanatics_later"] = {"at": now, **(a["fanatics"] or {})}
                 _log(root, {"event": "fanatics_later", "at": now, "key": a["key"], "fanatics": a["fanatics"]})
+    pend = [k for k in (st.get("gap_pending") or []) if k in alerts]
+    if pend and now - float(st.get("gap_push_at") or 0) >= _gap().GROUP_S:      # one phone message per two minutes, listing every gap alert since the last one, biggest first
+        grp = _gap().group([alerts[k] for k in pend])
+        g = grp[0] if len(grp) == 1 else {"title": f"{len(pend)} games where our number and the market differ", "text": " | ".join(x["text"][:120] for x in grp)[:300], "link": alerts[pend[0]]["link"]}
+        try:
+            from syndicate.features.scenario import webpush
+            r = webpush.broadcast(root, {"id": "gap_group:" + pend[0], "title": g["title"], "body": g["text"][:300], "link": g["link"]})
+            if r.get("skipped") != "off":
+                _log(root, {"event": "push", "at": now, "key": "gap_group", "alerts": len(pend), **r})
+        except Exception as exc:  # noqa: BLE001
+            _log(root, {"event": "push_failed", "at": now, "key": "gap_group", "error": type(exc).__name__})
+        st["gap_push_at"], st["gap_pending"] = now, []
     for key, a in alerts.items():
         rule = rules.get(a.get("rule"))
         if a.get("status") != "open" or not rule:
@@ -339,7 +355,8 @@ def update(root, now: float | None = None) -> dict:
         elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
             a["status"] = "unknown"          # the game left the box without a final we saw
             _log(root, {"event": "result_unknown", "at": now, "key": key})
-    st = {"updated": now, "code": code_info(), "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600}}
+    st = {"updated": now, "code": code_info(), "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600},
+          "gap_pending": st.get("gap_pending") or [], "gap_push_at": st.get("gap_push_at")}
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")
