@@ -99,7 +99,7 @@ def _finals(root) -> dict:
 
 def profit_at(price, stake, result: str):
     """Profit at the saved price for a settled bet (None while open or not confirmed): a win pays stake*100/|price| on a minus price, stake*price/100 on a plus price."""
-    if result == "push":
+    if result in ("push", "void"):
         return 0.0
     if result == "lost":
         return -round(float(stake or 0), 2)
@@ -128,6 +128,8 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
     from syndicate.features import prediction_ledger as pl
 
     box, finals = _box(root), _finals(root)
+    from syndicate.features.scenario import placed as PL
+    manual = PL.manual_results(root)
     from zoneinfo import ZoneInfo
     today = datetime.fromtimestamp(time.time() if now is None else now, ZoneInfo("America/Chicago")).strftime("%Y-%m-%d")
     rows = []
@@ -154,10 +156,14 @@ def listing(root, ledger_path=None, limit: int = 40, now: float | None = None) -
             result = "open" if str(snap.get("game_date") or today) >= today else "not graded yet"      # other sports have no finals source yet
         elif str(snap.get("game_date") or today) < today:
             result = "not confirmed"
+        if snap.get("manual_grade") or result in ("open", "not graded yet"):
+            ov = manual.get(r.get("id"))
+            if ov and ov.get("result") in ("won", "lost", "push", "void"):
+                result, src = ov["result"], "marked by you"
         rows.append({"id": r.get("id"), "selection": r.get("selection"), "odds": r.get("odds"), "stake": r.get("stake"), "book": snap.get("book"), "book_name": snap.get("book_name") or snap.get("book"), "boosted": bool(snap.get("boosted")), "saved_at": snap.get("placed_at"),
                      "segment": seg, "side": snap.get("side"), "line": snap.get("line"), "event_id": snap.get("event_id"), "away": snap.get("away"), "home": snap.get("home"),
                      "game_date": played, "result": result, "final_score": score, "graded_total": total, "profit": profit_at(r.get("odds"), r.get("stake"), result),
-                     "final_source": src, "sport": r.get("sport"), "league": snap.get("league"), "college": bool(snap.get("college")), "grading": snap.get("grading"), "backdated": bool(snap.get("backdated"))})
+                     "final_source": src, "sport": r.get("sport"), "league": snap.get("league"), "college": bool(snap.get("college")), "grading": snap.get("grading"), "backdated": bool(snap.get("backdated")), "manual": bool(snap.get("manual_grade"))})
     rows.sort(key=lambda x: str(x["saved_at"]), reverse=True)
     return rows[:limit]
 

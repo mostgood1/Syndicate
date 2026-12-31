@@ -87,7 +87,7 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "a5bb7e57766198493b11a817779cd5130b2235f689d52ca3852a399652aa39ae",
+      "new_sha256": "dfe00fd3a3197e4fb9343d67ecce4fa8a19a588d91c1e58cee6005816a959d30",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d"
@@ -306,7 +306,7 @@
     },
     {
       "path": "syndicate/features/scenario/college_bets.py",
-      "new_sha256": "f57f54b9c9eab4772291675fc386b5e05c9df88f1ecf6c40aafe84da228790f4",
+      "new_sha256": "9af3964bd07032065ee7d506e17c593b4f7ba1bdf1df7b0a1992d7688618682a",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d"
@@ -1319,7 +1319,7 @@
     },
     {
       "path": "syndicate/features/scenario/placed.py",
-      "new_sha256": "42dfa94833963c4f82a148ef4685cd9df970b48be88b787187621737cd6abd3f",
+      "new_sha256": "04be5ed49d0f1594ce98197608d8848d1890895156c7353bdc91b06ae6884341",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [

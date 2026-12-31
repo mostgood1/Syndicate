@@ -919,6 +919,24 @@ def ask_placed():
         return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
 
 
+@scenario_bp.route("/api/ask/placed/result", methods=["POST"])
+def ask_placed_result():
+    """The person marks a saved bet won, lost, push, void or open. A mark on our own record only."""
+    if not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import placed as PL
+        from syndicate.features.shared import ask_bets as AB
+        from syndicate.features.shared.refresh_state_store import data_root
+        b = request.get_json(silent=True) or {}
+        if not AB.enabled(data_root()):
+            return jsonify({"ok": True, "enabled": True, "saved": False, "why": "saving bets is off"})
+        return jsonify({"ok": True, "enabled": True, **PL.set_result(data_root(), b.get("id"), b.get("result"))})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_PLACED_RESULT_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "saved": False, "why": "could not save"})
+
+
 @scenario_bp.route("/api/ask/college_bets")
 def ask_college_bets():
     """The college totals bets saved from the card, newest first, with the result when it can be graded. Read-only."""
