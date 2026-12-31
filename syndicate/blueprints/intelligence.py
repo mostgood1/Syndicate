@@ -4807,6 +4807,18 @@ def board_game_chips_api():
         carried, prior_date_live = _prior_date_live_chips(selected_date, sports, chips)
         if carried:
             chips = list(chips) + carried
+    try:  # display label only (ESPN's abbreviation); `abbr` stays the matching key. Never fails a response.
+        from syndicate.features.shared.chip_display_abbr import attach_display_abbr
+
+        chips = [dict(c) if isinstance(c, dict) else c for c in chips]
+        for c in chips:
+            if isinstance(c, dict):
+                for side in ("away", "home"):
+                    if isinstance(c.get(side), dict):
+                        c[side] = dict(c[side])
+        attach_display_abbr(chips)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_ABBR_FAILURE")
     return _no_cache_response(
         jsonify(
             {
