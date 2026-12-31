@@ -35,3 +35,10 @@ unopened until the weights are frozen. Weights in `signal_rules_registry.json` `
 - Each kind that passed training: same sign and a one-sided p < 0.10 for added rate > 0 (one pre-stated hypothesis each, so no correction).
 - Watch and Opportunity: added rate > 0 with the 90% interval's lower end above 0 for Opportunity; Watch needs the point estimate above 0 and above the all-lines baseline. Report return at DK and best price either way; a positive added rate with negative return at DK is reported as that.
 - If no kind passes, the answer is that none adds beyond the price, and the funnel's reason gate cannot rest on these facts.
+
+## NBA training result and frozen weights (written before the holdout was opened)
+Training: 37,022 plays, 369 games, slates 10-20 to 12-13 (`scripts/sport_reason_fit_nba.py`). Only line_history passed (added +2.7 points over the consensus chance,
+95% interval +0.7 to +4.8, Holm p 0.027, same sign in both halves). role (+1.4, p .066), script (+1.3, Holm .12), teammates_out, matchup and rest_travel did not pass.
+Side bias to remember: overs finish 1.6 points under the no-vig chance on this file, so unders look better than they are; line_history survives removing it (about +2.2).
+Frozen NBA weights: line_history 1.0; role, matchup, teammates_out, script, rest_travel 0 (shown, never counted); history 0.5, number/weather/one_on_one starting guess, all unfit.
+Holdout test (once): line_history same sign with one-sided p < 0.10; Watch (fitted) added rate above 0.
