@@ -38,6 +38,7 @@
 
   // ---- pure parts (run from node in tests/test_live_desk_js.py) ----
 
+  var PRICE_OLD_S = 600;
   function leagueIndex(key) {
     for (var i = 0; i < LEAGUES.length; i++) if (LEAGUES[i].key === key) return i;
     return LEAGUES.length;
@@ -102,9 +103,9 @@
   function deskRow(league, g) {
     var q = g.quote || null, line = "";
     if (league.kind === "slate") {
-      if (!q) line = league.key === "ncaaw" ? "No line in our feed" : "Fanatics total not in our feed right now: check your screen";
+      if (!q) line = league.key === "ncaaw" ? "No line in our feed" : "No sportsbook total in our feed right now: check your screen";
       else if (q.gone) line = "Total not offered in our latest check";
-      else if (q.stale) line = "Total is old (" + ago(q.age_s) + "): not shown";
+      else if (q.stale || (q.age_s != null && q.age_s > PRICE_OLD_S)) line = "Total is old (" + ago(q.age_s) + "): not shown";   // one rule for every sport: a live total past the age limit is never shown, so nobody bets it
       else line = (q.fanatics ? "Fanatics total " : bookName(q.book || "another book") + " total ") + q.line +
         " (over " + money(q.over) + ", under " + money(q.under) + ")" + (q.age_s != null ? ", " + ago(q.age_s) + " old" : "") + (q.fanatics || league.key === "ncaaw" ? "" : " (no Fanatics line)");
     } else {
@@ -246,7 +247,10 @@
       var t = typeof stamp === "number" ? stamp * 1000 : Date.parse(stamp);
       if (isNaN(t)) return;
       var a = priceAgeText(Math.max(0, (nowMs - t) / 1000));
-      out.push({ label: lg.label, text: a.text, old: a.old });
+      var s = Math.max(0, (nowMs - t) / 1000), have = null;
+      out.forEach(function (x) { if (x.label === lg.label) have = x; });
+      if (have) { if (s > have.s) { have.s = s; have.text = a.text; have.old = a.old; } return; }   // a sport listed twice keeps its oldest age
+      out.push({ label: lg.label, text: a.text, old: a.old, s: s });
     });
     return out;
   }
@@ -308,7 +312,6 @@
     (list || []).forEach(function (b) { if ((b.result === "won" || b.result === "lost" || b.result === "push") && b.profit != null) { n += b.profit; any = true; } });
     return any ? ": net " + (n >= 0 ? "profit $" : "loss $") + Math.abs(n) : "";
   }
-  var PRICE_OLD_S = 600;
   // One line naming only the sports whose prices are old, instead of one line per sport.
   function staleLine(olds) {
     return "Prices are old for " + olds.map(function (x) { return x.label + " (" + String(x.text).replace(/^Prices are /, "").replace(/ old.*$/, "") + ")"; }).join(", ") + ": check your screen.";
