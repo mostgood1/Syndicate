@@ -37,7 +37,7 @@ def _plural(n: int, w: str) -> str:
     return f"{n} {w}{'s' if n != 1 else ''}"
 
 
-def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, minutes_left: float | None, elapsed_min: float | None, score: float, fan: dict | None) -> dict | None:
+def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, minutes_left: float | None, elapsed_min: float | None, score: float, fan: dict | None, unit: str = "point") -> dict | None:
     """rows: the card's book rows for one total ({book, fanatics, line, over, under, age_s, seen_age_s, gone}). g, model, kind feed the table that turns a line into a chance."""
     live = [r for r in rows if r.get("line") is not None and not r.get("gone") and _ok(r)]
     if not live:
@@ -67,11 +67,11 @@ def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, 
         need = mid - score
         out["needs_pts"] = round(need, 1)
         if need <= 0:
-            L.append(f"The middle number ({_fmt(mid)}) is already reached on points.")
+            L.append(f"The middle number ({_fmt(mid)}) is already reached on {unit}s.")
         else:
             rate = need / minutes_left
             out["needs_per_min"] = round(rate, 2)
-            t = f"To reach {_fmt(mid)} it needs {need:g} more points in {CH.clock_txt(minutes_left)}: {rate:.1f} a minute"
+            t = f"To reach {_fmt(mid)} it needs {need:g} more {unit}s in {CH.clock_txt(minutes_left)}: {rate:.1f} a minute"
             if elapsed_min and elapsed_min >= 2:
                 pace = score / elapsed_min
                 out["pace_so_far"] = round(pace, 2)
@@ -104,7 +104,7 @@ def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, 
         b = best.get(side)
         if b:
             d = b["from_middle"]
-            where = "at the middle" if d == 0 else f"{abs(d):g} point{'s' if abs(d) != 1 else ''} {'below' if d < 0 else 'above'} the middle"
+            where = "at the middle" if d == 0 else f"{abs(d):g} {unit}{'s' if abs(d) != 1 else ''} {'below' if d < 0 else 'above'} the middle"
             L.append(f"Best {side}: {side} {_fmt(b['line'])} at {fmt_price(b['price'])} ({'Fanatics' if b['fanatics'] else b['book'] + ', not Fanatics'}), {where}.")
     look = _look_for(use, mid, g, kind, model, old)
     out["look_for"] = look
@@ -114,7 +114,7 @@ def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, 
         fa = _age(fan)
         out["fanatics_vs_middle"] = round(d, 1)
         tail = "" if fa is None or fa <= OLD_S else f" (that Fanatics quote is {_ago(fa)}: check the app)"
-        L.append(f"Fanatics has {_fmt(fan['line'])}, " + ("right on the middle" if d == 0 else f"{abs(d):g} point{'s' if abs(d) != 1 else ''} {'below' if d < 0 else 'above'} the middle") + tail + ".")
+        L.append(f"Fanatics has {_fmt(fan['line'])}, " + ("right on the middle" if d == 0 else f"{abs(d):g} {unit}{'s' if abs(d) != 1 else ''} {'below' if d < 0 else 'above'} the middle") + tail + ".")
     return out
 
 

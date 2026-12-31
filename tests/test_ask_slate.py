@@ -213,3 +213,81 @@ def test_card_bet_rows_carry_points_still_to_come_against_the_room_the_line_allo
     assert "to_go" in r, r
     if True:
         assert r["points_to_line"] == 72.5 and r["to_go"] > 0 and r["to_go_checked"] is True and "past games" in r["to_go_label"]
+
+
+def test_nhl_live_card_is_goals_three_periods_books_view_and_no_chance(tmp_path):
+    (tmp_path / "scenario").mkdir(parents=True, exist_ok=True)
+    g = {"home": "Dallas Stars", "away": "New York Rangers", "home_pts": 2, "away_pts": 1, "period": 2, "clock_seconds": 600.0, "state": "in", "final": False,
+         "home_shots": 18, "away_shots": 15, "home_pp_opps": 2, "away_pp_opps": 1, "home_pim": 4, "away_pim": 2}
+    (tmp_path / "scenario" / "live_box_nhl.json").write_text(json.dumps({"games": {"5": g}, "upcoming": []}))
+    rows = [{"book": "fanatics", "line": 5.5, "over": -110, "under": -110, "at": ISO(NOW - 10), "live": True}, {"book": "draftkings", "line": 5.5, "over": -115, "under": -105, "at": ISO(NOW - 12), "live": True}]
+    (tmp_path / "scenario" / "live_total_lines_nhl.json").write_text(json.dumps({"games": {"5": {"g": {"books": rows}}}}))
+    lst = SL.build("nhllive", tmp_path, NOW)
+    assert lst["live"] == 1 and lst["games"][0]["clock"] == "P2 10:00" and lst["games"][0]["flag"] is None
+    c = SL.card("nhllive", tmp_path, "5", NOW)
+    s = c["segments"]["g"]
+    assert list(c["segments"]) == ["g"] and s["read"] is None
+    ours = " ".join(s["ours"])
+    assert "3 goals in 30 minutes" in ours and "Shots on goal: New York Rangers 15, Dallas Stars 18" in ours and "no chance is shown" in ours
+    books = " ".join(s["books_read"]["lines"])
+    assert "5.5" in books and "point" not in books and s["fanatics"]["line"] == 5.5
+    assert "chance" not in ours.replace("no chance is shown", "")
+
+
+def test_ncaaf_live_card_has_both_segments_books_view_and_no_chance(tmp_path):
+    (tmp_path / "scenario").mkdir(parents=True, exist_ok=True)
+    g = {"home": "Nebraska Cornhuskers", "away": "Florida Gators", "home_pts": 10, "away_pts": 7, "period": 2, "clock_seconds": 300.0, "state": "in", "final": False, "neutral": True,
+         "home_yards": 180, "away_yards": 150, "home_turnovers": 0, "away_turnovers": 1, "home_top": "9:10", "away_top": "8:50",
+         "situation": {"poss": "home", "yards_to_goal": 35, "down": 2, "distance": 7, "text": "NEB 35"}}
+    (tmp_path / "scenario" / "live_box_ncaaf.json").write_text(json.dumps({"games": {"7": g}, "upcoming": []}))
+    rows = [{"book": "fanatics", "line": 48.5, "over": -110, "under": -110, "at": ISO(NOW - 10), "live": True}, {"book": "draftkings", "line": 49.5, "over": -110, "under": -110, "at": ISO(NOW - 12), "live": True}]
+    h1 = [{"book": "fanatics", "line": 24.5, "over": -110, "under": -110, "at": ISO(NOW - 10), "live": True}]
+    (tmp_path / "scenario" / "live_total_lines_ncaaf.json").write_text(json.dumps({"games": {"7": {"g": {"books": rows}, "h1": {"books": h1}}}}))
+    lst = SL.build("ncaaflive", tmp_path, NOW)
+    assert lst["live"] == 1 and lst["games"][0]["clock"] == "Q2 5:00"
+    c = SL.card("ncaaflive", tmp_path, "7", NOW)
+    assert set(c["segments"]) == {"g", "h1"}
+    ours = " ".join(c["segments"]["g"]["ours"])
+    assert "17 points in 25 minutes" in ours and "Nebraska Cornhuskers have the ball: 2nd and 7" in ours and "Total yards: Florida Gators 150, Nebraska Cornhuskers 180" in ours and "no chance is shown" in ours
+    assert c["segments"]["h1"]["fanatics"]["line"] == 24.5 and "first half" in " ".join(c["segments"]["h1"]["ours"])
+    g2 = dict(g, period=3)
+    (tmp_path / "scenario" / "live_box_ncaaf.json").write_text(json.dumps({"games": {"7": g2}}))
+    assert set(SL.card("ncaaflive", tmp_path, "7", NOW)["segments"]) == {"g"}
+
+
+def test_bowl_listed_the_other_way_round_keeps_every_side_tied_to_the_team_name(monkeypatch, tmp_path):
+    """Nebraska-Florida: ESPN lists Nebraska home, the quote log lists Florida home. Totals match either way; score, possession and yards stay with the team NAME, and no side-specific
+    book data (spread, team total, price) is written or shown for a football game."""
+    import importlib.util
+    from datetime import datetime, timedelta, timezone
+    from pathlib import Path
+    script = Path(__file__).resolve().parents[1] / "scripts" / "write_live_total_lines_ncaab.py"
+    if not script.exists():
+        pytest.skip("scripts/ is not part of a load bundle tree")
+    spec = importlib.util.spec_from_file_location("wltn2", script)
+    W = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(W)
+    monkeypatch.setenv(W.ENV, "1")
+    for k in ("FOLDER", "OUTNAME", "NBA", "BOX", "FOOTBALL"):
+        monkeypatch.setattr(W, k, getattr(W, k))
+    now = datetime.now(timezone.utc)
+    (tmp_path / "scenario").mkdir(parents=True)
+    g = {"home": "Nebraska Cornhuskers", "away": "Florida Gators", "home_pts": 10, "away_pts": 7, "period": 2, "clock_seconds": 300.0, "state": "in", "final": False, "neutral": True,
+         "home_yards": 180, "away_yards": 150, "home_turnovers": 0, "away_turnovers": 1, "situation": {"poss": "away", "yards_to_goal": 40, "down": 1, "distance": 10, "text": "FLA 40"}}
+    (tmp_path / "scenario" / "live_box_ncaaf.json").write_text(json.dumps({"games": {"7": g}}))
+    q = tmp_path / "ncaaf_source" / "tracking" / "book_quotes"
+    q.mkdir(parents=True)
+    at = (now - timedelta(seconds=15)).isoformat(timespec="seconds")
+    ct = (now - timedelta(hours=1)).isoformat(timespec="seconds")
+    mk = lambda mkt, sel, line, price: json.dumps({"kind": "game", "market": mkt, "segment": "full", "selection": sel, "line": line, "price": price, "bookmaker": "fanatics",
+                                                   "home_team": "Florida Gators", "away_team": "Nebraska Cornhuskers", "commence_time": ct, "book_updated_at": at})
+    rows = [mk("totals", "over", 48.5, -110), mk("totals", "under", 48.5, -110), mk("spreads", "home", 3.5, -110), mk("spreads", "away", -3.5, -110), mk("h2h", "home", None, 120)]
+    (q / f"{now.date().isoformat()}.jsonl").write_text("\n".join(rows) + "\n")
+    monkeypatch.setattr("sys.argv", ["x", "--root", str(tmp_path), "--ncaaf", "--once"])
+    assert W.main() == 0
+    doc = json.loads((tmp_path / "scenario" / "live_total_lines_ncaaf.json").read_text())
+    assert doc["spreads"] == {} and list(doc["games"]["7"]) == ["g"] and doc["games"]["7"]["g"]["books"][0]["line"] == 48.5
+    c = SL.card("ncaaflive", tmp_path, "7", now.timestamp())
+    assert c["away"] == "Florida Gators" and c["home"] == "Nebraska Cornhuskers" and (c["away_pts"], c["home_pts"]) == (7, 10) and all(not v["books"] for v in c["spreads"].values())
+    ours = " ".join(c["segments"]["g"]["ours"])
+    assert "Florida Gators 7, Nebraska Cornhuskers 10" in ours and "Florida Gators have the ball: 1st and 10" in ours and "Total yards: Florida Gators 150, Nebraska Cornhuskers 180" in ours
