@@ -138,3 +138,18 @@ def test_no_banner_without_a_streak(monkeypatch):
     rec = Recorder()
     am.flush(_queue(("alert", "x")), CONFIG, NOW, sender=rec)
     assert "DELAYED" not in rec.sent[0][0] and "DELAYED" not in rec.sent[0][1]
+
+
+def test_flush_survives_naive_stored_times_with_an_aware_now_and_the_reverse():
+    """2026-12-31: the outbox held a naive `sent_at`, the refused-reads check passed an aware `now`, and flush raised
+    TypeError: the alert was never sent."""
+    import datetime as dt
+    from scripts import alert_mailer as m
+
+    config = dict(__import__("tests.test_alert_mailer", fromlist=["CONFIG"]).CONFIG)
+    sent = []
+    for now in (dt.datetime(2026, 12, 31, 22, 15, tzinfo=dt.timezone.utc), dt.datetime(2026, 12, 31, 22, 15)):
+        outbox = {"queue": [{"id": "x", "kind": "alert", "subject": "s", "body": "b", "queued_at": "2026-12-31T22:10:00"}],
+                  "sent_at": ["2026-12-31T20:10:00.059614"]}
+        out, summary = m.flush(outbox, config, now, sender=lambda c, s, b: sent.append(s))
+        assert not out["queue"] and summary["sent"]
