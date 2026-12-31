@@ -61,6 +61,12 @@
 
     <div class="cols">
     <div>
+      {% if g.status == 'live' %}
+      <h2>Live lines <small>ours vs the book · Fanatics first · age of that quote</small></h2>
+      <div class="card">{% if g.live_grid %}<table><tr><th>Market</th><th>Ours</th><th>Book</th><th>Age</th></tr>
+        {% for r in g.live_grid %}<tr><td>{{ r.market|replace('totals','Total')|replace('spreads','Spread')|replace('h2h','Moneyline') }}{% if r.segment and r.segment != 'full' %} · {{ r.segment }}{% endif %} {{ r.side or '' }}</td><td>{{ r.ours if r.ours is not none else '-' }}{% if r.ours_kind == 'win chance' and r.ours is not none %} chance{% endif %}</td><td>{% if r.book %}<span class="{{ 'fan' if r.book == 'Fanatics' }}">{{ r.book }}</span> {{ r.line if r.line is not none else '' }} {{ r.price if r.price is not none else '' }}{% else %}-{% endif %}</td><td>{{ (r.age_s|int ~ 's') if r.age_s is not none else '-' }}</td></tr>{% endfor %}
+      </table>{% else %}<div class="note">The live grid has no rows for this game right now.</div>{% endif %}</div>
+      {% endif %}
       <h2>{{ 'Before the game' if g.status != 'pre' else 'Lines' }} <small>{% if g.status != 'pre' %}pregame lines, kept for reference · live lines are not on this page yet{% else %}Fanatics first · age is when we last looked{% endif %}</small></h2>
       <div class="card"><table>
         <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line{% if g.ours.sim_ran_label %}<span class="age">{{ g.ours.sim_ran_label }}</span>{% endif %}</th></tr>

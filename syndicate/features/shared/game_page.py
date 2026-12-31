@@ -299,6 +299,10 @@ def next_drive(sport: str, game: Mapping[str, Any], lines: Mapping[str, Any] | N
         facts.append(f"Margin now: {away if a > h else home} by {abs(a - h)}." if a != h else "Tied.")
         if total is not None:
             facts.append(f"The game has {pts} points; the total line is {total:g}.")
+            if ml is not None and 0 < ml < 48:
+                played = 48 - ml
+                facts.append(f"Pace so far: {pts / played:.2f} points a minute. To reach {total:g} the rest of the game needs {max(0.0, total - pts) / ml:.2f} a minute "
+                             f"({'faster' if (total - pts) / ml > pts / played else 'slower'} than so far). Arithmetic on the clock, not a forecast.")
     elif sport == "nhl":
         out["head"] = f"Next shifts · {game.get('detail') or ''}".strip(" ·")
         pen = (game.get("momentum") or {}).get("last_penalty")
@@ -467,7 +471,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     mom = momentum(raw.get("plays"), g.get("away"), g.get("home"))
     g["momentum"] = mom
     pr = pregame_read(root, sport, g.get("home"), g.get("away"))
-    return {"available": True, "pregame_read": pr, "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "teams": players_and_ratings(pr, g.get("away"), g.get("home")), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
