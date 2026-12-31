@@ -134,3 +134,19 @@ def test_as_found_records_each_current_value_and_a_proposal():
         assert af[k].get("proposed") and af[k].get("source"), k
     assert af["proven"]["current"] and af["fresh"]["current_live_quote_age_s"]["300"]
     assert sr.load()["definitions"]["stage"]["vocabulary"]["watch"] == "Watch"
+
+
+def test_failed_rules_and_unknown_ids_never_show_above_watch():
+    # an id with no registry row is capped at Watch
+    assert sr.stage_of("no_such_rule_anywhere") == "watch"
+    for rid in ("P_nhl_player_points", "EPL_live_winner"):
+        r = sr.get(rid)
+        assert r and r["failed_test"] is True and r["max_stage"] == "watch" and r["order_path"] == "none"
+        assert sr.stage_of(rid) == "watch"
+        assert sr.stage_of(rid, forward_passed=True) == "watch"
+    # even a rule that otherwise earns Opportunity is held by max_stage
+    good = {"id": "x", "status": "live", "kind": "signal", "sport_reason": {"t": 1}, "record": {"basis": "price_you_can_take", "low": 5.0}, "max_stage": "watch"}
+    assert sr.stage_of(good) == "watch" and sr.stage_of({**good, "max_stage": None}) == "opportunity"
+    assert sr.validate() == []
+    # the pregame NHL points record on file is the failed one
+    assert sr.get("P_nhl_player_points")["record"]["low"] < 0 and sr.get("P_nhl_player_points")["record"]["games"] == 138
