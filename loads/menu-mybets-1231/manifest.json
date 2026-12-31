@@ -1332,7 +1332,7 @@
     },
     {
       "path": "syndicate/static/shared/alerts.js",
-      "new_sha256": "db7b96dffd03e6f8f62a534f7d79317f932adc051f811a1da897dd46e99e2dd4",
+      "new_sha256": "6d6a3622eb2dd064616481a25fe281cca3213ff1ef0f9615b6557e34626b650f",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
