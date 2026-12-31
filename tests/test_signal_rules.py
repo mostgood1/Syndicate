@@ -152,11 +152,30 @@ def test_failed_rules_and_unknown_ids_never_show_above_watch():
     assert sr.get("P_nhl_player_points")["record"]["low"] < 0 and sr.get("P_nhl_player_points")["record"]["games"] == 138
 
 
+def _r(**kw):
+    base = {"suggested": True, "sport": "nba", "market": "player_points", "quote": {"fair_probability": 0.50}, "model_probability": 0.55}
+    base.update(kw)
+    return base
+
+
 def test_suggested_label_needs_a_reason():
-    assert sr.suggested_label({"suggested": False, "model_edge_pct": 5}) is None
-    assert sr.suggested_label({"suggested": True, "model_edge_pct": 3.0}) == "Suggested"
-    assert sr.suggested_label({"suggested": True, "model_edge_pct": None}) == "Better price"
-    assert sr.suggested_label({"suggested": True, "model_edge_pct": -1}) == "Better price"
-    assert sr.suggested_label({"suggested": True, "suggested_basis": "price_only"}) == "Better price"
-    assert sr.suggested_label({"suggested": True, "suggested_basis": "price_only", "sport_reason_real": True}) == "Suggested"
-    assert sr.suggested_label({"suggested": True, "suggested_basis": "price_plus_reason"}) == "Suggested"
+    assert sr.suggested_label(_r(suggested=False)) is None
+    assert sr.suggested_label(_r()) == "Suggested"
+    assert sr.suggested_label(_r(model_probability=0.505)) == "Better price"      # 0.5 point is not a reason
+    assert sr.suggested_label(_r(model_probability=None)) == "Better price"       # unknown is not a reason
+    assert sr.suggested_label(_r(sim_view="disagrees")) == "Better price"
+    assert sr.suggested_label(_r(sport="nhl", market="spreads")) == "Better price"  # ungraded market
+    # a real sport reason qualifies alone, but not against our own number
+    assert sr.suggested_label(_r(model_probability=0.502, sport_reason_real=True)) == "Suggested"
+    assert sr.suggested_label(_r(model_probability=0.45, sport_reason_real=True)) == "Better price"
+    assert sr.suggested_label(_r(model_probability=None, sport_reason_real=True)) == "Suggested"
+
+
+def test_sim_backs_equals_cheat_sheet_copy():
+    from syndicate.features.shared import cheat_sheets as cs
+
+    for view in (None, "agrees", "disagrees", "neutral", "unpriced", "live_agrees"):
+        for sport, market in (("nba", "player_points"), ("nhl", "spreads"), ("nhl", "alternate_spreads"), ("nfl", "totals")):
+            for pm, pk in ((0.55, 0.5), (0.505, 0.5), (0.45, 0.5), (None, 0.5), (0.6, None)):
+                pick = {"sim_view": view, "sport": sport, "market": market, "p_model": pm, "p_market": pk}
+                assert sr.sim_backs(view, sport, market, pm, pk) == cs.sim_backs_pick(pick), pick
