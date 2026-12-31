@@ -150,3 +150,17 @@ def test_usage_for_detects_the_shift_from_the_usage_file():
     uj = {"player_game_lines": games("J.Hill", 16, 102) + games("D.Henry", 17, 24), "team_game_lines": [{"team": "BAL", "week": w, "carries": 30, "targets": 30} for w in range(1, 6)]}
     u = sr.nfl_usage_for({"player": "Justice Hill", "team": "BAL", "market": "Rushing Attempts"}, sr.nfl_usage_index(uj))
     assert u["last_game_shift"]["mate"] == "D.Henry" and u["last_game_shift"]["me"] == [16, 102, 6.4]
+
+
+def test_score_stages_and_gaps():
+    f = lambda k, st, **kw: {"kind": k, "stance": st, **kw}
+    s = sr.score([f("role", "for"), f("matchup", "for"), f("script", "neutral", measured=False)], price_ok=True)
+    assert s["score"] == 2.0 and s["stage"] == "opportunity" and "script" in s["gaps"]
+    assert sr.score([f("role", "for"), f("matchup", "for")], price_ok=False)["stage"] == "watch"
+    assert sr.score([f("role", "against"), f("matchup", "for"), f("line_history", "for")])["stage"] == "all"
+
+
+def test_nba_role_needs_minutes_not_down():
+    row = {"side": "over", "line": 10.5, "market": "player_points", "adv": {"exp_min": {"value": 28.0, "games": 5}, "history": {"windows": {"L20": {"games": 20, "average": 14.0, "average_usage": 31.0}}}}, "check": {}}
+    r = sr.nba_prop_reason(row)
+    assert next(f for f in r["facts"] if f["label"] == "Usage")["stance"] == "neutral"

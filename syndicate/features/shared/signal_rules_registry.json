@@ -220,6 +220,14 @@
     "proposed": "Suggested earns Watch, never Opportunity or Place, until its registered first-3-hours read (2027-01-26) says otherwise."
    }
   },
+  "sport_reason_score": {
+   "registered": "2026-12-31, before the score counts were run (weights suggested by the coordinator; Amyn: 'all of this data should matter')",
+   "module": "syndicate/features/shared/sport_reason.py",
+   "status": "starting guess; refit on a fixed schedule from past data with games held out, testing each kind for what it adds beyond the closing line; never refit after a good or bad night",
+   "weights": {"role": 1.0, "matchup": 1.0, "teammates_out": 0.75, "line_history": 0.75, "script": 0.75, "history": 0.5, "rest_travel": 0.5, "weather": 0.5, "one_on_one": 0.5, "number": 0.5},
+   "rule": "score = sum of (+1 for, -1 against, 0 neutral) x weight; a kind with no measured fact is a gap, not zero. watch: guard and score >= 1.0. opportunity: guard, score >= 2.0 and a price our own number clears. guard: neither role nor matchup argues against the play. Overlap: history counts only what role does not already use (meetings with tonight's opponent). A number that grades worse than the books cannot count for. Role needs minutes at or above his usual (over) or at or below (under).",
+   "strict_rule_kept": "sport_reason_rule stays as the comparison log"
+  },
   "sport_reason_rule": {
    "registered": "2026-12-31, BEFORE any count was run (Bet scoring owner; Amyn: 'this is EXACTLY the logic all these plays need')",
    "module": "syndicate/features/shared/sport_reason.py",
