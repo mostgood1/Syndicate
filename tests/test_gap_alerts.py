@@ -87,3 +87,27 @@ def test_a_game_with_an_old_record_or_the_settled_half_gives_nothing(tmp_path):
         raise AssertionError("should refuse")
     except ValueError:
         pass
+
+
+def test_threshold_per_league_blowouts_rank_first_and_close_gaps_group_into_one(tmp_path):
+    now = _root(tmp_path)
+    BA.set_type(tmp_path, "gap_total", True)
+    assert BA.set_threshold(tmp_path, "ncaaw", 10)["gap_total"]["thresholds"]["ncaaw"] == 10.0 and BA.types(tmp_path)["gap_total"]["thresholds"]["nbalive"] == 5.0
+    assert BA.update(tmp_path, now)["fired"] == 0                                    # a 7.5 gap needs 10 in this league now
+    BA.set_threshold(tmp_path, "ncaaw", 7)
+    assert BA.update(tmp_path, now)["fired"] == 1
+    for bad in (("ncaaw", 6), ("soccer", 5)):
+        try:
+            BA.set_threshold(tmp_path, *bad); raise AssertionError("should refuse")
+        except ValueError:
+            pass
+    mk = lambda i, gap, t: {"rule": "gap_total", "key": f"gap_total:x:{i}:g:over:0", "id": str(i), "away": f"A{i}", "home": f"B{i}", "clock": "Q3 5:00", "ours": 150.0, "line": 150.0 - gap, "gap": gap, "primary": "Fanatics", "fired_at": t, "link": f"/ask?game={i}"}
+    g = GA.group([mk(1, 5.5, 1000), mk(2, 9.0, 1060), mk(3, 6.0, 1100), mk(4, 5.2, 5000)])
+    assert [x.get("grouped") for x in g] == [None, 3] or [x.get("grouped") for x in g] == [3, None]
+    grp = next(x for x in g if x.get("grouped"))
+    assert grp["text"].index("A2") < grp["text"].index("A3") < grp["text"].index("A1")      # biggest gap first
+    st = json.loads((tmp_path / "scenario" / BA.STATE).read_text())
+    st["alerts"]["blowout_under:9"] = {"rule": "blowout_under", "key": "blowout_under:9", "id": "9", "fired_at": now - 3000, "priority": 3, "sound": "blowout", "title": "b", "text": "t", "link": "/x", "primary": "Fanatics"}
+    (tmp_path / "scenario" / BA.STATE).write_text(json.dumps(st))
+    top = BA.current(tmp_path, now)["alerts"][0]
+    assert top["rule"] == "blowout_under" and top["sound"] == "blowout"                       # older, but it outranks a gap alert

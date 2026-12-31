@@ -767,11 +767,13 @@ def ask_alerts():
 
 @scenario_bp.route("/api/ask/alerts/type", methods=["POST"])
 def ask_alerts_type():
-    """Turn one alert type on or off from the page: {"type": "gap_total", "on": true}. Writes one small switch file (`scenario/alert_types.json`); changes nothing else. Display only."""
+    """Turn one alert type on or off from the page: {"type": "gap_total", "on": true}; or set a league's gap: {"league": "ncaamb", "threshold": 7} (5, 7 or 10). Writes one small switch file (`scenario/alert_types.json`); changes nothing else. Display only."""
     try:
         from syndicate.features.scenario import blowout_alerts as BA
         from syndicate.features.shared.refresh_state_store import data_root
         b = request.get_json(silent=True) or {}
+        if b.get("threshold") is not None:
+            return jsonify({"ok": True, "types": BA.set_threshold(data_root(), str(b.get("league") or "")[:20], b.get("threshold"))})
         return jsonify({"ok": True, "types": BA.set_type(data_root(), str(b.get("type") or "")[:40], bool(b.get("on")))})
     except ValueError as exc:
         return jsonify({"ok": False, "why": str(exc)}), 400

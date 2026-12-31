@@ -36,6 +36,11 @@ TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_w": 
              "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market (5+ points)", False)}
 
 
+# Blowout alerts outrank everything: they are listed first and carry their own sound; gap alerts are a soft look.
+PRIORITY = {"blowout_under": 3, "blowout_under_w": 3, "blowout_close": 2, "blowout_close_w": 2, "gap_total": 1}
+SOUND = {3: "blowout", 2: "heads_up", 1: "soft"}
+
+
 def type_on(root, name: str) -> bool:
     default = TYPE_INFO.get(name, (name, True))[1]
     v = _load(Path(root) / "scenario" / TYPES_FILE).get(name)
@@ -45,7 +50,24 @@ def type_on(root, name: str) -> bool:
 def types(root) -> dict:
     out = {n: {"label": lab, "on": type_on(root, n), "default": d} for n, (lab, d) in TYPE_INFO.items()}
     out["gap_total"]["coming"] = _gap().COMING
+    out["gap_total"]["thresholds"] = {lg: _gap().threshold_for(root, lg) for lg in ("nbalive", "ncaamb", "ncaaw")}
+    out["gap_total"]["choices"] = list(_gap().THRESHOLDS)
     return out
+
+
+def set_threshold(root, league: str, value: float) -> dict:
+    """The gap a league needs before 'our number vs the market' alerts: 5, 7 or 10 points."""
+    g = _gap()
+    if league not in ("nbalive", "ncaamb", "ncaaw") or float(value) not in g.THRESHOLDS:
+        raise ValueError("league must be nbalive, ncaamb or ncaaw and the gap 5, 7 or 10")
+    p = Path(root) / "scenario" / TYPES_FILE
+    cur = _load(p)
+    cur.setdefault("gap_threshold", {})[league] = float(value)
+    tmp = p.with_suffix(".tmp")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps(cur, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, p)
+    return types(root)
 
 
 def set_type(root, name: str, on: bool) -> dict:
@@ -288,6 +310,8 @@ def update(root, now: float | None = None) -> dict:
             if not a:
                 _watch(root, st, row, rule["name"], now)
                 continue
+            a.setdefault("priority", PRIORITY.get(rule["name"], 2))
+            a.setdefault("sound", SOUND.get(a["priority"], "heads_up"))
             have = alerts.get(a["key"])
             if not have:
                 alerts[a["key"]] = a
@@ -352,7 +376,8 @@ def current(root, now: float | None = None) -> dict:
         return {"on": False, "alerts": []}
     st = _load(Path(root) / "scenario" / STATE)
     rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
-    rows.sort(key=lambda a: -float(a.get("fired_at") or 0))
+    rows = _gap().group(rows)
+    rows.sort(key=lambda a: (-int(a.get("priority") or PRIORITY.get(a.get("rule"), 2)), -float(a.get("fired_at") or 0)))
     out = {"on": True, "alerts": rows[:10], "updated": st.get("updated"), "code": st.get("code")}
     out.update(job_status(root, st.get("updated"), now))
     out["types"] = types(root)
