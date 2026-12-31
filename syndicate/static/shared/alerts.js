@@ -30,7 +30,19 @@
       navigator.serviceWorker.register("/static/shared/sw.js").then(function (reg) { return reg.showNotification(title, opts); }).catch(direct);
     } else direct();
   }
+  function pushNote(r, b) {      // phone push is not set up: say so, so it cannot stay hidden (shown again after 6 hours if dismissed)
+    var ps = r.push_state, old = b.querySelector(".syn-pushnote"); if (old) old.remove();
+    if (!ps || ps.on) return;
+    var last = 0; try { last = Number(localStorage.getItem("syn_pushnote_hide") || 0); } catch (e) { /* private mode */ }
+    if (Date.now() - last < 6 * 3600 * 1000) return;
+    var n = el("div", "syn-pushnote", ps.text + " "); n.style.cssText = "background:#2a2a14;color:#ffe9a8;padding:4px 12px;font-size:13px";
+    var x = el("button", null, "Hide for now"); x.type = "button"; x.style.cssText = "background:none;border:1px solid #8a7a3a;color:#ffe9a8;border-radius:8px;padding:2px 8px;font-size:12px";
+    x.onclick = function () { try { localStorage.setItem("syn_pushnote_hide", String(Date.now())); } catch (e) { /* private mode */ } n.remove(); }; n.appendChild(x); b.appendChild(n);
+  }
   function paint(r) {
+    paint0(r); if (r.push_state && !r.push_state.on) pushNote(r, ensureBar()); else if (bar) { var o = bar.querySelector(".syn-pushnote"); if (o) o.remove(); }
+  }
+  function paint0(r) {
     var open = (r.alerts || []).filter(function (a) { return a.status === "open" && get(DISMISS).indexOf(a.key || a.id) < 0; });
     if (!open.length) { if (bar) bar.textContent = ""; if (r.push && r.push.on && !pushDone && localStorage.getItem("syn_push_later") !== "1") pushOffer(r, ensureBar()); return; }
     var b = ensureBar(); b.textContent = "";

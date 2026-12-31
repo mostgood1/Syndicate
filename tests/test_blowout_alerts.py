@@ -51,8 +51,6 @@ def test_a_second_book_only_alert_when_fanatics_fails_and_it_agrees_with_the_fla
 def test_no_alert_when_the_flag_is_quiet_or_the_game_is_hidden(tmp_path):
     now, _ = _setup(tmp_path, fan_line=158.5, alt_line=None)       # nobody fits
     assert BA.update(tmp_path, now)["fired"] == 0
-    now, _ = _setup(tmp_path, fan_line=170.5, clock_moved=400)     # clock stalled 400 s: the flag hides, so no alert
-    assert BA.update(tmp_path, now)["fired"] == 0
     now, _ = _setup(tmp_path, fan_line=170.5, home=70, away=60)    # lead 10
     assert BA.update(tmp_path, now)["fired"] == 0
 
@@ -167,3 +165,49 @@ def test_state_names_the_code_and_rules_and_a_replaced_file_is_noticed(tmp_path)
     f = next(iter(sig))
     sig[f] = (0, 0)                                                     # pretend a load replaced that file after the loop read it
     assert BA.code_changed(sig) == [f]
+
+
+def test_a_stopped_clock_is_sent_at_once_marked(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=170.5, clock_moved=400)
+    assert BA.update(tmp_path, now)["fired"] == 1
+    a = BA.current(tmp_path, now)["alerts"][0]
+    assert a["clock_stopped"] and a["title"].startswith("Clock stopped, check the score: Blowout under")
+
+
+def test_the_reason_shown_is_fanatics_own_never_the_clock_note(tmp_path):
+    now, _ = _setup(tmp_path, clock_moved=34)
+    (tmp_path / "scenario" / "live_total_lines_ncaab.json").write_text(json.dumps({"games": {"9": {"g": {"books": [
+        {"book": "fanduel", "line": 172.5, "over": -110, "under": -122, "at": dt.datetime.fromtimestamp(now - 20, dt.timezone.utc).isoformat(), "seen": dt.datetime.fromtimestamp(now - 8, dt.timezone.utc).isoformat(), "live": True, "gone": False}]}}}}))
+    BA.update(tmp_path, now)
+    t = BA.current(tmp_path, now)["alerts"][0]["text"]
+    assert "Fanatics does not fit: Fanatics has no live total" in t and "has not moved" not in t.split("Fanatics does not fit:")[1]
+
+
+def _books(now, rows):
+    iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
+    return {"games": {"9": {"g": {"books": [{"book": b, "line": l, "over": -110, "under": u, "at": iso(20), "seen": iso(8), "live": True, "gone": False} for b, l, u in rows]}}}}
+
+
+def test_fanatics_appearing_within_2_min_sends_a_second_alert_once(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=158.5)                    # BetMGM fits, Fanatics does not
+    lp = tmp_path / "scenario" / "live_total_lines_ncaab.json"
+    assert BA.update(tmp_path, now)["fired"] == 1
+    lp.write_text(json.dumps(_books(now + 30, [("fanatics", 170.5, -120), ("betmgm", 172.5, -110)])))
+    assert BA.update(tmp_path, now + 30)["fired"] == 1 and BA.update(tmp_path, now + 45)["fired"] == 0
+    al = {a["key"]: a for a in BA.current(tmp_path, now + 45)["alerts"]}
+    b = al["blowout_under:9:Fanatics"]
+    assert b["primary"] == "Fanatics" and b["fanatics"]["line"] == 170.5 and b["re_alert_of"] == "blowout_under:9" and b["title"].startswith("Fanatics now fits") and "last moved" in b["text"] and "s after the first alert" in b["text"]
+
+
+def test_no_second_alert_after_2_min_or_with_its_switch_off(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=158.5)
+    BA.update(tmp_path, now)
+    lp = tmp_path / "scenario" / "live_total_lines_ncaab.json"
+    lp.write_text(json.dumps(_books(now + 130, [("fanatics", 170.5, -120)])))
+    assert BA.update(tmp_path, now + 130)["fired"] == 0                       # 130 s later: too late
+    BA.set_type(tmp_path, "blowout_under_re", False)
+    now2, _ = _setup(tmp_path / "b", fan_line=158.5) if (tmp_path / "b").mkdir() is None else (None, None)
+    BA.update(tmp_path / "b", now2)
+    (tmp_path / "b" / "scenario" / "live_total_lines_ncaab.json").write_text(json.dumps(_books(now2 + 30, [("fanatics", 170.5, -120)])))
+    BA.set_type(tmp_path / "b", "blowout_under_re", False)
+    assert BA.update(tmp_path / "b", now2 + 30)["fired"] == 0                  # inside 90 s but the switch is off

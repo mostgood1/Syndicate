@@ -69,7 +69,23 @@ def clock_still(g: dict, now: float) -> tuple[bool, float | None]:
     return (still >= CLOCK_HIDE_S or (still >= CLOCK_SCORE_HIDE_S and late_score)), still
 
 
-def _still_line(still: float | None) -> str | None:
+STOPPED_FEED_DEAD_S = 180.0  # a clock that stopped is sent (marked); a whole game record this old means the feed itself is down: still hidden
+
+
+def clock_gate(g: dict, now: float) -> tuple[bool, float | None, bool]:
+    """(hide, still_s, stopped). A stopped clock no longer swallows a qualifying spot [2026-12-31, Northeastern at Charleston]: it is sent at once with stopped=True ("clock stopped, check the
+    score"; a stoppage is when you can place the bet). Hidden only when there is no clock record to measure (game record 90 s old) or the whole game record is 180 s old (feed down)."""
+    hide, still = clock_still(g, now)
+    if not hide or still is None:
+        return hide, still, False
+    upd = _t(g.get("updated"))
+    return (upd is not None and now - upd >= STOPPED_FEED_DEAD_S), still, True
+
+
+def _still_line(still: float | None, stopped: bool = False) -> str | None:
+    if stopped and still is not None:
+        t = f"{int(still)} seconds" if still < 90 else f"{int(still // 60)} min {int(still % 60)} s"
+        return f"Clock stopped for {t}, check the score on your screen before you act: the feed may be behind."
     if still is None or still < CLOCK_WARN_S:
         return None
     t = f"{int(still)} seconds" if still < 90 else f"{int(still // 60)} min {int(still % 60)} s"
@@ -133,13 +149,15 @@ def flag(g: dict, fan: dict | None, now: float | None = None, others: list[dict]
     now = time.time() if now is None else now
     if int(g.get("period") or 1) != 2 or g.get("state") not in (None, "in") or g.get("final"):
         return None
-    hide, still = clock_still(g, now)
+    hide, still, stopped = clock_gate(g, now)
     if hide:
         return None
     out = _flag(g, fan, now, others)
-    wl = _still_line(still)
+    wl = _still_line(still, stopped)
     if out and wl:
         out["still_s"] = int(still)
+        if stopped:
+            out["clock_stopped"] = True
         out["lines"] = out["lines"][:1] + [wl] + out["lines"][1:]
         if out.get("alt"):
             out["alt"]["lines"] = [wl] + out["alt"]["lines"]
@@ -224,7 +242,7 @@ def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> di
     now = time.time() if now is None else now
     if int(g.get("period") or 1) != 4 or g.get("state") not in (None, "in") or g.get("final"):
         return None
-    hide, still = clock_still(g, now)
+    hide, still, stopped = clock_gate(g, now)
     if hide:
         return None
     home, away = _int(g.get("home_pts")), _int(g.get("away_pts"))
@@ -234,10 +252,12 @@ def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> di
         return None
     mins = left / 60.0
     head = f"{leader} lead by {lead} with {int(left // 60)}:{int(left % 60):02d} left in the 4th quarter."
-    wl = _still_line(still)
+    wl = _still_line(still, stopped)
     def done(out):
         if wl:
             out["still_s"] = int(still)
+            if stopped:
+                out["clock_stopped"] = True
             out["lines"] = out["lines"][:1] + [wl] + out["lines"][1:]
         return out
     if not (lead >= LEAD_MIN and W_LEFT_MIN_S <= left <= W_LEFT_MAX_S):
