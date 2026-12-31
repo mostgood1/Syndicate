@@ -45,7 +45,7 @@ def slate_of(commence: str) -> str:
     return t.strftime("%Y-%m-%d")
 
 
-def thin(rows: list, kind: str) -> list:
+def thin(rows: list, kind: str, frac: float = 0.0) -> list:
     """keep lines near each (book, market, player)'s median so alt ladders do not dominate the file."""
     groups: dict = {}
     for r in rows:
@@ -59,12 +59,12 @@ def thin(rows: list, kind: str) -> list:
             out.extend(g)
             continue
         med = statistics.median(lines)
-        tol = 2.5
+        tol = max(2.5, frac * abs(med))  # NFL yardage ladders step by 10, so they pass --prop-tol-frac 0.25
         out.extend(r for r in g if r[10] != r[10] or abs(r[10] - med) <= tol)
     return out
 
 
-def flush(ev: dict, out_dir: Path, sport: str):
+def flush(ev: dict, out_dir: Path, sport: str, frac: float = 0.0):
     meta = ev["meta"]
     rows = []
     for (kind, book, market, selection, player, line), s in ev["q"].items():
@@ -74,7 +74,7 @@ def flush(ev: dict, out_dir: Path, sport: str):
                      b[0] if b else "", b[2] if b else "", b[1] if b else "", c[0] if c else "", c[2] if c else "", c[1] if c else ""])
     kept = []
     for kind in ("game", "prop"):
-        kept.extend(thin([r for r in rows if r[5] == kind], kind))
+        kept.extend(thin([r for r in rows if r[5] == kind], kind, frac))
     d = out_dir / f"snaps_{sport}"
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"{meta['slate']}.csv.gz"
@@ -92,6 +92,7 @@ def main() -> int:
     ap.add_argument("--in-dir", required=True, type=Path)
     ap.add_argument("--out-dir", required=True, type=Path)
     ap.add_argument("--from-date", default="2026-09-30")
+    ap.add_argument("--prop-tol-frac", type=float, default=0.0)
     a = ap.parse_args()
     sd = a.out_dir / f"snaps_{a.sport}"
     if sd.exists():
@@ -140,11 +141,11 @@ def main() -> int:
                         s[name] = rec
                 n += 1
         for eid in [e for e, v in state.items() if v["meta"]["commence"][:10] < fdate]:
-            flush(state.pop(eid), a.out_dir, a.sport)
+            flush(state.pop(eid), a.out_dir, a.sport, a.prop_tol_frac)
             done += 1
         print(f"[{fdate}] rows={n} active_events={len(state)} flushed={done}", flush=True)
     for eid in list(state):
-        flush(state.pop(eid), a.out_dir, a.sport)
+        flush(state.pop(eid), a.out_dir, a.sport, a.prop_tol_frac)
         done += 1
     print(f"[ok] {a.sport} events={done} -> {sd}")
     return 0

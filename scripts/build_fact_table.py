@@ -58,6 +58,27 @@ CFG = {
                 share=["toi_share", "shot_share", "pp_toi_min", "pp_share", "sh_toi_min"], share_season=["toi_share", "shot_share", "pp_toi_min", "pp_share", "sh_toi_min"],
                 score="GOALS", thr=3.0, usage="toi_share", ww=("minutes", "shots"), season="2026", key=ex.pkey, bucket="prob"),
 }
+NFL_NAMES = {"Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL", "Buffalo Bills": "BUF", "Carolina Panthers": "CAR", "Chicago Bears": "CHI",
+             "Cincinnati Bengals": "CIN", "Cleveland Browns": "CLE", "Dallas Cowboys": "DAL", "Denver Broncos": "DEN", "Detroit Lions": "DET", "Green Bay Packers": "GB",
+             "Houston Texans": "HOU", "Indianapolis Colts": "IND", "Jacksonville Jaguars": "JAX", "Kansas City Chiefs": "KC", "Las Vegas Raiders": "LV", "Los Angeles Chargers": "LAC",
+             "Los Angeles Rams": "LA", "Miami Dolphins": "MIA", "Minnesota Vikings": "MIN", "New England Patriots": "NE", "New Orleans Saints": "NO", "New York Giants": "NYG",
+             "New York Jets": "NYJ", "Philadelphia Eagles": "PHI", "Pittsburgh Steelers": "PIT", "San Francisco 49ers": "SF", "Seattle Seahawks": "SEA", "Tampa Bay Buccaneers": "TB",
+             "Tennessee Titans": "TEN", "Washington Commanders": "WAS"}
+NFL_MARKETS = {"Receiving Yards": ["REC_YDS"], "Receptions": ["REC"], "Rushing Yards": ["RUSH_YDS"], "Passing Yards": ["PASS_YDS"], "Passing TDs": ["PASS_TD"],
+               "Rushing Attempts": ["RUSH_ATT"], "Passing Attempts": ["PASS_ATT"], "Interceptions": ["INT"]}
+CFG["nfl"] = dict(stats=["PASS_YDS", "PASS_TD", "INT", "PASS_ATT", "REC", "REC_YDS", "RUSH_YDS", "RUSH_ATT", "TARGETS"], markets=NFL_MARKETS,
+                  share=["snap_pct", "carry_share", "target_share_calc", "air_yard_share_calc"], share_season=["snap_pct", "carry_share", "target_share_calc", "air_yard_share_calc"],
+                  score="PTS", thr=17.0, usage="snap_pct", ww=(), season="2026", key=bl.nk, bucket="spread", minutes_name="snap_pct")
+for _k, _t in (("nba", ex.TEAMS["nba"]), ("nhl", ex.TEAMS["nhl"]), ("nfl", {bl.nk(k): v for k, v in NFL_NAMES.items()})):
+    CFG[_k]["teams"] = _t
+CFG["nba"]["out_status"] = {"Out"}
+CFG["nhl"]["out_status"] = {"Out"}
+CFG["nfl"]["out_status"] = {"Out", "Injured Reserve"}
+for _k in ("nba", "nhl"):
+    CFG[_k]["minutes_name"] = "minutes"
+EXTRA: dict = {}
+REST_COLS = ["rest_days", "back_to_back", "games_in_4", "games_in_6", "travel_km", "tz_shift_h", "away_streak", "home_stand", "opp_rest_days", "rest_adv"]
+CFG["nfl"]["rest_extra"] = ["short_week", "after_bye", "roof", "temp_f", "wind_mph", "weather_source"]
 C: dict = {}
 SPORT = "nba"
 
@@ -147,6 +168,21 @@ def consensus(bm: pd.DataFrame) -> pd.DataFrame:
 def load_log(sport: str, log: Path) -> pd.DataFrame:
     """player-game rows in one shape: PLAYER_ID, PLAYER_NAME, TEAM_ABBREVIATION, GAME_ID, GAME_DATE, SEASON, MIN + the sport's stats."""
     d = pd.read_csv(log, low_memory=False)
+    if sport == "nfl":
+        sch = pd.read_csv(EXTRA["schedule"], low_memory=False)
+        sch = sch[sch["game_type"] == "REG"]
+        gd = dict(zip(sch["game_id"], sch["gameday"].astype(str)))
+        EXTRA["points"] = {}
+        for r in sch[sch["home_score"].notna()].itertuples():
+            EXTRA["points"][(r.game_id, r.home_team)], EXTRA["points"][(r.game_id, r.away_team)] = r.home_score, r.away_score
+        d = d[d["season_type"] == "REG"].copy()
+        d["PLAYER_ID"], d["PLAYER_NAME"], d["TEAM_ABBREVIATION"] = d["player_id"].astype(str), d["player_display_name"], d["team"]
+        d["GAME_ID"], d["GAME_DATE"], d["SEASON"] = d["game_id"].astype(str), d["game_id"].map(gd), d["season"].astype(str)
+        for src, dst in (("passing_yards", "PASS_YDS"), ("passing_tds", "PASS_TD"), ("passing_interceptions", "INT"), ("attempts", "PASS_ATT"), ("receptions", "REC"),
+                         ("receiving_yards", "REC_YDS"), ("rushing_yards", "RUSH_YDS"), ("carries", "RUSH_ATT"), ("targets", "TARGETS")):
+            d[dst] = pd.to_numeric(d[src], errors="coerce").fillna(0)
+        d["MIN"] = 0.0  # replaced by the snap share once the share table is merged
+        return d[d["GAME_DATE"].notna()]
     if sport == "nba":
         d["GAME_DATE"] = d["GAME_DATE"].astype(str).str[:10]
         return d
@@ -178,24 +214,33 @@ class History:
         sh = sh[["game_id", "player_key"] + C["share"]]
         sh["game_id"], sh["player_key"] = sh["game_id"].astype(str), sh["player_key"].astype(str)
         d = d.merge(sh, left_on=["GAME_ID", "PLAYER_ID"], right_on=["game_id", "player_key"], how="left")
+        if SPORT == "nfl":
+            d["MIN"] = d["snap_pct"].fillna(0)
+            d["PLAYED"] = ((d["MIN"] > 0) | (d[["PASS_ATT", "RUSH_ATT", "TARGETS"]].sum(axis=1) > 0)).astype(float)
+        else:
+            d["PLAYED"] = (d["MIN"] > 0).astype(float)
         self.log = d
         self.p = {}
         for pid, g in d.groupby("PLAYER_ID", sort=False):
             self.p[pid] = {"dates": g["GAME_DATE"].tolist(), "team": g["TEAM_ABBREVIATION"].tolist(), "season": g["SEASON"].tolist(),
                            "game_id": g["GAME_ID"].tolist(), "name": g["PLAYER_NAME"].iloc[-1],
-                           "a": {c: g[c].to_numpy(float) for c in C["stats"] + ["MIN"] + C["share"]}}
+                           "a": {c: g[c].to_numpy(float) for c in C["stats"] + ["MIN", "PLAYED"] + C["share"]}}
         self.names: dict = defaultdict(list)
         for pid, v in self.p.items():
             self.names[C["key"](v["name"])].append(pid)
         # team-game totals (what a team scored/allowed per stat) for the opponent column and the margin
         STATS = C["stats"]
+        SC = C["score"]
         tg = d.groupby(["GAME_ID", "GAME_DATE", "TEAM_ABBREVIATION"])[STATS].sum().reset_index()
+        if SC not in tg:  # NFL: the team's points come from the schedule, not the player rows
+            tg[SC] = [EXTRA["points"].get((g_, t_), np.nan) for g_, t_ in zip(tg["GAME_ID"], tg["TEAM_ABBREVIATION"])]
+        STATS = STATS + ([SC] if SC not in STATS else [])
         opp = tg.rename(columns={"TEAM_ABBREVIATION": "OPP", **{s: f"{s}_allowed" for s in STATS}}).drop(columns="GAME_DATE")
         tg = tg.merge(opp, on="GAME_ID")
         tg = tg[tg["TEAM_ABBREVIATION"] != tg["OPP"]]
         tg["margin"] = tg[C["score"]] - tg[f"{C['score']}_allowed"]
         self.tg = tg.sort_values(["TEAM_ABBREVIATION", "GAME_DATE"])
-        self.team = {t: {"dates": g["GAME_DATE"].tolist(), "season": None, "a": {c: g[c].to_numpy(float) for c in [f"{s}_allowed" for s in C["stats"]] + C["stats"] + ["margin"]}}
+        self.team = {t: {"dates": g["GAME_DATE"].tolist(), "season": None, "a": {c: g[c].to_numpy(float) for c in [f"{s}_allowed" for s in STATS] + STATS + ["margin"]}}
                      for t, g in self.tg.groupby("TEAM_ABBREVIATION")}
         self.game_by_slate = {(r.GAME_DATE, r.TEAM_ABBREVIATION): r for r in self.tg.itertuples()}
         lastp = {}
@@ -230,7 +275,7 @@ class History:
             lo = max(0, i - w)
             out[f"stat_{lab}"] = float(s_all[lo:i].mean()) if i - lo else np.nan
             out[f"hit_over_{lab}_at_line"] = float((s_all[lo:i] > line).mean()) if i - lo else np.nan
-            for c, nm in [("MIN", "minutes")] + [(x_, x_) for x_ in C["share"]]:
+            for c, nm in [("MIN", C["minutes_name"])] + [(x_, x_) for x_ in C["share"] if x_ != C["minutes_name"]]:
                 x = a[c][lo:i]
                 out[f"{nm}_{lab}"] = float(np.nanmean(x)) if len(x) and not np.all(np.isnan(x)) else np.nan
         out["stat_std_l10"] = float(s_all[max(0, i - 10):i].std()) if i > 1 else np.nan
@@ -238,7 +283,7 @@ class History:
             ss = s_all[ses]
             out["stat_season"] = float(ss.mean())
             out["hit_over_season_at_line"] = float((ss > line).mean())
-            for c, nm in [("MIN", "minutes")] + [(x_, x_) for x_ in C["share_season"]]:
+            for c, nm in [("MIN", C["minutes_name"])] + [(x_, x_) for x_ in C["share_season"] if x_ != C["minutes_name"]]:
                 x = a[c][ses]
                 out[f"{nm}_season"] = float(np.nanmean(x)) if not np.all(np.isnan(x)) else np.nan
         return out
@@ -268,11 +313,12 @@ class Injuries:
                 ev.append(r)
         ev.sort(key=lambda r: r.get("captured_at", ""))
         self.first = ev[0]["captured_at"][:19] if ev else None
-        tm = ex.TEAMS[sport]
+        tm = C["teams"]
         self.by: dict = defaultdict(list)  # (nk name, team abbr) -> [(ts, status)]
         for r in ev:
             ab = tm.get(bl.nk(r.get("team", "")), "")
             st = (r.get("status") or "") if r.get("event") != "cleared" else ""
+            st = "" if st == "Active" else st
             self.by[(keyf(r["athlete"]), ab)].append((r["captured_at"][:19], st, r.get("comment", "") or ""))
         self.team_keys: dict = defaultdict(list)
         for (n, ab) in self.by:
@@ -343,7 +389,7 @@ def player_blowout(v: dict, date: str) -> dict:
 def bucket_of(spread_abs: float) -> str:
     if spread_abs != spread_abs:
         return ""
-    edges = ((0, 3, "0-3"), (3, 6, "3-6"), (6, 9, "6-9"), (9, 12, "9-12"), (12, 99, "12+")) if SPORT == "nba" else ((0, 0.05, "p0-.05"), (0.05, 0.1, "p.05-.10"), (0.1, 0.15, "p.10-.15"), (0.15, 0.5, "p.15+"))
+    edges = ((0, 3, "0-3"), (3, 6, "3-6"), (6, 9, "6-9"), (9, 12, "9-12"), (12, 99, "12+")) if C["bucket"] == "spread" else ((0, 0.05, "p0-.05"), (0.05, 0.1, "p.05-.10"), (0.1, 0.15, "p.10-.15"), (0.15, 0.5, "p.15+"))
     for lo, hi, lab in edges:
         if lo <= spread_abs <= hi if lo == 0 else lo < spread_abs <= hi:
             return lab
@@ -356,7 +402,7 @@ def bucket_rates(pool: list) -> dict:
     for sp, margin in pool:
         if sp != sp or margin != margin:
             continue
-        if SPORT == "nba":
+        if C["bucket"] == "spread":
             fav_margin, bk = (margin if sp < 0 else -margin), bucket_of(abs(sp))  # sp = home spread; home favoured when negative
         else:
             fav_margin, bk = (margin if sp > 0.5 else -margin), bucket_of(abs(sp - 0.5))  # sp = home win probability
@@ -370,6 +416,7 @@ def run(a, mod=None) -> int:
     since, until = a.since, a.until
     configure(a.sport)
     sp_ = a.sport
+    EXTRA["schedule"] = getattr(a, "nfl_schedule", None)
     H = History(a.player_log, a.share_table)
     blowout_arrays(H)
     INJ = Injuries(a.injuries_dir, sp_)
@@ -378,7 +425,7 @@ def run(a, mod=None) -> int:
     rest_ix = {(r.game_date, r.team): r._asdict() for r in rest.itertuples(index=False)}
     days = read_snaps(a.snaps_dir, None)
     a.out_dir.mkdir(parents=True, exist_ok=True)
-    ww_log = bww.load(sp_, a.player_log)
+    ww_log = bww.load(sp_, a.player_log) if sp_ in ("nba", "nhl") else None
     pool: list = []  # (home spread at 3 h, home margin) of games before the slate
     outs = {"props": [], "lines": [], "long": []}
     n_by_day = {}
@@ -389,8 +436,11 @@ def run(a, mod=None) -> int:
             # keep the as-of pool honest even when a day is skipped from the output
             pass
         prev = (dt.date.fromisoformat(day) - dt.timedelta(days=1)).isoformat()
-        _, ww = bww.build(sp_, ww_log, prev, 5, None)
-        ww = ww[ww["ready"]] if len(ww) else ww
+        if ww_log is not None:
+            _, ww = bww.build(sp_, ww_log, prev, 5, None)
+            ww = ww[ww["ready"]] if len(ww) else ww
+        else:
+            ww = pd.DataFrame()
         wwi = {(r.player_key, r.teammate_key): r for r in ww[ww["season"] == C["season"]].itertuples(index=False)} if len(ww) else {}
         rates = bucket_rates(pool)
         pf, bms = snap_tables(df)
@@ -414,8 +464,8 @@ def run(a, mod=None) -> int:
             base = base.merge(x, on=k, how="left")
         ev = df.drop_duplicates("event_id").set_index("event_id")[["commence", "home", "away"]]
         base = base.join(ev, on="event_id")
-        base["home_abbr"] = base["home"].map(lambda n: ex.TEAMS[sp_].get(bl.nk(n), ""))
-        base["away_abbr"] = base["away"].map(lambda n: ex.TEAMS[sp_].get(bl.nk(n), ""))
+        base["home_abbr"] = base["home"].map(lambda n: C["teams"].get(bl.nk(n), ""))
+        base["away_abbr"] = base["away"].map(lambda n: C["teams"].get(bl.nk(n), ""))
         base["slate"] = day
         games = base[base["kind"] == "game"].copy()
         props = base[base["kind"] == "prop"].copy()
@@ -453,9 +503,9 @@ def run(a, mod=None) -> int:
                 pid = next((p for p in H.names.get(n, []) if H.last.get(p, ("", ""))[1] == team or True), None)
                 cands = [p for p in H.names.get(n, []) if _team_at(H, p, date) == team]
                 pid = cands[0] if cands else None
-                f = H.feats(pid, date, [C["score"]], 0.0, C["season"]) if pid else {}
-                rec = {"pid": pid, "name": n, "min_l5": f.get("minutes_l5", np.nan), "usage_l5": f.get(f"{C['usage']}_l5", np.nan), "pts_l5": f.get("stat_l5", np.nan)}
-                if s_ == "Out":
+                f = H.feats(pid, date, [C["stats"][0]], 0.0, C["season"]) if pid else {}
+                rec = {"pid": pid, "name": n, "min_l5": f.get(f"{C['minutes_name']}_l5", np.nan), "usage_l5": f.get(f"{C['usage']}_l5", np.nan), "pts_l5": f.get("stat_l5", np.nan)}
+                if s_ in C["out_status"]:
                     outs_.append(rec)
                 else:
                     dtd.append(rec)
@@ -472,7 +522,7 @@ def run(a, mod=None) -> int:
             ts = (dt.datetime.strptime(g["commence_utc"][:19], FMT) - dt.timedelta(hours=3)).strftime(FMT)
             for side, team, opp in (("home", g["home"], g["away"]), ("away", g["away"], g["home"])):
                 r = rest_ix.get((day, team), {})
-                for c in ("rest_days", "back_to_back", "games_in_4", "games_in_6", "travel_km", "tz_shift_h", "away_streak", "home_stand", "opp_rest_days", "rest_adv"):
+                for c in REST_COLS + C.get("rest_extra", []):
                     g[f"{side}_{c}"] = r.get(c, np.nan)
                 ts_ = team_summary(team, ts, day)
                 g[f"{side}_n_out_t3h"], g[f"{side}_out_minutes_l5_sum"], g[f"{side}_out_{C['usage']}_l5_sum"] = ts_["n_out"], ts_["out_min_l5_sum"], ts_["out_usage_l5_sum"]
@@ -483,9 +533,9 @@ def run(a, mod=None) -> int:
                     g[f"{side}_pts_for_l10"] = float(t["a"][C["score"]][max(0, i - 10):i].mean()) if i else np.nan
                     g[f"{side}_pts_against_l10"] = float(t["a"][f"{C['score']}_allowed"][max(0, i - 10):i].mean()) if i else np.nan
                     g[f"{side}_margin_l10"] = float(t["a"]["margin"][max(0, i - 10):i].mean()) if i else np.nan
-            bx = g.get("spread_home_t3h", np.nan) if sp_ == "nba" else g.get("moneyline_p_home_win_t3h", np.nan)
+            bx = g.get("spread_home_t3h", np.nan) if C["bucket"] == "spread" else g.get("moneyline_p_home_win_t3h", np.nan)
             g["bucket_x"] = bx
-            g["spread_bucket_t3h"] = (bucket_of(abs(bx)) if sp_ == "nba" else bucket_of(abs(bx - 0.5))) if bx == bx else ""
+            g["spread_bucket_t3h"] = (bucket_of(abs(bx)) if C["bucket"] == "spread" else bucket_of(abs(bx - 0.5))) if bx == bx else ""
             br = rates.get(g["spread_bucket_t3h"], {})
             g["bucket_prior_games"], g["bucket_blowout_rate_asof"], g["bucket_fav_win_rate_asof"] = br.get("n", 0), br.get("blowout_rate", np.nan), br.get("fav_win_rate", np.nan)
             res = H.game_by_slate.get((day, g["home"]))
@@ -518,7 +568,7 @@ def run(a, mod=None) -> int:
                 row.update(H.feats(pid, day, stat, r.line_t3h, C["season"]))
                 row.update(H.team_allowed(opp, day, stat))
                 rr = rest_ix.get((day, team), {})
-                for c in ("rest_days", "back_to_back", "games_in_4", "games_in_6", "travel_km", "tz_shift_h", "away_streak", "home_stand", "opp_rest_days", "rest_adv"):
+                for c in REST_COLS + C.get("rest_extra", []):
                     row[c] = rr.get(c, np.nan)
                 row["self_injury_status_t3h"] = INJ.status(C["key"](H.p[pid]["name"]), team, ts)
                 tsum = team_summary(team, ts, day)
@@ -547,7 +597,7 @@ def run(a, mod=None) -> int:
                 # result
                 v = H.p[pid]
                 j = bisect.bisect_left(v["dates"], day)
-                played = j < len(v["dates"]) and v["dates"][j] == day and v["a"]["MIN"][j] > 0
+                played = j < len(v["dates"]) and v["dates"][j] == day and v["a"]["PLAYED"][j] > 0
                 if played:
                     act = float(sum(v["a"][c][j] for c in stat))
                     row["result_actual"], row["result_minutes"] = act, float(v["a"]["MIN"][j])
@@ -593,7 +643,8 @@ def _team_at(H: "History", pid: str, date: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sport", default="nba", choices=["nba", "nhl"])
+    ap.add_argument("--sport", default="nba", choices=["nba", "nhl", "nfl"])
+    ap.add_argument("--nfl-schedule", type=Path, default=None)
     ap.add_argument("--snaps-dir", required=True, type=Path)
     ap.add_argument("--player-log", "--nba-log", dest="player_log", required=True, type=Path)
     ap.add_argument("--injuries-dir", required=True, type=Path)
@@ -625,6 +676,8 @@ SCHEMA_RULES = [
     (r"^(games_prior_total|games_prior_season|n_prior_|ww_pairs_ready_n)", "count", "games before the slate (this season / all in the log)", "before slate"),
     (r"^days_since_last_game$", "days", "calendar days since the player's previous game", "before slate"),
     (r"^(minutes|min_share|usage|fga_share|pts_share)_(l5|l10|season)$", "minutes / share 0-1", "mean over the last 5 / 10 games (any season) or this season, games before the slate only", "before slate"),
+    (r"^(toi_share|shot_share|pp_toi_min|pp_share|sh_toi_min|snap_pct|carry_share|target_share_calc|air_yard_share_calc)_(l5|l10|season)$", "minutes / share 0-1", "mean over the last 5 / 10 games or this season of this share of the team's work (NHL: ice-time and shot shares, power-play and short-handed minutes; NFL: offensive snap share, carry, target and air-yard shares), games before the slate only", "before slate"),
+    (r"^(short_week|after_bye|roof|temp_f|wind_mph|weather_source)$", "text / F / mph", "NFL schedule and weather. weather_source = observed (game-time reading, NOT a forecast; weeks 1-4 only), forecast (issued before kickoff; only since 12-25) or indoor; blank = unknown, never filled in from after the game", "schedule / forecast"),
     (r"^stat_(l5|l10|season)$|^stat_std_l10$", "stat units", "the prop's stat (points, or the sum for combos) mean / std over prior games", "before slate"),
     (r"^hit_over_(l5|l10|season)_at_line$", "rate 0-1", "share of those prior games that went over the 3 h consensus line", "before slate + line at t3h"),
     (r"^opp_team_allowed_stat_", "stat units", "what the opposing TEAM allowed in total of that stat per game, last 10 / season (team level, not player)", "before slate"),
