@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% if g.available %}{{ g.away }} @ {{ g.home }}{% else %}Game{% endif %} - Syndicate</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="{{ url_for('static', filename='shared/favicon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='shared/standalone_shell.css') }}" />
+  <style>
+    :root{--bg:#07101c;--card:#0d1829;--line:#1c2d45;--text:#eef3fb;--muted:#9fb0c8;--teal:#7fe3c2;--gold:#f2c35b;--green:#5fd18a}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:var(--bg);color:var(--text)}
+    .gp{max-width:1180px;margin:0 auto;padding:12px 16px 40px}
+    .gp .meta{font-size:12px;color:var(--muted);margin:10px 0}
+    .gp .live{color:var(--green);font-weight:700}
+    .hero{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+    .team{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:700}
+    .team.home{flex-direction:row-reverse;text-align:right}
+    .team img{width:48px;height:48px;object-fit:contain}
+    .team .pts{font-size:30px}
+    .at{font-size:28px;color:var(--muted)}
+    h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:22px 0 8px;display:flex;justify-content:space-between;font-weight:700}
+    h2 small{color:var(--muted);letter-spacing:0;text-transform:none;font-weight:400}
+    .cols{display:grid;grid-template-columns:3fr 2fr;gap:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 16px}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th{font-weight:400;color:var(--muted);text-align:left;padding:10px 6px;border-bottom:1px solid var(--line)}
+    td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+    tr:last-child td{border-bottom:0}
+    .fan{color:var(--gold);font-weight:700}
+    .age{display:block;font-size:11px;color:var(--muted);font-weight:400}
+    .stale{opacity:.5}
+    .row{padding:11px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+    .row:last-child{border-bottom:0}
+    .row b{display:block}
+    .row span.sub{color:var(--muted);font-size:13px}
+    .pill{font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:999px;padding:4px 10px;height:fit-content;white-space:nowrap;background:#1a2638;color:var(--muted)}
+    .pill.watch{background:#3a2f12;color:var(--gold)}.pill.opportunity,.pill.place{background:#123a26;color:var(--green)}
+    .dash{border:1px dashed #38506f;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--muted)}
+    .tag{border:1px dashed var(--gold);color:var(--gold);border-radius:999px;font-size:11px;padding:2px 8px;letter-spacing:.06em}
+    .spark{display:flex;align-items:center;height:46px;gap:2px;margin:8px 0}
+    .spark i{display:block;flex:1;min-width:3px;border-radius:1px}
+    ul.facts{margin:8px 0 10px;padding-left:18px;font-size:14px;line-height:1.5}
+    .note{font-size:12px;color:var(--muted);padding:6px 0 10px}
+    @media (max-width:760px){.cols{grid-template-columns:1fr}.hero{flex-direction:column;align-items:stretch}.team,.team.home{flex-direction:row;text-align:left;font-size:19px}.at{display:none}table{font-size:13px}}
+  </style>
+</head>
+<body>
+  {% with active_sport_slug=sport, active_sport_name='' %}{% include 'shared/_standalone_app_header.html' %}{% endwith %}
+  <main class="gp">
+  {% if not g.available %}
+    <div class="card"><div class="row"><div><b>Game not found</b><span class="sub">{{ g.why }}</span></div></div></div>
+  {% else %}
+    <div class="meta">{{ g.title }} · {{ g.start_label }}{% if g.status == 'live' %} · <span class="live">● LIVE</span> {{ g.words }}{% elif g.status == 'final' %} · Final{% endif %}{% if g.tv %} · TV: {{ g.tv|join(', ') }}{% endif %}</div>
+    <section class="hero">
+      <div class="team">{% if g.away_logo %}<img src="{{ g.away_logo }}" alt="">{% endif %}<span>{{ g.away }}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
+      <div class="at">@</div>
+      <div class="team home">{% if g.home_logo %}<img src="{{ g.home_logo }}" alt="">{% endif %}<span>{{ g.home }}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
+    </section>
+
+    <div class="cols">
+    <div>
+      <h2>Lines <small>Fanatics first · age is when we last looked</small></h2>
+      <div class="card"><table>
+        <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line</th></tr>
+        {% for r in g.lines %}
+        <tr>
+          <td>{{ r.label }}</td>
+          <td>{% if r.fanatics %}<span class="fan {{ 'stale' if r.fanatics.stale }}">{{ r.fanatics.text }}</span><span class="age">{{ r.fanatics.age }} ago{{ ' · old' if r.fanatics.stale }}</span>{% else %}<span class="age">{{ r.why_not }}</span>{% endif %}</td>
+          <td>{% if r.other %}{{ r.other.text }}<span class="age">{{ r.other.book }} · {{ r.other.age }} ago{{ ' · old' if r.other.stale }}</span>{% else %}<span class="age">-</span>{% endif %}</td>
+          <td>{% if g.ours[r.market] %}{{ g.ours[r.market].text }}{% else %}<span class="age">{{ g.ours.why or 'not projected' }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+
+      {% if g.status == 'live' %}
+      <h2>Next drive <span class="tag">DESCRIPTION, NOT A PREDICTION</span></h2>
+      <div class="card">{% if g.next_drive.available %}
+        <div class="row"><div><b>{{ g.next_drive.head }}</b></div></div>
+        <ul class="facts">{% for f in g.next_drive.facts %}<li>{{ f }}</li>{% endfor %}</ul>
+      {% else %}<div class="note">{{ g.next_drive.why }}</div>{% endif %}</div>
+      {% endif %}
+
+      {% if g.status != 'pre' %}
+      <h2>Momentum <small>{{ g.momentum.label or 'Describes the game so far; not a prediction' }}</small></h2>
+      <div class="card">{% if g.momentum.available and g.momentum.margins %}
+        <div class="row"><div><b>{{ g.momentum.head }}</b></div></div>
+        <div class="spark" title="Margin after each score (home minus away)">{% set mx = (g.momentum.margins|map('abs')|max) or 1 %}{% for m in g.momentum.margins %}<i style="height:{{ [4, (m|abs)/mx*44]|max }}px;background:{{ 'var(--teal)' if m >= 0 else 'var(--gold)' }};align-self:{{ 'flex-end' if m >= 0 else 'flex-start' }}"></i>{% endfor %}</div>
+        <div class="note">Teal = {{ g.home }} ahead, gold = {{ g.away }} ahead, after each score.</div>
+        {% for s in g.momentum.recent|reverse %}<div class="row"><span class="sub">{{ s.clock }}</span><span>{{ s.team }} +{{ s.pts }}</span></div>{% endfor %}
+      {% else %}<div class="note">{{ g.momentum.why or g.momentum.head or 'Appears once the game starts.' }}</div>{% endif %}</div>
+
+      {% endif %}
+      <h2>The read <small>why, in sport terms</small></h2>
+      <div class="card">{% for c in g.read %}
+        <div class="row"><div><b>{{ c.head }}</b><span class="sub">{{ c.body }}</span></div><span class="pill {{ c.stage|lower|replace(' ', '') }}">{{ c.stage|upper }}</span></div>
+      {% endfor %}</div>
+    </div>
+    <aside>
+      <h2>Game info <small>coming next</small></h2>
+      <div class="card" style="padding:10px 16px">
+        {% for t in g.info_pending %}<div class="dash">{{ t }}</div>{% endfor %}
+      </div>
+      <h2>Your bets on this game</h2>
+      <div class="card"><div class="note">None saved. Tap Slip on any line to track it.</div></div>
+    </aside>
+    </div>
+    <div class="meta">Display only. No bet is placed or changed from this page. Board file written {{ g.updated or 'at an unknown time' }}.</div>
+  {% endif %}
+  </main>
+</body>
+</html>

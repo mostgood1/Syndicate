@@ -24,6 +24,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the page's ESPN parsers live in syndicate.features.shared.game_page
+
 SPORTS = {
     "nba": {"title": "NBA", "espn": ["basketball/nba"], "src": "nba_source", "dated": "utc"},
     "nhl": {"title": "NHL", "espn": ["hockey/nhl"], "src": "nhl_source", "dated": "utc"},
@@ -110,8 +112,43 @@ def espn_games(paths: list[str], dates: list[str], fetch=_get) -> list[dict]:
             pts = lambda c: int(c["score"]) if str(c.get("score") or "").isdigit() else None  # noqa: E731
             out.append({"id": str(e["id"]), "league": p.split("/")[-1], "start": e.get("date"), "state": state, "detail": st.get("shortDetail"), "period": (e.get("status") or {}).get("period"),
                         "clock": (e.get("status") or {}).get("displayClock"), "final": state == "post", "home": (home.get("team") or {}).get("displayName"), "away": (away.get("team") or {}).get("displayName"),
-                        "home_pts": pts(home) if state != "pre" else None, "away_pts": pts(away) if state != "pre" else None})
+                        "home_pts": pts(home) if state != "pre" else None, "away_pts": pts(away) if state != "pre" else None,
+                        "tv": _tv(comp), "situation": _situation(comp), "espn_path": p})
     return out
+
+
+def _tv(comp: dict) -> list:
+    """National and geo TV names from the scoreboard competition (the same call, no extra request). Empty when the feed has none."""
+    from syndicate.features.shared.game_page import parse_broadcasts
+    return parse_broadcasts(comp)
+
+
+def _situation(comp: dict) -> dict:
+    """Football's live situation from the scoreboard competition (possession, down and distance, red zone); {} for other sports or when absent."""
+    sit = comp.get("situation") or {}
+    if not sit:
+        return {}
+    poss = str(sit.get("possession") or "")
+    team = next((((c.get("team") or {}).get("displayName")) for c in comp.get("competitors") or [] if str((c.get("team") or {}).get("id")) == poss), None)
+    return {"possession_team": team, "down_distance": sit.get("downDistanceText") or sit.get("shortDownDistanceText"), "is_red_zone": bool(sit.get("isRedZone"))}
+
+
+def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
+    """Play-by-play for LIVE games only (one ESPN summary request each, spaced): the page's momentum read. A failure leaves the game without plays."""
+    from syndicate.features.shared.game_page import parse_plays
+    n = 0
+    for g in games:
+        if g.get("state") != "in" or n >= limit:
+            continue
+        try:
+            d = fetch(f"https://site.api.espn.com/apis/site/v2/sports/{g['espn_path']}/summary?event={g['id']}")
+        except Exception as exc:  # noqa: BLE001 -- plays are an extra
+            print(f"BOARD_PLAYS_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
+            continue
+        g["plays"] = parse_plays(d)
+        n += 1
+        time.sleep(0.6)
+    return n
 
 
 def name_index(qdir: Path, cache_path: Path, files: list[str]) -> dict:
@@ -329,6 +366,7 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
     et = datetime.fromtimestamp(now, ZoneInfo("America/New_York")).date()
     dates = [f"{et:%Y%m%d}", f"{(et + timedelta(days=1)):%Y%m%d}"]
     games = espn_games(cfg["espn"], dates, fetch)
+    add_plays(games, fetch)
     qdir = root / cfg["src"] / "tracking" / "book_quotes"
     sfiles = _state_files(qdir, cfg, now)
     names = name_index(qdir, root / "scenario" / f".board_names_{sport}.json", [f.replace(".state.json", ".jsonl") for f in sfiles])
