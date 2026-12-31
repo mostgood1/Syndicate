@@ -3973,6 +3973,34 @@ def _suggested_line_key(row: Mapping[str, Any]) -> tuple:
     )
 
 
+SUGGESTED_BASIS_PRICE_ONLY = "price_only"
+SUGGESTED_BASIS_REASON = "price_plus_reason"
+SUGGESTED_PRICE_ONLY_LABEL = "Better price only, no reason of ours"
+
+
+def _stamp_suggested_basis(row: dict[str, Any]) -> None:
+    """DISPLAY ONLY: say whether a suggested row has any reason of ours beyond its price.
+
+    Suggested is a pure price test (market EV against a two-sided fair; `model agreement is not a
+    criterion`). Amyn's rule: price is never the reason for a pick. So a suggested row with no reason of
+    ours (`signal_rules.has_reason_of_ours`) is labelled, not removed. Writes two display
+    fields; the Suggested flag, ranking, stake and orders never read them. `suggested_basis` is None
+    on a row that is not suggested.
+    """
+    if row.get("suggested") is not True:
+        row["suggested_basis"] = None
+        row["suggested_basis_label"] = None
+        return
+    from syndicate.features.shared import signal_rules
+
+    if signal_rules.has_reason_of_ours(row):
+        row["suggested_basis"] = SUGGESTED_BASIS_REASON
+        row["suggested_basis_label"] = None
+    else:
+        row["suggested_basis"] = SUGGESTED_BASIS_PRICE_ONLY
+        row["suggested_basis_label"] = SUGGESTED_PRICE_ONLY_LABEL
+
+
 def _stamp_suggested(rows: list[dict[str, Any]]) -> dict[str, int]:
     """Stamp `suggested` / `suggested_reasons` on every row; return the count per sport.
 
@@ -3997,6 +4025,7 @@ def _stamp_suggested(rows: list[dict[str, Any]]) -> dict[str, int]:
                     reasons.append("honest_ev_below_min")
         row["suggested_reasons"] = reasons
         row["suggested"] = not reasons
+        _stamp_suggested_basis(row)
         if row["suggested"]:
             key = _suggested_line_key(row)
             incumbent = best.get(key)
@@ -4012,6 +4041,7 @@ def _stamp_suggested(rows: list[dict[str, Any]]) -> dict[str, int]:
                 best[key] = row
             loser["suggested"] = False
             loser["suggested_reasons"] = ["other_side_suggested"]
+            _stamp_suggested_basis(loser)
     counts: dict[str, int] = {}
     for row in rows:
         if row.get("suggested"):

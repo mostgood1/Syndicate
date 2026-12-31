@@ -168,3 +168,118 @@ def dedupe(hits: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         e["lines"].sort()
     out.sort(key=lambda e: (-ORDER[e["stage"]], str(e["game_key"]), str(e["market"])))
     return out
+
+
+# --- What "Suggested" means (2026-12-31, Amyn's card "Only plays with a reason") --------------------------------
+# Display only. Suggested = the board's flag (a price test) AND a reason of ours (model edge in this side's favour
+# today; a sport reason when the prop/game reasons are wired in). A flagged play with no reason is "Better price":
+# a separate list, never called Suggested. The flag itself, its stamp, ranking, stakes and every order or plan
+# path are unchanged and keep reading `row["suggested"]`.
+SUGGESTED = "Suggested"
+BETTER_PRICE = "Better price"
+
+
+# The test below is the cheat sheets' `sim_backs_pick` moved here, so every surface asks one place (Amyn 2026-10-15,
+# "1-point floor"; "price plays until graded"). `tests/test_signal_rules.py` pins it equal to the cheat-sheet copy.
+SIM_AGAINST = frozenset({"disagrees", "live_disagrees", "contradicts", "live_contradicts", "neutral"})
+SIM_BACKING_FLOOR = 0.01
+UNGRADED_SIM_MARKETS = frozenset({("nhl", "spreads")})
+
+
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def sim_backs(sim_view: Any, sport: Any, market: Any, p_model: Any, p_market: Any) -> bool:
+    """Our sim clears the market's price by a full point, does not disagree, and the market is graded."""
+    if str(sim_view or "").strip().lower() in SIM_AGAINST:
+        return False
+    m = str(market or "").strip().lower()
+    if (str(sport or "").strip().lower(), m.removeprefix("alternate_")) in UNGRADED_SIM_MARKETS:
+        return False
+    pm, pk = _num(p_model), _num(p_market)
+    return pm is not None and pk is not None and pm - pk >= SIM_BACKING_FLOOR - 1e-9
+
+
+def _row_probs(row: Mapping[str, Any]) -> tuple[float | None, float | None]:
+    p_model = _num(row.get("model_probability"))
+    if p_model is None:
+        try:
+            from syndicate.features.shared.layer2_board import _model_prob_for_side
+
+            p_model = _num(_model_prob_for_side(row))
+        except Exception:
+            p_model = None
+    quote = row.get("quote") if isinstance(row.get("quote"), Mapping) else {}
+    p_market = _num(quote.get("fair_probability"))
+    if p_market is None:
+        p_market = _num(row.get("fair_probability"))
+    return p_model, p_market
+
+
+def cell_beats_market(row: Mapping[str, Any]) -> bool:
+    """Our number counts as a reason only where the graded cell says it BEAT the market (verdict_class beats_market).
+
+    `loses_to_market`, `parity`, unmeasured and absent all fail: a number that tied or lost to the book on graded
+    games, or was never graded, adds nothing the price does not already say (Amyn's rule: price is never the reason).
+    """
+    proj = row.get("projection") if isinstance(row.get("projection"), Mapping) else {}
+    skill = proj.get("model_skill") if isinstance(proj.get("model_skill"), Mapping) else {}
+    return str(skill.get("verdict_class") or "").strip().lower() == "beats_market"
+
+
+def has_reason_of_ours(row: Mapping[str, Any]) -> bool:
+    """The one test for "a reason of ours" on a board row. Display only.
+
+    The sim backs the side (`sim_backs`) in a cell it has graded as beating the market (`cell_beats_market`), OR a real sport reason is on the row and our number is not on the other
+    side. An edge of 0.1 is not a reason; a missing probability is not one either (unknown is never a reason).
+    """
+    p_model, p_market = _row_probs(row)
+    view = row.get("sim_view")
+    if cell_beats_market(row) and sim_backs(view, row.get("sport"), row.get("market"), p_model, p_market):
+        return True
+    if row.get("sport_reason_real"):
+        against = str(view or "").strip().lower() in SIM_AGAINST or (p_model is not None and p_market is not None and p_model < p_market)
+        return not against
+    return False
+
+
+PROVEN_TEXT = "Proven market"
+BACKED_TEXT = "Backed by our data, not proven yet"
+
+
+def _has_price(row: Mapping[str, Any]) -> bool:
+    quote = row.get("quote") if isinstance(row.get("quote"), Mapping) else {}
+    check = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+    return any(_num(x) is not None for x in (quote.get("price"), check.get("price"), row.get("price")))
+
+
+def suggested_label(row: Mapping[str, Any]) -> str | None:
+    """`"Suggested"`, `"Better price"` or None, for a board or sheet row. The one place a surface asks what to call a play.
+
+    Suggested = a reason of ours (`has_reason_of_ours`) on a play that has a price at a book. The board's price flag is
+    no longer required: a play whose `sport_reason_real` is true and that carries a price is Suggested even if the price
+    test did not flag it. A flagged play with no reason is Better price. Display only: the flag, ranking, stakes and every
+    order or plan path still read `row["suggested"]` and never this label. Suggested never means Place this bet.
+    """
+    flagged = row.get("suggested") is True
+    if not flagged and not (row.get("sport_reason_real") and _has_price(row)):
+        return None
+    return SUGGESTED if has_reason_of_ours(row) else (BETTER_PRICE if flagged else None)
+
+
+def suggested_tier(row: Mapping[str, Any]) -> str | None:
+    """The sub-label for a Suggested play: "Proven market" only where the cell graded as beating the market, else "Backed by our data, not proven yet"."""
+    if suggested_label(row) != SUGGESTED:
+        return None
+    return PROVEN_TEXT if cell_beats_market(row) else BACKED_TEXT
+
+
+def suggested_grade_note(row: Mapping[str, Any]) -> str | None:
+    """Plain words on how our number has graded in this market, for any Suggested play whose market did not beat the book."""
+    proj = row.get("projection") if isinstance(row.get("projection"), Mapping) else {}
+    skill = proj.get("model_skill") if isinstance(proj.get("model_skill"), Mapping) else {}
+    v = str(skill.get("verdict_class") or "").strip().lower()
+    return {"loses_to_market": "In this market our number has graded worse than the books.",
+            "parity": "In this market our number has only tied the books.",
+            "beats_market": None}.get(v, "This market has not been graded yet.")
