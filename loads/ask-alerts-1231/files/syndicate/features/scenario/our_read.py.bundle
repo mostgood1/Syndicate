@@ -275,6 +275,30 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
     return out
 
 
+def headline(ours: float | None, source: str, market: float | None, market_label: str, unit: str = "point", fan_line: float | None = None) -> dict | None:
+    """The one comparison Amyn reads first: our number against the market line, in one place, with the numbers named so the page can set them in bold. Display only; a lower number is a comparison, not a bet call.
+    market_label names whose line it is (the books' middle; Fanatics' own line when it has one is returned too). Nothing is returned when either number is missing."""
+    if ours is None or market is None:
+        return None
+    ours, market = float(round(float(ours))), float(market)          # the gap is between the two numbers as shown
+    d = market - ours                                       # positive: the market is above ours, ours is on the under side
+    gap = abs(d)
+    u = unit if gap == 1 else unit + "s"
+    if gap < 1.5:
+        verdict, side = "about the same: no edge", None
+    else:
+        verdict, side = f"ours is {gap:g} {u} {'lower' if d > 0 else 'higher'} ({'under' if d > 0 else 'over'} side)", ("under" if d > 0 else "over")
+    if gap >= 10:
+        verdict += "; a gap this big usually means the score, clock or line is off, so check your screen"
+    parts = [{"t": "Ours ", "b": False}, {"t": f"{ours:.0f}", "b": True}, {"t": " · ", "b": False}, {"t": f"{market_label} ", "b": False}, {"t": f"{market:g}", "b": True}, {"t": f" · {verdict}", "b": False}]
+    text = "".join(x["t"] for x in parts)
+    out = {"text": text, "parts": parts, "ours": round(ours, 1), "market": market, "market_label": market_label, "gap": round(gap, 1), "side": side, "ours_source": source,
+           "note": "A comparison of two numbers, not a bet call."}
+    if fan_line is not None:
+        out["fanatics_line"] = float(fan_line)
+    return out
+
+
 def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left: float | None, pre: dict | None, c, books_mid: float | None, women: bool = False, prof: dict | None = None, sim: dict | None = None) -> list[str]:
     """The OUR READ lines for one segment ('g' full game or 'h1' first half). c is CH.calc's result (a dict, or a plain reason string)."""
     out: list[str] = []

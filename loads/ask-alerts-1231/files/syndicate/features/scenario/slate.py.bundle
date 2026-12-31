@@ -387,7 +387,14 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
     if league in ("ncaaw", "nbalive") and seg == "g" and left:
         sim = OR.similar_women(root, left * 60, score, mid, nba=nba)
     ours = OR.lines(g2, seg, score, el, left, pre, c, mid, women, None if women else OR.profiles(root), sim)
-    return {"ours": ours, "books_read": books, "basis": OR.basis(dict(g2, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
+    ours_n, ours_src = None, ""
+    if isinstance(c, dict) and c.get("to_go") is not None:
+        ours_n, ours_src = score + float(c["to_go"]), "our past-game table"
+    elif isinstance(sim, dict) and sim.get("mean") is not None and not sim.get("why") and sim.get("passed"):
+        ours_n, ours_src = score + float(sim["mean"]), "our past-game table"
+    fan_line = fan.get("line") if isinstance(fan, dict) and not fan.get("gone") else None
+    head = OR.headline(ours_n, ours_src, mid, "Market (books' middle)", fan_line=fan_line)
+    return {"ours": ours, "books_read": books, "headline": head, "basis": OR.basis(dict(g2, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
 
 
 def _screen(g: dict, screen: dict | None) -> dict:

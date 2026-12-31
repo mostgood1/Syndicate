@@ -748,7 +748,7 @@
     },
     {
       "path": "syndicate/features/scenario/our_read.py",
-      "new_sha256": "fd38d7a5c3d21803c062b2dc9c8fd354d577f8cabb1c60f052434efc6785a942",
+      "new_sha256": "4981cbeb592ce3a4e1d6738d8e1da3692ceba17c9dae0337dc120734a1b8eced",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d"
@@ -868,7 +868,7 @@
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "6466676f217358c8402b9a00f23785b43d7b276265e6589ea4827b95045a54e8",
+      "new_sha256": "aec6d038dfbc534b1348a1df09ef6420cbf3c2e7a089d51f3c16745fe601f473",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d"
