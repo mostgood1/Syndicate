@@ -102,3 +102,16 @@ def test_team_marks_unknown_team_is_none_not_a_guess():
     from syndicate.features.scenario import team_marks as TM
     r = TM.stamp({"away": "No Such Team", "home": "Nobody FC"}, "nba")
     assert r["away_logo"] is None and r["home_short"] is None
+
+
+def test_short_label_rule_pro_league_code_college_espn_abbreviation(monkeypatch):
+    """One label rule: pro teams show the league's own code (SAS, NYK, NOP, TBL), college teams ESPN's abbreviation (FLA, MISS, MIZ)."""
+    from syndicate.features.scenario import team_marks as TM
+    assert [TM.league_code("nba", x) for x in ("SA", "NY", "NO")] == ["SAS", "NYK", "NOP"]
+    assert TM.league_code("nhl", "TB") == "TBL"
+    assert [TM.league_code("ncaaf", x) for x in ("FLA", "MISS", "MIZ")] == ["FLA", "MISS", "MIZ"]
+    assert [TM.league_code("ncaab", x) for x in ("FLA", "MISS", "MIZ")] == ["FLA", "MISS", "MIZ"]
+    # end to end through the branding abbreviation index
+    monkeypatch.setattr(TM, "_abbr_index", lambda sport: {TM.TL._norm("San Antonio Spurs"): "SA", TM.TL._norm("Tampa Bay Lightning"): "TB", TM.TL._norm("Ole Miss Rebels"): "MISS", TM.TL._norm("Missouri Tigers"): "MIZ", TM.TL._norm("Florida Gators"): "FLA"})
+    assert TM.short_name("nba", "San Antonio Spurs") == "SAS" and TM.short_name("nhl", "Tampa Bay Lightning") == "TBL"
+    assert (TM.short_name("ncaaf", "Ole Miss Rebels"), TM.short_name("ncaaf", "Missouri Tigers"), TM.short_name("ncaaf", "Florida Gators")) == ("MISS", "MIZ", "FLA")

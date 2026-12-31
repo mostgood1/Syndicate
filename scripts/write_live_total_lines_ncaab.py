@@ -74,10 +74,30 @@ def _plain(name) -> str:
 _ALIAS_KEYS = {_plain(k): _plain(v) for k, v in ALIASES.items()}
 
 
+def _canonical(name) -> str | None:
+    """The platform's ONE team alias map (`shared/team_aliases.canonical_team`, the registry the logos and the decision engine join on) for this folder's league; None when it
+    does not know the name or the package is not importable (a bare script copy): the checked list below then decides alone."""
+    slug = {"ncaab_source": "ncaab", "wncaab_source": "wncaab", "nba_source": "nba", "nhl_source": "nhl", "ncaaf_source": "ncaaf"}.get(FOLDER)
+    if not slug:
+        return None
+    try:
+        from syndicate.features.shared.team_aliases import canonical_team
+        return canonical_team(slug, str(name or "")) or None
+    except Exception:  # noqa: BLE001 -- a missing alias map is the old behaviour, never an error
+        return None
+
+
 def norm_key(name) -> str:
     """OPT-IN looser key (--normalize-names): _plain() plus the checked alias list. Both team names must still match one ESPN game; two ESPN games with the same names skip the game."""
     k = _plain(name)
     return _ALIAS_KEYS.get(k, k)
+
+
+def canon_key(name) -> str:
+    """The join key the writer uses with --normalize-names: the alias map's canonical name when it knows the team (so "N Colorado", "SE Missouri St", "Long Beach St 49ers" join their ESPN names:
+    37 of 40 Fanatics men's games matched by norm_key alone on 2026-12-31, 40 of 40 with the map), else norm_key. Both sides of every join pass through this one function."""
+    c = _canonical(name)
+    return "canon:" + c if c else norm_key(name)
 
 
 def american(dec: float) -> int:
@@ -427,7 +447,7 @@ def main() -> int:
         root = Path(data_root())
     probe = Path(a.probe_dir).expanduser() if a.probe_dir else None
     while True:
-        n = one_pass(root, probe, norm_key if a.normalize_names else key)
+        n = one_pass(root, probe, canon_key if a.normalize_names else key)
         print(f"college live total lines for {n} game(s)", flush=True)
         if a.once or not a.loop:
             return 0

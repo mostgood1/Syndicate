@@ -30,9 +30,35 @@ def _abbr_index(sport: str) -> dict[str, str]:
     return out
 
 
+_NFL_LEAGUE_CODE = {"WSH": "WAS"}
+
+
+def league_code(sport: str, abbr: str | None) -> str | None:
+    """The label rule for the whole app: ESPN's abbreviation for college teams (FLA, MISS, MIZ), the league's OWN code for pro teams (SAS, NYK, NOP, TBL, not SA, NY, NO, TB), which is what
+    the NBA and NHL cards show. NBA goes through the NBA cards' own tri-code map, NHL through the alias map's ESPN supplement."""
+    if not abbr:
+        return None
+    a = str(abbr).strip().upper()
+    if sport == "nba":
+        try:
+            from syndicate.features.nba.cards import _canonical_nba_tri
+            return _canonical_nba_tri(a)
+        except Exception:  # noqa: BLE001
+            return {"SA": "SAS", "NY": "NYK", "NO": "NOP", "GS": "GSW", "PHO": "PHX", "WSH": "WAS", "UTAH": "UTA"}.get(a, a)
+    if sport == "nhl":
+        try:
+            from syndicate.features.shared.team_aliases import _NHL_ESPN_ABBR_SUPPLEMENT as sup
+        except Exception:  # noqa: BLE001
+            sup = {"la": "LAK", "nj": "NJD", "sj": "SJS", "tb": "TBL"}
+        return sup.get(a.lower(), a)
+    if sport == "nfl":
+        return _NFL_LEAGUE_CODE.get(a, a)
+    return a
+
+
 def short_name(sport: str, name) -> str | None:
     idx = _abbr_index(sport)
-    return idx.get(TL._norm(name)) if idx else None
+    return league_code(sport, idx.get(TL._norm(name))) if idx else None
 
 
 def stamp(row: dict, league: str) -> dict:
