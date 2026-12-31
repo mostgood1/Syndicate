@@ -5563,6 +5563,11 @@ def board_layer2_shortlist_api():
     live_state_ceiling = _layer2_live_state_max_build_age_seconds()
     build_age_seconds = _layer2_build_age_seconds(shortlist.get("written_at"))
     rows, rows_live_state_stale = _label_stale_live_rows(rows, build_age_seconds, live_state_ceiling)
+    # DISPLAY ONLY, default off (SYNDICATE_SURFACE_SHEET_VERDICT): the cheat sheet's "Not a bet" / "Not proven yet" words,
+    # read from the sheet's own label functions, so one bet carries one verdict on every surface.
+    from syndicate.features.shared import surface_verdict
+
+    rows = list(surface_verdict.stamp_rows(rows))
 
     return _no_cache_response(
         jsonify(
