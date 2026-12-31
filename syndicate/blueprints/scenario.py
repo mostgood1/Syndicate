@@ -765,6 +765,21 @@ def ask_alerts():
         return jsonify({"ok": True, "on": False, "alerts": []})
 
 
+@scenario_bp.route("/api/ask/alerts/type", methods=["POST"])
+def ask_alerts_type():
+    """Turn one alert type on or off from the page: {"type": "gap_total", "on": true}. Writes one small switch file (`scenario/alert_types.json`); changes nothing else. Display only."""
+    try:
+        from syndicate.features.scenario import blowout_alerts as BA
+        from syndicate.features.shared.refresh_state_store import data_root
+        b = request.get_json(silent=True) or {}
+        return jsonify({"ok": True, "types": BA.set_type(data_root(), str(b.get("type") or "")[:40], bool(b.get("on")))})
+    except ValueError as exc:
+        return jsonify({"ok": False, "why": str(exc)}), 400
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_ALERT_TYPE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": False, "why": "could not save"}), 500
+
+
 @scenario_bp.route("/api/ask/push/subscribe", methods=["POST"])
 def ask_push_subscribe():
     """A phone's Web Push subscription for the blowout alerts (default off: `scenario/push_alerts.json` {"on": true}). Stores the subscription; sends nothing."""

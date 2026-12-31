@@ -4409,6 +4409,40 @@
    },
    "max_stage": "watch",
    "failed_test": true
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask / bet-scoring",
+   "status": "off",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "alerts": true
+   },
+   "id": "gap_total_5",
+   "name": "Our number vs the market, 5+ points (basketball full game; halves and quarters are coming)",
+   "scope": {
+    "sport": "nba,ncaab,wncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full"
+   },
+   "trigger": {
+    "text": "our live number (re-simulation, from the same record as the score and clock) differs from the market total by 5+ points; market = Fanatics, then DraftKings, then the freshest other sportsbook, changed or re-checked within 120 s; held until 8 minutes played (men) or the first quarter is over (women, NBA); again only when the gap grows by 3",
+    "fresh": "quote_120s",
+    "evaluator": "syndicate.features.scenario.gap_alerts.alert_for"
+   },
+   "record": {
+    "text": "none yet: still being measured; an alert is a Watch-level look, never a pick",
+    "basis": "consensus_fair"
+   },
+   "switch": {
+    "file": "scenario/alert_types.json",
+    "key": "gap_total",
+    "default_when_absent": "off"
+   }
   }
  ]
 }

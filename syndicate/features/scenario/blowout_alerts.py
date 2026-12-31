@@ -30,6 +30,38 @@ def enabled(root) -> bool:
         return False
 
 
+TYPES_FILE = "alert_types.json"
+# Each alert type has its own on/off switch (`scenario/alert_types.json` {"<type>": true|false}); the master switch above still turns everything off. Absent = the type's default.
+TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
+             "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market (5+ points)", False)}
+
+
+def type_on(root, name: str) -> bool:
+    default = TYPE_INFO.get(name, (name, True))[1]
+    v = _load(Path(root) / "scenario" / TYPES_FILE).get(name)
+    return default if v is None else bool(v)
+
+
+def types(root) -> dict:
+    out = {n: {"label": lab, "on": type_on(root, n), "default": d} for n, (lab, d) in TYPE_INFO.items()}
+    out["gap_total"]["coming"] = _gap().COMING
+    return out
+
+
+def set_type(root, name: str, on: bool) -> dict:
+    """Turn one alert type on or off (a small file; nothing else changes). Unknown types are refused."""
+    if name not in TYPE_INFO:
+        raise ValueError("unknown alert type")
+    p = Path(root) / "scenario" / TYPES_FILE
+    cur = _load(p)
+    cur[name] = bool(on)
+    tmp = p.with_suffix(".tmp")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps(cur, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, p)
+    return types(root)
+
+
 def _fmt_clock(left_s) -> str:
     left_s = float(left_s or 0)
     return f"{int(left_s // 60)}:{int(left_s % 60):02d}"
@@ -161,13 +193,19 @@ def women_close_alert_for(row: dict, now: float) -> dict | None:
     return _close_alert(row, now, True)
 
 
+def _gap():
+    from syndicate.features.scenario import gap_alerts
+    return gap_alerts
+
+
 # A rule is {"name", "rows": (root, now) -> live rows, "alert": (row, now) -> alert dict with "rule", "key", "id", "fired_at", "title", "text", "link", "primary", ... or None,
 # "settle": (alert, root) -> result dict | None (still on) | False (gone without a result)}. A second rule or sport (another spot, another league's box) plugs in HERE with
 # its own row source, trigger and settle; the switch, the one-file store, the log, the banner and the push all stay the same.
 RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "settle": _blowout_settle},
          {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle},
          {"name": "blowout_close", "rows": _blowout_rows, "alert": close_alert_for, "settle": _blowout_settle},
-         {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle}]
+         {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle},
+         {"name": "gap_total", "rows": lambda root, now: _gap().rows(root, now), "alert": lambda row, now: _gap().alert_for(row, now), "settle": lambda a, root: _gap().settle(a, root)}]
 
 
 def _own_sha() -> str:
@@ -238,7 +276,14 @@ def update(root, now: float | None = None) -> dict:
     fired = graded = 0
     rules = {r["name"]: r for r in RULES}
     for rule in RULES:
-        for row in rule["rows"](root, now):
+        if not type_on(root, rule["name"]):
+            continue
+        try:
+            rule_rows = rule["rows"](root, now)
+        except Exception as exc:  # noqa: BLE001 -- one rule failing must not stop the others
+            _log(root, {"event": "rule_failed", "at": now, "rule": rule["name"], "error": f"{type(exc).__name__}: {exc}"[:200]})
+            continue
+        for row in rule_rows:
             a = rule["alert"](row, now)
             if not a:
                 _watch(root, st, row, rule["name"], now)
@@ -310,6 +355,7 @@ def current(root, now: float | None = None) -> dict:
     rows.sort(key=lambda a: -float(a.get("fired_at") or 0))
     out = {"on": True, "alerts": rows[:10], "updated": st.get("updated"), "code": st.get("code")}
     out.update(job_status(root, st.get("updated"), now))
+    out["types"] = types(root)
     try:
         from syndicate.features.scenario import webpush
         key = webpush.public_key(root)

@@ -1,0 +1,89 @@
+"""Our number vs the market (5+ points), basketball: default off, own switch, our number from the same record as the score and clock, Fanatics then DraftKings then the freshest other book (named), held early in the game,
+one alert per game/segment/direction and again only when the gap grows by 3, never a half against a full game, never Kalshi or Polymarket."""
+import datetime as dt
+import json
+import time
+
+from syndicate.features.scenario import blowout_alerts as BA
+from syndicate.features.scenario import gap_alerts as GA
+
+
+def _item(ours=150.0, sport="wncaab", per=3, left=300, rows=None, seg="g"):
+    rows = rows if rows is not None else [{"book": "fanatics", "line": 142.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]
+    return {"sport": sport, "league": "ncaaw", "id": "7", "away": "A", "home": "B", "away_pts": 60, "home_pts": 55, "clock": "Q3 5:00", "state": {"period": per, "clockSeconds": left},
+            "seg": seg, "ours": ours, "ours_label": "the live re-simulation", "rows": rows}
+
+
+def test_gap_of_five_or_more_fires_and_names_everything():
+    a = GA.alert_for(_item(), 1000.0)
+    assert a and a["direction"] == "over" and a["gap"] == 7.5 and a["primary"] == "Fanatics" and a["level"] == "watch"
+    for must in ("our number 150.0", "Fanatics line 142.5", "over -110", "7.5 points above", "no measured record yet", "Not a bet call"):
+        assert must in a["text"]
+    assert GA.alert_for(_item(ours=146.0), 1000.0) is None                      # 3.5: below the line
+    u = GA.alert_for(_item(ours=136.0), 1000.0)
+    assert u["direction"] == "under" and "under -110" in u["text"] and "below" in u["text"]
+
+
+def test_market_line_order_and_freshness_and_never_an_exchange():
+    r = lambda b, line, seen=10, gone=False: {"book": b, "line": line, "over": -110, "under": -110, "age_s": 30, "seen_age_s": seen, "gone": gone}
+    assert GA.pick_market([r("betmgm", 140.5), r("draftkings", 141.5), r("fanatics", 142.5)])[1] == "fanatics"
+    assert GA.pick_market([r("betmgm", 140.5), r("draftkings", 141.5), r("fanatics", 142.5, seen=400)])[1] == "draftkings"
+    row, tier = GA.pick_market([r("betmgm", 140.5), r("polymarket", 150.5), r("kalshi", 151.5)])
+    assert tier == "other" and row["book"] == "betmgm"
+    assert GA.pick_market([r("kalshi", 151.5), r("fanatics", 142.5, gone=True)]) is None
+    a = GA.alert_for(_item(rows=[r("betmgm", 140.5)], ours=150.0), 1.0)
+    assert a["primary"] == "BetMGM (not Fanatics)" and "not a Fanatics line" in a["text"]
+
+
+def test_held_until_the_game_has_history_and_a_half_is_never_set_against_a_finished_half():
+    assert GA.alert_for(_item(per=1, left=500), 1.0) is None                                     # women's/NBA: first quarter not over
+    assert GA.alert_for(_item(sport="nba", per=1, left=60), 1.0) is None
+    assert GA.alert_for(_item(sport="nba", per=2, left=600), 1.0)
+    assert GA.alert_for(_item(sport="ncaab", per=1, left=900), 1.0) is None                     # men's: 5 minutes played
+    assert GA.alert_for(_item(sport="ncaab", per=1, left=700), 1.0)                              # 8:20 played
+    assert GA.alert_for(_item(sport="ncaab", per=2, left=900, seg="h1"), 1.0) is None            # the first half is over
+    assert GA.alert_for(_item(sport="wncaab", per=3, seg="h1"), 1.0) is None
+
+
+def test_again_only_when_the_gap_grows_by_three():
+    keys = [GA.alert_for(_item(ours=o), 1.0)["key"] for o in (147.6, 149.0, 150.6, 153.6)]      # gaps 5.1, 6.5, 8.1, 11.1
+    assert keys[0] == keys[1] and keys[2] != keys[1] and keys[3] != keys[2]
+
+
+def _root(tmp_path, ours=150.0, per=3, left=300, now=None):
+    now = now or time.time()
+    sc = tmp_path / "scenario"; sc.mkdir()
+    iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
+    ev = tmp_path / "live_evidence" / "wncaab"; ev.mkdir(parents=True)
+    day = (dt.datetime.fromtimestamp(now, dt.timezone.utc) + dt.timedelta(hours=-6)).strftime("%Y-%m-%d")
+    rec = {"source": "live_resim", "event_id": "7", "away_name": "A", "home_name": "B", "observed_at": iso(30), "refusal": None, "closed": False,
+           "state": {"period": per, "clockSeconds": left, "homeScore": 55, "awayScore": 60}, "proj": {"total": ours}, "segments": {"h1": {"total_mean": 70.0, "settled": True}}}
+    (ev / f"{day}.jsonl").write_text(json.dumps({"event_id": "old", "observed_at": iso(5000), "source": "live_resim"}) + "\n" + json.dumps(rec) + "\n")
+    g = {"home": "B", "away": "A", "home_pts": 55, "away_pts": 60, "period": per, "clock_seconds": left, "state": "in", "final": False, "updated": iso(1)}
+    (sc / "live_box_wncaab.json").write_text(json.dumps({"games": {"7": g}}))
+    (sc / "live_total_lines_wncaab.json").write_text(json.dumps({"games": {"7": {"g": {"books": [{"book": "draftkings", "line": 142.5, "over": -105, "under": -115, "at": iso(20), "seen": iso(5), "live": True, "gone": False}]}}}}))
+    (sc / "blowout_alerts.json").write_text(json.dumps({"on": True}))
+    return now
+
+
+def test_default_off_then_its_own_switch_fires_once_through_the_shared_job(tmp_path):
+    now = _root(tmp_path)
+    assert BA.update(tmp_path, now)["fired"] == 0                                   # master on, this type off by default
+    BA.set_type(tmp_path, "gap_total", True)
+    assert BA.update(tmp_path, now)["fired"] == 1 and BA.update(tmp_path, now + 15)["fired"] == 0
+    a = BA.current(tmp_path, now)["alerts"][0]
+    assert a["rule"] == "gap_total" and a["primary"] == "DraftKings" and a["seg"] == "g" and BA.current(tmp_path, now)["types"]["gap_total"]["on"] is True
+    BA.set_type(tmp_path, "gap_total", False)
+    assert BA.types(tmp_path)["gap_total"]["on"] is False and BA.types(tmp_path)["blowout_under"]["on"] is True
+
+
+def test_a_game_with_an_old_record_or_the_settled_half_gives_nothing(tmp_path):
+    now = _root(tmp_path)
+    BA.set_type(tmp_path, "gap_total", True)
+    assert [i["seg"] for i in GA.items(tmp_path, now)] == ["g"]                      # the settled first half has no number to compare
+    assert GA.items(tmp_path, now + 400) == []                                       # our number is older than 5 minutes
+    try:
+        BA.set_type(tmp_path, "nonsense", True)
+        raise AssertionError("should refuse")
+    except ValueError:
+        pass

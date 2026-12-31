@@ -1,0 +1,231 @@
+"""'Our number disagrees with the market by 5 or more points' alerts for basketball (NBA, men's and women's college). DEFAULT OFF (its own switch in `scenario/alert_types.json`: {"gap_total": true}). Display and record only: it never places or sizes a bet.
+
+A "worth a look" at Watch level, never a pick. This rule has no measured record yet; every alert says so.
+
+OUR number comes from a provider you can swap (PROVIDERS): today `resim` = the live re-simulation's number written to `live_evidence/<sport>/<date>.jsonl` (`proj.total` for the full game, the unsettled `segments.h1` mean
+for the first half), read from the same record as the score and clock it was made at, so a number is never set against a different moment. Provider `raw` = the same file's un-anchored number
+(`extra.rawModelTotal`, NBA only). Which one the page shows is being traced; the alert says which one it used.
+The MARKET line is Fanatics, then DraftKings, then the freshest other sportsbook (named), and must be fresh (a change or a re-check within 2 minutes, not dropped from our last pull). Never Kalshi or Polymarket.
+Never the market's own number relabelled as ours, never a pregame number against a live line, never a full-game number against a half.
+Held until the game has some history: full game after 8 minutes played (men) or the first quarter (women, NBA); the first half after 8 minutes (men) or the first quarter (women, NBA).
+One alert per game, segment and direction; again only when the gap grows by another 3 points. Only the live FULL-GAME total is wired. Halves and quarters (and live spreads) sit behind the same interface, off (DORMANT_SEGMENTS): COMING says so on the page."""
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+GAP_MIN = 5.0
+GROW = 3.0
+FRESH_S = 120.0
+EVIDENCE_MAX_AGE_S = 300.0         # our number must be from within 5 minutes of now
+TAIL_BYTES = 700_000
+SPORTS = {"nba": "nbalive", "ncaab": "ncaamb", "wncaab": "ncaaw"}      # evidence folder -> slate key
+SEGMENTS = ("g",)                       # live and wired. Half and quarter alerts are built behind the same interface and switched off: no half or quarter number of our own is settled yet.
+DORMANT_SEGMENTS = ("h1", "q1", "q2", "q3", "q4")
+COMING = "Half and quarter alerts are coming; only the full game is watched today. That is not a statement that they have no edges."
+SEG_LABEL = {"g": "Full game", "h1": "1st half", "q1": "1st quarter", "q2": "2nd quarter", "q3": "3rd quarter", "q4": "4th quarter"}
+FANATICS_FIRST = ("fanatics", "draftkings")
+EXCLUDED = ("kalshi", "polymarket")
+def _num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+# ---- our number: swappable providers. Each takes an evidence record and a segment and returns (number, label) or None.
+def _resim(rec: dict, seg: str):
+    if rec.get("source") != "live_resim" or rec.get("refusal") or rec.get("closed"):
+        return None
+    if seg == "g":
+        v = _num((rec.get("proj") or {}).get("total"))
+        return (v, "the live re-simulation, anchored to the market where the model does so") if v is not None else None
+    s = (rec.get("segments") or {}).get("h1") or {}
+    if s.get("settled"):
+        return None
+    v = _num(s.get("total_mean"))
+    return (v, "the live re-simulation (first half)") if v is not None else None
+
+
+def _raw(rec: dict, seg: str):
+    if seg != "g" or rec.get("source") != "live_resim" or rec.get("refusal") or rec.get("closed"):
+        return None
+    v = _num((rec.get("extra") or {}).get("rawModelTotal"))
+    return (v, "the live re-simulation before any market adjustment") if v is not None else None
+
+
+PROVIDERS = {"resim": _resim, "raw": _raw}
+PROVIDER = "resim"
+
+
+# ---- hold: a number from a game that has barely started is still the pregame number
+def held(sport: str, state: dict, seg: str) -> str | None:
+    per, left = int((state or {}).get("period") or 0), _num((state or {}).get("clockSeconds"))
+    if per < 1 or left is None:
+        return "no clock"
+    if sport == "ncaab":      # two 20-minute halves: 8 minutes played = 12:00 left in the first half
+        played = (20 * 60 - left) if per == 1 else 20 * 60 + (20 * 60 - left)
+        return None if played >= 8 * 60 or per >= 2 else "under 8 minutes played"
+    return None if per >= 2 else "first quarter not over"       # NBA and women's college: four quarters
+
+
+def segment_open(sport: str, state: dict, seg: str) -> bool:
+    per = int((state or {}).get("period") or 0)
+    if seg == "h1":
+        return per <= 2 if sport != "ncaab" else per == 1
+    return per >= 1
+
+
+# ---- the market line
+def pick_market(rows: list[dict] | None):
+    """(row, tier) for the line to compare with: Fanatics, then DraftKings, then the freshest other sportsbook; None when none is fresh. Rows: {book, line, over, under, age_s, seen_age_s, gone}."""
+    fresh = []
+    for r in rows or []:
+        key = str(r.get("book") or "").lower().replace(" ", "")
+        if any(x in key for x in EXCLUDED) or r.get("line") is None or r.get("gone"):
+            continue
+        age, seen = r.get("age_s"), r.get("seen_age_s")
+        ok = (seen <= FRESH_S) if seen is not None else (age is not None and age <= FRESH_S)
+        if ok:
+            fresh.append((key, r))
+    for i, name in enumerate(FANATICS_FIRST):
+        for key, r in fresh:
+            if name in key:
+                return r, ("fanatics" if i == 0 else "draftkings")
+    if not fresh:
+        return None
+    key, r = min(fresh, key=lambda kr: (kr[1].get("seen_age_s") if kr[1].get("seen_age_s") is not None else kr[1].get("age_s") or 1e9))
+    return r, "other"
+
+
+def book_label(r: dict, tier: str) -> str:
+    n = str(r.get("book") or "").replace("_", " ")
+    names = {"fanatics": "Fanatics", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers", "bovada": "Bovada", "williamhill us": "Caesars", "caesars": "Caesars", "espnbet": "ESPN BET"}
+    return names.get(n.lower(), n.title()) + ("" if tier != "other" else " (not Fanatics)")
+
+
+def level_of(gap: float) -> int:
+    return int((abs(gap) - GAP_MIN) // GROW)
+
+
+def alert_for(item: dict, now: float) -> dict | None:
+    """item: {sport, league, id, away, home, away_pts, home_pts, clock, state, seg, ours, ours_label, rows}. The alert for it, or None."""
+    seg = item["seg"]
+    if held(item["sport"], item["state"], seg) or not segment_open(item["sport"], item["state"], seg):
+        return None
+    pick = pick_market(item["rows"])
+    if not pick:
+        return None
+    row, tier = pick
+    gap = float(item["ours"]) - float(row["line"])
+    if abs(gap) < GAP_MIN:
+        return None
+    direction = "over" if gap > 0 else "under"
+    lvl = level_of(gap)
+    book = book_label(row, tier)
+    price = row.get("over" if direction == "over" else "under")
+    price_txt = f", {direction} {int(price):+d}" if price is not None else ""
+    score = f"{item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}"
+    word = "above" if gap > 0 else "below"
+    text = (f"{SEG_LABEL[seg]} total: our number {float(item['ours']):.1f} ({item['ours_label']}), {book} line {float(row['line']):g}{price_txt}. Our number is {abs(gap):.1f} points {word} the line (it leans {direction}). "
+            f"{'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
+            "Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup). Not a bet call. Display only.")
+    return {"rule": "gap_total", "key": f"gap_total:{item['league']}:{item['id']}:{seg}:{direction}:{lvl}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
+            "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1),
+            "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "fanatics": None, "alt": None,
+            "title": f"Our number vs the market ({SEG_LABEL[seg]}): {score}, {item['clock']}", "text": text,
+            "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
+
+
+# ---- reading the live files (the alert job only; the web never reads the evidence file)
+def _tail_records(path: Path) -> list[dict]:
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            f.seek(max(0, size - TAIL_BYTES))
+            data = f.read()
+    except OSError:
+        return []
+    out = []
+    for ln in data.split(b"\n")[1:] if size > TAIL_BYTES else data.split(b"\n"):
+        try:
+            out.append(json.loads(ln))
+        except ValueError:
+            continue
+    return out
+
+
+def latest_by_game(root, sport: str, now: float) -> dict:
+    """{event_id: newest live_resim record seen within EVIDENCE_MAX_AGE_S}. Today's and yesterday's Central-date files."""
+    out = {}
+    base = Path(root) / "live_evidence" / sport
+    days = {(datetime.fromtimestamp(now, timezone.utc) + timedelta(hours=-6 - 24 * k)).strftime("%Y-%m-%d") for k in (0, 1)}
+    for day in sorted(days):
+        for rec in _tail_records(base / f"{day}.jsonl"):
+            try:
+                at = datetime.fromisoformat(str(rec.get("observed_at")).replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                continue
+            if now - at <= EVIDENCE_MAX_AGE_S and rec.get("source") == "live_resim":
+                out[str(rec.get("event_id"))] = rec
+    return out
+
+
+def items(root, now: float, provider: str | None = None) -> list[dict]:
+    """One item per live game and segment where we have our number, from the same record as the score and clock."""
+    from syndicate.features.scenario import slate as SL
+    prov = PROVIDERS[provider or PROVIDER]
+    out = []
+    for sport, league in SPORTS.items():
+        cfg = SL.SLATES[league]
+        lines = SL._load(root, cfg["lines"]).get("games") or {}
+        for eid, rec in latest_by_game(root, sport, now).items():
+            st = rec.get("state") or {}
+            for seg in SEGMENTS:
+                got = prov(rec, seg)
+                if not got:
+                    continue
+                books = (((lines.get(eid) or {}).get(seg) or {}).get("books")) or []
+                rows = []
+                for b in books:
+                    if b.get("line") is None or not b.get("live", True):
+                        continue
+                    at, sn = SL._ts(b.get("at")), SL._seen_age(b, now)
+                    rows.append({"book": b.get("book"), "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": round(now - at) if at is not None else None,
+                                 "seen_age_s": sn, "gone": bool(b.get("gone"))})
+                per = int(st.get("period") or 1)
+                left = float(st.get("clockSeconds") or 0)
+                out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
+                            "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
+                            "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "rows": rows})
+    return out
+
+
+def rows(root, now: float) -> list[dict]:
+    return items(root, now)
+
+
+def settle(alert: dict, root):
+    """Result when the game is over: the final total against our number and the line, which was closer. First-half totals are not kept, so no result for them (None until 12 hours then unknown)."""
+    from syndicate.features.scenario import slate as SL
+    key = {"nba": "nbalive", "ncaamb": "ncaamb", "ncaaw": "ncaaw"}.get(alert["key"].split(":")[1], alert["key"].split(":")[1])
+    cfg = SL.SLATES.get(key)
+    if not cfg:
+        return False
+    try:
+        box = json.loads((Path(root) / "scenario" / cfg["box"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    g = (box.get("games") or {}).get(alert["id"])
+    if not g:
+        return False
+    if not (g.get("final") or g.get("state") == "post"):
+        return None
+    total = float(g.get("home_pts") or 0) + float(g.get("away_pts") or 0)
+    if alert.get("seg") != "g":
+        return {"final_total": None, "note": "first-half totals are not kept, so this one is not graded"}
+    ours, line = float(alert["ours"]), float(alert["line"])
+    return {"final_total": total, "ours": ours, "line": line, "closer": "ours" if abs(total - ours) < abs(total - line) else ("market" if abs(total - ours) > abs(total - line) else "tie")}
