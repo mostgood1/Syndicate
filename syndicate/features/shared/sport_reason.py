@@ -184,6 +184,7 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
                 st, why = "neutral", "moved on one big game, but that game may be a role change, not an outlier"
                 lg, mt = shift["me"], shift["mate_line"]
                 facts.append(_fact("against", "against", "Work may have shifted", f"in his last game he had {lg[0]} for {lg[1]} ({lg[2]} each) and {shift['mate']} had {mt[0]} for {mt[1]} ({mt[2]} each); a team can feed the man who is producing", None, "play-by-play usage"))
+                facts[-1]["blocks_opportunity"] = True       # a possible role change is an argument against his role: same guard as role against
             elif favourable and outlier and role_st != "against":
                 st, why = "for", "moved on one outlier game"
             elif favourable:
@@ -741,7 +742,7 @@ def score(facts: Sequence[Mapping[str, Any]], *, price_ok: bool | None = None) -
         v = {"for": 1, "against": -1, "neutral": 0}[f["stance"]]
         per[k] = v if k not in per else (-1 if -1 in (per[k], v) else max(per[k], v))
     total = round(sum(SCORE_WEIGHTS[k] * v for k, v in per.items()), 3)
-    guard = per.get("role", 0) >= 0 and per.get("matchup", 0) >= 0
+    guard = per.get("role", 0) >= 0 and per.get("matchup", 0) >= 0 and not any(f.get("blocks_opportunity") for f in facts)
     gaps = [k for k in SCORE_WEIGHTS if k not in per]
     stage = "all"
     if guard and total >= WATCH_MIN:
