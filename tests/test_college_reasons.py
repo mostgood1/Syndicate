@@ -110,3 +110,15 @@ def test_job_switch_is_off_by_default(tmp_path):
     root = Path(__file__).resolve().parents[1]
     r = subprocess.run([sys.executable, "-m", "syndicate.features.shared.signal_score_jobs", "lists", "--data-root", str(tmp_path)], cwd=root, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "switch off" in r.stdout and not (tmp_path / "signal_score").exists()
+
+
+def test_slightly_above_average_tempo_is_context_and_a_clearly_faster_one_is_a_reason():
+    # league pace sd 3.7 -> a matchup must be about 2.6 possessions above the league to count (floor 1.0)
+    def over(p):
+        c = _ctx(home_pace=p, away_pace=p)
+        c.profiles["ncaab"]["league"].update({"pace": 68.0, "pace_sd": 3.7})
+        return cr.reason_for(c, _meta(side="over"))
+    slight, clear = over(69.5), over(71.0)
+    assert not slight["real"] and any(f["kind"] == "tempo" and f["direction"] == "neutral" for f in slight["context"])
+    assert clear["real"] and any(f["kind"] == "tempo" for f in clear["for"])
+    assert clear["title"] == "Why we're looking" and "not proof" in clear["note"]

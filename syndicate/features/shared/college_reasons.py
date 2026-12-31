@@ -5,7 +5,8 @@ never counted as a reason for it), and plain context. It never changes a stage, 
 
 WHAT COUNTS AS A REAL REASON. At least one DIRECTIONAL fact that supports the picked side: tempo, shot-making, team strength, or (live) pace so far, free-throw
 trouble, blowout lead. Our ratings projection (`pregame_sim`) is shown as EVIDENCE with what drives it (the same tempo and shooting numbers); it is our own
-projection, so it is never the only reason. Rest days are context (no direction is claimed: nothing stored shows it moves a game). A track record (first-half shape
+projection, so it is never the only reason. Rest days are context (no direction is claimed: nothing stored shows it moves a game). A fact must be CLEAR to count: a matchup number at least one standard
+deviation from the league's (tempo, shooting) or a strength gap of 1.5 team-sds, each with a floor; slightly above average is context. The page title is "Why we're looking": descriptive facts, not proof. A track record (first-half shape
 table) is evidence beside a reason, never a reason, and is not built in yet.
 
 FILES READ (each fact names its file and date). Both leagues: `<league>_source/data/processed/player_game_box_<season>.csv` (team profiles are computed from it with the
@@ -28,9 +29,15 @@ SCHEMA = "college_reasons_v1"
 LEAGUES = ("ncaab", "wncaab")
 SEASON = "2027"
 MIN_GAMES = 3
-TEMPO_EDGE = 1.0            # possessions a game above or below the league average that counts as a tempo fact
-EFG_EDGE = 0.012            # shooting (effective field goal share) above or below the league average
-NET_EDGE = 2.0              # points per 100 possessions between the two teams' strength (net rating plus opponents' net)
+# "CLEARLY" = a matchup number at least one standard deviation of that number across this league's teams: tempo and shooting are the two teams averaged, so one
+# team-sd divided by root 2; strength is the gap between two teams, 1.5 team-sds. Floors keep a thin league (few teams) from making tiny gaps count. About one
+# matchup in three clears the tempo bar and about one in three the shooting bar; slightly above or below average is context, not a reason.
+TEMPO_EDGE = 1.0            # floor, possessions a game
+EFG_EDGE = 0.012            # floor, effective field goal share
+NET_EDGE = 2.0              # floor, points per 100 possessions
+CLEAR_SD = 1.0
+STRENGTH_SD = 1.5
+LIVE_PACE_PCT = 0.025       # a live pace fact needs the projected total at least 2.5% of the line away from it (about 3.7 men's points)
 NO_REASON = "No sport reason stored"
 MISSING_ALWAYS = (
     {"what": "injuries", "why": "not checked: no injury source is stored for college basketball (an injury needs two agreeing sources)"},
@@ -136,6 +143,18 @@ def profiles_from_box(path: Path) -> dict[str, Any]:
         v = [t[k] for t in teams.values() if t.get(k) is not None]
         return round(sum(v) / len(v), 3) if v else None
     league = {k: avg(k) for k in ("pace", "ortg", "drtg", "efg", "opp_efg")}
+
+    def sd(vals):
+        vals = [v for v in vals if v is not None]
+        if len(vals) < 5:
+            return None
+        m = sum(vals) / len(vals)
+        return (sum((v - m) ** 2 for v in vals) / (len(vals) - 1)) ** 0.5
+    comp = [(t["efg"] + t["opp_efg"]) / 2 for t in teams.values() if t.get("efg") is not None and t.get("opp_efg") is not None]
+    league["pace_sd"] = sd([t["pace"] for t in teams.values()])
+    league["shoot_sd"] = sd(comp)
+    league["shoot_mean"] = round(sum(comp) / len(comp), 4) if comp else None
+    league["adj_net_sd"] = sd([t["net"] + t["opp_net"] for t in teams.values() if t.get("opp_net") is not None])
     all_dates = [d for t in teams.values() for d in t["last_dates"]]
     return {"teams": teams, "league": league, "through": max(all_dates) if all_dates else None}
 
@@ -221,21 +240,23 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
         if market == "totals" and side in ("over", "under") and lgavg.get("pace"):
             comb = (th["pace"] + ta["pace"]) / 2
             diff = comb - lgavg["pace"]
-            if abs(diff) >= TEMPO_EDGE:
+            tempo_bar = max(TEMPO_EDGE, CLEAR_SD * (lgavg.get("pace_sd") or 0) / 2 ** 0.5)
+            if abs(diff) >= tempo_bar:
                 fav = "over" if diff > 0 else "under"
                 facts.append(_fact(f"Tempo: the two teams average {th['pace']:g} and {ta['pace']:g} possessions a game, {'above' if diff > 0 else 'below'} the league average of {lgavg['pace']:g}.", _dir(fav, side), "tempo", bf, through))
             else:
                 facts.append(_fact(f"Tempo is near the league average ({th['pace']:g} and {ta['pace']:g} against {lgavg['pace']:g}).", "neutral", "tempo", bf, through))
             if None not in (th.get("efg"), ta.get("efg"), th.get("opp_efg"), ta.get("opp_efg")) and lgavg.get("efg"):
-                shoot = ((th["efg"] + ta["efg"]) / 2 + (th["opp_efg"] + ta["opp_efg"]) / 2) / 2 - lgavg["efg"]
-                if abs(shoot) >= EFG_EDGE:
+                shoot = ((th["efg"] + ta["efg"]) / 2 + (th["opp_efg"] + ta["opp_efg"]) / 2) / 2 - (lgavg.get("shoot_mean") or lgavg["efg"])
+                shoot_bar = max(EFG_EDGE, CLEAR_SD * (lgavg.get("shoot_sd") or 0) / 2 ** 0.5)
+                if abs(shoot) >= shoot_bar:
                     fav = "over" if shoot > 0 else "under"
                     facts.append(_fact(f"Shooting: the teams' effective field-goal share and the share they allow are {'above' if shoot > 0 else 'below'} the league average ({th['efg']:.3f} and {ta['efg']:.3f} made, {th['opp_efg']:.3f} and {ta['opp_efg']:.3f} allowed, league {lgavg['efg']:.3f}).", _dir(fav, side), "shooting", bf, through))
         elif market in ("spreads", "h2h") and side in ("home", "away") and th.get("opp_net") is not None and ta.get("opp_net") is not None:
             sh, sa = th["net"] + th["opp_net"], ta["net"] + ta["opp_net"]
             gap = sh - sa
             fav = "home" if gap > 0 else "away"
-            if abs(gap) >= NET_EDGE:
+            if abs(gap) >= max(NET_EDGE, STRENGTH_SD * (lgavg.get("adj_net_sd") or 0)):
                 facts.append(_fact(f"Team strength (net rating plus the opponents' net rating, per 100 possessions): {meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}; the {fav} team is {abs(gap):.1f} better.", _dir(fav, side), "strength", bf, through))
             else:
                 facts.append(_fact(f"The teams are close in strength ({meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}).", "neutral", "strength", bf, through))
@@ -272,7 +293,7 @@ def live_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[dic
     asof = ctx.live_asof
     if market == "totals" and side in ("over", "under") and line is not None and elapsed >= 360 and left > 0:
         proj = (hp + ap) + (hp + ap) / elapsed * left
-        if abs(proj - float(line)) >= 3:
+        if abs(proj - float(line)) >= max(3.0, LIVE_PACE_PCT * float(line)):
             fav = "over" if proj > float(line) else "under"
             facts.append(_fact(f"Pace so far: {hp + ap} points in {elapsed / 60:.0f} minutes runs to about {proj:.0f} at the same rate.", _dir(fav, side), "pace", f, asof))
         else:
@@ -305,7 +326,8 @@ def reason_for(ctx: Context, meta: Mapping[str, Any]) -> dict[str, Any] | None:
     else:
         text = NO_REASON + (". Against it: " + " ".join(f["text"] for f in against) if against else "")
     return {"schema": SCHEMA, "real": real, "text": text, "for": for_, "against": against, "context": context,
-            "missing": [*missing, *MISSING_ALWAYS], "general": False, "phase": phase}
+            "missing": [*missing, *MISSING_ALWAYS], "general": False, "phase": phase,
+            "title": "Why we're looking", "note": "Facts about the game, not proof: they have not been tested as predictors of the result."}
 
 
 def lookup(ctx: Context):
