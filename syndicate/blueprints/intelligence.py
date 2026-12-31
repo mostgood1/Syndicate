@@ -4809,6 +4809,21 @@ def board_game_chips_api():
             else:
                 chips = []
                 source = "unavailable"
+    # PREGAME LINE: Fanatics' newest saved line (else the next bettable book in config order, named), with when it was checked; "no current line" past two hours.
+    # Replaces the footer's old `game_cards` average, which was hours behind (2026-12-31). Display only; same files The Syndicate page reads.
+    try:
+        from pathlib import Path as _Path
+
+        from syndicate.features.shared.chip_current_line import attach_current_lines
+        from syndicate.features.shared.refresh_state_store import data_root as _data_root
+
+        chips = [dict(c) if isinstance(c, dict) else c for c in chips]
+        attach_current_lines(chips, _Path(_data_root()))
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_CURRENT_LINE_FAILURE")
+        for _c in chips:  # a failure must never leave the old average on screen
+            if isinstance(_c, dict) and _c.get("state") == "pregame" and str(_c.get("sport") or "") in {"nba", "nhl", "ncaaf", "nfl", "ncaab", "wncaab"}:
+                _c["footer"] = "no current line"
     # The Games rail's Today tab after midnight CT: the prior date's still-live games (see
     # `_prior_date_live_chips`). Opt-in, so every other consumer of this endpoint is unchanged.
     prior_date_live = None
