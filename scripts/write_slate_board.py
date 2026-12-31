@@ -51,6 +51,7 @@ def norm(name) -> str:
     s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().casefold()
     s = s.replace("&", " and ")
     s = re.sub(r"[^a-z0-9 ]", " ", s)
+    s = re.sub(r"^la\b", "los angeles", s)           # ESPN "LA Clippers" / the odds feed's "Los Angeles Clippers": one team
     s = re.sub(r"\b(fc|cf|afc|sc|ac|as|ss|cd|ud|sv|vfl|vfb|fsv|1)\b", " ", s)
     return " ".join(s.split())
 

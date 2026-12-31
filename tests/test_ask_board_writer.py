@@ -52,3 +52,11 @@ def test_two_events_for_one_game_use_the_fresher_and_a_stale_leftover_is_not_lis
     rows, unmatched = W.build_board(games, names, state, ts)
     assert rows[0]["odds_event"] == "new" and rows[0]["markets"]["ml"][0]["home"] == -110
     assert unmatched == []
+
+
+def test_la_and_los_angeles_are_one_team():
+    # 2026-12-31: ESPN's "LA Clippers" never matched the odds feed's "Los Angeles Clippers", so the Clippers game had no lines on the board
+    assert W.same_team("LA Clippers", "Los Angeles Clippers")
+    assert W.same_team("Los Angeles Lakers", "LA Lakers")
+    assert not W.same_team("LA Clippers", "Los Angeles Lakers")
+    assert not W.same_team("Las Vegas Raiders", "LA Clippers")
