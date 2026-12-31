@@ -190,4 +190,20 @@ def test_a_quote_without_a_usable_age_cannot_be_opportunity():
 
 def test_men_other_records_say_they_are_pooled_across_all_books():
     for g in ("men_other_30", "men_other_20_29"):
-        assert "any sportsbook" in ssr.RECORDS[g]["label"].lower() and "pooled" in ssr._record(g)["note"]
+        assert "not at fanatics" in ssr.RECORDS[g]["label"].lower() and "pooled" in ssr._record(g)["note"]
+    assert (ssr.RECORDS["men_other_30"]["games"], ssr.RECORDS["men_other_30"]["lo"]) == (239, 18.1)
+    assert (ssr.RECORDS["men_other_20_29"]["games"], ssr.RECORDS["men_other_20_29"]["lo"]) == (322, 21.0)
+
+
+def test_rows_say_when_they_first_qualified_and_that_the_line_moves(tmp_path):
+    _men(tmp_path, home=60, away=95, clock=240, fan_line=175.5)
+    first = ssr.build(tmp_path, NOW)
+    ssr.write(tmp_path, first)
+    (r0,) = first["rows"]
+    assert r0["first_qualified_at"] and r0["qualified_for_s"] == 0 and "check the line and price" in r0["line_moves_note"]
+    later = ssr.build(tmp_path, NOW + 30)
+    (r1,) = later["rows"]
+    assert r1["first_qualified_at"] == r0["first_qualified_at"] and r1["qualified_for_s"] == 30
+    ssr.write(tmp_path, later)
+    gap = ssr.build(tmp_path, NOW + 30 + 10 * 90)       # the row was gone for a long while: a new qualification
+    assert not gap["rows"] or gap["rows"][0]["qualified_for_s"] == 0
