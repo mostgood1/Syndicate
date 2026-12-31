@@ -4819,6 +4819,13 @@ def board_game_chips_api():
         attach_display_abbr(chips)
     except Exception:  # noqa: BLE001
         _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_ABBR_FAILURE")
+    try:  # ESPN's start time for display (the books' commence time runs ten minutes late on NBA); `start_time_utc` and `status_token` stay as they were
+        from syndicate.features.shared.chip_display_start import attach_display_start
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        attach_display_start(chips, data_root())
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_START_FAILURE")
     return _no_cache_response(
         jsonify(
             {
