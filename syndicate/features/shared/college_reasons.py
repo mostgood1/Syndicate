@@ -36,6 +36,7 @@ TEMPO_EDGE = 1.0            # floor, possessions a game
 EFG_EDGE = 0.012            # floor, effective field goal share
 NET_EDGE = 2.0              # floor, points per 100 possessions
 CLEAR_SD = 1.0
+SPREAD_CUSHION = 3.0         # points of room beyond the spread a strength gap must show to count for a spread bet
 STRENGTH_SD = 1.5
 LIVE_PACE_PCT = 0.025       # a live pace fact needs the projected total at least 2.5% of the line away from it (about 3.7 men's points)
 NO_REASON = "No sport reason stored"
@@ -237,27 +238,56 @@ def pregame_facts(ctx: Context, lg: str, meta: Mapping[str, Any]) -> tuple[list[
     if not th or not ta:
         missing.append({"what": "team profiles", "why": f"fewer than {MIN_GAMES} saved games for a team in {bf}"})
     else:
+        line = meta.get("line")
+        at_line = f", for the {side} {line:g}" if market == "totals" and isinstance(line, (int, float)) else ""
         if market == "totals" and side in ("over", "under") and lgavg.get("pace"):
             comb = (th["pace"] + ta["pace"]) / 2
             diff = comb - lgavg["pace"]
             tempo_bar = max(TEMPO_EDGE, CLEAR_SD * (lgavg.get("pace_sd") or 0) / 2 ** 0.5)
             if abs(diff) >= tempo_bar:
                 fav = "over" if diff > 0 else "under"
-                facts.append(_fact(f"Tempo: the two teams average {th['pace']:g} and {ta['pace']:g} possessions a game, {'above' if diff > 0 else 'below'} the league average of {lgavg['pace']:g}.", _dir(fav, side), "tempo", bf, through))
+                up = diff > 0
+                both = all((t["pace"] - lgavg["pace"]) * diff > 0 for t in (th, ta))
+                who = "Both teams play" if both else "Together the two teams play"
+                facts.append(_fact(f"{who} {'fast' if up else 'slow'}: about {comb:.0f} possessions a game between them, against {lgavg['pace']:.0f} for a typical team{at_line}.", _dir(fav, side), "tempo", bf, through))
             else:
-                facts.append(_fact(f"Tempo is near the league average ({th['pace']:g} and {ta['pace']:g} against {lgavg['pace']:g}).", "neutral", "tempo", bf, through))
+                facts.append(_fact(f"Tempo is about average: {comb:.0f} possessions a game between the two teams, against {lgavg['pace']:.0f} for a typical team.", "neutral", "tempo", bf, through))
             if None not in (th.get("efg"), ta.get("efg"), th.get("opp_efg"), ta.get("opp_efg")) and lgavg.get("efg"):
-                shoot = ((th["efg"] + ta["efg"]) / 2 + (th["opp_efg"] + ta["opp_efg"]) / 2) / 2 - (lgavg.get("shoot_mean") or lgavg["efg"])
-                shoot_bar = max(EFG_EDGE, CLEAR_SD * (lgavg.get("shoot_sd") or 0) / 2 ** 0.5)
-                if abs(shoot) >= shoot_bar:
-                    fav = "over" if shoot > 0 else "under"
-                    facts.append(_fact(f"Shooting: the teams' effective field-goal share and the share they allow are {'above' if shoot > 0 else 'below'} the league average ({th['efg']:.3f} and {ta['efg']:.3f} made, {th['opp_efg']:.3f} and {ta['opp_efg']:.3f} allowed, league {lgavg['efg']:.3f}).", _dir(fav, side), "shooting", bf, through))
+                mean = lgavg.get("shoot_mean") or lgavg["efg"]
+                own = (th["efg"] + ta["efg"]) / 2
+                allowed = (th["opp_efg"] + ta["opp_efg"]) / 2
+                shoot = (own + allowed) / 2 - mean
+                bar = max(EFG_EDGE, CLEAR_SD * (lgavg.get("shoot_sd") or 0) / 2 ** 0.5)
+                if abs(shoot) >= bar:
+                    up = shoot > 0
+                    fav = "over" if up else "under"
+                    # name a part only when it is really on that side of average (by at least the full bar)
+                    parts = []
+                    if (own - mean) * shoot > 0 and abs(own - mean) >= bar:
+                        parts.append(f"the two teams shoot {'well' if up else 'poorly'} ({own * 100:.0f}% effective between them, against {mean * 100:.0f}% for a typical team)")
+                    if (allowed - mean) * shoot > 0 and abs(allowed - mean) >= bar:
+                        parts.append(f"{'they let opponents shoot well' if up else 'they hold opponents down'} ({allowed * 100:.0f}% allowed, against {mean * 100:.0f}% typical)")
+                    if parts:
+                        facts.append(_fact("Shooting: " + "; ".join(parts) + at_line + ".", _dir(fav, side), "shooting", bf, through))
         elif market in ("spreads", "h2h") and side in ("home", "away") and th.get("opp_net") is not None and ta.get("opp_net") is not None:
             sh, sa = th["net"] + th["opp_net"], ta["net"] + ta["opp_net"]
             gap = sh - sa
-            fav = "home" if gap > 0 else "away"
+            stronger = "home" if gap > 0 else "away"
+            name = meta["ht"] if stronger == "home" else meta["at"]
             if abs(gap) >= max(NET_EDGE, STRENGTH_SD * (lgavg.get("adj_net_sd") or 0)):
-                facts.append(_fact(f"Team strength (net rating plus the opponents' net rating, per 100 possessions): {meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}; the {fav} team is {abs(gap):.1f} better.", _dir(fav, side), "strength", bf, through))
+                pace = (th["pace"] + ta["pace"]) / 2
+                implied = abs(gap) * pace / 100          # points a game this strength gap implies for the stronger team
+                phrase = f"{name} is far stronger (net rating plus opponents', per 100 possessions: {meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}; about {implied:.0f} points a game)"
+                if market == "h2h":
+                    facts.append(_fact(phrase + ".", _dir(stronger, side), "strength", bf, through))
+                elif isinstance(line, (int, float)):
+                    cover = (implied if side == stronger else -implied) + line      # points of room beyond the number
+                    if cover >= SPREAD_CUSHION:
+                        facts.append(_fact(phrase + f", clearly more than the {line:+g} on this side.", "for", "strength", bf, through))
+                    elif cover <= -SPREAD_CUSHION:
+                        facts.append(_fact(phrase + f", which clearly beats the {line:+g} on this side.", "against", "strength", bf, through))
+                    else:
+                        facts.append(_fact(phrase + f", but that does not clearly beat the number ({line:+g} on this side), so it is context for the spread.", "neutral", "strength", bf, through))
             else:
                 facts.append(_fact(f"The teams are close in strength ({meta['ht']} {sh:+.1f}, {meta['at']} {sa:+.1f}).", "neutral", "strength", bf, through))
         for who, t in (("home", th), ("away", ta)):

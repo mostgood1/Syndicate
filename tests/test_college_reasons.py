@@ -51,7 +51,13 @@ def test_the_projection_is_never_the_only_reason():
 def test_the_better_team_is_for_its_side_and_against_the_other():
     c = _ctx(home_net=15.0, away_net=-5.0)
     home = cr.reason_for(c, _meta(market="h2h", side="home", line=None))
-    away = cr.reason_for(c, _meta(market="spreads", side="away", line=11.5))
+    away = cr.reason_for(c, _meta(market="spreads", side="away", line=8.5))
+    near = cr.reason_for(c, _meta(market="spreads", side="away", line=11.5))              # 14 points implied vs 11.5 given: not clearly beaten
+    assert not near["real"] and not near["against"] and any(f["kind"] == "strength" for f in near["context"])
+    big = cr.reason_for(c, _meta(market="spreads", side="home", line=-9.5))               # favourite giving 9.5, room 4.5 -> counts
+    assert big["real"]
+    tight = cr.reason_for(c, _meta(market="spreads", side="home", line=-13.5))            # giving 13.5 of ~14 -> context only
+    assert not tight["real"] and any(f["kind"] == "strength" for f in tight["context"])
     assert home["real"] and home["for"][0]["kind"] == "strength"
     assert not away["real"] and away["against"][0]["kind"] == "strength"
 
@@ -122,3 +128,21 @@ def test_slightly_above_average_tempo_is_context_and_a_clearly_faster_one_is_a_r
     assert not slight["real"] and any(f["kind"] == "tempo" and f["direction"] == "neutral" for f in slight["context"])
     assert clear["real"] and any(f["kind"] == "tempo" for f in clear["for"])
     assert clear["title"] == "Why we're looking" and "not proof" in clear["note"]
+
+
+def test_every_above_or_below_claim_matches_each_number_it_quotes():
+    import re
+    # one side of the shooting claim is clearly low, the other roughly average: only the low part may be named
+    c = _ctx(home_pace=72.0, away_pace=72.0)
+    for t in c.profiles["ncaab"]["teams"].values():
+        t["efg"], t["opp_efg"] = 0.46, 0.505
+    c.profiles["ncaab"]["league"].update({"pace": 68.0, "efg": 0.51, "shoot_mean": 0.51, "shoot_sd": 0.022, "pace_sd": 3.7})
+    r = cr.reason_for(c, _meta(side="under", line=150.5))
+    shoot = [f for f in r["for"] if f["kind"] == "shooting"]
+    assert shoot and "poorly" in shoot[0]["text"] and "allowed" not in shoot[0]["text"]
+    pcts = [int(x) for x in re.findall(r"(\d+)% ", shoot[0]["text"])]
+    assert pcts[0] < pcts[-1]                                  # the quoted team number is below the quoted typical number
+    tempo = [f for f in r["for"] + r["against"] + r["context"] if f["kind"] == "tempo"][0]["text"]
+    assert "fast" in tempo and "150.5" in tempo or "typical" in tempo
+    nums = [float(x) for x in re.findall(r"about (\d+) possessions .*? against (\d+)", tempo)[0]]
+    assert nums[0] > nums[1] and "play fast" in tempo
