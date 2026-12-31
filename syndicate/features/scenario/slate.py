@@ -352,6 +352,18 @@ def _elapsed_min(seg: str, g: dict, periods: int) -> float | None:
     return ((p - 1) * per + (per - clock)) / 60.0
 
 
+def _live_ours(root, league: str, eid, seg: str, now: float):
+    from syndicate.features.scenario import gap_alerts as GA
+    try:
+        return GA.resim_for(root, league, eid, seg, now)
+    except Exception:  # noqa: BLE001  the headline never breaks the card
+        return None
+
+
+def _fan_line(fan):
+    return fan.get("line") if isinstance(fan, dict) and not fan.get("gone") else None
+
+
 def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan, root, now: float) -> dict:
     """OUR READ (our data first) and THE BOOKS (middle, best number, the Fanatics number to look for) for one live total. Display only; no chance from a table that has not been checked."""
     from syndicate.features.scenario import book_read as BR
@@ -365,14 +377,14 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
         left, el = _left_min(seg, g, cfg["periods"]), _elapsed_min(seg, g, cfg["periods"])
         books = BR.total_read(rows, dict(g, women=True), "h1" if seg == "h1" else "g", None, left, el, pts, fan)
         mid = books["middle"] if books else None
-        return {"ours": FR.lines(g, seg, el, left, mid), "books_read": books, "basis": OR.basis(dict(g, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
+        return {"ours": FR.lines(g, seg, el, left, mid), "books_read": books, "headline": OR.headline(_live_ours(root, league, eid, seg, now), None, mid, "Market (books' middle)", fan_line=_fan_line(fan)), "basis": OR.basis(dict(g, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
     if cfg.get("hockey"):
         from syndicate.features.scenario import hockey_read as HR
         goals = float(int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0))
         left, el = _left_min(seg, g, cfg["periods"]), _elapsed_min(seg, g, cfg["periods"])
         books = BR.total_read(rows, dict(g, women=True), "g", None, None, el, goals, fan, unit="goal")
         mid = books["middle"] if books else None
-        return {"ours": HR.lines(g, el, left, mid), "books_read": books, "basis": OR.basis(dict(g, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
+        return {"ours": HR.lines(g, el, left, mid), "books_read": books, "headline": OR.headline(_live_ours(root, league, eid, "g", now), None, mid, "Market (books' middle)", unit="goal", fan_line=_fan_line(fan)), "basis": OR.basis(dict(g, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
     women = league in ("ncaaw", "nbalive")      # four-quarter games: full game only, no men's model
     g2 = dict(g, women=True, nba=nba) if women else dict(g)
     score = float(int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0))
@@ -387,13 +399,13 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
     if league in ("ncaaw", "nbalive") and seg == "g" and left:
         sim = OR.similar_women(root, left * 60, score, mid, nba=nba)
     ours = OR.lines(g2, seg, score, el, left, pre, c, mid, women, None if women else OR.profiles(root), sim)
-    ours_n, ours_src = None, ""
+    table_n = None
     if isinstance(c, dict) and c.get("to_go") is not None:
-        ours_n, ours_src = score + float(c["to_go"]), "our past-game table"
+        table_n = score + float(c["to_go"])
     elif isinstance(sim, dict) and sim.get("mean") is not None and not sim.get("why") and sim.get("passed"):
-        ours_n, ours_src = score + float(sim["mean"]), "our past-game table"
+        table_n = score + float(sim["mean"])
     fan_line = fan.get("line") if isinstance(fan, dict) and not fan.get("gone") else None
-    head = OR.headline(ours_n, ours_src, mid, "Market (books' middle)", fan_line=fan_line)
+    head = OR.headline(_live_ours(root, league, eid, seg, now), table_n, mid, "Market (books' middle)", fan_line=fan_line)
     return {"ours": ours, "books_read": books, "headline": head, "basis": OR.basis(dict(g2, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
 
 
