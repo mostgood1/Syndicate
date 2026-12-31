@@ -111,7 +111,17 @@ def _rank(book: str) -> int:
     return len(order) + (0 if not any(x in b for x in _NOT_BETTABLE) else 1000)
 
 
-def _fresh_rows(rows: list, line_key: str, now: float) -> dict[str, dict]:
+def _dec(american: float) -> float:
+    return 1 + american / 100 if american > 0 else 1 + 100 / abs(american)
+
+
+def _best_price(row: dict, price_keys: tuple) -> float | None:
+    """The better (higher decimal) of the row's two side prices, or None. A footer names no side, so 'best price' is the better of the two."""
+    ps = [p for p in (_num(row.get(k)) for k in price_keys) if p is not None and p != 0]
+    return max(ps, key=_dec) if ps else None
+
+
+def _fresh_rows(rows: list, line_key: str, now: float, price_keys: tuple = ()) -> dict[str, dict]:
     """book -> {line, checked_age_s, changed_age_s} for rows within the limit. Freshness is judged on when we last CHECKED the book (`seen`).
     The college basketball totals file records only when the book last CHANGED the number (`at`): such a row is judged on that, says so (`checked_age_s` None),
     and so is withheld once the number has not moved for two hours even if it is still posted -- the safe direction, never a guessed check time."""
@@ -124,16 +134,39 @@ def _fresh_rows(rows: list, line_key: str, now: float) -> dict[str, dict]:
         judged = seen if seen is not None else at
         if judged is None or now - judged > MAX_AGE_S:
             continue
-        out[book] = {"line": line, "checked_age_s": None if seen is None else max(0.0, now - seen), "changed_age_s": None if at is None else max(0.0, now - at)}
+        out[book] = {"line": line, "checked_age_s": None if seen is None else max(0.0, now - seen), "changed_age_s": None if at is None else max(0.0, now - at),
+                     "price": _best_price(row, price_keys)}
     return out
 
 
+PRIMARY_BOOKS = ("fanatics", "draftkings")
+
+
 def _choose(markets: dict[str, dict[str, dict]]) -> tuple[str, dict[str, dict]] | None:
-    """One book for the whole card: the highest in order (Fanatics first, then config/books.json) that has any fresh line. A card never mixes books."""
+    """One book for the whole card. Fanatics first, then DraftKings, whichever has any fresh line. When both are missing: the BEST AVAILABLE fresh line, not the config order
+    (Amyn 2026-12-31). A footer has no side to favour, so the number is the most common one among the fresh books (totals first, else spreads), and the book is the one posting
+    it at the best price (the better of its two side prices); a tie goes to the config order. A card never mixes books."""
     books = {b for m in markets.values() for b in m}
     if not books:
         return None
-    book = min(books, key=_rank)
+    book = next((b for b in PRIMARY_BOOKS if b in books), None)
+    if book is None:
+        key = "total" if markets.get("total") else "spread_home"
+        rows = markets.get(key) or {}
+        if rows:
+            counts: dict[float, int] = {}
+            for r in rows.values():
+                counts[r["line"]] = counts.get(r["line"], 0) + 1
+            top = max(counts.values())
+            modal = {ln for ln, c in counts.items() if c == top}
+            # several equally common numbers: the one nearest the middle of all the fresh numbers
+            if len(modal) > 1:
+                mid = sorted(r["line"] for r in rows.values())[len(rows) // 2]
+                modal = {min(modal, key=lambda ln: abs(ln - mid))}
+            cands = [b for b, r in rows.items() if r["line"] in modal]
+            book = min(cands, key=lambda b: (-(_dec(rows[b]["price"]) if rows[b].get("price") else 0.0), _rank(b)))
+        else:
+            book = min(books, key=_rank)
     return book, {k: m[book] for k, m in markets.items() if book in m}
 
 
@@ -168,18 +201,18 @@ def current_line(sport: str, chip: dict, root: Path, now: float) -> dict | None:
         if not game:
             return None
         mk = game.get("markets") or {}
-        markets["spread_home"] = _fresh_rows(mk.get("spread") or [], "home_line", now)
-        markets["total"] = _fresh_rows(mk.get("total") or [], "line", now)
+        markets["spread_home"] = _fresh_rows(mk.get("spread") or [], "home_line", now, ("home_price", "away_price"))
+        markets["total"] = _fresh_rows(mk.get("total") or [], "line", now, ("over", "under"))
         for r in mk.get("ml") or []:
             if _num(r.get("home")) is not None and _num(r.get("away")) is not None:
                 ml_rows[str(r.get("book") or "").lower()] = r
     elif sport in HOOPS_SPORTS:
         doc = _read(Path(root) / "scenario" / f"live_total_lines_{sport}.json")
         pre = (doc.get("pre") or {}).get(str(chip.get("game_key") or "")) or {}
-        markets["total"] = _fresh_rows(pre.get("books") or [], "line", now)
+        markets["total"] = _fresh_rows(pre.get("books") or [], "line", now, ("over", "under"))
         # the writer's `spreads` table ({espn id: {"g": {"books": [{book, home_line, at, seen?}]}}}); empty today for men's, absent for women's
         full = ((doc.get("spreads") or {}).get(str(chip.get("game_key") or "")) or {}).get("g") or {}
-        markets["spread_home"] = _fresh_rows(full.get("books") or [], "home_line", now)
+        markets["spread_home"] = _fresh_rows(full.get("books") or [], "home_line", now, ("home_price", "away_price"))
     else:
         return None
     markets = {k: v for k, v in markets.items() if v}

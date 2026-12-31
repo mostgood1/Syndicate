@@ -106,3 +106,26 @@ def test_goalies_sit_on_their_own_line_under_the_odds():
     chip = _chip(sport="nhl", footer="Goalies: A. Smith \u00b7 B. Jones \u00b7 SAS \u22129")
     out = M.restate_footer("nhl", chip, None)
     assert out == "no current line\nGoalies: A. Smith \u00b7 B. Jones"
+
+
+def _books(spec):
+    """spec: [(book, total line, over, under)] -> a board game with total rows only."""
+    return {"games": [{"id": "401910226", "home": "Charlotte Hornets", "away": "San Antonio Spurs",
+                       "markets": {"spread": [], "ml": [], "total": [{"book": b, "line": ln, "over": o, "under": u, "seen": _iso(3)} for b, ln, o, u in spec]}}]}
+
+
+def test_without_fanatics_or_draftkings_the_most_common_number_at_its_best_price_wins(tmp_path):
+    spec = [("fanduel", 208.5, -110, -110), ("betmgm", 208.5, -105, -115), ("betrivers", 208.5, -112, -108), ("caesars", 207.5, 100, -120), ("williamhill_us", 209.5, -110, -110)]
+    _write(tmp_path, "slate_board_nba.json", _books(spec))
+    chip = _chip()
+    M.attach_current_lines([chip], tmp_path, NOW)
+    assert chip["line_now"]["total"] == 208.5 and chip["line_now"]["book"] == "betmgm"      # the 208.5 books, best of the two prices is BetMGM's -105
+    assert "BetMGM" in chip["footer"] or "Betmgm" in chip["footer"]
+
+
+def test_draftkings_still_comes_before_a_better_priced_other_book(tmp_path):
+    spec = [("draftkings", 207.5, -115, -105), ("fanduel", 208.5, 105, -125), ("betmgm", 208.5, 110, -130)]
+    _write(tmp_path, "slate_board_nba.json", _books(spec))
+    chip = _chip()
+    M.attach_current_lines([chip], tmp_path, NOW)
+    assert chip["line_now"]["book"] == "draftkings"
