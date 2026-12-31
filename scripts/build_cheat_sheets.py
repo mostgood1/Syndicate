@@ -707,6 +707,17 @@ def build_sport(sport: str, rows: list[dict[str, Any]], *, selected_date: str, c
             pvp, pvp_mod = {}, None
         for r in out_rows:
             r["pvp"] = pvp.get((pvp_mod._norm(r.get("player")), str(r.get("market") or "").strip().lower())) if pvp_mod else None
+    # `row["adv"]` (default off, SYNDICATE_SHEETS_ADV): injuries, minutes, pace, defence vs position and player history
+    # for NBA and NHL props, read from files on the data root. A failure leaves the rows as they were.
+    if out_rows and sport in ("nba", "nhl"):
+        try:
+            from syndicate.features.shared import sheet_adv
+
+            if sheet_adv.enabled():
+                counts = (sheet_adv.attach_nba if sport == "nba" else sheet_adv.attach_nhl)(out_rows, selected_date)
+                print(f"CHEAT_SHEET {sport} adv {json.dumps(counts)}", flush=True)
+        except Exception as exc:  # noqa: BLE001 -- a missing fact is a blank, never a failed sheet
+            print(f"CHEAT_SHEET {sport} adv failed: {type(exc).__name__}: {exc}", flush=True)
     for g in games.values():
         codes = sorted(g.pop("team_codes", set()))
         if sport == "nfl" and dvp.get("teams"):
