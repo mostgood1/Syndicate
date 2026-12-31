@@ -55,8 +55,16 @@
   }
   function badgeText(card, cfg) {
     var w = (cfg && cfg.words) || {};
-    var label = w[card.stage] || card.stage;
-    return card.stage === "watch" && card.reason ? label + ": " + card.reason : label;
+    return w[card.stage] || card.stage;   /* the short tag only; the reason goes on its own line (reasonLine) */
   }
-  return { select: select, badgeText: badgeText, simView: simView, AGREE_NOTE: AGREE_NOTE };
+  function reasonLine(card) { return card.reason || ""; }
+  /* Fanatics' own line and price: a bare number is a price; an object may carry line/point and price/odds. */
+  function fanaticsText(f) {
+    if (!f) return "";
+    if (!f.has) return "No Fanatics line";
+    var v = f.price, line = null, price = v;
+    if (v && typeof v === "object") { line = v.line != null ? v.line : v.point; price = v.price != null ? v.price : v.odds; }
+    return "Fanatics" + (line != null && line !== "" ? " " + line : "") + (price != null && price !== "" ? " " + price : "");
+  }
+  return { select: select, badgeText: badgeText, reasonLine: reasonLine, fanaticsText: fanaticsText, simView: simView, AGREE_NOTE: AGREE_NOTE };
 });

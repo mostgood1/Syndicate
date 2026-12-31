@@ -69,3 +69,11 @@ def test_watch_capped_and_fanatics_only_when_row_carries_prices():
     out = _select(items)
     assert len(out["cards"]) == 6 and out["cards"][0]["fanatics"] == {"has": False}
     assert _select([{"id": "z", "sport_reason": "r"}])["cards"][0]["fanatics"] is None
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_tag_is_short_reason_own_line_and_fanatics_line_and_price():
+    script = ("const t=require(%s);process.stdout.write(JSON.stringify([t.badgeText({stage:'watch',reason:'r'},{words:{watch:'Watch'}}),"
+              "t.reasonLine({reason:'r'}),t.fanaticsText({has:true,price:{line:4.5,price:-110}}),t.fanaticsText({has:true,price:-110}),t.fanaticsText({has:false})]));" % json.dumps(str(JS)))
+    r = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert json.loads(r.stdout) == ["Watch", "r", "Fanatics 4.5 -110", "Fanatics -110", "No Fanatics line"]

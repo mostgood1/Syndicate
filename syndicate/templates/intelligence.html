@@ -5901,7 +5901,8 @@
   function topRailStageExtras(card) {
     const green = (TOP_PLAYS_STAGE.colour || {})[card.stage] === "green";
     let html = `<span class="tps-badge tps-badge--${green ? "green" : "yellow"}">${escapeHtml(window.TopPlaysStage.badgeText(card, TOP_PLAYS_STAGE))}</span>`;
-    if (card.fanatics) html += `<span class="tps-fanatics">${card.fanatics.has ? `Fanatics ${escapeHtml(String(card.fanatics.price))}` : "No Fanatics line"}</span>`;
+    if (card.reason) html += `<span class="tps-reason">${escapeHtml(window.TopPlaysStage.reasonLine(card))}</span>`;
+    if (card.fanatics) html += `<span class="tps-fanatics">${escapeHtml(window.TopPlaysStage.fanaticsText(card.fanatics))}</span>`;
     return html;
   }
 
