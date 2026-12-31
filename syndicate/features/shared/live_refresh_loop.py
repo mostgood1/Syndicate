@@ -5698,8 +5698,10 @@ def _pregame_relaunch_blocked(*, now_epoch: float, date_str: str, sports: Any = 
 		explicit_interval = _explicit_pregame_sweep_interval_seconds(sport)
 		if explicit_interval is not None:
 			sport_cooldown = min(sport_cooldown, explicit_interval)
-		if starting_soon_on and _slate_phase.current_phase(sport, now_epoch=now_epoch, date_str=date_str, need_live=False).phase == _slate_phase.PHASE_STARTING_SOON:
-			sport_cooldown = min(cooldown, _slate_phase.starting_soon_relaunch_cooldown_seconds())
+		if starting_soon_on:
+			_phase_now = _slate_phase.current_phase(sport, now_epoch=now_epoch, date_str=date_str, need_live=False)
+			if _phase_now.phase == _slate_phase.PHASE_STARTING_SOON:
+				sport_cooldown = min(cooldown, _slate_phase.starting_soon_relaunch_cooldown_for(sport, _phase_now))
 		if sport_epoch <= 0.0 or (now_epoch - sport_epoch) >= sport_cooldown:
 			# One sport being due is enough to let the tick proceed. Which
 			# sports actually launch is then decided by the per-sport filter

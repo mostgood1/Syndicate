@@ -67,6 +67,12 @@ DEFAULT_STARTING_SOON_SWEEP_INTERVAL_SECONDS = 30 * 60
 #: that a T-10 closing sweep is not held off by a sweep 20 minutes earlier.
 DEFAULT_STARTING_SOON_RELAUNCH_COOLDOWN_SECONDS = 10 * 60
 
+#: CLOSING tier (default OFF): inside the last `CLOSING_WINDOW` before a start the
+#: sweep interval drops to `CLOSING_SWEEP_INTERVAL` (0 = tier off). Needs
+#: starting-soon on; it only ever SHORTENS. Absent = no behaviour change.
+DEFAULT_CLOSING_WINDOW_SECONDS = 30 * 60
+DEFAULT_CLOSING_SWEEP_INTERVAL_SECONDS = 0
+
 #: Injury / news polls while starting soon. NFL inactives are published ~90 min
 #: before kickoff; a 6h timer can miss them entirely.
 DEFAULT_STARTING_SOON_POLL_INTERVAL_SECONDS = 15 * 60
@@ -145,6 +151,37 @@ def starting_soon_sweep_interval_seconds(sport: str, env: Mapping[str, str] | No
     return _sport_env_int(
         "SYNDICATE_SLATE_STARTING_SOON_SWEEP_INTERVAL_SECONDS", sport, DEFAULT_STARTING_SOON_SWEEP_INTERVAL_SECONDS, env
     )
+
+
+def closing_window_seconds(sport: str, env: Mapping[str, str] | None = None) -> int:
+    return _sport_env_int("SYNDICATE_SLATE_CLOSING_WINDOW_SECONDS", sport, DEFAULT_CLOSING_WINDOW_SECONDS, env)
+
+
+def closing_sweep_interval_seconds(sport: str, env: Mapping[str, str] | None = None) -> int:
+    """0 = the closing tier is off (the default)."""
+    return _sport_env_int(
+        "SYNDICATE_SLATE_CLOSING_SWEEP_INTERVAL_SECONDS", sport, DEFAULT_CLOSING_SWEEP_INTERVAL_SECONDS, env
+    )
+
+
+def closing_active(sport: str, phase: "SlatePhase | None", env: Mapping[str, str] | None = None) -> bool:
+    """True when the sport is starting soon AND its next start is inside the closing window."""
+    if phase is None or phase.phase != PHASE_STARTING_SOON or not starting_soon_enabled(env):
+        return False
+    seconds = phase.seconds_to_next
+    if seconds is None or seconds <= 0:
+        return False
+    return closing_sweep_interval_seconds(sport, env) > 0 and seconds <= closing_window_seconds(sport, env)
+
+
+def starting_soon_relaunch_cooldown_for(
+    sport: str, phase: "SlatePhase | None", env: Mapping[str, str] | None = None
+) -> int:
+    """The relaunch cooldown, no longer than the closing interval while the closing tier is active."""
+    cooldown = starting_soon_relaunch_cooldown_seconds(env)
+    if closing_active(sport, phase, env):
+        return min(cooldown, closing_sweep_interval_seconds(sport, env))
+    return cooldown
 
 
 def starting_soon_relaunch_cooldown_seconds(env: Mapping[str, str] | None = None) -> int:
@@ -353,9 +390,14 @@ def apply_starting_soon_interval(
     if not starting_soon_enabled(env) or phase is None or phase.phase != PHASE_STARTING_SOON:
         return base_interval, None
     target = starting_soon_sweep_interval_seconds(sport, env)
+    reason = f"starting_soon:{phase.reason}"
+    if closing_active(sport, phase, env):
+        closing = closing_sweep_interval_seconds(sport, env)
+        target = min(target, closing) if target > 0 else closing
+        reason = f"closing:{phase.reason}"
     if base_interval <= 0 or target <= 0 or base_interval <= target:
         return base_interval, None
-    return target, f"starting_soon:{phase.reason}"
+    return target, reason
 
 
 def starting_soon_poll_interval(
