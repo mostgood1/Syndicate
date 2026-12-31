@@ -97,6 +97,6 @@ def test_college_basketball_spread_is_used_when_the_writer_has_one(tmp_path):
     _write(tmp_path, "live_total_lines_ncaab.json", {
         "pre": {"77": {"books": [{"book": "fanatics", "line": 145.5, "at": _iso(49)}]}},
         "spreads": {"77": {"g": {"books": [{"book": "fanatics", "home_line": -7.0, "at": _iso(49), "seen": _iso(3)}]}}}})
-    chip = {"sport": "ncaab", "state": "pregame", "game_key": "77", "footer": "X", "away": {"abbr": "AAA", "name": "A"}, "home": {"abbr": "BBB", "name": "B"}}
+    chip = {"sport": "ncaab", "state": "pregame", "game_key": "77", "footer": "", "away": {"abbr": "AAA", "name": "A"}, "home": {"abbr": "BBB", "name": "B"}}
     M.attach_current_lines([chip], tmp_path, NOW)
     assert chip["footer"].startswith("BBB \u22127 \u00b7 o/u 145.5 \u00b7 Fanatics")
