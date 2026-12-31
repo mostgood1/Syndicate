@@ -341,13 +341,53 @@ class Ledger:
         _write_json(self.path, self.data)
 
 
-def estimated_call_cost(bookmakers: str | None, regions: str = "us") -> int:
-    """3 markets x regions; a `bookmakers` list bills one region per 10 books."""
-    if bookmakers:
-        books = [b for b in bookmakers.split(",") if b.strip()]
+def game_line_request(sport: str, env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The books/regions the sport's FULL game-line pull asks for, resolved through the SAME helpers it calls.
+
+    Books left out of a pass would keep their old (90-minute) quotes beside 5-minute-old ones, and the relative-lag
+    stale rule (`book_grid._STALE_BEST_LAG_SECONDS`, 900 s) and the consensus guard would then drop them. So no list
+    of our own: per sport, the pull's own call.
+      nba     per-event call, `prop_bookmakers("nba")` (10 books incl. Fanatics and Pinnacle)
+      wnba    `wnba_regions("us")`
+      nfl     `sport_game_line_regions("nfl", ODDS_API_REGION)`
+      ncaaf   `game_line_regions(ODDS_API_REGION)`
+      mlb     `game_line_regions("us")`
+      soccer  `sport_game_line_regions("soccer", ODDS_API_REGION)`
+      nhl, ncaab, wncaab   plain `us`
+    Returns `{"bookmakers": ...}` or `{"regions": ...}`."""
+    from syndicate.features.shared import odds_regions as orr
+
+    environ = os.environ if env is None else env
+    region = str(environ.get("ODDS_API_REGION") or "us").strip() or "us"
+    key = str(sport or "").strip().lower()
+    if key == "nba":
+        books = orr.prop_bookmakers("nba", env=dict(environ))
+        if books:
+            return {"bookmakers": books}
+        return {"regions": "us"}
+    if key == "wnba":
+        return {"regions": orr.wnba_regions("us", env=dict(environ))}
+    if key == "nfl":
+        return {"regions": orr.sport_game_line_regions("nfl", region, env=dict(environ))}
+    if key == "ncaaf":
+        return {"regions": orr.game_line_regions(region, env=dict(environ))}
+    if key == "mlb":
+        return {"regions": orr.game_line_regions("us", env=dict(environ))}
+    if key == "soccer":
+        return {"regions": orr.sport_game_line_regions("soccer", region, env=dict(environ))}
+    return {"regions": "us"}
+
+
+def estimated_call_cost(request: Mapping[str, str] | str | None, regions: str = "us") -> int:
+    """3 markets x units. A `bookmakers` list bills one unit per 10 books; `regions` one per region.
+    (A bare bookmakers string or None is accepted for older callers.)"""
+    if isinstance(request, str) or request is None:
+        request = {"bookmakers": request} if request else {"regions": regions}
+    if request.get("bookmakers"):
+        books = [b for b in str(request["bookmakers"]).split(",") if b.strip()]
         units = max(1, math.ceil(len(books) / 10))
     else:
-        units = max(1, len([r for r in regions.split(",") if r.strip()]))
+        units = max(1, len([r for r in str(request.get("regions") or "us").split(",") if r.strip()]))
     return len(LINE_MARKETS) * units
 
 
@@ -391,15 +431,6 @@ def read_balance(api_key: str, http_get: HttpGet) -> float | None:
 # ---------------------------------------------------------------------------
 # The tick
 # ---------------------------------------------------------------------------
-
-def _book_list(sport: str) -> str | None:
-    try:
-        from syndicate.features.shared.odds_regions import prop_bookmakers
-
-        return prop_bookmakers(sport)
-    except Exception:
-        return None
-
 
 def _nba_snapshot_path(event_date: str) -> Path:
     from syndicate.features.shared.refresh_state_store import data_root
@@ -505,10 +536,10 @@ def run_tick(
             return summary
 
         for sport, keys, events, why in due:
-            book_list = _book_list(sport)
+            request = game_line_request(sport, env)
             wanted_keys = sorted({str(e.get("_sport_key")) for e in events if wanted_interval((_parse_epoch(e.get("commence_time")) or 0) - now, cfg)})
             for key in wanted_keys:
-                cost_est = estimated_call_cost(book_list)
+                cost_est = estimated_call_cost(request)
                 lead = soonest_lead(events, now, cfg)
                 if ledger.spent + cost_est > cfg.daily_cap * cfg.soft_fraction and not (lead is not None and lead <= cfg.near_window):
                     if ledger.spent + cost_est <= cfg.daily_cap:
@@ -520,10 +551,7 @@ def run_tick(
                     summary["skipped"][sport] = "daily_cap"
                     break
                 params: dict[str, Any] = {"apiKey": api_key, "markets": ",".join(LINE_MARKETS), "oddsFormat": "american"}
-                if book_list:
-                    params["bookmakers"] = book_list
-                else:
-                    params["regions"] = "us"
+                params.update(request)
                 try:
                     listed, headers = http_get(f"{API_BASE}/sports/{key}/odds", params)
                 except Exception as exc:

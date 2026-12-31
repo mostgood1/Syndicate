@@ -211,3 +211,90 @@ def test_default_cap_is_2000_and_near_games_get_what_is_left(tmp_path):
     odds2 = [c for c in api2.calls if c.endswith("/odds")]
     assert all("icehockey_nhl" in c for c in odds2)
     assert out2["skipped"].get("nba") in {"soft_cap_near_only", "daily_cap"}
+
+
+# --- same books as the full game-line pull ---------------------------------------------------------------------
+
+def test_request_matches_each_sports_full_pull_helpers():
+    """Every sport: the pass asks for what the full pull's own helper builds, under the env the fleet widens with."""
+    from syndicate.features.shared import odds_regions as orr
+
+    widen = {"SYNDICATE_LIVE_ODDS_GAME_LINE_REGIONS": "eu,us_ex", "SYNDICATE_NFL_GAME_LINE_REGIONS": "eu",
+             "SYNDICATE_SOCCER_GAME_LINE_REGIONS": "eu", "SYNDICATE_WNBA_ODDS_REGIONS": "us_ex"}
+    for env in ({}, widen):
+        assert p.game_line_request("nba", env) == {"bookmakers": orr.prop_bookmakers("nba", env=env)}
+        assert "fanatics" in p.game_line_request("nba", env)["bookmakers"]
+        assert p.game_line_request("wnba", env) == {"regions": orr.wnba_regions("us", env=env)}
+        assert p.game_line_request("nfl", env) == {"regions": orr.sport_game_line_regions("nfl", "us", env=env)}
+        assert p.game_line_request("ncaaf", env) == {"regions": orr.game_line_regions("us", env=env)}
+        assert p.game_line_request("mlb", env) == {"regions": orr.game_line_regions("us", env=env)}
+        assert p.game_line_request("soccer", env) == {"regions": orr.sport_game_line_regions("soccer", "us", env=env)}
+        for plain in ("nhl", "ncaab", "wncaab"):
+            assert p.game_line_request(plain, env) == {"regions": "us"}
+    assert p.game_line_request("mlb", widen)["regions"] == "us,eu,us_ex"
+    assert p.game_line_request("ncaaf", widen)["regions"] == "us,eu,us_ex"
+    assert p.game_line_request("nfl", widen)["regions"] == "us,eu"
+    assert p.estimated_call_cost(p.game_line_request("ncaaf", widen)) == 9
+    assert p.estimated_call_cost(p.game_line_request("nba", {})) == 3
+
+
+def test_every_sport_is_covered_by_a_request():
+    for sport in list(p.SPORT_KEYS) + ["soccer"]:
+        assert set(p.game_line_request(sport, {})) <= {"regions", "bookmakers"}
+
+
+def test_fetchers_still_build_their_game_line_regions_with_the_same_helpers():
+    """Drift guard: if a fetcher stops calling the helper this module mirrors, this fails and the list must be redone."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "scripts"
+    expect = {
+        "fetch_nfl_team_odds_local.py": 'sport_game_line_regions("nfl"',
+        "fetch_ncaaf_oddsapi_game_lines.py": "game_line_regions(region)",
+        "fetch_mlb_oddsapi_local.py": "game_line_regions(regions)",
+        "fetch_soccer_oddsapi_odds_local.py": 'sport_game_line_regions("soccer"',
+    }
+    for name, needle in expect.items():
+        assert needle in (root / name).read_text(encoding="utf-8"), name
+
+
+def test_a_pass_refreshes_every_book_the_full_pull_wrote(tmp_path, monkeypatch):
+    """Consensus: after a pass built with the pull's regions, no book keeps an old last-seen next to the fresh ones."""
+    from syndicate.features.shared import odds_book_quotes as obq
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "data"))
+    monkeypatch.setattr(p, "_state_dir", lambda: tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    env = {**ON, "SYNDICATE_LIVE_ODDS_GAME_LINE_REGIONS": "eu,us_ex"}
+    books_by_region = {"us": ["draftkings", "fanduel"], "eu": ["pinnacle"], "us_ex": ["novig"]}
+
+    class ByRegion:
+        def __init__(self): self.calls = []
+        def __call__(self, url, params):
+            if url.endswith("/sports"):
+                return [], {"x-requests-remaining": "900000"}
+            ev = {"id": "e1", "commence_time": _iso(7200), "home_team": "H", "away_team": "A"}
+            if url.endswith("/events"):
+                return [ev], {}
+            self.calls.append(dict(params))
+            books = [b for r in str(params.get("regions", "us")).split(",") for b in books_by_region.get(r, [])]
+            return [{**ev, "bookmakers": [{"key": b, "title": b, "last_update": _iso(-30), "markets": [
+                {"key": "h2h", "outcomes": [{"name": "H", "price": -120}, {"name": "A", "price": 100}]}]} for b in books]}], \
+                {"x-requests-last": "9"}
+
+    # the "full pull" seeded every book at T0
+    date_str = p.central_date(NOW + 7200)
+    full = ByRegion()
+    cfg = p.Config(sports=("mlb",))
+    p.run_tick(api_key="k", now_epoch=NOW, cfg=cfg, http_get=full, state_dir=tmp_path / "state", env=env, events_ttl=0)
+    assert full.calls and full.calls[0]["regions"] == "us,eu,us_ex"
+    p._EVENTS_CACHE.clear()
+    api = ByRegion()
+    p.run_tick(api_key="k", now_epoch=NOW + 960, cfg=cfg, http_get=api, state_dir=tmp_path / "state", env=env, events_ttl=0)
+    seen = obq.read_quote_last_seen("mlb", date_str)
+    by_book: dict[str, str] = {}
+    for key, stamp in seen.items():
+        book = key.split("|")[3]
+        by_book[book] = max(by_book.get(book, ""), stamp)
+    assert set(by_book) == {"draftkings", "fanduel", "pinnacle", "novig"}
+    assert len(set(by_book.values())) == 1        # every book carries the same fresh last-seen
