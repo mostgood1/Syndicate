@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import os
+from unittest import mock
+
 import unittest
 
 from syndicate.app import create_app
 
 
+@mock.patch.dict(os.environ, {"SYNDICATE_NAV_V2": "off"})  # these pin the OLD menu; tests/test_site_nav_v2.py covers the new one
 class MarketBoardUiParityTests(unittest.TestCase):
     """UI-parity pass 2026-07-24: all three sports' Layer 1 market-board
     pages now render through the same shared/market_board.html template

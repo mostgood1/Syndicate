@@ -1,0 +1,152 @@
+{#- The new top menu: Home, Games, Board, Syndicate, My bets, Cheat Sheets.
+    [2026-12-31, Amyn: "yes do it"; approved mockups ux/mockups/nav_my_bets_*.png]
+
+    DISPLAY ONLY. Called from `_site_nav.html`'s `site_nav` macro when `nav_v2_enabled`
+    is true (default on; `SYNDICATE_NAV_V2=off` puts the old menu back), so every page
+    that already calls `site_nav` gets it with no template of its own touched.
+
+    - "Games" opens the sport list (the same `syndicate_sports` the old menu showed as nine
+      pills). The first time it opens, one fetch of `/api/board/game-chips` (the feed the
+      Home rail already reads, cached 60 s in sessionStorage) adds "N live · M" counts,
+      puts sports with live games first, and hides sports with no games today. If the
+      fetch fails the list stays as it is: every sport, no counts. Nothing is lost: every
+      old sport link is still here and still points at `/<slug>`.
+    - "My bets" goes to /my-bets when that page exists (`my_bets_enabled`), else /portfolio.
+      /portfolio itself is untouched.
+    - Under 768px the whole menu sits behind "Menu"; the sport list is shown inline there.
+    The styles and script are inline, like the old menu, so both headers (which load
+    different stylesheets) get them. -#}
+{% macro site_nav_v2(link_class, active_class, active_slug=None, nav_class=None) -%}
+{%- set nav_date = request.args.get('date') if request else None -%}
+{%- set nav_path = request.path if request else '' -%}
+{%- set date_qs = ('?date=' ~ nav_date) if nav_date else '' -%}
+{%- set sport_slugs = syndicate_sports | map(attribute='slug') | list -%}
+{%- set in_sport = namespace(on=False) -%}
+{%- for slug in sport_slugs -%}
+  {%- if nav_path == '/' ~ slug or nav_path.startswith('/' ~ slug ~ '/') or active_slug == slug -%}{%- set in_sport.on = True -%}{%- endif -%}
+{%- endfor -%}
+{%- set my_bets_href = '/my-bets' if my_bets_enabled else '/portfolio' -%}
+{%- set items = [
+    {'slug': 'home', 'label': 'Home', 'href': '/', 'match': nav_path == '/' or nav_path == '/intelligence', 'dated': False},
+    {'slug': 'games', 'label': 'Games', 'games': True, 'match': in_sport.on},
+    {'slug': 'market-board', 'label': 'Board', 'href': '/market-board', 'match': nav_path.startswith('/market-board'), 'dated': True},
+    {'slug': 'syndicate', 'label': 'Syndicate', 'href': '/ask', 'match': nav_path.startswith('/syndicate') or nav_path == '/ask' or nav_path.startswith('/ask/'), 'dated': False},
+    {'slug': 'my-bets', 'label': 'My bets', 'href': my_bets_href, 'match': nav_path.startswith('/my-bets') or nav_path.startswith('/portfolio'), 'dated': False},
+    {'slug': 'cheatsheets', 'label': 'Cheat Sheets', 'href': '/cheatsheets', 'match': nav_path.startswith('/cheatsheets'), 'dated': True},
+] -%}
+<style>
+  .site-nav { position: relative; }
+  .site-nav__menu-btn, .site-nav__sports-btn { display: none; }
+  .site-nav__games-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; }
+  .site-nav__games { display: none; }
+  .site-nav[data-games-open="true"] .site-nav__games {
+    display: block; position: absolute; right: 0; top: calc(100% + 6px); z-index: 80;
+    width: min(340px, 92vw); padding: 12px; border-radius: 16px; background: #0f1e2f;
+    border: 1px solid rgba(132, 166, 196, .3); box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  }
+  .site-nav__games-title { margin: 0 0 8px; font-size: 12px; opacity: .7; }
+  .site-nav__games-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .site-nav__games-list a { display: inline-flex; gap: 6px; align-items: baseline; }
+  .site-nav__count { font-size: 11px; opacity: .75; }
+  .site-nav__count--live { color: #3ddc84; opacity: 1; }
+  .site-nav__games-list [hidden] { display: none; }
+  @media (max-width: 767px) {
+    .site-nav__menu-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; min-height: 44px; }
+    .site-nav > a, .site-nav__games-btn, .site-nav__games { display: none; }
+    .site-nav[data-menu-open="true"] { flex-wrap: wrap; }
+    .site-nav[data-menu-open="true"] > a, .site-nav[data-menu-open="true"] .site-nav__games-btn { display: inline-flex; }
+    .site-nav[data-menu-open="true"] .site-nav__games { display: block; position: static; width: 100%; padding: 6px 0 0; border: 0; box-shadow: none; background: none; }
+    .site-nav[data-menu-open="true"] .site-nav__games-btn { pointer-events: none; }
+  }
+</style>
+<nav class="site-nav {{ nav_class or '' }}" aria-label="Site" data-menu-open="false" data-games-open="false" data-nav-v2="1">
+  <button type="button" class="{{ link_class }} site-nav__menu-btn" aria-expanded="false" data-site-nav-menu>Menu &#8801;</button>
+{%- for item in items %}
+{%- set is_active = item.match or active_slug == item.slug %}
+{%- if item.games %}
+  <button type="button" class="{{ link_class }} site-nav__games-btn{% if is_active %} {{ active_class }}{% endif %}" aria-expanded="false" data-site-nav-games>Games &#9662;</button>
+  <div class="site-nav__games" data-site-nav-games-panel>
+    <p class="site-nav__games-title" data-site-nav-games-title>Games</p>
+    <div class="site-nav__games-list" data-site-nav-games-list>
+{%- for sport in syndicate_sports %}
+      <a class="{{ link_class }}{% if nav_path == '/' ~ sport.slug or nav_path.startswith('/' ~ sport.slug ~ '/') or active_slug == sport.slug %} {{ active_class }}{% endif %}" href="/{{ sport.slug }}{{ date_qs }}" data-sport="{{ sport.slug }}">{{ sport.name }}<span class="site-nav__count" data-count></span></a>
+{%- endfor %}
+    </div>
+  </div>
+{%- else %}
+  <a class="{{ link_class }}{% if is_active %} {{ active_class }}{% endif %}" href="{{ item.href }}{% if item.dated %}{{ date_qs }}{% endif %}"{% if is_active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+{%- endif %}
+{%- endfor %}
+{%- if request and request.args.get('admin_token') %}
+  <a class="{{ link_class }}" href="/ops/odds-refresh?admin_token={{ request.args.get('admin_token') }}">Ops</a>
+{%- endif %}
+</nav>
+<script>
+(function () {
+  var nav = document.currentScript && document.currentScript.previousElementSibling;
+  if (!nav || !nav.classList.contains("site-nav")) return;
+  function toggle(attr, button) {
+    var open = nav.getAttribute(attr) !== "true";
+    nav.setAttribute(attr, open ? "true" : "false");
+    if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
+    return open;
+  }
+  var menu = nav.querySelector("[data-site-nav-menu]");
+  var games = nav.querySelector("[data-site-nav-games]");
+  var list = nav.querySelector("[data-site-nav-games-list]");
+  var title = nav.querySelector("[data-site-nav-games-title]");
+  var counted = false;
+  var KEY = "syndicateNavCounts", MAX_AGE_MS = 60000;
+  // Live and total games per sport from the feed the Home rail reads. Fetched when the list is
+  // first opened (not on every page load), cached for a minute. Any failure leaves the plain list.
+  function applyCounts(counts) {
+    if (!list || !counts) return;
+    var links = Array.prototype.slice.call(list.querySelectorAll("a[data-sport]"));
+    links.forEach(function (a) {
+      var c = counts[a.getAttribute("data-sport")] || { live: 0, total: 0 };
+      var span = a.querySelector("[data-count]");
+      a.hidden = c.total === 0;
+      a.__live = c.live; a.__total = c.total;
+      if (!span) return;
+      span.className = "site-nav__count" + (c.live ? " site-nav__count--live" : "");
+      span.textContent = c.live ? c.live + " live \u00b7 " + c.total : (c.total ? String(c.total) : "");
+    });
+    links.sort(function (a, b) { return (b.__live - a.__live) || (b.__total - a.__total); })
+         .forEach(function (a) { list.appendChild(a); });
+    if (title) title.textContent = "Games today \u00b7 live first";
+  }
+  function loadCounts() {
+    if (counted) return; counted = true;
+    try {
+      var cached = JSON.parse(sessionStorage.getItem(KEY) || "null");
+      if (cached && Date.now() - cached.at < MAX_AGE_MS) { applyCounts(cached.counts); return; }
+    } catch (e) {}
+    fetch("/api/board/game-chips?carry_prior_live=1&sports=mlb,nba,wnba,nhl,nfl,ncaaf,ncaab,wncaab,soccer", { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var chips = j && j.chips;
+        if (!chips || !chips.length) return;
+        var counts = {};
+        chips.forEach(function (c) {
+          var s = String(c.sport || c.league || "").toLowerCase();
+          if (!s) return;
+          counts[s] = counts[s] || { live: 0, total: 0 };
+          counts[s].total += 1;
+          if (String(c.state || "").toLowerCase() === "live") counts[s].live += 1;
+        });
+        try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), counts: counts })); } catch (e) {}
+        applyCounts(counts);
+      })
+      .catch(function () {});
+  }
+  if (menu) menu.addEventListener("click", function () { toggle("data-menu-open", menu); loadCounts(); });
+  if (games) games.addEventListener("click", function (event) {
+    event.stopPropagation();
+    if (toggle("data-games-open", games)) loadCounts();
+  });
+  document.addEventListener("click", function (event) {
+    if (games && nav.getAttribute("data-games-open") === "true" && !nav.contains(event.target)) toggle("data-games-open", games);
+  });
+})();
+</script>
+{%- endmacro %}

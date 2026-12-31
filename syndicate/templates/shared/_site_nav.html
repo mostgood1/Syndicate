@@ -13,7 +13,11 @@
     "Sports ▾" so the row stays one line. Same items, same order everywhere --
     only what is folded changes. The styles and the toggle script are inline so
     both headers (which load different stylesheets) get them. -#}
+{% from "shared/_site_nav_v2.html" import site_nav_v2 with context %}
 {% macro site_nav(link_class, active_class, active_slug=None, nav_class=None) -%}
+{%- if nav_v2_enabled -%}
+{{ site_nav_v2(link_class, active_class, active_slug, nav_class) }}
+{%- else -%}
 {%- set nav_date = request.args.get('date') if request else None -%}
 {%- set nav_path = request.path if request else '' -%}
 {%- set date_qs = ('?date=' ~ nav_date) if nav_date else '' -%}
@@ -79,4 +83,5 @@
   });
 })();
 </script>
+{%- endif -%}
 {%- endmacro %}
