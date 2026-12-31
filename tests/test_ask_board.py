@@ -63,3 +63,13 @@ def test_routes_are_off_until_the_ask_switch_is_on_and_then_serve_the_board(tmp_
     assert c.get("/api/ask/board?league=curling").get_json()["enabled"] is False
     assert c.get("/api/ask/board_card?league=nba&id=7").get_json()["game"]["id"] == "7"
     assert c.get("/api/ask/board_tabs").get_json()["tabs"]["nba"]["games"] == 1
+
+
+def test_tab_counts_include_today_in_central_time_only(tmp_path):
+    sc = tmp_path / "scenario"; sc.mkdir(exist_ok=True)
+    mk = lambda i, start: {"id": i, "league": "nba", "start": start, "state": "pre", "final": False, "home": "H", "away": "A", "markets": {}, "books": []}
+    games = [mk("1", "2026-12-31T18:00Z"), mk("2", "2027-01-01T01:00Z"), mk("3", "2027-01-01T20:00Z"), mk("4", "2027-01-02T20:00Z")]   # today noon CT, today 7 PM CT, tomorrow, the day after
+    (sc / "slate_board_nba.json").write_text(json.dumps({"updated": "x", "games": games}))
+    now = SL._ts("2026-12-31T17:00:00+00:00")      # 11 AM Central on 12-31
+    t = SL.board_tabs(tmp_path, now)["nba"]
+    assert t["games"] == 4 and t["today"] == 2

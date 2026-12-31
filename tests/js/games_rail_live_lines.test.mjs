@@ -679,7 +679,7 @@ check('S2: a home/away label flip does NOT make a second first sighting for the 
 on.liveRailSummary([tf('home', -4.5, 'sw2')], teamChip('duke', 'unc'), response, NOW);
 const otherTeam = on.liveRailSummary([{ ...tf('away', -4.5, 'sw2'), price_grid_generated_at: later }], teamChip('duke', 'unc'), response, LATER_NOW);
 check('S2: the other team in the game is its own first sighting (green)', otherTeam.tier, 'green');
-check('S2: scores on the row play no part (a state mismatch is not a guard)', on.liveRailSummary([s2Row(BUILT, 's11', { live_gameline: { state_home_score: 62, state_away_score: 48 } })], { ...h1, home: { ...(h1.home || {}), score: 48 }, away: { ...(h1.away || {}), score: 62 } }, response, NOW).tier, 'green');
+check('S2: scores on the row play no part (a state mismatch is not a guard)', on.liveRailSummary([s2Row(BUILT, 's11', { live_gameline: { state_home_score: 62, state_away_score: 48 }, live_run: { as_of: BUILT, home: 62, away: 48 } })], { ...h1, home: { ...(h1.home || {}), score: 48 }, away: { ...(h1.away || {}), score: 62 } }, response, NOW).tier, 'green');
 check('S2: never touches WNCAAB or NBA spreads', ['wncaab', 'nba'].every((sp, i) => on.liveRailSummary([s2Row(BUILT, `s12${i}`)], { ...h1, sport: sp }, response, NOW).tier !== 'green'), true);
 on.setLiveRailS2Green(false);
 check('S2: switched off again -> not green', on.liveRailSummary([s2Row(BUILT, 's13')], h1, response, NOW).tier === 'green', false);

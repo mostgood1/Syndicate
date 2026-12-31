@@ -8702,11 +8702,10 @@ def my_bets():
     try:
         model = MB.build(data_root())
         saving = bool(AB.enabled(data_root()))
-        games = MB.log_games(data_root())
     except Exception as exc:  # noqa: BLE001 -- a broken ledger must show an empty page, not a 500
         print(f"MY_BETS_FAILED {type(exc).__name__}: {exc}", flush=True)
-        model, saving, games = MB.build_empty(), False, []
-    return render_template("my_bets.html", m=model, saving=saving, games=games, nav_date=_home_selected_date(request.args.get("date")))
+        model, saving = MB.build_empty(), False
+    return render_template("my_bets.html", m=model, saving=saving, nav_date=_home_selected_date(request.args.get("date")))
 
 
 @home_bp.get("/syndicate")

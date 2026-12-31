@@ -449,6 +449,107 @@ class _AcceptEncodingHandler(urllib.request.BaseHandler):
         return self._retry_without_header(request, response, code)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# THE OPS TOKEN ON LOOPBACK CALLS (lane `cheat-sheets`, 2026-12-31).
+#
+# With the whole-site sign-in on (`site_auth`, armed on the fleet 2026-12-30 16:08Z) web answers 401/403 to a caller with no
+# session; the ops token in an `X-Admin-Token` HEADER is how a script proves it is the owner. MEASURED 2026-12-31 in
+# web.log: every scheduled job that reads web over 127.0.0.1 with no token was refused from 12-30 16:10Z on -- the cheat-sheet
+# builder and picks job, the 5-minute rail probe, the model scorecard / one-sided fair chips reads, the live-gameline accuracy
+# feed -- and none of them had said so. This is the same choke point as the Accept-Encoding header above: every `urllib`
+# caller in the repo goes through this opener, so one handler covers them all instead of editing each script.
+#
+# NOT TOUCHED: a request that already carries its own `X-Admin-Token`; any host that is not loopback AND on the app's own port
+# (the token is never sent off the box or to another local server), and a redirect: the header is an UNREDIRECTED one, so a
+# redirect to another origin does not carry it. The token is read from the environment (`ADMIN_TOKEN`, `SYNDICATE_ADMIN_TOKEN`) or, for a scheduled
+# task that exports neither, from the fleet's own env file (`SYNDICATE_FLEET_ENV_FILE`, default
+# `~/syndicate-prod/local_production.env`, the `ADMIN_TOKEN` line). It is never printed or logged.
+# `SYNDICATE_LOOPBACK_OPS_TOKEN=off` switches the handler off.
+# ---------------------------------------------------------------------------------------------------------------------
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_TOKEN_CACHE: dict[str, Any] = {"value": "", "read_at": 0.0}
+_TOKEN_RETRY_SECONDS = 60.0
+
+
+def _web_ports() -> set[int]:
+    """The port(s) the fleet's web listens on: `SYNDICATE_LOCAL_PORT` (the launcher's flag), else 10000, plus the port of any
+    loopback base URL a script was pointed at (`SYNDICATE_BASE_URL`, `SYNDICATE_OPS_BASE_URL`)."""
+    ports: set[int] = set()
+    try:
+        ports.add(int(os.environ.get("SYNDICATE_LOCAL_PORT") or 10000))
+    except ValueError:
+        ports.add(10000)
+    for key in ("SYNDICATE_BASE_URL", "SYNDICATE_OPS_BASE_URL"):
+        try:
+            parts = urlparse(str(os.environ.get(key) or ""))
+            if parts.hostname in _LOOPBACK_HOSTS and parts.port:
+                ports.add(parts.port)
+        except Exception:
+            pass
+    return ports
+
+
+def _ops_token_enabled() -> bool:
+    return str(os.environ.get("SYNDICATE_LOOPBACK_OPS_TOKEN", "on")).strip().lower() not in {"off", "0", "false", "no"}
+
+
+def _unquote(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value.strip()
+
+
+def _ops_token() -> str:
+    import time
+
+    for key in ("ADMIN_TOKEN", "SYNDICATE_ADMIN_TOKEN"):
+        value = _unquote(str(os.environ.get(key) or ""))
+        if value:
+            return value
+    now = time.monotonic()
+    if _TOKEN_CACHE["value"]:
+        return str(_TOKEN_CACHE["value"])
+    if now - float(_TOKEN_CACHE["read_at"]) < _TOKEN_RETRY_SECONDS and _TOKEN_CACHE["read_at"]:
+        return ""
+    _TOKEN_CACHE["read_at"] = now
+    path = os.environ.get("SYNDICATE_FLEET_ENV_FILE") or os.path.expanduser("~/syndicate-prod/local_production.env")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith("export "):
+                    line = line[7:].strip()
+                if line.startswith("ADMIN_TOKEN="):
+                    _TOKEN_CACHE["value"] = _unquote(line.split("=", 1)[1])
+                    break
+    except OSError:
+        pass
+    return str(_TOKEN_CACHE["value"])
+
+
+class _OpsTokenHandler(urllib.request.BaseHandler):
+    # After the caller's own headers are on the request, before the Accept-Encoding handler.
+    handler_order = 800
+
+    def http_request(self, request: Any) -> Any:
+        if not _ops_token_enabled() or request.has_header("X-admin-token"):
+            return request
+        try:
+            parts = urlparse(request.full_url)
+            host, port = parts.hostname or "", parts.port or 80
+        except Exception:
+            return request
+        # The app's OWN host AND port only: another local server (a probe, a dev server, Redis' HTTP port) never gets the token.
+        if host not in _LOOPBACK_HOSTS or port not in _web_ports():
+            return request
+        token = _ops_token()
+        if token:
+            request.add_unredirected_header("X-Admin-Token", token)
+        return request
+
+
 _INSTALLED = False
 _INSTALL_LOCK = threading.Lock()
 
@@ -462,17 +563,23 @@ def install_http_compression() -> bool:
     """
     global _INSTALLED
 
-    if not _enabled():
+    handlers: list[Any] = []
+    if _enabled():
+        handlers.append(_AcceptEncodingHandler())
+    if _ops_token_enabled():
+        handlers.append(_OpsTokenHandler())
+    if not handlers:
         return False
     with _INSTALL_LOCK:
         if _INSTALLED:
             return False
         try:
             urllib.request.install_opener(
-                urllib.request.build_opener(_AcceptEncodingHandler())
+                urllib.request.build_opener(*handlers)
             )
             _INSTALLED = True
-            return True
+            # True only when the COMPRESSION handler went in; the token handler alone is not "compression installed".
+            return bool(_enabled())
         except Exception as exc:  # pragma: no cover - defensive
             print(f"[http_compression] INSTALL_FAILED error={exc}", flush=True)
             return False
@@ -487,6 +594,7 @@ def _reset_for_tests() -> None:
     urllib.request.install_opener(urllib.request.build_opener())
     _REFUSING_HOSTS.clear()
     global _FIRST_LOGGED
+    _TOKEN_CACHE.update(value="", read_at=0.0)
     with _STATS_LOCK:
         for key in _STATS:
             _STATS[key] = 0

@@ -4409,6 +4409,78 @@
    },
    "max_stage": "watch",
    "failed_test": true
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask / bet-scoring",
+   "status": "off",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": null,
+   "surfaces": {
+    "alerts": true
+   },
+   "id": "gap_total_5",
+   "name": "Our number vs the market, 5+ points (basketball: full game, halves, quarters)",
+   "scope": {
+    "sport": "nba,ncaab,wncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full,h1,h2,q1,q2,q3,q4"
+   },
+   "trigger": {
+    "text": "our live number for a segment (re-simulation totals, from the same record as the score and clock, under 200 s old) differs from the SAME segment's book total by 5+ points; market = Fanatics, then DraftKings, then the freshest other sportsbook, changed or re-checked within 120 s; full game held until 8 minutes played (men) or the first quarter is over (women, NBA), a half until 5 minutes into it, a quarter until 3 minutes into it; again only when the gap grows by 3; no book line for that segment = no alert",
+    "fresh": "quote_120s",
+    "evaluator": "syndicate.features.scenario.gap_alerts.alert_for"
+   },
+   "record": {
+    "text": "none yet: still being measured; an alert is a Watch-level look, never a pick",
+    "basis": "consensus_fair"
+   },
+   "switch": {
+    "file": "scenario/alert_types.json",
+    "key": "gap_total (full game), gap_total_h (halves), gap_total_q (quarters)",
+    "default_when_absent": "off"
+   }
+  },
+  {
+   "aliases": [],
+   "owner_lane": "ask / bet-scoring",
+   "status": "off",
+   "mirror": false,
+   "order_path": "none",
+   "sport_reason": null,
+   "registered_test": {
+    "file": "evaluation thread, registered 2026-12-31 2:27 PM CT",
+    "state": "paper"
+   },
+   "surfaces": {
+    "alerts": true
+   },
+   "id": "women_lead_under_paper",
+   "name": "Women's lead 20+, our live total 3+ under the books' middle (paper test)",
+   "scope": {
+    "sport": "wncaab",
+    "phase": "live",
+    "market": "totals",
+    "segment": "full",
+    "side": "under"
+   },
+   "trigger": {
+    "text": "women's college, lead 20+ in any quarter, our live total (re-simulation, same record as the score and clock, under 200 s old) at least 3 points under the middle of the fresh sportsbook full-game totals (at least two books, each quote seen after our reading, under 120 s old); once per game; the book named is the first of DraftKings, FanDuel, BetMGM, BetRivers with a fresh line; never on the lead alone, never men's or NBA",
+    "fresh": "quote_120s",
+    "evaluator": "syndicate.features.scenario.gap_alerts.lead_under_alert"
+   },
+   "record": {
+    "text": "Paper test: plan on about +10% (0 to +20%), 140 games this season, found looking back (development result, not proof)",
+    "basis": "consensus_fair"
+   },
+   "switch": {
+    "file": "scenario/alert_types.json",
+    "key": "women_lead_under",
+    "default_when_absent": "off"
+   }
   }
  ]
 }

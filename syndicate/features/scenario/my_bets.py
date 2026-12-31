@@ -17,7 +17,8 @@ from typing import Any
 from syndicate.features.scenario import college_bets as CB
 from syndicate.features.shared import team_logos as TL
 
-SETTLED = {"won", "lost", "push"}
+BOOK_LABELS = {"fanatics": "Fanatics", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "caesars": "Caesars", "betrivers": "BetRivers", "espnbet": "ESPN BET", "other": "Other book"}
+SETTLED = {"won", "lost", "push", "void"}
 
 
 def _fmt_money(v: float | None, *, sign: bool = False) -> str:
@@ -37,9 +38,11 @@ def _fmt_price(p: Any) -> str:
     return f"+{v}" if v > 0 else f"\u2212{abs(v)}"
 
 
-def _logo(name: Any) -> str | None:
-    """ESPN logo for a college team: the men's snapshots first, then the women's (a few schools only exist in one)."""
-    for sport in ("ncaab", "wncaab"):
+def _logo(name: Any, sport: Any = None) -> str | None:
+    """ESPN logo: the bet's own sport first, then the college snapshots (men's, then women's; a few schools only exist in one)."""
+    for sport in dict.fromkeys([str(sport or ""), "ncaab", "wncaab"]):
+        if not sport:
+            continue
         try:
             u = TL.logo_url(sport, name)
         except Exception:  # noqa: BLE001 -- a logo must never break a row
@@ -145,7 +148,7 @@ def _record(rows: list[dict]) -> dict:
     lost = sum(1 for r in rows if r["result"] == "lost")
     push = sum(1 for r in rows if r["result"] == "push")
     profit = round(sum(r["profit"] or 0.0 for r in rows if r["result"] in SETTLED), 2)
-    staked = round(sum(float(r["stake"] or 0) for r in rows if r["result"] in SETTLED), 2)
+    staked = round(sum(float(r["stake"] or 0) for r in rows if r["result"] in {"won", "lost", "push"}), 2)
     rec = f"{won}-{lost}" + (f"-{push}" if push else "")
     return {"bets": len(rows), "record": rec, "profit": profit, "profit_text": _fmt_money(profit, sign=True), "staked_text": _fmt_money(staked),
             "tone": "pos" if profit > 0 else "neg" if profit < 0 else "flat"}
@@ -167,10 +170,10 @@ def build(root, ledger_path=None, now: float | None = None, today: str | None = 
     rows: list[dict] = []
     for r in raw:
         name = f"{r.get('away')} @ {r.get('home')}"
-        row = {**r, "matchup": name, "away_logo": _logo(r.get("away")), "home_logo": _logo(r.get("home")),
+        row = {**r, "matchup": name, "away_logo": _logo(r.get("away"), r.get("sport")), "home_logo": _logo(r.get("home"), r.get("sport")),
                "price_text": _fmt_price(r.get("odds")), "stake_text": _fmt_money(float(r["stake"])) if r.get("stake") not in (None, "") else "\u2014",
                "pick": f"{'1st half ' if r.get('segment') == 'h1' else ''}{str(r.get('side') or '').lower()} {r.get('line'):g}" if isinstance(r.get("line"), (int, float)) else str(r.get("selection") or ""),
-               "saved_day": _chicago(r.get("saved_at")), "profit_text": _fmt_money(r["profit"], sign=True) if r.get("profit") is not None else None}
+               "saved_day": _chicago(r.get("saved_at")), "book_label": r.get("book_name") if r.get("book_name") and r.get("book_name") != r.get("book") else BOOK_LABELS.get(str(r.get("book") or "").lower(), str(r.get("book") or "").replace("_", " ").title()), "profit_text": _fmt_money(r["profit"], sign=True) if r.get("profit") is not None else None}
         row["pick"] = row["pick"][:1].upper() + row["pick"][1:]
         if row["result"] == "open":
             row["live"] = live_read(row, boxes.get(str(r.get("event_id"))))
@@ -181,7 +184,7 @@ def build(root, ledger_path=None, now: float | None = None, today: str | None = 
                     row["live"]["ours"] = None
         rows.append(row)
     open_rows = [r for r in rows if r["result"] == "open"]
-    waiting = [r for r in rows if r["result"] == "not confirmed"]
+    waiting = [r for r in rows if r["result"] in ("not confirmed", "not graded yet")]
     settled = [r for r in rows if r["result"] in SETTLED]
     for r in settled:
         r["day"] = r.get("game_date") or r.get("saved_day")
@@ -222,35 +225,3 @@ def build_empty() -> dict:
             "tiles": {"today": z, "yesterday": z, "all": z, "since": None},
             "results": [{"label": "Today", "date": None, "groups": []}, {"label": "Yesterday", "date": None, "groups": []}, {"label": "Earlier", "date": None, "groups": []}],
             "total_saved": 0}
-
-
-def womens_saveable() -> bool:
-    """True once the saved-bets route takes women's games (PR 646 sets `college_bets.SAVES_WOMENS = True`). Until then the form says so in plain words and the note goes away by itself."""
-    return bool(getattr(CB, "SAVES_WOMENS", False))
-
-
-def _log_leagues():
-    return (("ncaamb", "Men's college", True), ("ncaaw", "Women's college", womens_saveable()))
-
-
-def log_games(root, now: float | None = None) -> list[dict]:
-    """Today's games for the Log a bet form: live first, then upcoming, with the Fanatics (else best-listed) line and prices when we have them. `can_save` is True only where the saved-bets
-    route can take the game today (men's college games on the live list); every other game carries `why_not`, so the form explains instead of failing."""
-    from syndicate.features.scenario import slate as SL
-
-    out: list[dict] = []
-    for league, label, can in _log_leagues():
-        try:
-            sl = SL.build(league, root, now=now)
-        except Exception:  # noqa: BLE001
-            continue
-        for g in sl.get("games") or []:
-            q = g.get("quote") or {}
-            live = g.get("status") == "live"
-            ok = bool(can and live)
-            out.append({"id": str(g.get("id")), "league": league, "label": label, "away": g.get("away"), "home": g.get("home"), "status": g.get("status"),
-                        "when": g.get("clock") if live else g.get("tip"), "line": None if q.get("stale") else q.get("line"), "over": q.get("over"), "under": q.get("under"),
-                        "book": q.get("book"), "can_save": ok,
-                        "why_not": None if ok else ("Women's games can be saved soon." if not can else "Only games in play can be saved today; this one hasn't started.")})
-    out.sort(key=lambda r: (r["status"] != "live", str(r["when"] or "")))
-    return out

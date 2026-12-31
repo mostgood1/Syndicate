@@ -46,7 +46,11 @@ def test_no_fanatics_is_flagged_never_passed_off_as_fanatics_and_stale_is_hidden
     assert q["fanatics"] is False and q["book"] == "draftkings"
     _write(tmp_path, {"games": {"1": _live()}}, {"games": {"1": {"g": {"books": _books(fan_at=NOW - 900)}}}})
     q = SL.build("ncaamb", tmp_path, NOW)["games"][0]["quote"]
-    assert q["fanatics"] and q["stale"] and "line" not in q
+    # Fanatics' own quote is 900 s old: the shared rule (Fanatics, DraftKings, best other) falls to the FRESH DraftKings quote, named and flagged as not Fanatics
+    assert q["fanatics"] is False and q["book"] == "draftkings" and not q["stale"] and "Fanatics has no total for this game" in q["note"]
+    _write(tmp_path, {"games": {"1": _live()}}, {"games": {"1": {"g": {"books": [dict(b, at=ISO(NOW - 900)) for b in _books(fan_at=NOW - 900)]}}}})
+    q = SL.build("ncaamb", tmp_path, NOW)["games"][0]["quote"]
+    assert q["stale"] and q["note"]                     # every book is old: the freshest is shown MARKED OLD, not dropped
     _write(tmp_path, {"games": {"1": _live()}}, {"games": {}})
     assert SL.build("ncaamb", tmp_path, NOW)["games"][0]["quote"] is None
 

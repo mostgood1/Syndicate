@@ -6,8 +6,10 @@ One alert per game, the first time the Ask blowout flag (`blowout.flag`, through
 logged against the line shown (won, lost or push). Switch: `scenario/blowout_alerts.json` {"on": true}; absent or false = nothing fires and the banner stays hidden."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -26,6 +28,62 @@ def enabled(root) -> bool:
         return bool(isinstance(f, dict) and f.get("on"))
     except (OSError, ValueError):
         return False
+
+
+TYPES_FILE = "alert_types.json"
+# Each alert type has its own on/off switch (`scenario/alert_types.json` {"<type>": true|false}); the master switch above still turns everything off. Absent = the type's default.
+TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
+             "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market, full game (5+ points)", False),
+             "gap_total_h": ("Our number vs the market, halves", False), "gap_total_q": ("Our number vs the market, quarters", False),
+             "women_lead_under": ("Women's lead 20+, our total 3+ under the books (paper test)", False)}
+
+
+# Blowout alerts outrank everything: they are listed first and carry their own sound; gap alerts are a soft look.
+PRIORITY = {"blowout_under": 3, "blowout_under_w": 3, "blowout_close": 2, "blowout_close_w": 2, "gap_total": 1, "gap_total_h": 1, "gap_total_q": 1, "women_lead_under": 2.5}
+SOUND = {3: "blowout", 2.5: "paper_test", 2: "heads_up", 1: "soft"}
+
+
+def type_on(root, name: str) -> bool:
+    default = TYPE_INFO.get(name, (name, True))[1]
+    v = _load(Path(root) / "scenario" / TYPES_FILE).get(name)
+    return default if v is None else bool(v)
+
+
+def types(root) -> dict:
+    out = {n: {"label": lab, "on": type_on(root, n), "default": d} for n, (lab, d) in TYPE_INFO.items()}
+    out["gap_total_h"]["coming"] = out["gap_total_q"]["coming"] = _gap().COMING
+    out["gap_total"]["thresholds"] = {lg: _gap().threshold_for(root, lg) for lg in ("nbalive", "ncaamb", "ncaaw")}
+    out["gap_total"]["choices"] = list(_gap().THRESHOLDS)
+    return out
+
+
+def set_threshold(root, league: str, value: float) -> dict:
+    """The gap a league needs before 'our number vs the market' alerts: 5, 7 or 10 points."""
+    g = _gap()
+    if league not in ("nbalive", "ncaamb", "ncaaw") or float(value) not in g.THRESHOLDS:
+        raise ValueError("league must be nbalive, ncaamb or ncaaw and the gap 5, 7 or 10")
+    p = Path(root) / "scenario" / TYPES_FILE
+    cur = _load(p)
+    cur.setdefault("gap_threshold", {})[league] = float(value)
+    tmp = p.with_suffix(".tmp")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps(cur, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, p)
+    return types(root)
+
+
+def set_type(root, name: str, on: bool) -> dict:
+    """Turn one alert type on or off (a small file; nothing else changes). Unknown types are refused."""
+    if name not in TYPE_INFO:
+        raise ValueError("unknown alert type")
+    p = Path(root) / "scenario" / TYPES_FILE
+    cur = _load(p)
+    cur[name] = bool(on)
+    tmp = p.with_suffix(".tmp")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_text(json.dumps(cur, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, p)
+    return types(root)
 
 
 def _fmt_clock(left_s) -> str:
@@ -129,11 +187,105 @@ def women_alert_for(row: dict, now: float) -> dict | None:
             "link": f"/ask?league=ncaaw&game={row['id']}", "status": "open"}
 
 
+CLOSE_FROM_S, CLOSE_TO_S = 480.0, 360.0      # "getting close": about two minutes before the 6:00 edge of the window (8:00 to 6:00 left), once per game
+
+
+def _close_alert(row: dict, now: float, women: bool) -> dict | None:
+    """A heads-up (not a spot): lead 18+ with 6:00 to 8:00 left and the game not yet in the window. One per game; it never says to bet."""
+    fl = row.get("flag")
+    if not fl or fl.get("state") != "close" or fl.get("left_s") is None:
+        return None
+    left = float(fl["left_s"])
+    if not (CLOSE_TO_S < left <= CLOSE_FROM_S):
+        return None
+    lead = int(fl.get("lead") or 0)
+    score = f"{row.get('away')} {row.get('away_pts')}, {row.get('home')} {row.get('home_pts')}"
+    kind = "Women's" if women else "Men's"
+    return {"rule": "blowout_close_w" if women else "blowout_close", "key": f"{'blowout_close_w' if women else 'blowout_close'}:{row['id']}", "id": str(row["id"]), "fired_at": now,
+            "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"), "home_pts": row.get("home_pts"), "clock": row.get("clock"), "state": "close",
+            "primary": None, "fanatics": None, "alt": None,
+            "title": f"{kind} game getting close to the blowout-under spot: {score}, {row.get('clock')}",
+            "text": f"Lead {lead} with {_fmt_clock(left)} left. The spot opens at 6:00 left with a 20+ lead and a total well above the pace; it may be a few minutes away. Not a bet call. Display only.",
+            "link": f"/ask?league={'ncaaw' if women else 'ncaamb'}&game={row['id']}", "status": "open"}
+
+
+def close_alert_for(row: dict, now: float) -> dict | None:
+    return _close_alert(row, now, False)
+
+
+def women_close_alert_for(row: dict, now: float) -> dict | None:
+    return _close_alert(row, now, True)
+
+
+def _gap():
+    from syndicate.features.scenario import gap_alerts
+    return gap_alerts
+
+
 # A rule is {"name", "rows": (root, now) -> live rows, "alert": (row, now) -> alert dict with "rule", "key", "id", "fired_at", "title", "text", "link", "primary", ... or None,
 # "settle": (alert, root) -> result dict | None (still on) | False (gone without a result)}. A second rule or sport (another spot, another league's box) plugs in HERE with
 # its own row source, trigger and settle; the switch, the one-file store, the log, the banner and the push all stay the same.
 RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "settle": _blowout_settle},
-         {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle}]
+         {"name": "blowout_under_w", "rows": _women_rows, "alert": women_alert_for, "settle": _women_settle},
+         {"name": "blowout_close", "rows": _blowout_rows, "alert": close_alert_for, "settle": _blowout_settle},
+         {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle},
+         *[{"name": n, "rows": (lambda n: lambda root, now: _gap().rows_for(n)(root, now))(n), "alert": lambda row, now: _gap().alert_for(row, now), "settle": lambda a, root: _gap().settle(a, root)}
+           for n in ("gap_total", "gap_total_h", "gap_total_q")],
+         {"name": "women_lead_under", "rows": lambda root, now: _gap().lead_rows(root, now), "alert": lambda row, now: _gap().lead_under_alert(row, now), "settle": lambda a, root: _gap().lead_settle(a, root)}]
+
+
+def _own_sha() -> str:
+    try:
+        return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+    except OSError:
+        return "unknown"
+
+
+_STARTED_SHA = _own_sha()
+_STARTED_AT = time.time()
+
+
+def code_signature() -> dict:
+    """{file: (mtime_ns, size)} of every Syndicate module this process has loaded. A long-running loop compares it with a later reading: when a load replaced a file, the loop is running old code."""
+    out = {}
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None)
+        if name.startswith("syndicate") and f and f.endswith(".py"):
+            try:
+                st = os.stat(f)
+                out[f] = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                pass
+    return out
+
+
+def code_changed(before: dict) -> list[str]:
+    """The files that changed (or vanished) on disk since `before` was read."""
+    now = code_signature()
+    return sorted(f for f, v in before.items() if now.get(f) != v)
+
+
+def code_info() -> dict:
+    """What this process is running: the module's own hash when it started, the rules it watches, when it started. Written into the state file so the page can say what is being watched."""
+    return {"sha": _STARTED_SHA, "rules": [r["name"] for r in RULES], "started": _STARTED_AT}
+
+
+WATCH_STATES = ("no_book", "fails_fanatics")
+WATCH_EVERY_S = 45.0
+
+
+def _watch(root, st: dict, row: dict, rule: str, now: float) -> None:
+    """A game that is IN the spot but fired nothing: one log line (at most every 45 s per game) with the flag's own reasons, so a quiet job can always be explained afterwards."""
+    fl = row.get("flag")
+    if not fl or fl.get("state") not in WATCH_STATES or not rule.startswith("blowout_under"):
+        return
+    w = st.setdefault("watch", {})
+    key = f"{rule}:{row.get('id')}"
+    if now - float(w.get(key) or 0) < WATCH_EVERY_S:
+        return
+    w[key] = now
+    _log(root, {"event": "watch", "at": now, "rule": rule, "id": str(row.get("id")), "away": row.get("away"), "home": row.get("home"), "score": [row.get("away_pts"), row.get("home_pts")],
+                "clock": row.get("clock"), "state": fl["state"], "why": (fl.get("lines") or [])[:5]})
 
 
 def update(root, now: float | None = None) -> dict:
@@ -150,15 +302,29 @@ def update(root, now: float | None = None) -> dict:
     fired = graded = 0
     rules = {r["name"]: r for r in RULES}
     for rule in RULES:
-        for row in rule["rows"](root, now):
+        if not type_on(root, rule["name"]):
+            continue
+        try:
+            rule_rows = rule["rows"](root, now)
+        except Exception as exc:  # noqa: BLE001 -- one rule failing must not stop the others
+            _log(root, {"event": "rule_failed", "at": now, "rule": rule["name"], "error": f"{type(exc).__name__}: {exc}"[:200]})
+            continue
+        for row in rule_rows:
             a = rule["alert"](row, now)
             if not a:
+                _watch(root, st, row, rule["name"], now)
                 continue
+            a.setdefault("priority", PRIORITY.get(rule["name"], 2))
+            a.setdefault("sound", SOUND.get(a["priority"], "heads_up"))
             have = alerts.get(a["key"])
             if not have:
                 alerts[a["key"]] = a
                 _log(root, {"event": "alert", "at": now, **a})
                 fired += 1
+                if str(a.get("rule") or "").startswith("gap_total"):      # gap alerts go to phones grouped (below); blowout pushes stay one per game
+                    pending = st.setdefault("gap_pending", [])
+                    pending.append(a["key"])
+                    continue
                 try:        # phones: only when its own switch is on (default off); counts only in the log, never an endpoint
                     from syndicate.features.scenario import webpush
                     r = webpush.broadcast(root, {"id": a["key"], "title": a["title"], "body": a["text"][:300], "link": a["link"]})
@@ -169,6 +335,18 @@ def update(root, now: float | None = None) -> dict:
             elif have.get("primary") != "Fanatics" and a["primary"] == "Fanatics" and not have.get("fanatics_later"):
                 have["fanatics_later"] = {"at": now, **(a["fanatics"] or {})}
                 _log(root, {"event": "fanatics_later", "at": now, "key": a["key"], "fanatics": a["fanatics"]})
+    pend = [k for k in (st.get("gap_pending") or []) if k in alerts]
+    if pend and now - float(st.get("gap_push_at") or 0) >= _gap().GROUP_S:      # one phone message per two minutes, listing every gap alert since the last one, biggest first
+        grp = _gap().group([alerts[k] for k in pend])
+        g = grp[0] if len(grp) == 1 else {"title": f"{len(pend)} games where our number and the market differ", "text": " | ".join(x["text"][:120] for x in grp)[:300], "link": alerts[pend[0]]["link"]}
+        try:
+            from syndicate.features.scenario import webpush
+            r = webpush.broadcast(root, {"id": "gap_group:" + pend[0], "title": g["title"], "body": g["text"][:300], "link": g["link"]})
+            if r.get("skipped") != "off":
+                _log(root, {"event": "push", "at": now, "key": "gap_group", "alerts": len(pend), **r})
+        except Exception as exc:  # noqa: BLE001
+            _log(root, {"event": "push_failed", "at": now, "key": "gap_group", "error": type(exc).__name__})
+        st["gap_push_at"], st["gap_pending"] = now, []
     for key, a in alerts.items():
         rule = rules.get(a.get("rule"))
         if a.get("status") != "open" or not rule:
@@ -181,12 +359,35 @@ def update(root, now: float | None = None) -> dict:
         elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
             a["status"] = "unknown"          # the game left the box without a final we saw
             _log(root, {"event": "result_unknown", "at": now, "key": key})
-    st = {"updated": now, "alerts": alerts}
+    st = {"updated": now, "code": code_info(), "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600},
+          "gap_pending": st.get("gap_pending") or [], "gap_push_at": st.get("gap_push_at")}
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, sp)
     return {"on": True, "fired": fired, "graded": graded}
+
+
+STALE_JOB_S = 180.0
+
+
+def _live_college_games(root) -> int:
+    n = 0
+    for key in ("ncaamb", "ncaaw"):
+        g = (_load(Path(root) / "scenario" / SL.SLATES[key]["box"]).get("games") or {})
+        n += sum(1 for x in g.values() if x.get("state") == "in" and not x.get("final"))
+    return n
+
+
+def job_status(root, updated, now: float) -> dict:
+    """When the alert job last ran, and a warning when that is over 3 minutes ago while college games are live (so a silent page is never mistaken for 'nothing to alert')."""
+    age = None if updated is None else max(0.0, now - float(updated))
+    live = _live_college_games(root)
+    warn = bool(live) and (age is None or age > STALE_JOB_S)
+    out = {"job_age_s": None if age is None else int(age), "live_games": live, "job_warn": warn}
+    if warn:
+        out["job_warn_text"] = ("The alert job has not run in " + (f"{int(age // 60)} min" if age is not None else "a long time") + f" while {live} college games are live: alerts may be missing. Watch the games yourself.")
+    return out
 
 
 def current(root, now: float | None = None) -> dict:
@@ -196,8 +397,11 @@ def current(root, now: float | None = None) -> dict:
         return {"on": False, "alerts": []}
     st = _load(Path(root) / "scenario" / STATE)
     rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
-    rows.sort(key=lambda a: -float(a.get("fired_at") or 0))
-    out = {"on": True, "alerts": rows[:10], "updated": st.get("updated")}
+    rows = _gap().group(rows)
+    rows.sort(key=lambda a: (-float(a.get("priority") or PRIORITY.get(a.get("rule"), 2)), -float(a.get("fired_at") or 0)))
+    out = {"on": True, "alerts": rows[:10], "updated": st.get("updated"), "code": st.get("code")}
+    out.update(job_status(root, st.get("updated"), now))
+    out["types"] = types(root)
     try:
         from syndicate.features.scenario import webpush
         key = webpush.public_key(root)

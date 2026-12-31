@@ -22,6 +22,23 @@
 
 {% block extra_head %}
 <style>
+  /* the shared "I placed a bet" form's rules (copied from scenario.css, which restyles the whole page, so it is not loaded here) */
+  .sy-pl { margin: .5rem 0; }
+  .sy-pl__open, .sy-pl__save, .sy-pl__choice, .sy-pl__mark { background: #1f3b4d; color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: .55rem .9rem; font-size: 1rem; cursor: pointer; margin: .25rem .35rem .25rem 0; min-height: 44px; }
+  .sy-pl__open { font-weight: 600; }
+  .sy-pl__swap { background: none; border: 0; color: var(--muted,#9db3c4); text-decoration: underline; cursor: pointer; font-size: .9rem; min-height: 44px; }
+  .sy-pl__body { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; align-items: flex-end; }
+  .sy-pl__f { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+  .sy-pl__f input, .sy-pl__f select, .sy-pl__f textarea { font-size: 1rem; padding: .45rem; min-width: 5.5rem; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; }
+  .sy-pl__wide { flex: 1 1 100%; }
+  .sy-pl__chk { font-size: .95rem; }
+  .sy-pl__row { flex: 1 1 100%; }
+  .sy-pl__msg { margin-top: .4rem; font-size: .95rem; }
+  .sy-pl__msg--saved { color: #7ed99b; }
+  .sy-pl__msg--error, .sy-pl__msg--more { color: #f0b36a; }
+  .sy-pl__marks { margin-top: .3rem; }
+  .sy-pl__mark { padding: .35rem .8rem; }
+  .mb-log .sy-pl__open { display: none; }
   .mb { max-width: 980px; margin: 0 auto; }
   .mb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
   .mb-head h1 { margin: 0; }
@@ -92,26 +109,9 @@
 
   <section class="mb-card mb-log" data-log-form>
     <div class="mb-game">Log a bet you placed</div>
-    <p class="mb-bet__meta">This only records a bet you already placed so it shows up here and gets graded. It does not place anything.</p>
-    {% if games|selectattr("league", "equalto", "ncaaw")|rejectattr("can_save")|list %}<p class="mb-bet__meta" data-womens-note>Women's games can be saved soon.</p>{% endif %}
+    <p class="mb-bet__meta">This only records a bet you already placed so it shows up here and gets graded. It does not place anything. The same form is on the Syndicate page, so a bet logged on either shows on both.</p>
     {% if not saving %}<p class="mb-bet__meta">Saving is off right now, so a save will be refused.</p>{% endif %}
-    <form class="mb-form" data-form autocomplete="off">
-      <label class="w6">Game
-        <select name="id" data-game required>
-          <option value="">Pick a game</option>
-          {% for g in games %}<option value="{{ g.id }}" data-save="{{ 1 if g.can_save else 0 }}" data-why="{{ g.why_not or '' }}" data-line="{{ g.line if g.line is not none else '' }}" data-over="{{ g.over if g.over is not none else '' }}" data-under="{{ g.under if g.under is not none else '' }}">{{ g.label }}: {{ g.away }} @ {{ g.home }}{% if g.status == 'live' %} (live {{ g.when }}){% endif %}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="w2">Part of game<select name="seg"><option value="g">Full game</option><option value="h1">1st half</option></select></label>
-      <label class="w2">Side<select name="side" required><option value="" selected>Pick a side</option><option value="over">Over</option><option value="under">Under</option></select></label>
-      <label class="w2">Line<input type="number" step="0.5" name="line" required></label>
-      <label class="w2">Price (American)<input type="number" step="1" name="price" placeholder="-110" required></label>
-      <label class="w2">Stake ($)<input type="number" step="1" min="1" name="stake" required></label>
-      <label class="w2">Book<select name="book"><option value="fanatics">Fanatics</option><option value="draftkings">DraftKings</option><option value="fanduel">FanDuel</option><option value="betmgm">BetMGM</option><option value="other">Other</option></select></label>
-      <label class="w3 mb-form__check"><input type="checkbox" name="boosted"> Boosted bet</label>
-      <div class="w3"><button type="submit" class="mb-btn mb-btn--go" data-save-btn>Save bet</button></div>
-      <div class="mb-form__msg" data-msg></div>
-    </form>
+    <div data-placed-mount></div>
   </section>
 
   <div class="mb-tiles" data-mb-tiles>
@@ -144,7 +144,7 @@
           <div class="mb-team">{{ logo(g.home_logo, first.home, true) }}<span class="mb-team__name">{{ first.home }}</span><span class="mb-score">{% if first.live %}{{ first.live.home_pts }}{% endif %}</span></div>
         </div>
         {% for b in g.bets %}
-        <div class="mb-open__bet"><b>{{ b.pick }}</b> <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book|replace("_"," ")|title }}{% endif %}</span></div>
+        <div class="mb-open__bet"><b>{{ b.pick }}</b> <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book_label }}{% endif %}{% if b.boosted %} &middot; Boosted{% endif %}</span></div>
         {% if b.live and b.live.total_now is defined %}
         {% set o = b.live.ours %}
         <div class="mb-stats">
@@ -172,7 +172,7 @@
           {% for b in g.bets %}
           <div class="mb-bet">
             <span class="mb-bet__pick">{{ b.pick }}</span>
-            <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book|replace("_"," ")|title }}{% endif %}{% if b.graded_total is not none %} &middot; total {{ '%g' % b.graded_total }}{% endif %}</span>
+            <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book_label }}{% endif %}{% if b.boosted %} &middot; Boosted{% endif %}{% if b.graded_total is not none %} &middot; total {{ '%g' % b.graded_total }}{% endif %}</span>
             <span class="mb-bet__res mb-{{ b.result }}">{{ b.result|capitalize }}{% if b.profit_text %} {{ b.profit_text }}{% endif %}</span>
           </div>
           {% endfor %}
@@ -181,10 +181,10 @@
       {% endif %}
     {% endfor %}
     {% if m.waiting %}
-      <div class="mb-day">Waiting for a final score</div>
+      <div class="mb-day">Not graded yet</div>
       {% for b in m.waiting %}
       <div class="mb-card"><div class="mb-game">{{ logo(b.away_logo, b.away) }}{{ b.away }} <span>@</span> {{ logo(b.home_logo, b.home) }}{{ b.home }}</div>
-        <div class="mb-bet"><span class="mb-bet__pick">{{ b.pick }}</span><span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }} &middot; no matching final yet, not counted</span></div></div>
+        <div class="mb-bet"><span class="mb-bet__pick">{{ b.pick }}</span><span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }} &middot; {{ "we do not grade this sport yet, so it is not counted" if b.result == "not graded yet" else "no matching final yet, not counted" }}</span></div></div>
       {% endfor %}
     {% endif %}
     {% if not shown.any and not m.waiting %}<p class="mb-empty">No saved bets have settled yet.</p>{% endif %}
@@ -203,6 +203,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="/static/desk/placed_form.js"></script>
 <script>
   (function () {
     var tabs = document.querySelectorAll('[data-tab]'), panels = document.querySelectorAll('[data-panel]');
@@ -213,30 +214,9 @@
     }
     var box = document.querySelector('[data-log-form]'), tog = document.querySelector('[data-log-toggle]');
     tog.addEventListener('click', function () { var o = box.getAttribute('data-open') !== 'true'; box.setAttribute('data-open', o ? 'true' : 'false'); tog.setAttribute('aria-expanded', o ? 'true' : 'false'); });
-    var form = document.querySelector('[data-form]'), msg = document.querySelector('[data-msg]'), sel = document.querySelector('[data-game]');
-    function say(t, kind) { msg.textContent = t; msg.setAttribute('data-bad', kind === 'bad'); msg.setAttribute('data-ok', kind === 'ok'); }
-    sel.addEventListener('change', function () {
-      var o = sel.options[sel.selectedIndex]; if (!o || !o.value) { say('', ''); return; }
-      if (o.getAttribute('data-line')) form.line.value = o.getAttribute('data-line');
-      say(o.getAttribute('data-save') === '1' ? '' : o.getAttribute('data-why'), o.getAttribute('data-save') === '1' ? '' : 'bad');
-    });
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var o = sel.options[sel.selectedIndex];
-      if (!o || !o.value) { say('Pick a game first.', 'bad'); return; }
-      if (!form.side.value) { say('Pick over or under first.', 'bad'); return; }
-      if (o.getAttribute('data-save') !== '1') { say(o.getAttribute('data-why') || "This game can't be saved yet.", 'bad'); return; }
-      var body = { id: sel.value, seg: form.seg.value, side: form.side.value, line: parseFloat(form.line.value), price: parseInt(form.price.value, 10), stake: parseFloat(form.stake.value), book: form.book.value, boosted: form.boosted.checked };
-      say('Saving...', '');
-      fetch('/api/ask/card_bet/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
-          if (j && j.saved) { say('Saved. Reloading...', 'ok'); setTimeout(function () { location.reload(); }, 700); }
-          else if (j && j.enabled === false) { say('Saving is turned off for this league.', 'bad'); }
-          else { say((j && j.why) ? j.why.charAt(0).toUpperCase() + j.why.slice(1) + '.' : "Couldn't save that bet.", 'bad'); }
-        })
-        .catch(function () { say("Couldn't reach the server, nothing was saved.", 'bad'); });
-    });
+    // The shared "I placed a bet" form (desk/placed_form.js, posts to /api/ask/placed); its own open button is hidden because the green button above opens it.
+    if (window.SyPlaced) window.SyPlaced.mount(document.querySelector('[data-placed-mount]'), 'mybets', { open: true });
+    document.addEventListener('sy-bet-saved', function () { setTimeout(function () { location.reload(); }, 1200); });
     window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
     show(location.hash.slice(1));
   })();

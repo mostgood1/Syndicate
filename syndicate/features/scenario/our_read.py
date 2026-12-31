@@ -275,7 +275,46 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
     return out
 
 
-def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left: float | None, pre: dict | None, c, books_mid: float | None, women: bool = False, prof: dict | None = None, sim: dict | None = None) -> list[str]:
+def headline(live: dict | None, table: float | None, market: float | None, market_label: str, unit: str = "point", fan_line: float | None = None) -> dict | None:
+    """The one comparison Amyn reads first: OUR number against the market line, in one place, numbers marked for bold. 'Ours' is our live re-simulated total (the same value and reading the alerts use,
+    gap_alerts.resim_for); when there is no fresh re-simulation it is the past-game table's number, labelled 'Ours (past games)', and at a gap of 10 or more no under/over side is given then.
+    The table keeps its own line underneath and, when the two disagree by 5 or more, a plain line says so. Display only; a lower number is a comparison, not a bet call."""
+    if market is None:
+        return None
+    market = float(market)
+    if live and live.get("value") is not None:
+        ours, label, source = float(round(float(live["value"]))), "Ours", "the live re-simulation"
+    elif table is not None:
+        ours, label, source = float(round(float(table))), "Ours (past games)", "our past-game table"
+    else:
+        return None
+    d = market - ours                                       # positive: the market is above ours, ours is on the under side
+    gap = abs(d)
+    u = unit if gap == 1 else unit + "s"
+    if gap < 1.5:
+        verdict, side = "about the same: no edge", None
+    elif source == "our past-game table" and gap >= 10:
+        verdict, side = f"{gap:g} {u} apart; a gap this big from the table alone is not read as a side, so check your screen", None
+    else:
+        verdict, side = f"ours is {gap:g} {u} {'lower' if d > 0 else 'higher'} ({'under' if d > 0 else 'over'} side)", ("under" if d > 0 else "over")
+        if gap >= 10:
+            verdict += "; a gap this big usually means the score, clock or line is off, so check your screen"
+    parts = [{"t": f"{label} ", "b": False}, {"t": f"{ours:.0f}", "b": True}, {"t": " · ", "b": False}, {"t": f"{market_label} ", "b": False}, {"t": f"{market:g}", "b": True}, {"t": f" · {verdict}", "b": False}]
+    out = {"text": "".join(x["t"] for x in parts), "parts": parts, "ours": round(ours, 1), "market": market, "market_label": market_label, "gap": round(gap, 1), "side": side, "ours_source": source,
+           "note": "A comparison of two numbers, not a bet call."}
+    if live and live.get("value") is not None:
+        out["live"] = {"value": round(float(live["value"]), 1), "as_of": live.get("as_of"), "age_s": live.get("age_s")}
+    if table is not None:
+        out["table"] = round(float(table), 1)
+        out["table_line"] = f"Past-game table: {float(table):.0f}."
+        if live and live.get("value") is not None and abs(float(live["value"]) - float(table)) >= 5:
+            out["disagree"] = f"Our live re-simulation says {float(live['value']):.0f} and our past-game table says {float(table):.0f}: they differ by {abs(float(live['value']) - float(table)):.0f} {unit}s."
+    if fan_line is not None:
+        out["fanatics_line"] = float(fan_line)
+    return out
+
+
+def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left: float | None, pre: dict | None, c, books_mid: float | None, women: bool = False, prof: dict | None = None, sim: dict | None = None, live: float | None = None) -> list[str]:
     """The OUR READ lines for one segment ('g' full game or 'h1' first half). c is CH.calc's result (a dict, or a plain reason string)."""
     out: list[str] = []
     what = "first half" if seg == "h1" else "game"
@@ -323,8 +362,12 @@ def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left:
             out.append("This table is only checked on second halves of men's games (it ran high on Virginia-Clemson yesterday) and has no pregame-total filter yet, so only points and a range are shown here, no chance.")
         if books_mid is not None:
             d = books_mid - est
-            out.append(f"Both numbers: ours {est:.0f} (range {lo:.0f} to {hi:.0f}), the books' middle {books_mid:g}; between them is {min(est, books_mid):.0f} to {max(est, books_mid):.0f}. " + ("The books' line sits ABOVE our table: our table is on the under side of it." if d > 0.5 else "The books' line sits BELOW our table: our table is on the over side of it." if d < -0.5 else "The books and our table agree."))
-            out.append(f"The books' middle is {books_mid:g}: " + ("about the same as our table." if abs(d) < 1.5 else f"{abs(d):.0f} points {'above' if d > 0 else 'below'} our table. They differ because the books price the teams and the pregame total, which this table does not have yet; this is not a bet call."))
+            if live is not None:       # the headline's own number first: our live re-simulation; the table is named past games, never 'ours'
+                dl = books_mid - live
+                out.append(f"Both numbers: ours {live:.0f} (live re-simulation), the books' middle {books_mid:g}; past games say {est:.0f} (range {lo:.0f} to {hi:.0f}). " + ("The books' line sits ABOVE ours: ours is on the under side of it." if dl > 0.5 else "The books' line sits BELOW ours: ours is on the over side of it." if dl < -0.5 else "The books and ours agree."))
+            else:
+                out.append(f"Both numbers: past games {est:.0f} (range {lo:.0f} to {hi:.0f}), the books' middle {books_mid:g}; between them is {min(est, books_mid):.0f} to {max(est, books_mid):.0f}. " + ("The books' line sits ABOVE the past-games number: past games are on the under side of it." if d > 0.5 else "The books' line sits BELOW the past-games number: past games are on the over side of it." if d < -0.5 else "The books and past games agree."))
+            out.append(f"The books' middle is {books_mid:g}: " + ("about the same as the past-games number." if abs(d) < 1.5 else f"{abs(d):.0f} points {'above' if d > 0 else 'below'} the past-games number. They differ because the books price the teams and the pregame total, which this table does not have yet; this is not a bet call."))
     else:
         out.append(f"Our past-game table: {c}")
     return out

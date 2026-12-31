@@ -82,29 +82,18 @@ def test_our_number_comes_from_the_live_snapshot_and_a_refusal_is_none(tmp_path)
         assert MB.our_number(tmp_path, "ncaab", "99", "X", "Y", now) is None
 
 
-def test_log_games_explains_what_cannot_be_saved(tmp_path):
-    fake = lambda league, root, now=None: {"games": [{"id": "1", "status": "live", "away": "A", "home": "B", "clock": "H1 5:00", "quote": {"line": 140.5, "over": -110, "under": -110, "book": "fanatics"}},
-                                                    {"id": "2", "status": "pre", "away": "C", "home": "D", "tip": "2026-12-31T23:00Z", "quote": None}]}
-    with mock.patch("syndicate.features.scenario.slate.build", side_effect=fake):
-        rows = MB.log_games(tmp_path)
-    by = {(r["league"], r["id"]): r for r in rows}
-    assert by[("ncaamb", "1")]["can_save"] and by[("ncaamb", "1")]["line"] == 140.5
-    assert not by[("ncaamb", "2")]["can_save"] and "hasn't started" in by[("ncaamb", "2")]["why_not"]
-    assert not by[("ncaaw", "1")]["can_save"] and "Women's games can be saved soon" in by[("ncaaw", "1")]["why_not"]
+def test_other_sports_and_void_rows_show_and_are_not_counted_as_open_or_staked(tmp_path):
+    rows = [_row(1, "1", "g", "under", 138.5, -110, 100, "A", "B"), _row(2, "2", "g", "over", 140.5, -110, 100, "C", "D")]
+    rows[1]["features_snapshot"].update({"college": False, "placed_api": True, "league": "nba", "boosted": True, "book_name": "DraftKings"})
+    rows[1]["sport"] = "nba"
+    _setup(tmp_path, rows, {})
+    m = _build(tmp_path, today="2026-12-31")
+    assert m["open_count"] == 0 and m["waiting_count"] == 2
+    assert any(b["boosted"] for b in m["waiting"])
 
 
-def test_boosted_flag_is_kept_on_the_saved_row(tmp_path):
-    from syndicate.features.scenario import college_bets as CB
-    _setup(tmp_path, [], None, {"5": {"away": "A", "home": "B", "state": "in"}})
-    (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
-    CB.save(tmp_path, eid="5", seg="g", side="under", line=140.5, price=-110, stake=100, book="fanatics", boosted=True, ledger_path=tmp_path / "ask_ledger.json", now=NOW)
-    rows = json.loads((tmp_path / "ask_ledger.json").read_text())["predictions"]
-    assert rows and rows[0]["features_snapshot"]["boosted"] is True
-
-
-def test_womens_note_goes_away_when_the_save_route_takes_women(tmp_path):
-    from syndicate.features.scenario import college_bets as CB
-    fake = lambda league, root, now=None: {"games": [{"id": "1", "status": "live", "away": "A", "home": "B", "clock": "Q2 3:00", "quote": None}]}
-    with mock.patch("syndicate.features.scenario.slate.build", side_effect=fake), mock.patch.object(CB, "SAVES_WOMENS", True, create=True):
-        by = {r["league"]: r for r in MB.log_games(tmp_path)}
-    assert by["ncaaw"]["can_save"] and by["ncaaw"]["why_not"] is None
+def test_page_mounts_the_shared_placed_form(tmp_path):
+    _setup(tmp_path, [])
+    with mock.patch("syndicate.features.shared.refresh_state_store.data_root", return_value=tmp_path):
+        html = app.test_client().get("/my-bets").get_data(as_text=True)
+    assert "/static/desk/placed_form.js" in html and "SyPlaced.mount" in html and "data-placed-mount" in html
