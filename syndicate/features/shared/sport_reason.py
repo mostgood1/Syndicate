@@ -97,11 +97,13 @@ def parse_grade(reasons: Sequence[Any] | None) -> tuple[str | None, str | None]:
 
 
 def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = None,
-                    line_history: Sequence[float] | None = None) -> dict[str, Any]:
+                    line_history: Sequence[float] | None = None, script_measured: bool = False) -> dict[str, Any]:
     """The reason for one NFL player-prop row of the cheat sheet (over or under, one side per row).
 
     `game`: {"underdog_by": float, "total": float | None} for THIS player's team (positive = the team is the underdog).
     `line_history`: earlier weeks' median line for this player and market, oldest first (the current line is not in it).
+    `script_measured`: False (default) = game script is shown as a fact but stays NEUTRAL, because no measured sign per stat and role
+    exists yet (a big deficit can bring a second back more work, not less). True only once past games have measured it.
     """
     side = str(row.get("side") or "").lower()
     sign = _side_sign(side)
@@ -159,10 +161,10 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
             lean = -1 if ub >= SPREAD_BIG else 1 if ub <= -SPREAD_SMALL else 0      # a big underdog runs less
         else:
             lean = 1 if ub >= SPREAD_BIG else -1 if ub <= -SPREAD_BIG else 0        # a big underdog throws more
-        st = "neutral" if lean == 0 else ("for" if lean == sign else "against")
+        st = "neutral" if (lean == 0 or not script_measured) else ("for" if lean == sign else "against")
         who = f"underdog by {_fmt(ub)}" if ub >= 0 else f"favourite by {_fmt(-ub)}"
         total = _num((game or {}).get("total"))
-        facts.append(_fact("script", st, "Game script", f"his team is the {who}" + (f", total {_fmt(total)}" if total else ""), None, "game lines"))
+        facts.append(_fact("script", st, "Game script", f"his team is the {who}" + (f", total {_fmt(total)}" if total else "") + ("" if script_measured else "; what that does to this stat is not measured, so it is not counted"), None, "game lines"))
     elif volume in ("run", "pass"):
         missing.append({"what": "script", "why": "no spread saved for this game"})
     # LINE HISTORY: this week's line against the earlier ones, and against his own recent average.
@@ -211,6 +213,11 @@ def nfl_prop_reason(row: Mapping[str, Any], *, game: Mapping[str, Any] | None = 
         facts.append(_fact("number", st, "Our chance against the market", f"we make it {pm:.0%}, the market {pk:.0%}{tail}", None, "cheat sheet check"))
     elif grade == GRADE_LOSES:
         facts.append(_fact("number", "neutral", "Our number", "withheld here: it graded worse than the books in this market", None, "cheat sheet check"))
+    price = _num(check.get("price"))
+    if price is not None and pk is not None:
+        need = (-price / (-price + 100)) if price < 0 else (100 / (price + 100))
+        if need > pk + 1e-9:
+            facts.append(_fact("against", "against", "Price", f"at {int(price):+d} you need {need:.1%}; the market says {pk:.1%}", None, "cheat sheet check"))
     if not any(f["stance"] == "against" for f in facts):
         facts.append(_fact("against", "neutral", "Against it", "nothing found against it in the saved data"))
     return _envelope(facts, missing, side, evaluate(facts))
@@ -303,6 +310,41 @@ def worst_price(p_market: Any, p_model: Any = None, *, required_edge_pct: float 
     return out
 
 
+PRICE_ALLOWANCE = 10           # American-odds points worse than the best price now
+
+
+def _worse_by(price: float, cents: int) -> int:
+    p = price - cents
+    if -100 < p < 100:                       # no such American price: +95 pays like -105
+        return int(round(-10000 / p)) if p > 0 else int(round(10000 / -p)) * -1 if p < 0 else -10000
+    return int(p)
+
+
+def best_price(row: Mapping[str, Any]) -> tuple[float | None, str | None]:
+    bp = row.get("book_prices") if isinstance(row.get("book_prices"), Mapping) else {}
+    best = max(((v, k) for k, v in bp.items() if isinstance(v, (int, float))), default=(None, None))
+    return best
+
+
+def take_up_to(row: Mapping[str, Any], reason_fn, ladder: Sequence[float] = ()) -> dict[str, Any]:
+    """"Take up to": today's line, plus the next worse line ONLY if the reason still holds there, and the best price now
+    less a small fixed allowance. `reason_fn(row_with_other_line)` re-runs the reason. Display only."""
+    side = str(row.get("side") or "").lower()
+    line = _num(row.get("line"))
+    price, book = best_price(row)
+    out: dict[str, Any] = {"line": line, "price": None if price is None else _worse_by(price, PRICE_ALLOWANCE),
+                           "best_price_now": price, "book": book, "allowance": PRICE_ALLOWANCE}
+    if line is None:
+        return out
+    worse = sorted((x for x in ladder if (x < line if side == "under" else x > line)), reverse=(side == "under"))
+    if worse:
+        nxt = worse[0]
+        if reason_fn({**row, "line": nxt}).get("side_supported") is True:
+            out["line"] = nxt
+            out["note"] = f"still backed at {_fmt(nxt)}"
+    return out
+
+
 def group_key(row: Mapping[str, Any]) -> str | None:
     """Plays that depend on the same thing share a key: same game, same team, same kind of volume (run or pass)."""
     market = str(row.get("market") or "").strip().lower()
@@ -323,6 +365,7 @@ def paper_record(row: Mapping[str, Any], reason: Mapping[str, Any], *, date: str
         "schema": "sport_reason_paper/1", "date": date, "sport": sport, "event_id": row.get("event_id"),
         "player": row.get("player"), "market": row.get("market"), "side": row.get("side"), "line": row.get("line"),
         "price": quote.get("price"), "book": quote.get("book"), "group": group,
+        "best_price": best_price(row)[0], "best_book": best_price(row)[1],
         "kinds_for": sorted({f["kind"] for f in reason.get("facts", []) if f["kind"] in COUNTED and f["stance"] == "for"}),
         "kinds_against": sorted({f["kind"] for f in reason.get("facts", []) if f["stance"] == "against"}),
         "history_stance": next((f["stance"] for f in reason.get("facts", []) if f["kind"] == "history"), None),
@@ -360,7 +403,7 @@ def enabled() -> bool:
 
 
 def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: str | Path | None = None) -> dict[str, int]:
-    """Set `sport_reason`, `sport_reason_real`, `worst_price` and `same_bet_group` on every over/under row of an NFL cheat sheet.
+    """Set `sport_reason`, `sport_reason_real`, `take_up_to` and `same_bet_group` on every over/under row of an NFL cheat sheet.
 
     DEFAULT OFF (env SYNDICATE_SPORT_REASON; absent = off, returns {} and touches nothing). Display only: it never edits
     `suggested`, ranking, stakes or orders. If `log_path` is given, every play that passes is appended to the forward paper log
@@ -388,11 +431,12 @@ def stamp_nfl_sheet(sheet: dict[str, Any], data_root: str | Path, *, log_path: s
         h = hist.get((str(r.get("player") or "").lower(), str(r.get("market") or "").lower()))
         reason = nfl_prop_reason(r, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None))
         chk = r.get("check") if isinstance(r.get("check"), Mapping) else {}
-        wp = worst_price(chk.get("p_market"), chk.get("p_model"))
+        ladder = sorted({x.get("line") for x in (sheet.get("rows") or []) if x.get("player") == r.get("player") and x.get("market") == r.get("market") and x.get("side") == r.get("side") and isinstance(x.get("line"), (int, float))})
+        wp = take_up_to(r, lambda rr: nfl_prop_reason(rr, game={"underdog_by": ub, "total": ev.get("total")}, line_history=(h[:-1] if h else None)), ladder)
         gk = group_key(r)
         r["sport_reason"] = reason
         r["sport_reason_real"] = sport_reason_real(reason)
-        r["worst_price"] = wp
+        r["take_up_to"] = wp
         r["same_bet_group"] = gk
         counts["rows"] += 1
         ss = reason["side_supported"]

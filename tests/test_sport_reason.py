@@ -19,10 +19,14 @@ def test_hill_under_is_supported_by_all_four_and_shows_the_grade():
     out = sr.nfl_prop_reason(_hill(), game={"underdog_by": 11.0, "total": 51.5}, line_history=[5.5])
     assert out["side_supported"] is True
     kinds = {f["kind"] for f in out["facts"] if f["stance"] == "for"}
-    assert {"role", "matchup", "script", "line_history"} <= kinds
+    assert {"role", "matchup", "line_history"} <= kinds
+    assert "script" not in kinds                       # shown, but neutral until a measured sign exists
+    assert next(f for f in out["facts"] if f["kind"] == "script")["stance"] == "neutral"
+    price = next(f for f in out["facts"] if f["kind"] == "against" and f["label"] == "Price")
+    assert price["value"].startswith("at -130 you need 56.5%") and "53.7%" in price["value"]
     num = next(f for f in out["facts"] if f["kind"] == "number")
     assert "graded worse than the books" in num["value"]
-    assert any(f["kind"] == "against" and "nothing found" in f["value"] for f in out["facts"])
+    assert [f["label"] for f in out["facts"] if f["stance"] == "against"] == ["Price"]     # the only thing against it
     assert all(set(f) >= {"kind", "stance", "label", "value", "n"} for f in out["facts"])
 
 
@@ -76,3 +80,13 @@ def test_registry_has_the_rule_registered_first():
     d = rules.load()["definitions"]["sport_reason_rule"]
     assert d["forward_paper_test"]["min_graded_plays_per_sport_and_kind"] == sr.MIN_GRADED_PLAYS
     assert d["thresholds"]["role_margin_of_line"] == sr.ROLE_MARGIN and d["display_only"] is True
+
+
+def test_take_up_to_price_allowance_and_next_line_only_if_still_backed():
+    row = {**_hill(), "book_prices": {"draftkings": -130, "fanatics": -125}}
+    out = sr.take_up_to(row, lambda r: sr.nfl_prop_reason(r, game={"underdog_by": 11.0}, line_history=[5.5]), [6.5, 7.5, 8.5, 9.5])
+    assert out["best_price_now"] == -125 and out["price"] == -135 and out["book"] == "fanatics"
+    assert out["line"] == 7.5                           # next worse line for an under is lower, and it is still backed
+    out2 = sr.take_up_to(row, lambda r: {"side_supported": False}, [7.5])
+    assert out2["line"] == 8.5
+    assert sr._worse_by(105, 10) == -105 and sr._worse_by(-105, 10) == -115
