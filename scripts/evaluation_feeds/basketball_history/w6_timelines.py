@@ -22,7 +22,7 @@ def season(W, sea):
             t = {x['homeAway']: x for x in c['competitors']}
             games.append(dict(id=e['id'], d=str(d), h=t['home']['team']['displayName'], a=t['away']['team']['displayName'], hs=float(t['home']['score']), as_=float(t['away']['score'])))
         d += dt.timedelta(days=1); time.sleep(0.25)
-    big = [g for g in games if abs(g['hs'] - g['as_']) >= 14]; out = []
+    MINM = float(os.environ.get('W6_MINMARGIN', '14')); big = [g for g in games if abs(g['hs'] - g['as_']) >= MINM]; out = []   # W6_MINMARGIN=0 for the women's blowout test: no look-ahead on the final margin
     print(sea, 'games', len(games), 'big', len(big), flush=True)
     for g in big:
         j = TL.get(URL + f'summary?event={g["id"]}'); time.sleep(0.3)
