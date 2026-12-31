@@ -42,7 +42,8 @@ safe_edit() {  # safe_edit add|remove   (add uses the LINES array)
     echo "load failed; restoring the backup"; if [ -s "$BACKUP" ]; then $CT "$BACKUP"; else $CT -r 2>/dev/null; fi; return 1
   fi
   $CT -l > "$AFTER" 2>/dev/null
-  if ! cmp -s "$NEWF" "$AFTER"; then
+  # older vixie cron adds a three-line "DO NOT EDIT" header when it loads a file: ignore only that header in the comparison
+  if ! cmp -s <(grep -v -e '^# DO NOT EDIT' -e '^# (.* installed on' -e '^# (Cron version' "$NEWF") <(grep -v -e '^# DO NOT EDIT' -e '^# (.* installed on' -e '^# (Cron version' "$AFTER"); then
     echo "the loaded crontab differs from the checked file; restoring the backup"; if [ -s "$BACKUP" ]; then $CT "$BACKUP"; else $CT -r 2>/dev/null; fi; return 1
   fi
   echo "ok: untagged lines kept: $n_old_untag; tagged lines now: $(grep -cF -- "$TAG" "$AFTER"). Backup: $BACKUP"

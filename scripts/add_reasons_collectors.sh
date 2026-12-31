@@ -21,7 +21,7 @@ declare -A SHA=(
   [scripts/reasons_feeds_check.py]=b5edd80e40c9f7321a0c2aa372801fc13eb7fe7cd29424e9d7db227f872996c9
   [syndicate/features/nhl/sim_engine/hockeysim/ingestion/nhl_html_toi.py]=4baeed458b28e1289c9dfb50d0e67c5d65b8c92dfd05e59e212bccc7f8e5cc89
   [scripts/reasons_tables.sh]=87b62360324947c1dc3a60f10292f6a29fb5000ada9f075a8cf0e46b8568bb2d
-  [scripts/undo_reasons_collectors.sh]=080944c669ebb9e4fceba4eb46a8991c33e9b34b4bcc116a31ac52567b9d2e34
+  [scripts/undo_reasons_collectors.sh]=dd5fc3917361a9c550be785d1fa922f29ea141cad1b13072f7e9a521eeaaa976
   [scripts/export_tonight.py]=42acd71c219e39302397f91a36378255d5cb77a47c18fb06e5790bcc108cbbfe
   [scripts/export_nba_minutes_known.py]=9cfd6d92c593f774a416f838c63cadba5317539489e55d86bb382462c5df6605
   [scripts/build_share_of_work.py]=d761c77e176142085cf677a9528e2930aacd290dffd8182e3a20c93446571171
@@ -104,7 +104,8 @@ safe_edit() {  # safe_edit add|remove   (add uses the LINES array)
     echo "load failed; restoring the backup"; if [ -s "$BACKUP" ]; then $CT "$BACKUP"; else $CT -r 2>/dev/null; fi; return 1
   fi
   $CT -l > "$AFTER" 2>/dev/null
-  if ! cmp -s "$NEWF" "$AFTER"; then
+  # older vixie cron adds a three-line "DO NOT EDIT" header when it loads a file: ignore only that header in the comparison
+  if ! cmp -s <(grep -v -e '^# DO NOT EDIT' -e '^# (.* installed on' -e '^# (Cron version' "$NEWF") <(grep -v -e '^# DO NOT EDIT' -e '^# (.* installed on' -e '^# (Cron version' "$AFTER"); then
     echo "the loaded crontab differs from the checked file; restoring the backup"; if [ -s "$BACKUP" ]; then $CT "$BACKUP"; else $CT -r 2>/dev/null; fi; return 1
   fi
   echo "ok: untagged lines kept: $n_old_untag; tagged lines now: $(grep -cF -- "$TAG" "$AFTER"). Backup: $BACKUP"
