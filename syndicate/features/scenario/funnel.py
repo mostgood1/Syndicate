@@ -134,6 +134,49 @@ def overview(root: Path, sport=None, phase=None, typ=None, now: float | None = N
             "sample": bool((top or {}).get("sample") or counts.get("sample"))}
 
 
+MAX_PAGE = 50
+MAX_OFFSET = 2000
+
+
+def page(root: Path, stage: str = "all", sport=None, phase=None, typ=None, offset: int = 0, limit: int = TOP_N, now: float | None = None) -> dict:
+    """More rows of one stage than the default top five: an offset and limit (limit at most MAX_PAGE, offset at most MAX_OFFSET), filtered by sport, type (game or prop) and
+    phase (pregame or live). The writer keeps only its best 10 per sport/phase/type in top.json, so rows past those come from the per-game files (lines with two or more
+    books, at most 100 a game): `total` is what those files hold for this filter, `stage_total` is the whole stage's count from counts.json, and `partial` says when the two differ."""
+    import time
+    now = now if now is not None else time.time()
+    stage = stage if stage in {s for s, _ in STAGES} | {WATCH_STAGE[0]} else "all"
+    offset = max(0, min(int(offset or 0), MAX_OFFSET))
+    limit = max(1, min(int(limit or TOP_N), MAX_PAGE))
+    d = root / "signal_score"
+    counts = read(d / "counts.json")
+    if not isinstance(counts, dict):
+        return {"ok": True, "available": False}
+    seen: set = set()
+    found: list[dict] = []
+
+    def take(ln):
+        k = (ln.get("key"), ln.get("game_key"))
+        if ln.get("stage") == stage and _matches(ln, sport, phase, typ) and k not in seen:
+            seen.add(k)
+            found.append(ln)
+    for L in (read(d / "top.json") or {}).get("lists") or []:
+        for ln in L.get("items") or []:
+            take({**ln, "stage": ln.get("stage") or L.get("stage")})
+    try:
+        names = sorted(p.name for p in (d / "games").glob("*.json"))
+    except OSError:
+        names = []
+    for nm in names:
+        for ln in (read(d / "games" / nm) or {}).get("lines") or []:
+            take(ln)
+    found.sort(key=lambda ln: -(ln.get("p_use") or 0))
+    ov = overview(root, sport, phase, typ, now)
+    stage_total = next((f["n"] for f in ov.get("funnel", []) if f["stage"] == stage), None)
+    return {"ok": True, "available": True, "stage": stage, "offset": offset, "limit": limit, "total": len(found), "stage_total": stage_total,
+            "partial": stage_total is not None and stage_total > len(found), "max_limit": MAX_PAGE,
+            "items": [brief(x, now) for x in found[offset:offset + limit]]}
+
+
 def rules(root: Path) -> dict:
     """The decision engine's rules file, returned as written. Not available when it is missing or unreadable."""
     doc = read(root / "signal_score" / "rules.json")
