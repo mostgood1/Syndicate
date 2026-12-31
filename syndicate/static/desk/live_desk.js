@@ -16,12 +16,13 @@
   var LEAGUES = [
     { key: "ncaamb", label: "Men's college", kind: "slate", tab: "Men's" },
     { key: "ncaaw", label: "Women's college", kind: "slate", tab: "Women's" },
-    { key: "nba", label: "NBA", kind: "board", tab: "NBA" },
+    { key: "nbalive", label: "NBA", kind: "slate", tab: "NBA live" },
     { key: "nhl", label: "NHL", kind: "board", tab: "NHL" },
     { key: "ncaaf", label: "College football", kind: "board", tab: "College football" },
     { key: "nfl", label: "NFL", kind: "board", tab: "NFL" },
     { key: "soccer", label: "Soccer", kind: "board", tab: "Soccer" }
   ];
+  var HOOK_LEAGUES = ["ncaamb", "ncaaw", "nbalive"];   // the leagues Ask's open() hook knows; the board sports open through Ask's own buttons
   var FLAG_RANK = { qualifies: 0, weaker: 1, fails_fanatics: 2, close: 3 };
   var POLL_MS = 20000;
   var WIDE_PX = 900;
@@ -41,8 +42,9 @@
   }
 
   // Team names for the row: the feed's own short name when it sends one, else the full name minus a trailing mascot.
-  var MASCOTS = ["Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
-    "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves"];
+  var MASCOTS = ["Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
+    "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves",
+    "Celtics", "Nets", "Hornets", "Bulls", "Cavaliers", "Mavericks", "Nuggets", "Pistons", "Rockets", "Pacers", "Grizzlies", "Heat", "Bucks", "Timberwolves", "Pelicans", "Knicks", "Thunder", "Magic", "76ers", "Suns", "Spurs", "Raptors", "Jazz", "Wizards", "Maple Leafs", "Bruins", "Sabres", "Red Wings", "Lightning", "Canadiens", "Senators", "Blue Jackets", "Devils", "Islanders", "Rangers", "Flyers", "Penguins", "Capitals", "Blackhawks", "Avalanche", "Stars", "Wild", "Predators", "Blues", "Jets", "Flames", "Oilers", "Canucks", "Ducks", "Kraken", "Golden Knights", "Sharks"];
   MASCOTS.sort(function (a, b) { return b.length - a.length; });
   function shortName(full, given) {
     if (given) return String(given);
@@ -54,7 +56,11 @@
     }
     return n;
   }
-  function shortTeam(full, given) { return shortName(full, given).replace(/^(\S.*?) University$/, "$1 U"); }
+  function shortTeam(full, given) {
+    var n = shortName(full, given);
+    if (!given && /^Los Angeles (Lakers|Clippers)$/.test(String(full || "").trim())) return "LA " + String(full).trim().split(" ")[2];   // two teams share the city
+    return n.replace(/^(\S.*?) University$/, "$1 U");
+  }
 
   // The clock text may carry a run line ("ARMY on a 9-1 run"): the period and time stay on their own line.
   function splitClock(text) {
@@ -167,7 +173,19 @@
   // Owner only: the saved-bets answer counts only when it is a real JSON answer that says saving is on (a guest or a signed-out visitor gets a refusal or a login page).
   function betsVisible(answer) { return !!(answer && answer.ok === true && answer.saving === true && answer.bets && answer.bets.length); }
 
-  var api = { parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  // ---- Alerts (pure parts) ----
+  // The server's own blowout alerts (/api/ask/alerts). Only open ones; the league comes from the rule (women's rule ends _w).
+  function alertRows(answer) {
+    if (!answer || answer.on !== true) return [];
+    var out = [];
+    (answer.alerts || []).forEach(function (a) {
+      if (!a || a.status !== "open" || a.id == null) return;
+      out.push({ key: a.key || a.id, league: /_w$/.test(String(a.rule || "")) ? "ncaaw" : "ncaamb", id: String(a.id), title: a.title || "Alert", text: a.text || "" });
+    });
+    return out;
+  }
+
+  var api = { alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -184,13 +202,39 @@
   }
   if (!enabled()) return;
 
-  var S = { bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
+  var S = { alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
 
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
   var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
   function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
   function betKey(b) { return b.selection + "|" + b.odds + "|" + b.stake; }
+  function loadAlerts() {
+    return getJSON("/api/ask/alerts").then(function (a) { S.alerts = alertRows(a); paintAlerts(); });
+  }
+  function paintAlerts() {
+    var box = S.alertBox;
+    if (!box) return;
+    box.textContent = "";
+    if (!S.alerts.length) { box.hidden = true; return; }     // alerts off or none open: nothing at all
+    box.hidden = false;
+    box.appendChild(el("h2", "sy-desk__head", "Alerts now (" + S.alerts.length + ")"));
+    S.alerts.forEach(function (a) {
+      var c = el("div", "sy-desk__alert");
+      c.appendChild(el("div", "sy-desk__title", a.title));
+      if (a.text) c.appendChild(el("div", "sy-desk__line", a.text));
+      var b = el("button", "sy-desk__go", "Open the read here"); b.type = "button";
+      b.onclick = function () {
+        var row = null;
+        S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) row = r; });
+        var rowEl = null;
+        [].forEach.call(S.list.querySelectorAll(".sy-desk__row"), function (x) { if (row && x.querySelector(".sy-desk__title") && x.querySelector(".sy-desk__title").textContent === row.shortTitle) rowEl = x; });
+        openGame(row || { league: a.league, id: a.id, title: "", shortTitle: "" }, rowEl);
+      };
+      c.appendChild(b);
+      box.appendChild(c);
+    });
+  }
   function loadBets() {
     return getJSON("/api/ask/college_bets").then(function (a) {
       S.bets = betsVisible(a) ? openBets(a.bets) : [];
@@ -244,7 +288,7 @@
         S.notStarted = notStarted(results);
         S.loaded = true;
         paint();
-        return loadBets();
+        return Promise.all([loadAlerts(), loadBets()]);
       });
     });
   }
@@ -254,8 +298,8 @@
   // Open a game's read in ask.js's own card. Uses the hook when it exists, else the existing buttons.
   function openGame(row, rowEl) {
     S.sel = row.league + ":" + row.id;
-    if (window.SyndicateAsk && window.SyndicateAsk.open) {
-      window.SyndicateAsk.open((row.league === "nba" ? "nbalive" : row.league), row.id);
+    if (window.SyndicateAsk && window.SyndicateAsk.open && HOOK_LEAGUES.indexOf(row.league) >= 0) {
+      window.SyndicateAsk.open(row.league, row.id);
     } else {
       var tab = null, want = null;
       LEAGUES.forEach(function (lg) { if (lg.key === row.league) want = lg.tab; });
@@ -320,6 +364,7 @@
     if (!box) return false;
     var wrap = el("section", "sy-desk"); wrap.id = "syDesk";
     wrap.appendChild(el("div", "sy-desk__kicker", "Live desk"));
+    var al = el("section", "sy-desk__bets"); al.hidden = true; S.alertBox = al; wrap.appendChild(al);
     var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets; wrap.appendChild(bets);
     var grid = el("div", "sy-desk__grid");
     var list = el("div", "sy-desk__list"), panel = el("div", "sy-desk__panel");
