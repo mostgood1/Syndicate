@@ -357,3 +357,24 @@ def test_every_feed_timing_out_keeps_all_boards_on_time_and_cools_down(tmp_path)
     n = seen["extras"]
     w.one_pass(tmp_path, sports, now=time.time(), fetch=fetch)
     assert seen["extras"] == n                   # after repeated failures ESPN is left alone for a while
+
+
+def test_momentum_follows_score_changes_not_the_lagging_scoring_flag():
+    plays = [{"text": "a", "scoring": False, "away": 42, "home": 47, "period": 2, "clock": "4:08"},
+             {"text": "Harris makes 2-foot shot", "scoring": True, "away": 44, "home": 47, "period": 2, "clock": "3:58"},
+             {"text": "Kornet makes free throw 1 of 2", "scoring": True, "away": 44, "home": 47, "period": 2, "clock": "3:30"},   # flagged, score not updated yet
+             {"text": "Kornet makes free throw 2 of 2", "scoring": True, "away": 46, "home": 47, "period": 2, "clock": "3:30"}]
+    m = gp.momentum(plays, "San Antonio Spurs", "Charlotte Hornets", "nba", "live")
+    assert [r["pts"] for r in m["recent"]] == [2, 2] and all(r["pts"] > 0 for r in m["recent"])
+    assert m["run"]["points"] == 4 and m["margins"] == [3, 1]
+    assert "No scoring in the last 4 plays" in gp.momentum([{"scoring": False, "away": 5, "home": 4}] * 4, "A", "B", "nba", "live")["head"]
+
+
+def test_real_live_nba_plays_never_show_a_zero_point_score():
+    import os, json, pytest
+    path = "/mnt/project-files/summary_nba_SAS_at_CHA_401910226_live.json"
+    if not os.path.exists(path):
+        pytest.skip("no live summary sample")
+    d = json.load(open(path))
+    m = gp.momentum(gp.parse_plays(d), "San Antonio Spurs", "Charlotte Hornets", "nba", "live")
+    assert m["recent"] and all(r["pts"] > 0 for r in m["recent"]) and m["margins"]

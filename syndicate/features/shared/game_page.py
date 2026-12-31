@@ -505,17 +505,28 @@ def momentum(plays: list[Mapping[str, Any]] | None, away: str, home: str, sport:
     Not a prediction until a test shows it predicts something (none has been run). `plays`: oldest first, each {"away", "home", "scoring": bool, "team": "away"|"home"|None, "text", "clock"}."""
     if not plays:
         return {"available": False, "why": "Play-by-play appears once the game starts." if (game_status or "pre") == "pre" else "Play-by-play has not reached this page yet."}
-    scores = [p for p in plays if p.get("scoring")]
+    # A score is a CHANGE in the running score, not the feed's scoring flag: ESPN's score fields can lag the flagged play by a play or more (a free throw flagged with the old score), so the flag
+    # only supplies the text and clock of the score that the next change belongs to.
+    scores: list[dict[str, Any]] = []
+    deltas = []
+    prev: tuple[int, int] | None = None
+    pending: Mapping[str, Any] | None = None
+    for p in plays:
+        a, h = int(p.get("away") or 0), int(p.get("home") or 0)
+        if p.get("scoring"):
+            pending = p
+        if prev is not None and (a, h) != prev and a >= prev[0] and h >= prev[1]:     # a score that goes DOWN is the feed correcting itself (seen in a real summary): no score, just the new baseline
+            deltas.append(("away", a - prev[0]) if a > prev[0] else ("home", h - prev[1]))
+            scores.append({**(pending or p), "away": a, "home": h})
+            pending = None
+        prev = (a, h)
     if not scores:
-        return {"available": True, "label": "Describes the game so far; not a prediction", "run": None, "recent": [], "margins": [], "head": "No scoring yet."}
+        last = plays[-1]
+        quiet = int(last.get("away") or 0) + int(last.get("home") or 0) == 0
+        return {"available": True, "label": "Describes the game so far; not a prediction", "run": None, "recent": [], "margins": [],
+                "head": "No scoring yet." if quiet else f"No scoring in the last {len(plays)} plays we have."}
     margins = [int(p.get("home") or 0) - int(p.get("away") or 0) for p in scores]
     run_team, run_pts = None, 0
-    prev_a = prev_h = 0
-    deltas = []
-    for p in scores:
-        a, h = int(p.get("away") or 0), int(p.get("home") or 0)
-        deltas.append(("away", a - prev_a) if a > prev_a else ("home", h - prev_h))
-        prev_a, prev_h = a, h
     run_n = 0
     for team, d in reversed(deltas):
         if run_team in (None, team):
