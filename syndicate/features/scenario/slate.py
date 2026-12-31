@@ -16,6 +16,10 @@ SLATES = {
     "ncaamb": {"title": "Men's college basketball", "box": "live_box_ncaab.json", "lines": "live_total_lines_ncaab.json", "periods": 2},
     "ncaaw": {"title": "Women's college basketball", "box": "live_box_wncaab.json", "lines": "live_total_lines_wncaab.json", "periods": 4},
     # NBA: four 12-minute quarters, full game only, the books' view and the pace read; no table has been checked for it yet, so no chance is shown
+    # NHL: three 20-minute periods, full game only. The books' view and the game's own read; no table has been checked, so no chance is shown
+    "nhllive": {"title": "NHL", "box": "live_box_nhl.json", "lines": "live_total_lines_nhl.json", "periods": 3, "plen": 1200, "hockey": True},
+    # College football (bowls): four 15-minute quarters, full game and first half, the books' view and the game's own read; no table has been checked, so no chance is shown
+    "ncaaflive": {"title": "College football", "box": "live_box_ncaaf.json", "lines": "live_total_lines_ncaaf.json", "periods": 4, "plen": 900, "football": True},
     "nbalive": {"title": "NBA", "box": "live_box_nba.json", "lines": "live_total_lines_nba.json", "periods": 4, "plen": 720, "nba": True},
 }
 
@@ -99,13 +103,13 @@ def _quote(row, is_fan, now, max_age):
 def clock_label(g, periods=2):
     p = int(g.get("period") or 1)
     c = float(g.get("clock_seconds") or 0)
-    per = (f"Q{p}" if periods == 4 else "1st half" if p == 1 else "2nd half") if p <= periods else f"OT{p - periods}"
+    per = (f"Q{p}" if periods == 4 else f"P{p}" if periods == 3 else "1st half" if p == 1 else "2nd half") if p <= periods else (f"OT{p - periods}" if periods != 3 else "OT")
     return f"{per} {int(c // 60)}:{int(c % 60):02d}"
 
 
 def _flag(league, g, books, now):
     """Men's: the Fanatics-first flag. Women's: the same spot at any sportsbook (our feed has no Fanatics women's lines)."""
-    if league == "nbalive":
+    if league in ("nbalive", "nhllive", "ncaaflive"):
         return None
     if league == "ncaaw":
         fan = _fan_row(books, now)
@@ -290,6 +294,20 @@ def _panels(league: str, cfg: dict, eid: str, g: dict, seg: str, rows: list, fan
     from syndicate.features.scenario import ncaab_totals as NT
     from syndicate.features.scenario import our_read as OR
     nba = bool(cfg.get("nba"))
+    if cfg.get("football"):
+        from syndicate.features.scenario import football_read as FR
+        pts = float(int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0))
+        left, el = _left_min(seg, g, cfg["periods"]), _elapsed_min(seg, g, cfg["periods"])
+        books = BR.total_read(rows, dict(g, women=True), "h1" if seg == "h1" else "g", None, left, el, pts, fan)
+        mid = books["middle"] if books else None
+        return {"ours": FR.lines(g, seg, el, left, mid), "books_read": books, "basis": OR.basis(dict(g, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
+    if cfg.get("hockey"):
+        from syndicate.features.scenario import hockey_read as HR
+        goals = float(int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0))
+        left, el = _left_min(seg, g, cfg["periods"]), _elapsed_min(seg, g, cfg["periods"])
+        books = BR.total_read(rows, dict(g, women=True), "g", None, None, el, goals, fan, unit="goal")
+        mid = books["middle"] if books else None
+        return {"ours": HR.lines(g, el, left, mid), "books_read": books, "basis": OR.basis(dict(g, updated=g.get("updated")), clock_label(g, cfg["periods"]), now)}
     women = league in ("ncaaw", "nbalive")      # four-quarter games: full game only, no men's model
     g2 = dict(g, women=True, nba=nba) if women else dict(g)
     score = float(int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0))
@@ -312,7 +330,7 @@ def _screen(g: dict, screen: dict | None) -> dict:
     if not screen:
         return g
     g = dict(g)
-    for k in ("possessions", "home_box", "away_box", "home_fouls_half", "away_fouls_half", "bonus_teams"):
+    for k in ("possessions", "home_box", "away_box", "home_fouls_half", "away_fouls_half", "bonus_teams", "situation"):
         g.pop(k, None)
     g.update(screen, screen_typed=True, last_play_at=None, updated=None)
     return g
@@ -333,7 +351,7 @@ def card(league: str, root, eid: str, now: float | None = None, screen: dict | N
     done = bool(g.get("final")) or g.get("state") != "in"
     segs = {}
     for seg, label in (("g", "Full game"), ("h1", "1st half")):
-        if seg == "h1" and (cfg["periods"] == 4 or int(g.get("period") or 1) >= 2):      # women's: full game only
+        if seg == "h1" and (((cfg["periods"] in (3, 4)) and not cfg.get("football")) or int(g.get("period") or 1) >= (3 if cfg.get("football") else 2)):      # women's, NBA, NHL: full game only; football keeps its first half until halftime
             continue
         books = [b for b in ((((lines.get("games") or {}).get(str(eid)) or {}).get(seg) or {}).get("books") or []) if b.get("line") is not None and b.get("live", True)]
         rows = []
@@ -346,7 +364,7 @@ def card(league: str, root, eid: str, now: float | None = None, screen: dict | N
             rows.append({"book": book_name(b.get("book")), "fanatics": "fanatic" in str(b.get("book") or "").lower(), "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": age,
                          "seen_age_s": _seen_age(b, now), "gone": bool(b.get("gone"))})
         fan = next((r for r in rows if r["fanatics"]), None)
-        segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
+        segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": None if (cfg.get("hockey") or cfg.get("football")) else _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
         if not done:
             try:
                 segs[seg].update(_panels(league, cfg, str(eid), g, seg, rows, fan, root, now))

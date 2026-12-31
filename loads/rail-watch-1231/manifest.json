@@ -1,0 +1,17 @@
+{
+  "name": "rail-watch-1231",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/templates/intelligence.html",
+      "new_sha256": "8788e8513c3db7dc2a0a3a382286055109fdf5decc2cfe413fdc40658d22c14d",
+      "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
+      "after_bundles": [
+        "rail-run-fix-1230",
+        "rail-card-size-1230b"
+      ]
+    }
+  ]
+}

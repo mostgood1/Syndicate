@@ -742,7 +742,7 @@ def _funnel_root():
 def ask_slate():
     """Ask's opening list of today's games for a league (men's college first). Display only: two small files, no network. Off with the league's Ask switch."""
     league = str(request.args.get("league") or "ncaamb")
-    if league not in ("ncaamb", "ncaaw", "nbalive") or not ncaab_enabled():
+    if league not in ("ncaamb", "ncaaw", "nbalive", "nhllive", "ncaaflive") or not ncaab_enabled():
         return jsonify({"ok": True, "enabled": False, "games": []})
     try:
         from syndicate.features.scenario import slate as SL
@@ -782,7 +782,7 @@ def ask_push_subscribe():
 def ask_card():
     """One live game's card for Ask's college panel: score, clock, Fanatics total, the books table per segment and a plain read. Display only: two small files, no network."""
     league = str(request.args.get("league") or "ncaamb")
-    if league not in ("ncaamb", "ncaaw", "nbalive") or not ncaab_enabled():
+    if league not in ("ncaamb", "ncaaw", "nbalive", "nhllive", "ncaaflive") or not ncaab_enabled():
         return jsonify({"ok": True, "enabled": False})
     try:
         from syndicate.features.scenario import slate as SL
@@ -912,6 +912,38 @@ def ask_funnel():
     a = request.args
     res = F.overview(root, a.get("sport") or None, a.get("phase") or None, a.get("type") or None)
     resp = jsonify({**res, "enabled": True})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@scenario_bp.route("/api/ask/funnel/list")
+def ask_funnel_list():
+    """More rows of one funnel stage (offset, limit up to 50; sport, type game|prop, phase pregame|live). The default /api/ask/funnel response is unchanged."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    a = request.args
+
+    def num(k, d):
+        try:
+            return int(a.get(k))
+        except (TypeError, ValueError):
+            return d
+    res = F.page(root, str(a.get("stage") or "all"), a.get("sport") or None, a.get("phase") or None, a.get("type") or None, num("offset", 0), num("limit", F.TOP_N))
+    resp = jsonify({**res, "enabled": True})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@scenario_bp.route("/api/ask/funnel/rules")
+def ask_funnel_rules():
+    """The decision engine's rules file (signal_score/rules.json) as written, for the desk. Read-only; behind the funnel's own switch."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    resp = jsonify({**F.rules(root), "enabled": True})
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
