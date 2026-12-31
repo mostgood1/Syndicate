@@ -91,11 +91,17 @@ def test_a_cold_key_waits_rather_than_duplicating_the_work():
     # With nothing servable, a second caller must WAIT for the in-flight build,
     # not start a competing one -- serving stale is impossible when there is no
     # stale value.
+    #
+    # The build is held open until the cache itself reports that three callers
+    # are waiting (stats["waited"]), instead of a fixed sleep: under a loaded
+    # runner a late-starting thread used to arrive after the build had finished
+    # and get a plain hit, so the count of "waited" came out short.
     calls = {"n": 0}
+    release = threading.Event()
 
     def build():
         calls["n"] += 1
-        time.sleep(0.3)
+        assert release.wait(timeout=60), "the waiters never arrived"
         return "cold"
 
     c = SingleFlightCache(ttl_seconds=60)
@@ -104,8 +110,13 @@ def test_a_cold_key_waits_rather_than_duplicating_the_work():
                for _ in range(4)]
     for t in threads:
         t.start()
+    deadline = time.monotonic() + 60
+    while c.stats["waited"] < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert c.stats["waited"] == 3, f"only {c.stats['waited']} callers were waiting"
+    release.set()
     for t in threads:
-        t.join(timeout=10)
+        t.join(timeout=30)
     assert calls["n"] == 1, f"a cold key must still build once, got {calls['n']}"
     assert all(v == "cold" for v, _s in out)
     assert sum(1 for _v, s in out if s == "waited") == 3

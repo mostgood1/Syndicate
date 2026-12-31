@@ -83,8 +83,13 @@ def team_lines(g: dict, prof: dict, elapsed_min: float | None, poss_now: float |
     return out
 
 
+BUNDLED = ("wncaab_similar_game.json", "nba_similar_game.json")
+
+
 def _similar_file(root, name: str = "ncaab_similar_first_half.json") -> dict:
     p = Path(root) / "scenario" / name
+    if not p.exists() and name in BUNDLED:      # the women's and NBA tables ship inside the load bundle (their source files are not on the fleet side)
+        p = Path(__file__).resolve().parent / "data" / name
     try:
         mt = p.stat().st_mtime
     except OSError:
@@ -129,26 +134,28 @@ def similar(root, secs_left: float, score: float, total: float | None, books_mid
     return out
 
 
-def similar_women(root, secs_left: float, score: float, books_mid: float | None = None) -> dict | None:
+def similar_women(root, secs_left: float, score: float, books_mid: float | None = None, nba: bool = False) -> dict | None:
     """Women's full game (scripts/build_wncaab_similar_table.py): past regulation games with a similar combined score at this clock. These past games carry NO pregame total, so the match is on
     score and clock only. Shown only when the table's own held-out check passed."""
-    d = _similar_file(root, "wncaab_similar_game.json")
+    d = _similar_file(root, "nba_similar_game.json" if nba else "wncaab_similar_game.json")
     if not d:
         return None
+    if secs_left > (2880 if nba else 2400) - 360:      # under 6 minutes played: too early for a score-and-clock match to mean anything (and the table was checked at 24:00/12:00 left)
+        return {"why": "under 6 minutes have been played, too early for games shaped like this to say anything.", "women": True, "nba": nba}
     v = d.get("validation") or {}
     spots = d.get("spots") or []
     near = min(spots, key=lambda x: abs(x - secs_left)) if spots else None
     if near is None or abs(near - secs_left) > 30:
-        return {"why": "this clock is outside the table (4:00 to 38:00 left in the game).", "women": True}
+        return {"why": f"this clock is outside the table (4:00 to {46 if nba else 38}:00 left in the game).", "women": True, "nba": nba}
     idx = spots.index(near)
     bs = d.get("band_score", 5)
     to_go = [r[1] - r[2 + idx] for r in d.get("rows") or [] if r[2 + idx] >= 0 and abs(r[2 + idx] - score) <= bs]
     if len(to_go) < 30:
-        return {"why": f"only {len(to_go)} past games look like this, too few to show.", "women": True}
+        return {"why": f"only {len(to_go)} past games look like this, too few to show.", "women": True, "nba": nba}
     xs = sorted(to_go)
     n = len(xs)
     q = lambda p: xs[min(n - 1, int(round((n - 1) * p)))]  # noqa: E731
-    out = {"n": n, "mean": sum(xs) / n, "p10": q(0.1), "p90": q(0.9), "spot": near, "total_used": None, "validation": v, "passed": bool(v.get("passed")), "women": True}
+    out = {"n": n, "mean": sum(xs) / n, "p10": q(0.1), "p90": q(0.9), "spot": near, "total_used": None, "validation": v, "passed": bool(v.get("passed")), "women": True, "nba": nba, "band": bs}
     if books_mid is not None:
         under = sum(1 for x in xs if score + x <= books_mid) / n
         se = (under * (1 - under) / n) ** 0.5 * 1.28
@@ -167,7 +174,8 @@ def similar_lines(sim: dict | None, score: float, books_mid: float | None) -> li
         return [f"Games shaped like this: not shown, the table failed its own check on games it was not built from. {chk}"]
     est = score + sim["mean"]
     if sim.get("women"):
-        out = [f"Games shaped like this (women's 2025-26 regulation games; combined score within 5 of {score:g} at about {sim['spot'] // 60}:00 left in the game; these past games have NO pregame total, so this matches on score and clock only and is less sharp than the men's table): "
+        who = "NBA 2025-26 regulation games" if sim.get("nba") else "women's 2025-26 regulation games"
+        out = [f"Games shaped like this ({who}; combined score within {sim.get('band', 5)} of {score:g} at about {sim['spot'] // 60}:00 left in the game; these past games have NO pregame total, so this matches on score and clock only and is less sharp than the men's table): "
                f"{sim['n']} games, an average of {sim['mean']:.0f} more points (the middle 80% from {sim['p10']:.0f} to {sim['p90']:.0f}), so a final total near {est:.0f}. Checked: {chk}"]
         if books_mid is not None and sim.get("share_at_or_under_books"):
             lo, hi = sim["share_at_or_under_books"]
@@ -201,6 +209,10 @@ def basis(g: dict, clock: str | None, now: float) -> str:
         return f"Based on YOUR SCREEN, as you typed it: {g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}" + (f", {clock}" if clock else "") + ". Pace, possessions and shooting from our feed are left out (they belong to the feed's moment); the book lines are the latest we saved and show their own ages."
     t = f"Based on: {g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}" + (f", {clock}" if clock else "")
     feed, play = ago(g.get("updated")), ago(g.get("last_play_at"))
+    if g.get("clock_seconds") is not None and float(g.get("clock_seconds") or 0) <= 0 and not g.get("final"):
+        play = None      # the clock sits at 0:00 between periods: no plays are logged, so an old last play is not feed lag
+        t0 = f"Based on: {g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}" + (f", {clock}" if clock else "")
+        return t0 + f" (feed read {feed} s ago; end of a period, so no plays are logged until play resumes). If your screen shows a different score or clock, trust your screen." if feed is not None else t0 + " (end of a period)."
     bits = []
     if feed is not None:
         bits.append(f"feed read {feed} s ago")
@@ -220,9 +232,9 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
     """This game's shooting by type, turnovers and offensive rebounds against each team's season norm, and which of tempo, shooting or turnovers explains the scoring so far.
     Only when the live box carries the team totals (home_box / away_box) AND both teams have a season profile; otherwise []."""
     hb, ab = g.get("home_box"), g.get("away_box")
-    if not hb or not ab or women:
+    if not hb or not ab:
         return []
-    teams = (prof or {}).get("teams") or {}
+    teams = {} if women else (prof or {}).get("teams") or {}      # season norms are built for men's college only
     ht, at = teams.get(str(g.get("home_id"))), teams.get(str(g.get("away_id")))
     out = []
     for name, b, t in ((g.get("home"), hb, ht), (g.get("away"), ab, at)):
@@ -237,7 +249,11 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
             line += f", {b['orb']:g} offensive rebounds"
         if efg is not None and t and t.get("efg"):
             line += f"; effective shooting {efg * 100:.0f}% against its season {t['efg'] * 100:.0f}%"
+        if b["fga"] < 8:
+            line += f" (only {b['fga']:g} shots so far: too few to read)"
         out.append(line + ".")
+    if women:
+        out.append("No season norms are built for these teams yet, so this is only what has happened in this game; it is not compared with how they usually shoot.")
     fga = hb["fga"] + ab["fga"]
     if ht and at and fga >= 10:
         efg_now = (hb["fgm"] + ab["fgm"] + 0.5 * ((hb.get("tpm") or 0) + (ab.get("tpm") or 0))) / fga

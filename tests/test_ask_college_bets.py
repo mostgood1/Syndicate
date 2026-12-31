@@ -43,7 +43,7 @@ def test_full_game_totals_grade_from_the_final_box_and_first_half_does_not(tmp_p
     (tmp_path / "scenario" / "live_box_ncaab.json").write_text(json.dumps(_root_final))
     res = {r["selection"]: r["result"] for r in CB.listing(root, ledger_path=led)}
     assert res["Under 170.5 Corpus Christi @ Houston (Full game)"] == "won" and res["Over 158 Corpus Christi @ Houston (Full game)"] == "push"
-    assert res["Under 75.5 Corpus Christi @ Houston (1st half)"] == "not graded yet"
+    assert res["Under 75.5 Corpus Christi @ Houston (1st half)"] == "not confirmed"
 
 
 def test_bad_inputs_are_refused_and_the_game_must_be_on_the_list(tmp_path):

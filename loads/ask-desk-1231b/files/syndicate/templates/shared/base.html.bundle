@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#040c14" />
+
+    {# Two marks, two jobs, split on the size the slot actually renders at.
+
+       The LOGO -- mascot, crown, S swoosh and "SYNDICATE" lettering in one
+       piece -- is the brand `[user decision, 2026-09-14]`. It owns every slot
+       that renders at ~100px and up: the header below, the hero panels, the
+       home-screen and install icons, and the link-preview card.
+
+       The favicons stay the wordmark's "S" `[user decision, 2026-09-14]`. The
+       mascot art was measured unreadable at 32px and mud at 16px on a
+       16/32/64/128 contact sheet (2026-09-09), and the logo is that art plus
+       lettering. The S is the swoosh the logo is built around, so the tab
+       still matches.
+
+       The logo is NEVER cropped, only resized `[user decision, 2026-09-14]`:
+       the square icons and the 1200x630 card carry the whole 3:2 piece on
+       its own black ground. Every file comes from
+       scripts/build_brand_assets.py.
+
+       NO `favicon.svg`: a scalable icon needs the S re-vectorised first. #}
+    <link rel="icon" href="{{ url_for('static', filename='shared/favicon-48.png') }}" sizes="48x48" type="image/png" />
+    <link rel="icon" href="{{ url_for('static', filename='shared/favicon-32.png') }}" sizes="32x32" type="image/png" />
+    <link rel="icon" href="{{ url_for('static', filename='shared/favicon-16.png') }}" sizes="16x16" type="image/png" />
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='shared/syndicate-icon-180.png') }}" sizes="180x180" />
+    <link rel="manifest" href="{{ url_for('static', filename='shared/manifest.json') }}" />
+    <title>{% block title %}Syndicate{% endblock %}</title>
+
+    {# Link previews carried no image at all before 2026-09-09, so a board URL
+       pasted into a chat rendered as a bare line of text. The card is the
+       whole logo on its own black ground -- it carries the name itself, and
+       og:description carries the words. #}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Syndicate" />
+    <meta property="og:title" content="{{ self.title() }}" />
+    <meta property="og:description" content="{% block social_description %}Multi-sport betting intelligence: sim-backed edges, live boards, and portfolio tracking.{% endblock %}" />
+    <meta property="og:url" content="{{ request.base_url }}" />
+    <meta property="og:image" content="{{ url_for('static', filename='shared/syndicate-social.jpg', _external=True) }}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="{{ self.title() }}" />
+    <meta name="twitter:description" content="{{ self.social_description() }}" />
+    <meta name="twitter:image" content="{{ url_for('static', filename='shared/syndicate-social.jpg', _external=True) }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='shared/app.css') }}" />
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body class="syndicate-body{% if page_body_class %} {{ page_body_class }}{% endif %}">
+    <div class="cards-shell syndicate-shell{% if page_shell_class %} {{ page_shell_class }}{% endif %}">
+      {% if show_app_header is not defined or show_app_header %}
+        <header class="cards-header syndicate-header">
+          <div class="cards-title-row syndicate-menu-row">
+            <div class="syndicate-title-lockup">
+              <img class="syndicate-title-lockup__logo" src="{{ url_for('static', filename='shared/syndicate-brand-header.jpg') }}" alt="Syndicate" width="480" height="320" />
+            </div>
+            {# The silver SYNDICATE lettering, shown ONLY where the row has room for
+               it -- `.syndicate-title-wordmark` in app.css. Hidden from assistive
+               tech: the logo's alt already names the site. #}
+            <div class="syndicate-title-wordmark" aria-hidden="true">
+              <img class="syndicate-title-wordmark__img" src="{{ url_for('static', filename='shared/syndicate-wordmark.png') }}" alt="" width="521" height="58" />
+            </div>
+            {% from "shared/_site_nav.html" import site_nav with context %}
+            {{ site_nav("cards-nav-pill", "cards-nav-pill--active", nav_class="syndicate-nav") }}
+          </div>
+          {% block header_meta %}{% endblock %}
+          {% block header_extra %}{% endblock %}
+        </header>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+    <script src="{{ url_for('static', filename='shared/polling.js') }}"></script>
+    <script src="{{ url_for('static', filename='shared/board_rail_toggle.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='shared/alerts.js') }}"></script>
+    {% block extra_scripts %}{% endblock %}
+  </body>
+</html>

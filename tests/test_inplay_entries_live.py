@@ -22,7 +22,7 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))  # decision records land under the data root
     for k in ("SYNDICATE_INPLAY_ENTRIES", "SYNDICATE_INPLAY_ENTRY_DAY_DOLLARS", "SYNDICATE_EXECUTION_MODE",
               "SYNDICATE_EXECUTION_LIVE_ARMED", "SYNDICATE_KALSHI_EXPIRE_AT_KICKOFF", "SYNDICATE_LIVE_PRICE_BAND", "SYNDICATE_LIVE_CELL_GATE",
-              "SYNDICATE_INPLAY_ENTRY_ORDER_DOLLARS", "SYNDICATE_KALSHI_ROUND_UP_MIN_DOLLARS"):
+              "SYNDICATE_INPLAY_ENTRY_ORDER_DOLLARS", "SYNDICATE_KALSHI_ROUND_UP_MIN_DOLLARS", "SYNDICATE_LIVE_MAKER_ONLY"):
         monkeypatch.delenv(k, raising=False)
     # The in-game min ask (default 0.55) is OFF here so the tests below keep pinning the guard they test at
     # the 0.30 ask; the min-ask tests at the bottom delete or set it themselves.
@@ -553,3 +553,18 @@ def test_price_band_still_refuses_first_when_both_fail(monkeypatch):
     monkeypatch.setenv("SYNDICATE_LIVE_PRICE_BAND", "0.40,0.75")
     p, calls = _placer()
     assert p({**ENTRY, "ask": 0.30})["reason"] == "outside_price_band" and calls == []
+
+
+def test_maker_only_pause_refuses_the_in_game_taker_entry_and_off_is_unchanged(monkeypatch):
+    """SYNDICATE_LIVE_MAKER_ONLY=on stops this IOC entry path too (it never read the switch); off places as before."""
+    p, calls = _placer()
+    assert p(ENTRY)["placed"] is True and len(calls) == 1  # off: today's behaviour
+    monkeypatch.setenv("SYNDICATE_LIVE_MAKER_ONLY", "on")
+    p2, calls2 = _placer()
+    out = p2(ENTRY)
+    assert out == {"placed": False, "reason": "live_taker_paused"} and not calls2
+    for sport in ("ncaaf", "nba", "nhl"):  # no sport slips through
+        assert p2({**ENTRY, "sport": sport})["reason"] == "live_taker_paused"
+    monkeypatch.setenv("SYNDICATE_LIVE_MAKER_ONLY", "off")
+    p3, calls3 = _placer()
+    assert p3(ENTRY)["placed"] is True and len(calls3) == 1
