@@ -31,8 +31,10 @@ def test_every_bet_slip_rule_is_in_the_registry_and_matches():
 
 def test_order_path_rules_are_mirrors_and_say_so():
     reads = [r for r in sr.rules() if r["order_path"] == "reads"]
-    assert {r["id"] for r in reads} == {"board_suggested", "college_live_C3_C4r", "live_cell_gate_trip", "live_cell_gate_rearm", "live_maker_only", "price_ev_calibration"}
+    # the first six are the decision engine's; the execution caps and gates (X_*) were added from the 12-31 audit and are mirrors too
+    assert {"board_suggested", "college_live_C3_C4r", "live_cell_gate_trip", "live_cell_gate_rearm", "live_maker_only", "price_ev_calibration"} <= {r["id"] for r in reads}
     assert all(r["mirror"] for r in reads)
+    assert all(r["id"].startswith("X_") for r in reads if r["id"] not in {"board_suggested", "college_live_C3_C4r", "live_cell_gate_trip", "live_cell_gate_rearm", "live_maker_only", "price_ev_calibration"})
 
 
 def test_no_rule_without_a_sport_reason_rises_above_watch():
