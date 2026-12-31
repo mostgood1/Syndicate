@@ -108,7 +108,7 @@ def test_a_pick_graphic_exists_only_where_the_price_clears_the_fair(http):
     html = page.data.decode()
     assert page.status_code == 200 and "TYLER ALLGEIER" in html.upper() and "UNDER 2.5 RECEPTIONS" in html
     assert 'id="pc-toolbar"' in html and "FREE PLAY" not in html and "PLAY #" not in html      # 2026-10-16: no number, no "free play"
-    assert ">PRICE PLAY<" in html or ">SYNDICATE PICK<" in html
+    assert ">BETTER PRICE<" in html or ">SUGGESTED<" in html
     assert "$" not in html.split("<script")[0].replace("$$", "")
     bench = pc.card_id("nfl", TODAY, _sheet()["rows"][1])
     refused = client.get(f"/cheatsheets/card/nfl/{TODAY}/{bench}")
@@ -217,7 +217,7 @@ def test_a_syndicate_pick_gets_a_pick_graphic_and_a_picks_only_sheet_is_served(h
     # Sim 47.9% vs market 50%: the sim does not back it, so it is a PRICE PLAY -- no sim number on its graphic.
     # The brand-spec card (2026-10-16): its dashboard is the MARKET outlook, never SmartSim, on a price play.
     assert "Market outlook" in html and "SmartSim outlook" not in html and "Season: Net rating NYK +4.0" in html and "Our sim" not in html
-    assert ">PRICE PLAY</span>" in html and "PRICE PLAY #" not in html                              # no number
+    assert ">BETTER PRICE</span>" in html and "BETTER PRICE #" not in html                              # no number
     assert "Our sim has New York Knicks" not in html.split("Why we like it", 1)[1].split("</ul>", 1)[0]   # never the reason
     assert "Only 2 books quote it" in html
     assert client.get(f"/cheatsheets/card/nba/{TODAY}/l2_ffffffffffffffff").status_code == 404

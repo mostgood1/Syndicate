@@ -78,7 +78,7 @@ def test_render_card_fills_every_placeholder(tmp_path):
     html_text = m.render_card(fields, "data:image/webp;base64,AAAA")
     assert "$" not in html_text.replace("$$", "")                                   # no unfilled template field
     # never numbered, never "free play" (user 2026-10-16): the row's sim trails the market -> a PRICE PLAY, no sim number
-    assert ">PRICE PLAY<" in html_text and "FREE PLAY" not in html_text and "PLAY #" not in html_text
+    assert ">BETTER PRICE<" in html_text and "FREE PLAY" not in html_text and "PLAY #" not in html_text
     assert "Model says" not in html_text and "Market outlook" in html_text
     assert "UNDER 2.5 RECEPTIONS" in html_text and "-151" in html_text
     assert "<svg" in m.chart_svg([1, 3], ["25-W1", "26-W2"], 2.5, "under") and ">W2<" in m.chart_svg([1, 3], ["25-W1", "26-W2"], 2.5, "under")
@@ -125,7 +125,7 @@ def test_a_syndicate_pick_card_shows_its_case_without_making_the_model_the_reaso
     assert not any(w.startswith("Our sim has") for w in f["why"]) and "Recent form: Brewers led after 3 in 6 of their last 10" in f["why"]
     assert f["chart_title"] == "Sim vs market" and "Our sim" in f["chart_svg"] and "51%" in f["chart_svg"]
     html = pc.render_card(f, "data:,", template="$chart_title|$bet|$chart_caption|$tag")
-    assert html.startswith("Sim vs market|MILWAUKEE BREWERS MONEYLINE") and html.endswith("|SYNDICATE PICK")   # no number
+    assert html.startswith("Sim vs market|MILWAUKEE BREWERS MONEYLINE") and html.endswith("|SUGGESTED")   # no number
     rec = pc.ledger_record(f, _pick(), sport="mlb", generated_at="2026-10-15T14:00:00Z")
     assert rec["segment"] == "first3" and rec["pick_id"] == "l2_129acb8c9c927fb9" and rec["price"] == 138 and rec["kind"] == "game"
 

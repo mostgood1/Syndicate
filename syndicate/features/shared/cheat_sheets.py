@@ -732,7 +732,7 @@ FORM_RECORD_SECTIONS = ("consistency", "hot_streaks")
 # its header says its record in numbers too. A pick is graded at the price it was promoted at, a section row at its best
 # price (`cheat_sheet_record.day_record`).
 RECORD_SECTIONS = FORM_RECORD_SECTIONS + ("value", "matchup_spots", "picks", "price_plays")
-RECORD_NAMES = {"picks": ("Syndicate picks", "the price shown"), "price_plays": ("Price plays", "the price shown")}
+RECORD_NAMES = {"picks": ("Suggested picks", "the price shown"), "price_plays": ("Better price plays", "the price shown")}
 FORM_RECENT_DAYS = 14
 OFFICIAL_LAUNCH = "2026-10-15"
 READING_MIN_BETS = 30          # the review's own floor: fewer bets than this is a reading, not a trend
@@ -2333,7 +2333,23 @@ def sim_backs_pick(pick: Mapping[str, Any]) -> bool:
 
 
 def pick_label(pick: Mapping[str, Any]) -> str:
-    return PICK_LABEL if sim_backs_pick(pick) else PRICE_PLAY_LABEL
+    """The STORED label (grading and records key on it): asked of the registry's one rule, `signal_rules.suggested_label`
+    (Amyn 2026-12-31: only a play with a reason of ours is Suggested; a price-only play is Better price). Today the
+    reason is our own number ahead of the market by the 1-point floor (`sim_backs_pick`); a sport reason joins it when
+    wired. Display only: the stored strings stay "SYNDICATE PICK" / "PRICE PLAY"; see `DISPLAY_LABEL`."""
+    from syndicate.features.shared import signal_rules as sr
+
+    flagged = {"suggested": True, "suggested_basis": "price_plus_reason" if sim_backs_pick(pick) else "price_only",
+               "sport_reason_real": pick.get("sport_reason_real")}
+    return PICK_LABEL if sr.suggested_label(flagged) == sr.SUGGESTED else PRICE_PLAY_LABEL
+
+
+# What a stored label is CALLED on a page or a graphic (Amyn 2026-12-31). The stored strings never change.
+DISPLAY_LABEL = {PICK_LABEL: "SUGGESTED", PRICE_PLAY_LABEL: "BETTER PRICE"}
+# Printed beside every section record so a figure says which definition it was counted under.
+RECORD_DEFINITION = ("Counted as: Suggested = a price edge plus a reason of ours (our number ahead of the market by "
+                     "1+ point); Better price = the price edge alone. The same test labelled every day in this record "
+                     "(before Dec 31 they were called Syndicate picks and Price plays).")
 
 
 BOOK_NAMES = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "prophetx": "ProphetX",
@@ -2726,6 +2742,7 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
         stamped = sheet.get("section_records") if isinstance(sheet.get("section_records"), Mapping) else {}
         doc["section_records_text"] = {k: t for k in RECORD_SECTIONS
                                        if (t := section_record_text(stamped.get(k), **_record_words(k)))}
+        doc["record_definition"] = {k: RECORD_DEFINITION for k in ("picks", "price_plays") if k in doc["section_records_text"]}
         if posted:
             doc["posted"] = {"posts": len(posted.get("posts") or []), "rows": len(posted_rows), "lines": len(posted_lines)}
         finals = (rec or {}).get("scores") or {}
