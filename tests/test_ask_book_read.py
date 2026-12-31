@@ -171,3 +171,11 @@ def test_women_get_this_games_shooting_without_a_season_comparison():
     g = {"home": "H", "away": "A", "home_box": {"fgm": 9, "fga": 20, "tpm": 2, "tpa": 6, "ftm": 3, "fta": 4, "tov": 5, "orb": 3}, "away_box": {"fgm": 3, "fga": 6, "tpm": 0, "tpa": 1, "ftm": 0, "fta": 0, "tov": 2, "orb": 1}}
     t = " ".join(OR.shooting_lines(g, {"teams": {}}, women=True))
     assert "9 of 20 shots" in t and "No season norms" in t and "against its season" not in t and "too few to read" in t
+
+
+def test_women_and_nba_tables_wait_until_six_minutes_are_played():
+    from syndicate.features.scenario import our_read as OR
+    OR._CACHE.clear()
+    assert "too early" in OR.similar_women("/nonexistent", 2870, 2.0, nba=True)["why"]
+    assert "too early" in OR.similar_women("/nonexistent", 2390, 2.0)["why"]
+    assert OR.similar_women("/nonexistent", 1440, 100.0, nba=True)["n"] > 100

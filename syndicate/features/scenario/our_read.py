@@ -140,6 +140,8 @@ def similar_women(root, secs_left: float, score: float, books_mid: float | None 
     d = _similar_file(root, "nba_similar_game.json" if nba else "wncaab_similar_game.json")
     if not d:
         return None
+    if secs_left > (2880 if nba else 2400) - 360:      # under 6 minutes played: too early for a score-and-clock match to mean anything (and the table was checked at 24:00/12:00 left)
+        return {"why": "under 6 minutes have been played, too early for games shaped like this to say anything.", "women": True, "nba": nba}
     v = d.get("validation") or {}
     spots = d.get("spots") or []
     near = min(spots, key=lambda x: abs(x - secs_left)) if spots else None
