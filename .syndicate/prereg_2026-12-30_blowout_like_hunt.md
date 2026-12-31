@@ -70,3 +70,20 @@ Closed earlier, not repeated: NBA live model-vs-price spreads and totals (findin
 - **E3 star points unders in a lopsided game.** Period 4, lead >= 20, 6-12 min left, a player with a live points line >= 15.5 who needs at least 3.0 more points to reach it (line - points so far >= 3.0): UNDER his points. One bet per game, the player with the highest line at the first qualifying poll. Subgroup lead 30+. Players matched by display name to the ESPN box score; unmatched or DNP-void rows are dropped and counted.
 - **Trials:** E1 2 groups x 2 modes = 4 cells; E2 (pooled + 3 quarters) x 2 speeds x 2 directions = 16; E3 2 groups = 2; 22 new cells; running total with batches 1 and 2 about 100. At 90% roughly 10 would look positive by luck.
 - **Verdict ladder unchanged.** NBA has about 17 held-out days (about 120 games), so E1 and E3 will mostly end "too few"; that is reported, not rescued.
+
+## Addendum F (2026-12-31): round 5, signals-funnel batch. Written BEFORE any result is read.
+
+Purpose: more rules at the funnel's Opportunity stage. Each starts from what happens on the field. Saved data only, no credits, one heavy job at a time (nice 19). Same standards: one bet per game, quote under 60 s old, MAIN number = return at the first listed poll at least 45 s after the trigger (late45p), Fanatics reported separately, 90% game-bootstrap range, game-level hold-out. Verdict ladder unchanged (PROVEN >=150 held-out games with range above 0 and train above 0; LEAD >=40, point above 0, train above 0; under 40 = too few; else DEAD). Running trial count goes from about 100 to about 108 (8 new cells below).
+
+Split: train = game dates before 2026-12-15; held-out = 12-15 to 12-29; 12-30 onward = untouched, used only for forward confirmation of a rule that is a LEAD.
+
+| id | field reason | trigger | bet | cells |
+|---|---|---|---|---|
+| F1 | College football Q4: the clock runs and the game script decides how many possessions remain; books price the late total too high or low | first poll in Q4 with at least 4 fresh US books | over at the book nearest the median line (the 12-30 observation, now pre-registered); also repeat with 'under' as the reverse | 2 |
+| F2 | College football Q4, trailing team down 9 to 16 (must pass, hurry up): more plays | same trigger, score margin 9-16 | over | 1 |
+| F3 | Men's and women's college basketball, second half, team in the double bonus: foul shots add points the pace line misses | needs fouls from play-by-play; both teams in bonus with 10+ min left | over at median book | 2 (men, women) |
+| F4 | Soccer: red card before minute 70 (a man down, more goals, fewer shots of the ten men) | first poll 45 s after the card's wallclock | over total at median book | 1 |
+| F5 | Soccer: goal before minute 15 (game opens up) | first poll at minute 15 after the goal | over total at median book | 1 |
+| F6 | Pregame NBA, second night of a back-to-back for the road team: legs, fewer points | opening quote 60 min before tip (stand-in for the trigger) | team side under (game total under if team totals are not saved) | 1 |
+
+Not run: NHL (goes to its owner), any rule needing starters' on-court status (not saved). F3 and F4/F5 are conditional on the play-by-play and keyEvents joins already built; if a join cannot reach 40 triggered games in train plus held-out, it is recorded as too few and not tuned.
