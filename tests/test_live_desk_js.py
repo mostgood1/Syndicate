@@ -224,7 +224,7 @@ def test_nothing_extra_shows_for_a_guest_or_when_alerts_and_bets_are_off(tmp_pat
     def no_open(fx):
         fx["/api/ask/college_bets"] = {"ok": True, "saving": True, "bets": [{"selection": "Under 141.5 Army Black Knights @ Holy Cross Crusaders (Full game)", "odds": -110, "stake": 50, "result": "won"}]}
     out = _page(tmp_path, no_open)["text"]
-    assert "My live bets" not in out and "Settled bets (1)" in out
+    assert "My live bets (0)" in out and "Settled bets (1)" in out     # the owner always has the "I placed a bet" button, even with no open bet
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")

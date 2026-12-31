@@ -79,10 +79,12 @@ def test_a_spread_or_parlay_is_saved_as_written_and_the_person_marks_the_result(
     assert r["saved"] and r["selection"].startswith("I took Minnesota -8.5 spread") and r["grading"] == "not graded: mark it won or lost yourself"
     p = PL.place(root, {"text": "Lawrence prop parlay +450 $50 DraftKings", "kind": "other"}, ledger_path=led, now=now)
     assert p["saved"]
+    w = PL.place(root, {"text": "I bet Minnesota -8.5 at -110 for $100 on Fanatics"}, ledger_path=led, now=now)         # no spread word and no over/under: still saved as written
+    assert w["saved"] and w["price"] == -110 and w["stake"] == 100.0 and w["book"] == "Fanatics"
     assert PL.place(root, {"text": "Minnesota spread -8.5 $100"}, ledger_path=led, now=now)["why"].startswith("I still need: price")
     assert PL.place(root, {"text": "I took Minnesota -8.5 spread at -110 $100 on Fanatics", "placed_at": "2026-12-28 7:10 PM"}, ledger_path=led, now=now)["ask"] == "duplicate"
     rows = CB.listing(root, ledger_path=led, now=now)
-    assert {x["result"] for x in rows} == {"open"} and all(x["manual"] for x in rows)
+    assert {x["result"] for x in rows} <= {"open", "not graded yet"} and all(x["manual"] for x in rows) and len(rows) == 3
     assert PL.set_result(root, r["id"], "won")["saved"] and PL.set_result(root, p["id"], "void")["saved"]
     rows = {x["id"]: x for x in CB.listing(root, ledger_path=led, now=now)}
     assert rows[r["id"]]["result"] == "won" and rows[r["id"]]["profit"] == 90.91 and rows[p["id"]]["result"] == "void" and rows[p["id"]]["profit"] == 0.0

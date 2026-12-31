@@ -314,7 +314,7 @@ def headline(live: dict | None, table: float | None, market: float | None, marke
     return out
 
 
-def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left: float | None, pre: dict | None, c, books_mid: float | None, women: bool = False, prof: dict | None = None, sim: dict | None = None) -> list[str]:
+def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left: float | None, pre: dict | None, c, books_mid: float | None, women: bool = False, prof: dict | None = None, sim: dict | None = None, live: float | None = None) -> list[str]:
     """The OUR READ lines for one segment ('g' full game or 'h1' first half). c is CH.calc's result (a dict, or a plain reason string)."""
     out: list[str] = []
     what = "first half" if seg == "h1" else "game"
@@ -362,8 +362,12 @@ def lines(g: dict, seg: str, score: float, elapsed_min: float | None, mins_left:
             out.append("This table is only checked on second halves of men's games (it ran high on Virginia-Clemson yesterday) and has no pregame-total filter yet, so only points and a range are shown here, no chance.")
         if books_mid is not None:
             d = books_mid - est
-            out.append(f"Both numbers: ours {est:.0f} (range {lo:.0f} to {hi:.0f}), the books' middle {books_mid:g}; between them is {min(est, books_mid):.0f} to {max(est, books_mid):.0f}. " + ("The books' line sits ABOVE our table: our table is on the under side of it." if d > 0.5 else "The books' line sits BELOW our table: our table is on the over side of it." if d < -0.5 else "The books and our table agree."))
-            out.append(f"The books' middle is {books_mid:g}: " + ("about the same as our table." if abs(d) < 1.5 else f"{abs(d):.0f} points {'above' if d > 0 else 'below'} our table. They differ because the books price the teams and the pregame total, which this table does not have yet; this is not a bet call."))
+            if live is not None:       # the headline's own number first: our live re-simulation; the table is named past games, never 'ours'
+                dl = books_mid - live
+                out.append(f"Both numbers: ours {live:.0f} (live re-simulation), the books' middle {books_mid:g}; past games say {est:.0f} (range {lo:.0f} to {hi:.0f}). " + ("The books' line sits ABOVE ours: ours is on the under side of it." if dl > 0.5 else "The books' line sits BELOW ours: ours is on the over side of it." if dl < -0.5 else "The books and ours agree."))
+            else:
+                out.append(f"Both numbers: past games {est:.0f} (range {lo:.0f} to {hi:.0f}), the books' middle {books_mid:g}; between them is {min(est, books_mid):.0f} to {max(est, books_mid):.0f}. " + ("The books' line sits ABOVE the past-games number: past games are on the under side of it." if d > 0.5 else "The books' line sits BELOW the past-games number: past games are on the over side of it." if d < -0.5 else "The books and past games agree."))
+            out.append(f"The books' middle is {books_mid:g}: " + ("about the same as the past-games number." if abs(d) < 1.5 else f"{abs(d):.0f} points {'above' if d > 0 else 'below'} the past-games number. They differ because the books price the teams and the pregame total, which this table does not have yet; this is not a bet call."))
     else:
         out.append(f"Our past-game table: {c}")
     return out
