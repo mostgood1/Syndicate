@@ -26,3 +26,11 @@ It covers the **4th quarter only** (saved timelines hold Q4 only), with 6:00 or 
 - Women's 2025-26 quote history may lack some books; fewer games on the verdict books is read as UNDERPOWERED, not as a fail.
 - A pass changes nothing by itself: the forward tests (women's big-lead under, registered 12-31) and Amyn's yes decide any use.
 - Grader: `scripts/evaluation_feeds/basketball_history/wb_lead20_grade.py` (tested on a synthetic snapshot set only, no real price).
+
+## AMENDMENT 1 (2026-12-31 ~21:20Z, before any price): ONE pull, the frozen one, graded twice
+Check of the 2,312-slot list against the frozen 2,640: 2,216 are the same; only **96 are new** (they hold 134 extra games, all first marks with under 105 s left), and 424 frozen slots are not in the new list. So the new list added almost nothing and gave up 20-29 coverage for nothing.
+- **Superseded:** the 2,312-slot list, `wncaab_lead20_history.sh` and the "replaces the frozen pull" line above. The new script and slot file are retired (renamed `RETIRED_*.txt` in the scout folder, not executable). The pull is the frozen one unchanged: `wncaab_blowout_history.sh`, `wb_slots_2025-26.json` (sha256 edf9d062... and bc5998fb...), 2,640 slots, 26,400 credits.
+- **Two readings of the same prices**, each run once: (1) the frozen test in `prereg_2026-12-31_womens_blowout_history_test.md` (3.8 pts/min, 120-360 s left); (2) this stand-in test with the grader below, with the window set to **120-360 s left** (the frozen window, since that is what the slots cover) and the 3.6 pace. Both readings count as tries on the same games; neither is a separate sample.
+- Coverage: 30+ leads all season; 20-29 leads only before 2026-03-05T19:40Z. The grader's main claim pools lead 20+ on that coverage (20-29 rows after the cutoff are dropped, 30+ rows kept). Pass bar unchanged: 60+ games, 95% lower bound > 0, return >= +10%, trigger-snapshot price, BetRivers+BetMGM, Fanatics own line.
+- The grader is run with the frozen slot file as its slot argument.
+- Q1-Q3: an all-periods ESPN timeline (free) is being built (`wb_timelines_allq.py`) so a later pull can test the any-quarter rule. Not part of this test.
