@@ -68,6 +68,23 @@ def test_bad_input_gets_a_plain_reason_and_the_switch_is_respected(tmp_path):
     root = _root(tmp_path); led = tmp_path / "ledger.json"
     assert "I still need" in PL.place(root, {"text": "under 146.5 Louisville Boston College"}, ledger_path=led)["why"]
     assert "could not find" in PL.place(root, {"text": "under 146.5 -110 $50 Nowhere Atlantis"}, ledger_path=led)["why"]
-    assert "only game totals" in PL.place(root, {"text": "Lakers spread -4 -110 $50"}, ledger_path=led)["why"]
     (root / "scenario" / "ask_log_bets.json").write_text('{"on": false}')
     assert PL.place(root, {"text": "under 146.5 -110 $50 Louisville Boston College"}, ledger_path=led)["why"] == "saving bets is off"
+
+
+def test_a_spread_or_parlay_is_saved_as_written_and_the_person_marks_the_result(tmp_path):
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    now = datetime(2026, 12, 29, 3, 0, tzinfo=timezone.utc).timestamp()
+    r = PL.place(root, {"text": "I took Minnesota -8.5 spread at -110 $100 on Fanatics", "placed_at": "2026-12-28 7:10 PM"}, ledger_path=led, now=now)
+    assert r["saved"] and r["selection"].startswith("I took Minnesota -8.5 spread") and r["grading"] == "not graded: mark it won or lost yourself"
+    p = PL.place(root, {"text": "Lawrence prop parlay +450 $50 DraftKings", "kind": "other"}, ledger_path=led, now=now)
+    assert p["saved"]
+    assert PL.place(root, {"text": "Minnesota spread -8.5 $100"}, ledger_path=led, now=now)["why"].startswith("I still need: price")
+    assert PL.place(root, {"text": "I took Minnesota -8.5 spread at -110 $100 on Fanatics", "placed_at": "2026-12-28 7:10 PM"}, ledger_path=led, now=now)["ask"] == "duplicate"
+    rows = CB.listing(root, ledger_path=led, now=now)
+    assert {x["result"] for x in rows} == {"open"} and all(x["manual"] for x in rows)
+    assert PL.set_result(root, r["id"], "won")["saved"] and PL.set_result(root, p["id"], "void")["saved"]
+    rows = {x["id"]: x for x in CB.listing(root, ledger_path=led, now=now)}
+    assert rows[r["id"]]["result"] == "won" and rows[r["id"]]["profit"] == 90.91 and rows[p["id"]]["result"] == "void" and rows[p["id"]]["profit"] == 0.0
+    assert PL.set_result(root, r["id"], "open")["saved"] and {x["id"]: x for x in CB.listing(root, ledger_path=led, now=now)}[r["id"]]["result"] == "open"
+    assert not PL.set_result(root, r["id"], "maybe")["saved"] and not PL.set_result(root, "x", "won")["saved"]

@@ -2,7 +2,8 @@
 Lane scenario-engine, 2026-12-31. RECORD ONLY: it writes one row to Ask's own ledger (`ask_ledger.json`, rows `ask:<ref>`) and nothing else. It never places a bet, never feeds an order, plan,
 sizing or exposure path, and nothing reads these rows to do so (the reader audit in `ask_bets`). Off unless `scenario/ask_log_bets.json` {"on": true}, the same switch as every other Ask save.
 
-Totals only today (full game or first half). A spread, moneyline or prop gets a plain "not supported yet" instead of a wrong row.
+Totals (full game or first half) are graded where a final is on file. A spread, moneyline, prop or parlay is saved AS WRITTEN (the person's own words, price, stake, book) and marked "not graded: mark it
+won or lost yourself"; `set_result` marks it won, lost, push, void or open later.
 Grading: college basketball rows are graded from the final box (see `college_bets`); other sports are saved and listed, and say "not graded yet" until a finals source exists for them.
 """
 from __future__ import annotations
@@ -192,8 +193,8 @@ def place(root, body: dict, ledger_path=None, now: float | None = None) -> dict:
     for k in ("side", "line", "price", "stake", "book", "boosted", "seg"):         # typed fields win over the sentence
         if b.get(k) not in (None, ""):
             p[k] = b[k]
-    if p.get("unsupported") and not b.get("side"):
-        return {"saved": False, "why": "only game totals (over or under, full game or first half) can be saved here so far"}
+    if p.get("unsupported") or str(b.get("kind") or "") == "other":
+        return place_other(root, b, p, ledger_path, now)
     try:
         side = "over" if str(p.get("side") or "").lower() in ("over", "o") else "under" if str(p.get("side") or "").lower() in ("under", "u") else None
         line = float(p["line"]) if p.get("line") not in (None, "") else None
@@ -257,3 +258,72 @@ def place(root, body: dict, ledger_path=None, now: float | None = None) -> dict:
     return {"saved": True, "ref": ref, "id": row.get("id") if isinstance(row, dict) else AB.ASK_ID_PREFIX + ref, "selection": sel, "league": g["league"], "game_id": g["id"], "game": _label(g),
             "side": side, "line": line, "price": price, "stake": stake, "book": typed or book_key, "boosted": bool(p.get("boosted")), "placed_at": datetime.fromtimestamp(placed_ts, CT).strftime("%Y-%m-%d %I:%M %p CT"),
             "grading": grading, "note": "Recorded only. Nothing was placed."}
+
+
+# ---- any other bet, saved as written; the person marks the result ------------------------------------------------------------------------------------------------------------------------------
+RESULTS = ("won", "lost", "push", "void", "open")
+MANUAL = "ask_manual_results.json"
+
+
+def place_other(root, b: dict, p: dict, ledger_path=None, now: float | None = None) -> dict:
+    """A spread, moneyline, prop or parlay (or anything not a total): the description exactly as typed, the American price, the stake, the book. No game is needed (a matching game is attached when the
+    names find exactly one). Not graded by us: the row says so, and the person sets won, lost, push or void."""
+    now = time.time() if now is None else now
+    desc = re.sub(r"\s+", " ", str(b.get("description") or b.get("text") or "")).strip()[:300]
+    try:
+        price = int(float(str(p.get("price")).replace(" ", ""))) if p.get("price") not in (None, "") else None
+        stake = float(p["stake"]) if p.get("stake") not in (None, "") else None
+    except (TypeError, ValueError):
+        return {"saved": False, "why": "the price and stake must be numbers"}
+    missing = [n for n, v in (("what the bet is (your own words)", desc), ("price (like -110 or +450)", price), ("stake in dollars", stake)) if not v]
+    if missing:
+        return {"saved": False, "why": "I still need: " + ", ".join(missing)}
+    if abs(price) < 100:
+        return {"saved": False, "why": "the price must be American odds like -110 or +450"}
+    try:
+        placed_ts = _when(b.get("placed_at"), now)
+    except ValueError as exc:
+        return {"saved": False, "why": str(exc)}
+    typed = str(p.get("book") or "").strip()[:60]
+    key = re.sub(r"[^a-z0-9]", "", typed.lower()) or "other"
+    book_key = key if key in AB.BOOKS else "other"
+    day = datetime.fromtimestamp(placed_ts, CT).strftime("%Y-%m-%d")
+    ref = AB.bet_ref("other", re.sub(r"[^a-z0-9]", "", desc.lower())[:60], price, f"{stake:g}", day)
+    dup = _existing(ref, ledger_path)
+    if dup and not b.get("confirm_duplicate"):
+        return {"saved": False, "ask": "duplicate", "why": "You already saved this exact bet today (same words, price and stake). Save another copy?",
+                "existing": {"id": dup.get("id"), "selection": dup.get("selection"), "stake": dup.get("stake")}, "confirm_with": {"confirm_duplicate": True}}
+    if dup:
+        ref = f"{ref}-{uuid.uuid4().hex[:6]}"
+    grading = "not graded: mark it won or lost yourself"
+    row = AB.record_placed_ask(sport=str(b.get("sport") or "other")[:20], market="other", selection=desc, price=price, stake=stake, book=book_key, boosted=bool(p.get("boosted")), ref=ref,
+                               game_date=day, ledger_path=ledger_path, now=datetime.fromtimestamp(placed_ts, timezone.utc),
+                               extra={"college": False, "placed_api": True, "manual_grade": True, "book_name": typed or None, "grading": grading, "backdated": abs(placed_ts - now) > 600})
+    return {"saved": True, "ref": ref, "id": row.get("id") if isinstance(row, dict) else AB.ASK_ID_PREFIX + ref, "selection": desc, "price": price, "stake": stake, "book": typed or book_key,
+            "boosted": bool(p.get("boosted")), "placed_at": datetime.fromtimestamp(placed_ts, CT).strftime("%Y-%m-%d %I:%M %p CT"), "grading": grading, "note": "Recorded only. Nothing was placed."}
+
+
+def manual_results(root) -> dict:
+    return _read(Path(root) / "scenario" / MANUAL).get("results") or {}
+
+
+def set_result(root, bet_id: str, result: str, now: float | None = None) -> dict:
+    """The person marks a saved bet won, lost, push, void or back to open. Only ever a mark on our own record; allowed for any saved Ask bet id."""
+    import os
+    result = str(result or "").lower()
+    if result not in RESULTS:
+        return {"saved": False, "why": "result must be one of " + ", ".join(RESULTS)}
+    bet_id = str(bet_id or "")
+    if not bet_id.startswith(AB.ASK_ID_PREFIX):
+        return {"saved": False, "why": "that is not a saved Ask bet"}
+    path = Path(root) / "scenario" / MANUAL
+    cur = manual_results(root)
+    if result == "open":
+        cur.pop(bet_id, None)
+    else:
+        cur[bet_id] = {"result": result, "at": datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"results": cur}, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, path)
+    return {"saved": True, "id": bet_id, "result": result}
