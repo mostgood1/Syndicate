@@ -94,7 +94,19 @@ def lists_main(argv=None) -> int:
     lookup = None
     if _switch(root, "live_chance_switch.json", lcc.ENV_FLAG):
         lookup = lcc.lookup_from(lcc.load_latest(root, date))
-    out = ssc.refresh_counts(date, now=now, reports_root=a.reports_root, data_root=root, live_chance=lookup)
+    reasons = None
+    if _switch(root, "sport_reasons_switch.json", "SYNDICATE_SIGNAL_SCORE_SPORT_REASONS"):
+        from syndicate.features.shared import college_reasons as cr
+
+        from syndicate.features.shared import nba_reasons as nr
+        from syndicate.features.shared import nhl_reasons as hr
+
+        from syndicate.features.shared import nfl_reasons as fr
+
+        by_sport = {"nba": nr.lookup(nr.Context(root, date)), "nhl": hr.lookup(hr.Context(root, date)), "nfl": fr.lookup(fr.Context(root, date))}
+        college = cr.lookup(cr.Context(root, date))
+        reasons = lambda rec: by_sport[rec["sport"]](rec) if rec.get("sport") in by_sport else college(rec)   # noqa: E731
+    out = ssc.refresh_counts(date, now=now, reports_root=a.reports_root, data_root=root, live_chance=lookup, reasons=reasons)
     print(f"signal_score_job: {json.dumps({k: v for k, v in out.items() if k != 'totals'}, default=str)}", flush=True)
     return 0
 

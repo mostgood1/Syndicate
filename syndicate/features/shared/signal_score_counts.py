@@ -220,6 +220,7 @@ def refresh_counts(
     proven: Iterable[Mapping[str, Any]] = (),
     throttle: bool = False,
     live_chance: Any = None,
+    reasons: Any = None,
     current_state: Any = None,
 ) -> dict[str, Any]:
     """The worker's one call. OFF unless `SYNDICATE_SIGNAL_SCORE_WRITE` is on. Never raises; returns what happened.
@@ -249,7 +250,7 @@ def refresh_counts(
             last = _last_lists.get(str(date))
             if ssl.lists_enabled() and not (throttle and last is not None and time.monotonic() - last < LISTS_INTERVAL_S):
                 builder = ssl.ListsBuilder(date, idmap=ssl.load_game_id_map(), proven=bool(list(proven or ())), now=datetime.now(timezone.utc).timestamp(),
-                                         live_chance=live_chance, current_state=current_state)
+                                         live_chance=live_chance, current_state=current_state, reasons=reasons)
         except Exception:
             builder = None
 

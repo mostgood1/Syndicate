@@ -37,7 +37,7 @@ TOP_N = 10
 PER_GAME_TOP = 3
 GAME_CAP = 100  # contract allows 200; 100 keeps a full Saturday's files under ~25 MB (measured, see the PR)
 RANK_CAP_P = 0.90
-_KEEP = ("k", "sport", "kind", "gs", "mp", "fp", "bq", "vc", "ba", "px", "bk", "t", "ct", "ht", "at", "n2", "sim_info")
+_KEEP = ("k", "sport", "kind", "gs", "mp", "fp", "bq", "vc", "ba", "px", "bk", "t", "ct", "ht", "at", "n2", "sim_info", "sport_reason")
 _ON = frozenset({"1", "true", "on", "yes"})
 
 _FAMILY = (("rebound", "rebounding"), ("assist", "assists"), ("point", "scoring"), ("total", "total"), ("spread", "spread"),
@@ -148,6 +148,7 @@ def line_object(rec: Mapping[str, Any], date: str, idmap: Mapping[str, Mapping[s
         "exit": {"even_out_price": None, "trigger": None},
         "prev_stage": None, "stage_changed_at": rec.get("t"),
         "correlation_group": f"{game_key}:{_family(kp['market'])}",
+        "sport_reason": rec.get("sport_reason"),
     }
 
 
@@ -170,10 +171,11 @@ class ListsBuilder:
     """One streaming pass: feed every record, then `.files()`."""
 
     def __init__(self, date: str, *, idmap: Mapping[str, Mapping[str, str]] | None = None, proven: bool = False, now: float | None = None,
-                 live_chance: Any = None, current_state: Any = None):
-        """`now` (epoch seconds) judges every quote's freshness against the present and keeps stale or -1000-or-shorter lines out of the top lists
+                 live_chance: Any = None, current_state: Any = None, reasons: Any = None):
+        """`reasons` (college_reasons.lookup) attaches `sport_reason` to college game lines; a line with no real reason ranks after those with one (display order only). `now` (epoch seconds) judges every quote's freshness against the present and keeps stale or -1000-or-shorter lines out of the top lists
         (game files keep them, flagged). `now=None` is the old behaviour: age as it was at the first sighting."""
         self.date, self.idmap, self.proven, self.now = date, idmap or {}, proven, now
+        self.reasons = reasons
         self.live_chance, self.current_state = live_chance, current_state  # live_college_chance.lookup_from / (event_id) -> {home, away}
         self._seen: set[tuple[str, str, str]] = set()
         self._n = itertools.count()
@@ -196,6 +198,18 @@ class ListsBuilder:
             if hit:
                 rec = {**rec, "mp": hit["p"], "sim_info": hit}
         rk = rank_key(rec, phase, self.now)
+        if self.reasons is not None:
+            try:
+                sr = self.reasons(rec)
+            except Exception:
+                sr = None
+            if sr is not None:
+                rec = {**rec, "sport_reason": sr}
+                rk = (rk[0], 0 if sr.get("real") else 1, *rk[1:])    # fewest unmet needs first, then a real sport reason, then books and chance
+            elif rec.get("sport") in ("ncaab", "wncaab", "nba", "nhl", "nfl"):
+                rk = (rk[0], 1, *rk[1:])
+            else:
+                rk = (rk[0], 0, *rk[1:])
         in_game_file = (rec.get("bq") or 0) >= 2
         item = (tuple(-x for x in rk), next(self._n), phase, {f: rec.get(f) for f in _KEEP})  # max-heap on the negated rank: the worst is popped
         targets = [] if self._not_top(rec, phase) else [(self._cell[(sport, phase, ssc._kind(rec))], TOP_N)]
