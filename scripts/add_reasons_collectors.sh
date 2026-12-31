@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run ONCE as the login that owns the collector schedule (syndicate-dev): installs the reason-data collectors.
 #   sudo -u syndicate-dev bash add_reasons_collectors.sh <commit>
-# What changes: copies 13 small files into ~/data_collectors (a wrapper, two collectors, the PP/SH report parser, the
+# What changes: copies 15 small files into ~/data_collectors (a wrapper, two collectors, the PP/SH report parser, the
 # freshness check, the daily tables job and its five builders), each checked against the sha256 recorded in this script, and adds FIVE crontab lines (nfl twice a
 # day, nhl twice a day, the written-reasons tables twice a day, the decision engine's paper logger every 30 minutes, a freshness check every 3 hours). It reads free public sites only, writes only into
 # ~/nfl_history_pack, ~/nhl_history, ~/reasons_inputs and ~/data_collectors/collected (tables read the live data read-only over the syndicate-ro login), and touches no worker, no live data file, no bet.
@@ -21,6 +21,7 @@ declare -A SHA=(
   [scripts/reasons_feeds_check.py]=b5edd80e40c9f7321a0c2aa372801fc13eb7fe7cd29424e9d7db227f872996c9
   [syndicate/features/nhl/sim_engine/hockeysim/ingestion/nhl_html_toi.py]=4baeed458b28e1289c9dfb50d0e67c5d65b8c92dfd05e59e212bccc7f8e5cc89
   [scripts/reasons_tables.sh]=87b62360324947c1dc3a60f10292f6a29fb5000ada9f075a8cf0e46b8568bb2d
+  [scripts/undo_reasons_collectors.sh]=080944c669ebb9e4fceba4eb46a8991c33e9b34b4bcc116a31ac52567b9d2e34
   [scripts/export_tonight.py]=42acd71c219e39302397f91a36378255d5cb77a47c18fb06e5790bcc108cbbfe
   [scripts/export_nba_minutes_known.py]=9cfd6d92c593f774a416f838c63cadba5317539489e55d86bb382462c5df6605
   [scripts/build_share_of_work.py]=d761c77e176142085cf677a9528e2930aacd290dffd8182e3a20c93446571171
@@ -43,9 +44,9 @@ mkdir -p "$STAGE/logger"
 git -C "$REPO" show "$LOGGER_COMMIT:scripts/line_history_paper_logger.py" > "$STAGE/logger/line_history_paper_logger.py" 2>/dev/null || { echo "STOP: paper logger not in commit $LOGGER_COMMIT; nothing changed."; exit 1; }
 got="$(sha256sum "$STAGE/logger/line_history_paper_logger.py" | cut -d' ' -f1)"
 [ "$got" = "$LOGGER_SHA" ] || { echo "STOP: paper logger hash $got != recorded $LOGGER_SHA; nothing changed."; exit 1; }
-echo "all $(( ${#SHA[@]} + 1 )) files match the recorded hashes (13th = paper logger at $LOGGER_COMMIT)"
+echo "all $(( ${#SHA[@]} + 1 )) files match the recorded hashes (last = paper logger at $LOGGER_COMMIT)"
 if [ "${DRY:-0}" = 1 ]; then
-  echo "DRY RUN: hashes verified. Would copy 13 files into $DC (tables builders into $DC/tables_scripts) and add these cron lines (undo: bash $DC/undo_reasons_collectors.sh):"
+  echo "DRY RUN: hashes verified. Would copy 15 files into $DC (tables builders into $DC/tables_scripts) and add these cron lines (undo: bash $DC/undo_reasons_collectors.sh):"
   printf '  %s\n' "40 9,21 * * * ... run_reasons_collectors.sh nfl" "30 7,13 * * * ... nhl" "20 14,20 * * * ... tables" "*/30 * * * * $PYV -I $DC/line_history_paper_logger.py ..." "5 */3 * * * ... check"
   exit 0
 fi
