@@ -81,3 +81,8 @@ Passed: role: 9,213 plays over 496 games, added +2.5 [+1.4, +3.6], Holm <.001, s
 Side bias: overs finish 1.5 points under the no-vig chance on this file.
 Frozen NHL weights: role 1.0; matchup, script, rest_travel, line_history 0 (context); teammates_out, power-play: untestable; history 0.5 unfit; number/weather/one_on_one starting guess, unfit.
 Holdout test (once): role same sign with one-sided p < 0.10; primary reported as failed unless it reverses with p < 0.10.
+
+## NHL holdout result (opened once; slates 12-14 to 12-30; 7,257 plays, 111 games)
+role CONFIRMED: 1,529 plays, win 64.6%, added +4.1 [+1.4, +6.8], one-sided p .001; return DraftKings +1.5%, best price +3.1%. Both sides positive (over +4.4 raw / +5.1 bias-adjusted, under +3.9 / +3.2).
+PRIMARY (line_history unders, steady TOI): training -2.6 (433 plays); holdout 85 plays over 52 games, win 68.2%, added +8.6 [-1.5, +17.6], p .048, DK +5.3%, best +10.7%. Direction reversed from training on a small sample: by the rule written above it is "reversed", but 85 plays is too few to call it a finding; it stays an open hypothesis and needs forward data. (All line_history, both sides, holdout: 291 plays, +5.1, p .026.)
+Not confirmed (weight 0): matchup -2.9 (sign opposite to training's +0.2), script -0.6, rest_travel +1.3 (p .18), history +1.3 (p .10, unfit).
