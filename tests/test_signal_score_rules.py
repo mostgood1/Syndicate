@@ -185,3 +185,8 @@ def test_a_quote_without_a_usable_age_cannot_be_opportunity():
     row = ssr.row_for(rule, game, {"clock_seconds": 240}, NOW, ssr.forward_status("/nonexistent"), "2026-12-30")
     assert row["stage"] == "watch" and row["watch_kind"] == "quote_age_missing"
     assert row["bet"]["quote_age_known"] is False and row["bet"]["quote_time"] is None
+
+
+def test_men_other_records_say_they_are_pooled_across_all_books():
+    for g in ("men_other_30", "men_other_20_29"):
+        assert "any sportsbook" in ssr.RECORDS[g]["label"].lower() and "pooled" in ssr._record(g)["note"]

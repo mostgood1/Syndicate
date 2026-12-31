@@ -43,6 +43,7 @@ STALE_AFTER_S = 90
 MAX_SCORE_AGE_S = 90.0     # the box file must have been written this recently, or the game is not judged at all
 _ON = frozenset({"1", "true", "on", "yes"})
 DEVELOPMENT_NOTE = "This record comes from this season's development games, the ones the rule was fitted on; the forward test has not read yet."
+POOLED_NOTE = "This record picks the highest qualifying line across every fresh sportsbook, Fanatics included in the pool, so it is a pooled record, not a record of non-Fanatics books alone."
 BASIS = "price 45 seconds after the trigger, this season's saved quotes"
 
 # group -> (label, games, return %, 90% low, 90% high, forward-test minimum games, plan size shown (display only))
@@ -50,8 +51,8 @@ BASIS = "price 45 seconds after the trigger, this season's saved quotes"
 RECORDS: dict[str, dict[str, Any]] = {
     "men_fanatics_30": {"label": "Men's, Fanatics, lead 30+", "games": 122, "ret": 17.1, "lo": 2.4, "hi": 30.8, "min_games": 40, "plan": "Plan size shown on Ask: $50."},
     "men_fanatics_20_29": {"label": "Men's, Fanatics, lead 20 to 29", "games": 151, "ret": 11.4, "lo": -0.9, "hi": 23.8, "min_games": 60, "plan": None},
-    "men_other_30": {"label": "Men's, other sportsbooks (highest qualifying line), lead 30+", "games": 242, "ret": 30.3, "lo": 21.1, "hi": 39.5, "min_games": 60, "plan": "Plan size shown on Ask: $50."},
-    "men_other_20_29": {"label": "Men's, other sportsbooks (highest qualifying line), lead 20 to 29", "games": 338, "ret": 25.2, "lo": 17.2, "hi": 32.8, "min_games": 100, "plan": "Plan size shown on Ask: $25."},
+    "men_other_30": {"label": "Men's, any sportsbook (highest qualifying line), lead 30+", "games": 242, "ret": 30.3, "lo": 21.1, "hi": 39.5, "min_games": 60, "plan": "Plan size shown on Ask: $50."},
+    "men_other_20_29": {"label": "Men's, any sportsbook (highest qualifying line), lead 20 to 29", "games": 338, "ret": 25.2, "lo": 17.2, "hi": 32.8, "min_games": 100, "plan": "Plan size shown on Ask: $25."},
     "women_30": {"label": "Women's, any sportsbook, lead 30+", "games": 118, "ret": 46.5, "lo": 35.3, "hi": 58.2, "min_games": 40, "plan": "Plan size shown on Ask: $25."},
     "women_20_29": {"label": "Women's, any sportsbook, lead 20 to 29", "games": 75, "ret": 11.4, "lo": -5.8, "hi": 28.9, "min_games": 60, "plan": None},
 }
@@ -159,6 +160,8 @@ def _record(group: str) -> dict[str, Any]:
     out = {"group": group, "label": r["label"], "basis": BASIS, "games": r["games"], "return_pct": r["ret"], "low_90": r["lo"], "high_90": r["hi"]}
     if group.startswith("women"):
         out["note"] = DEVELOPMENT_NOTE
+    if group.startswith("men_other"):
+        out["note"] = POOLED_NOTE
     return out
 
 
