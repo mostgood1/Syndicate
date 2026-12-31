@@ -28,3 +28,12 @@
 .sy-desk__clock { font-weight: 600; }
 .sy-desk__run { font-size: 13px; color: #b45309; }
 .sy-desk__age { font-size: 12px; opacity: .65; }
+.sy-desk__bets { margin: 0 0 12px; display: grid; gap: 8px; }
+.sy-desk__bets[hidden] { display: none; }
+.sy-desk__bet { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #3b82f6; border-radius: 10px; overflow-wrap: anywhere; }
+.sy-desk__alert { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #16a34a; background: rgba(34,197,94,.10); border-radius: 10px; overflow-wrap: anywhere; }
+.sy-desk__go { justify-self: start; padding: 6px 12px; border: 1px solid #16a34a; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sy-desk__note { font-size: 12.5px; opacity: .75; padding: 2px 2px 6px; }
+.sy-desk__more2 { font-size: 13px; opacity: .85; }
+.sy-desk__alert.is-old { border-color: rgba(128,128,128,.5); background: rgba(128,128,128,.10); opacity: .75; }
+.sy-desk__oldtag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af; }

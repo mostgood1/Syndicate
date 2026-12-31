@@ -46,7 +46,7 @@ def test_only_live_games_flagged_first_then_sport_order():
             _g("d", "Done", "Game", status="final"),
         ]},
         "ncaaw": {"games": [_g("e", "Ball", "Kent")]},
-        "nba": {"games": [_g("f", "Bos", "Chi", detail="Q2 4:00", has_lines=True)]},
+        "nbalive": {"games": [_g("f", "Bos", "Chi", clock="Q2 4:00")]},
     }
     out = _run({"results": results})
     ids = [r["id"] for r in out["rows"]]
@@ -72,7 +72,7 @@ def test_row_text_names_the_book_and_never_invents_a_line():
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_missing_leagues_are_skipped_without_error():
-    out = _run({"results": {"ncaamb": None, "nba": {"games": []}}})
+    out = _run({"results": {"ncaamb": None, "nbalive": {"games": []}}})
     assert out == {"rows": [], "ns": []}
 
 
@@ -95,9 +95,155 @@ def test_row_shows_clock_labelled_score_short_names_and_feed_age():
     assert r["1"]["timeText"] == "2nd half 12:34" and r["1"]["run"] == "ARMY on a 9-1 run"
     assert "45 s behind" in r["1"]["ageText"]
     assert r["2"]["shortTitle"] == "Boston U @ Loyola Maryland"
-    assert "check your screen" in r["2"]["timeText"] and "not stated" in r["2"]["ageText"]
+    assert "check your screen" in r["2"]["timeText"] and r["2"]["ageText"] == ""
 
 
 def test_list_scrolls_inside_only_on_wide_screens():
     css = CSS.read_text()
     assert "max-height: 80vh" in css and css.index("@container (min-width: 900px) { .sy-desk__list") < css.index("max-height: 80vh")
+
+
+def _node(expr: str):
+    script = "const d=require(%s);process.stdout.write(JSON.stringify(%s));" % (json.dumps(str(JS)), expr)
+    res = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert res.returncode == 0, res.stderr
+    return json.loads(res.stdout)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_my_live_bets_only_open_bets_matched_by_team_names():
+    bets = [
+        {"selection": "Under 141.5 Army @ Navy (Full game)", "odds": -110, "stake": 50, "book": "fanatics", "result": "open"},
+        {"selection": "Over 130.5 Dayton @ George Mason (Full game)", "odds": -105, "stake": 250, "book": "fanatics", "result": "won"},
+        {"selection": "something odd", "odds": -110, "stake": 5, "result": "open"},
+    ]
+    ob = _node("d.openBets(%s)" % json.dumps(bets))
+    assert len(ob) == 1 and ob[0]["side"] == "under" and ob[0]["line"] == 141.5 and ob[0]["seg"] == "g" and ob[0]["away"] == "Army"
+    rows = [{"league": "ncaamb", "title": "Army @ Navy", "id": "9"}, {"league": "ncaaw", "title": "Army @ Navy", "id": "10"}]
+    m = _node("d.matchBet(%s,%s)" % (json.dumps(ob[0]), json.dumps(rows)))
+    assert m["id"] == "9"
+    assert _node("d.matchBet(%s,[])" % json.dumps(ob[0])) is None
+    assert _node("d.openBets([])") == []
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_my_live_bets_use_server_words_and_hide_without_an_owner_answer():
+    res = {"rows": [{"label": "Chance", "text": "x"}, {"label": "Needs", "text": "it can afford 12 more points"}, {"label": "Fair cash-out", "text": "about $61"}]}
+    assert [l["label"] for l in _node("d.betLines(%s)" % json.dumps(res))] == ["Needs", "Fair cash-out"]
+    assert _node("d.betLines(null)") == []
+    with_to_go = dict(res, to_go=21.4)
+    assert [l["label"] for l in _node("d.betLines(%s)" % json.dumps(with_to_go))] == ["Needs", "Normally still to come", "Fair cash-out"]
+    ok = {"ok": True, "saving": True, "bets": [{"selection": "a"}]}
+    assert _node("d.betsVisible(%s)" % json.dumps(ok)) is True
+    for bad in (None, {"ok": False}, {"ok": True, "saving": False, "bets": [{}]}, {"ok": True, "saving": True, "bets": []}):
+        assert _node("d.betsVisible(%s)" % json.dumps(bad)) is False
+
+
+def test_guests_cannot_reach_the_saved_bets_or_the_bet_preview():
+    from syndicate.features.shared import site_auth
+
+    for path in ("/api/ask/college_bets", "/api/ask/card_bet", "/ask"):
+        assert site_auth.guest_may("GET", path) is False, path
+
+
+def test_the_desk_files_still_write_nothing():
+    src = JS.read_text()
+    assert "POST" not in src and "method:" not in src and "localStorage.setItem(\"syDesk\"" in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_alerts_strip_only_open_alerts_when_the_server_says_on():
+    ans = {"on": True, "alerts": [
+        {"rule": "blowout_under", "key": "blowout_under:1", "id": "1", "status": "open", "title": "Blowout under: A 40, B 70", "text": "Fanatics under 141.5"},
+        {"rule": "blowout_under_w", "key": "blowout_under_w:2", "id": "2", "status": "open", "title": "Women's blowout under", "text": ""},
+        {"rule": "blowout_under", "key": "blowout_under:3", "id": "3", "status": "closed", "title": "old"}]}
+    out = _node("d.alertRows(%s)" % json.dumps(ans))
+    assert [(a["league"], a["id"]) for a in out] == [("ncaamb", "1"), ("ncaaw", "2")]
+    assert _node("d.alertRows(%s)" % json.dumps({"on": False, "alerts": ans["alerts"]})) == []
+    assert _node("d.alertRows(null)") == []
+
+
+def test_nba_uses_the_live_card_and_only_known_leagues_use_the_open_hook():
+    src = JS.read_text()
+    assert 'key: "nbalive", label: "NBA", kind: "slate"' in src and 'key: "nba",' not in src
+    assert 'HOOK_LEAGUES = ["ncaamb", "ncaaw", "nbalive"]' in src
+
+
+HARNESS = ROOT / "tests" / "desk_fixtures" / "dom_harness.js"
+FEED = ROOT / "tests" / "desk_fixtures" / "feed_shapes.json"
+
+
+def _page(tmp_path, mutate=None, width=1200, mode=""):
+    fx = json.loads(FEED.read_text())
+    if mutate:
+        mutate(fx)
+    f = tmp_path / "fx.json"
+    f.write_text(json.dumps(fx))
+    res = subprocess.run([NODE, str(HARNESS), str(JS), str(f), str(width), mode], capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res.stderr
+    return json.loads(res.stdout)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_browser_part_mounts_and_shows_alerts_open_bets_and_every_live_game(tmp_path):
+    out = _page(tmp_path)
+    t = out["text"]
+    assert out["mounted"] and out["rows"] == 3
+    assert "Alerts now (1)" in t and "My live bets (1)" in t and "Live now (3)" in t
+    assert "Army 11, Holy Cross 1" in t and "Boston 50, New York 48" in t and "Toronto 1, Boston 0" in t      # labelled scores, short names, men's + NBA live card + NHL
+    assert "Needs: it can afford 38 more points" in t and "Fair cash-out: about $61" in t
+    assert "at Fanatics" in t and "Not started today: Men's college 1" in t
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_tapping_a_row_opens_the_read_in_the_panel_on_a_computer_and_under_the_row_on_a_phone(tmp_path):
+    wide = _page(tmp_path, width=1200, mode="click")
+    assert wide["opened"] == [["ncaamb", "10"]] and wide["readInPanel"] is True and wide["readUnderRow"] is False
+    phone = _page(tmp_path, width=400, mode="click")
+    assert phone["readUnderRow"] is True and phone["readInPanel"] is False
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_alert_button_opens_that_game_and_board_sports_use_the_buttons_not_the_hook(tmp_path):
+    out = _page(tmp_path, mode="alert")
+    assert out["opened"] == [["ncaamb", "10"]]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_nothing_extra_shows_for_a_guest_or_when_alerts_and_bets_are_off(tmp_path):
+    def guest(fx):
+        fx["/api/ask/college_bets"] = "refuse"          # a refusal or a login page: not an owner answer
+        fx["/api/ask/alerts"] = {"on": False, "alerts": []}
+    out = _page(tmp_path, guest)
+    assert "My live bets" not in out["text"] and "Alerts now" not in out["text"] and "Live now (3)" in out["text"]
+
+    def no_open(fx):
+        fx["/api/ask/college_bets"] = {"ok": True, "saving": True, "bets": [{"selection": "Under 141.5 Army Black Knights @ Holy Cross Crusaders (Full game)", "odds": -110, "stake": 50, "result": "won"}]}
+    assert "My live bets" not in _page(tmp_path, no_open)["text"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_alert_lines_carry_price_age_and_size_only_when_the_server_sends_them():
+    a = {"fired_at": 1000, "fanatics": {"line": 141.5, "under": -110, "over": -110, "age_s": 12},
+         "alt": {"book": "BetMGM", "line": 147.5, "under": -110, "outlier": True}}
+    out = _node("d.alertLines(%s, 1000000+%d)" % (json.dumps(a), 1000 * 600 - 1000000 + 1000 * 0 + 0))
+    joined = " | ".join(out)
+    assert "Fanatics total 141.5, under -110" in joined and "BetMGM (not Fanatics) total 147.5" in joined
+    assert "Fired" in joined and "Suggested size" not in joined
+    a["stake"] = 25
+    assert any("Suggested size: $25" in t for t in _node("d.alertLines(%s, null)" % json.dumps(a)))
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_stale_or_off_list_alert_is_not_current():
+    now = 1000000 * 1000
+    assert _node("d.alertCurrent({fired_at: %d}, true, %d)" % (1000000 - 120, now)) is True
+    assert _node("d.alertCurrent({fired_at: %d}, true, %d)" % (1000000 - 601, now)) is False
+    assert _node("d.alertCurrent({fired_at: %d}, false, %d)" % (1000000 - 10, now)) is False
+    assert _node("d.alertCurrent({}, true, %d)" % now) is True
+
+
+def test_alert_button_falls_back_to_the_alert_card_and_old_ones_are_labelled():
+    src = JS.read_text()
+    assert "rowEl || c" in src and "Earlier, don't bet from this" in src
+    assert "(" + "alertCurrent(a, !!row, now) ? cur : old)" in src

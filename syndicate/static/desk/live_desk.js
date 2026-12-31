@@ -16,12 +16,13 @@
   var LEAGUES = [
     { key: "ncaamb", label: "Men's college", kind: "slate", tab: "Men's" },
     { key: "ncaaw", label: "Women's college", kind: "slate", tab: "Women's" },
-    { key: "nba", label: "NBA", kind: "board", tab: "NBA" },
+    { key: "nbalive", label: "NBA", kind: "slate", tab: "NBA live" },
     { key: "nhl", label: "NHL", kind: "board", tab: "NHL" },
     { key: "ncaaf", label: "College football", kind: "board", tab: "College football" },
     { key: "nfl", label: "NFL", kind: "board", tab: "NFL" },
     { key: "soccer", label: "Soccer", kind: "board", tab: "Soccer" }
   ];
+  var HOOK_LEAGUES = ["ncaamb", "ncaaw", "nbalive"];   // the leagues Ask's open() hook knows; the board sports open through Ask's own buttons
   var FLAG_RANK = { qualifies: 0, weaker: 1, fails_fanatics: 2, close: 3 };
   var POLL_MS = 20000;
   var WIDE_PX = 900;
@@ -41,8 +42,9 @@
   }
 
   // Team names for the row: the feed's own short name when it sends one, else the full name minus a trailing mascot.
-  var MASCOTS = ["Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
-    "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves"];
+  var MASCOTS = ["Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
+    "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves",
+    "Celtics", "Nets", "Hornets", "Bulls", "Cavaliers", "Mavericks", "Nuggets", "Pistons", "Rockets", "Pacers", "Grizzlies", "Heat", "Bucks", "Timberwolves", "Pelicans", "Knicks", "Thunder", "Magic", "76ers", "Suns", "Spurs", "Raptors", "Jazz", "Wizards", "Maple Leafs", "Bruins", "Sabres", "Red Wings", "Lightning", "Canadiens", "Senators", "Blue Jackets", "Devils", "Islanders", "Rangers", "Flyers", "Penguins", "Capitals", "Blackhawks", "Avalanche", "Stars", "Wild", "Predators", "Blues", "Jets", "Flames", "Oilers", "Canucks", "Ducks", "Kraken", "Golden Knights", "Sharks"];
   MASCOTS.sort(function (a, b) { return b.length - a.length; });
   function shortName(full, given) {
     if (given) return String(given);
@@ -54,7 +56,11 @@
     }
     return n;
   }
-  function shortTeam(full, given) { return shortName(full, given).replace(/^(\S.*?) University$/, "$1 U"); }
+  function shortTeam(full, given) {
+    var n = shortName(full, given);
+    if (!given && /^Los Angeles (Lakers|Clippers)$/.test(String(full || "").trim())) return "LA " + String(full).trim().split(" ")[2];   // two teams share the city
+    return n.replace(/^(\S.*?) University$/, "$1 U");
+  }
 
   // The clock text may carry a run line ("ARMY on a 9-1 run"): the period and time stay on their own line.
   function splitClock(text) {
@@ -95,7 +101,8 @@
       scoreText: hasScore ? awayS + " " + g.away_pts + ", " + homeS + " " + g.home_pts : "score not in our feed",
       timeText: ck.time || "clock not in our feed: check your screen",
       run: ck.run,
-      ageText: age == null ? "feed age not stated: the TV may be ahead" : "feed " + ago(age) + " behind: the TV may be ahead",
+      ageText: age == null ? "" : "feed " + ago(age) + " behind: the TV may be ahead",
+      ageKnown: age != null,
       league: league.key,
       sport: league.label,
       id: String(g.id),
@@ -138,7 +145,67 @@
     return out;
   }
 
-  var api = { shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  // ---- My live bets (pure parts) ----
+  // A saved Ask bet reads "Under 141.5 Away @ Home (Full game)". Only open ones count; nothing is graded or recomputed here.
+  var BET_RE = /^(Over|Under) (\d+(?:\.\d+)?) (.+) @ (.+) \((Full game|1st half)\)$/;
+  function parseBet(b) {
+    var m = BET_RE.exec(String((b && b.selection) || ""));
+    if (!m) return null;
+    return { side: m[1].toLowerCase(), line: parseFloat(m[2]), away: m[3], home: m[4], seg: m[5] === "1st half" ? "h1" : "g",
+      odds: b.odds, stake: b.stake, book: b.book || "", selection: b.selection };
+  }
+  function openBets(list) {
+    var out = [];
+    (list || []).forEach(function (b) { if (b && b.result === "open") { var p = parseBet(b); if (p) out.push(p); } });
+    return out;
+  }
+  // The live row (men's college slate) the bet is on, by the two team names; null when the game is not live in our feed.
+  function matchBet(bet, rows) {
+    for (var i = 0; i < rows.length; i++) if (rows[i].league === "ncaamb" && rows[i].title === bet.away + " @ " + bet.home) return rows[i];
+    return null;
+  }
+  // The server's own rows for the bet, kept word for word. `to_go` is shown only when the server sends it.
+  function betLines(res) {
+    var want = { "Needs": 1, "Fair cash-out": 1 }, out = [];
+    ((res && res.rows) || []).forEach(function (r) { if (want[r.label]) out.push({ label: r.label, text: r.text }); });
+    if (res && res.to_go != null) out.splice(1, 0, { label: "Normally still to come", text: res.to_go + " points" });
+    return out;
+  }
+  // Owner only: the saved-bets answer counts only when it is a real JSON answer that says saving is on (a guest or a signed-out visitor gets a refusal or a login page).
+  function betsVisible(answer) { return !!(answer && answer.ok === true && answer.saving === true && answer.bets && answer.bets.length); }
+
+  // ---- Alerts (pure parts) ----
+  // The server's own blowout alerts (/api/ask/alerts). Only open ones; the league comes from the rule (women's rule ends _w).
+  function alertRows(answer) {
+    if (!answer || answer.on !== true) return [];
+    var out = [];
+    (answer.alerts || []).forEach(function (a) {
+      if (!a || a.status !== "open" || a.id == null) return;
+      out.push({ key: a.key || a.id, league: /_w$/.test(String(a.rule || "")) ? "ncaaw" : "ncaamb", id: String(a.id), title: a.title || "Alert", text: a.text || "",
+        fired_at: a.fired_at, fanatics: a.fanatics || null, alt: a.alt || null, stake: a.stake != null ? a.stake : (a.size != null ? a.size : null) });
+    });
+    return out;
+  }
+
+  // The numbers an alert carries, with their price and age, in words. Nothing is rounded or recomputed.
+  function alertLines(a, nowMs) {
+    var out = [];
+    if (a.fanatics && a.fanatics.line != null) out.push("Fanatics total " + a.fanatics.line + ", under " + money(a.fanatics.under) + (a.fanatics.age_s != null ? " (quote " + ago(a.fanatics.age_s) + " old when it fired)" : ""));
+    if (a.alt && a.alt.line != null) out.push(a.alt.book + " (not Fanatics) total " + a.alt.line + ", under " + money(a.alt.under) + (a.alt.outlier ? " (3+ points above the other books: may move soon)" : ""));
+    if (a.fired_at != null && nowMs != null) { var m = Math.max(0, Math.round((nowMs / 1000 - a.fired_at) / 60)); out.push("Fired " + (m < 1 ? "under a minute" : m + " min") + " ago"); }
+    if (a.stake != null) out.push("Suggested size: $" + a.stake);
+    return out;
+  }
+
+  // An alert is "current" only while its game is on the live list and it fired within the last 10 minutes.
+  var ALERT_FRESH_S = 600;
+  function alertCurrent(a, onList, nowMs) {
+    if (!onList) return false;
+    if (a.fired_at == null || nowMs == null) return true;
+    return (nowMs / 1000 - a.fired_at) <= ALERT_FRESH_S;
+  }
+
+  var api = { alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -155,9 +222,86 @@
   }
   if (!enabled()) return;
 
-  var S = { rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
+  var S = { alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
 
-  function getJSON(url) { return fetch(url).then(function (r) { return r.json(); }).catch(function () { return null; }); }
+  function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+
+  var BOOKS = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", other: "another book" };
+  function bookName(b) { var k = String(b || "").toLowerCase(); return BOOKS[k] || (b ? String(b) : ""); }
+  function betKey(b) { return b.selection + "|" + b.odds + "|" + b.stake; }
+  function loadAlerts() {
+    return getJSON("/api/ask/alerts").then(function (a) { S.alerts = alertRows(a); paintAlerts(); });
+  }
+  function paintAlerts() {
+    var box = S.alertBox;
+    if (!box) return;
+    if (S.read && S.read.parentNode === box && S.panel) S.panel.appendChild(S.read);   // keep the open read when the box repaints
+    box.textContent = "";
+    if (!S.alerts.length) { box.hidden = true; return; }     // alerts off or none open: nothing at all
+    box.hidden = false;
+    var now = Date.now(), cur = [], old = [];
+    S.alerts.forEach(function (a) {
+      var row = null;
+      S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) row = r; });
+      (alertCurrent(a, !!row, now) ? cur : old).push({ a: a, row: row });
+    });
+    box.appendChild(el("h2", "sy-desk__head", "Alerts now (" + cur.length + ")"));
+    if (!cur.length) box.appendChild(el("div", "sy-desk__empty", "No alert is current."));
+    cur.concat(old).forEach(function (x, i) {
+      var a = x.a, row = x.row, stale = i >= cur.length;
+      var c = el("div", "sy-desk__alert" + (stale ? " is-old" : ""));
+      if (stale) c.appendChild(el("div", "sy-desk__oldtag", "Earlier, don't bet from this"));
+      c.appendChild(el("div", "sy-desk__title", a.title));
+      alertLines(a, now).forEach(function (t) { c.appendChild(el("div", "sy-desk__line", t)); });
+      c.appendChild(el("div", "sy-desk__line", row ? "Now on the list: " + row.line : "That game is not on the live list now."));
+      if (a.text) { var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "What the server says")); d.appendChild(el("div", "sy-desk__line", a.text)); c.appendChild(d); }
+      var b = el("button", "sy-desk__go", "Open the read here"); b.type = "button";
+      b.onclick = function () {
+        var rowEl = null;
+        [].forEach.call(S.list.querySelectorAll(".sy-desk__row"), function (y) { if (row && y.querySelector(".sy-desk__title") && y.querySelector(".sy-desk__title").textContent === row.shortTitle) rowEl = y; });
+        openGame(row || { league: a.league, id: a.id, title: "", shortTitle: "" }, rowEl || c);
+      };
+      c.appendChild(b);
+      box.appendChild(c);
+    });
+  }
+  function loadBets() {
+    return getJSON("/api/ask/college_bets").then(function (a) {
+      S.bets = betsVisible(a) ? openBets(a.bets) : [];
+      var jobs = [];
+      S.bets.forEach(function (b) {
+        var row = matchBet(b, S.rows);
+        if (!row) return;
+        var q = "/api/ask/card_bet?league=ncaamb&id=" + encodeURIComponent(row.id) + "&seg=" + b.seg + "&side=" + b.side + "&line=" + b.line + (b.odds != null ? "&price=" + b.odds : "") + (b.stake != null ? "&stake=" + b.stake : "");
+        jobs.push(getJSON(q).then(function (r) { S.betRes[betKey(b)] = r && r.available ? r : null; }));
+      });
+      return Promise.all(jobs);
+    }).then(paintBets);
+  }
+  function paintBets() {
+    var box = S.betBox;
+    if (!box) return;
+    box.textContent = "";
+    if (!S.bets.length) { box.hidden = true; return; }   // no open bet (or not the owner): nothing at all
+    box.hidden = false;
+    box.appendChild(el("h2", "sy-desk__head", "My live bets (" + S.bets.length + ")"));
+    S.bets.forEach(function (b) {
+      var row = matchBet(b, S.rows), c = el("div", "sy-desk__bet");
+      c.appendChild(el("div", "sy-desk__title", b.selection));
+      c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + bookName(b.book) : "") + ". Saved by you; not placed by the app."));
+      if (!row) {
+        c.appendChild(el("div", "sy-desk__line", "Not live in our feed right now: check your screen."));
+      } else {
+        c.appendChild(el("div", "sy-desk__score", row.scoreText));
+        c.appendChild(el("div", "sy-desk__clock", row.timeText));
+        if (row.ageText) c.appendChild(el("div", "sy-desk__age", row.ageText));
+        var res = S.betRes[betKey(b)], ls = betLines(res);
+        if (!ls.length) c.appendChild(el("div", "sy-desk__line", "No points or cash-out figure from our read right now."));
+        ls.forEach(function (l) { var d = el("div", "sy-desk__line"); d.appendChild(el("strong", null, l.label + ": ")); d.appendChild(document.createTextNode(l.text)); c.appendChild(d); });
+      }
+      box.appendChild(c);
+    });
+  }
 
   function load() {
     return getJSON("/api/ask/board_tabs").then(function (t) {
@@ -174,6 +318,7 @@
         S.notStarted = notStarted(results);
         S.loaded = true;
         paint();
+        return Promise.all([loadAlerts(), loadBets()]).then(function () { paint(); });
       });
     });
   }
@@ -183,8 +328,8 @@
   // Open a game's read in ask.js's own card. Uses the hook when it exists, else the existing buttons.
   function openGame(row, rowEl) {
     S.sel = row.league + ":" + row.id;
-    if (window.SyndicateAsk && window.SyndicateAsk.open) {
-      window.SyndicateAsk.open((row.league === "nba" ? "nbalive" : row.league), row.id);
+    if (window.SyndicateAsk && window.SyndicateAsk.open && HOOK_LEAGUES.indexOf(row.league) >= 0) {
+      window.SyndicateAsk.open(row.league, row.id);
     } else {
       var tab = null, want = null;
       LEAGUES.forEach(function (lg) { if (lg.key === row.league) want = lg.tab; });
@@ -218,6 +363,10 @@
     if (S.read.parentNode === list) list.removeChild(S.read);
     list.textContent = "";
     list.appendChild(el("h2", "sy-desk__head", "Live now" + (S.loaded ? " (" + S.rows.length + ")" : "")));
+    if (S.loaded && S.rows.length) {
+      var anyAge = S.rows.some(function (r) { return r.ageKnown; });
+      list.appendChild(el("div", "sy-desk__note", "Scores come from our feed, which can run behind the TV: check your screen before you bet." + (anyAge ? " A row shows the feed's age where the server gives one." : " The server gives no feed age for these games yet.")));
+    }
     if (S.loaded && !S.rows.length) list.appendChild(el("div", "sy-desk__empty", "No game is live right now in any sport we read."));
     var selEl = null;
     S.rows.forEach(function (r) {
@@ -233,7 +382,7 @@
       b.appendChild(el("span", "sy-desk__score", r.scoreText));
       b.appendChild(el("span", "sy-desk__clock", r.timeText));
       if (r.run) b.appendChild(el("span", "sy-desk__run", r.run));
-      b.appendChild(el("span", "sy-desk__age", r.ageText));
+      if (r.ageText) b.appendChild(el("span", "sy-desk__age", r.ageText));
       b.appendChild(el("span", "sy-desk__line", r.line));
       b.onclick = function () { openGame(r, b); };
       list.appendChild(b);
@@ -249,6 +398,8 @@
     if (!box) return false;
     var wrap = el("section", "sy-desk"); wrap.id = "syDesk";
     wrap.appendChild(el("div", "sy-desk__kicker", "Live desk"));
+    var al = el("section", "sy-desk__bets"); al.hidden = true; S.alertBox = al; wrap.appendChild(al);
+    var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets; wrap.appendChild(bets);
     var grid = el("div", "sy-desk__grid");
     var list = el("div", "sy-desk__list"), panel = el("div", "sy-desk__panel");
     grid.appendChild(list); grid.appendChild(panel); wrap.appendChild(grid);
