@@ -3,7 +3,7 @@
 #   sudo -u syndicate-dev bash add_reasons_collectors.sh <commit>
 # What changes: copies 15 small files into ~/data_collectors (a wrapper, two collectors, the PP/SH report parser, the
 # freshness check, the daily tables job and its five builders), each checked against the sha256 recorded in this script, and adds FIVE crontab lines (nfl twice a
-# day, nhl twice a day, the written-reasons tables twice a day, the decision engine's paper logger every 30 minutes, a freshness check every 3 hours). It reads free public sites only, writes only into
+# day, nhl twice a day, the written-reasons tables twice a day, the decision engine's paper logger every 30 minutes, a freshness check every 3 hours). It reads free public sites only (the paper logger also reads NHL start times from api-web.nhle.com), writes only into
 # ~/nfl_history_pack, ~/nhl_history, ~/reasons_inputs and ~/data_collectors/collected (tables read the live data read-only over the syndicate-ro login), and touches no worker, no live data file, no bet.
 # Dry run (checks hashes, changes nothing): DRY=1 bash add_reasons_collectors.sh <commit>. Safe by construction: saves the crontab first, adds only missing lines, checks the line count and restores on a miss.
 # Undo:  bash ~/data_collectors/undo_reasons_collectors.sh  (same safe edit: backup, new file, check, load)
@@ -30,9 +30,9 @@ declare -A SHA=(
   [scripts/build_blowout_risk.py]=9fa7384bc1c6da3499c089c577439e0942ff1f713a0397b75b7a66242e0e70e5
   [scripts/README_tonight.md]=589ab8d20a9a4602179c079aab90b0a7fbdbe123aa3f0aa76143d8bf05521350
 )
-# one file pinned to ANOTHER commit: the decision engine's paper logger (PR 654), standard library only, read-only over ssh, writes only ~/syndicate_private/paper
-LOGGER_COMMIT=662179c3f3478e5f3d49ad441e8742f9815258d9
-LOGGER_SHA=ab95e5552d47d57829f75ef5e06951e4b93fcf64bdc71307d6a8d97e49568573
+# one file pinned to ANOTHER commit: the decision engine's paper logger (PR 654, NBA log plus the NHL role log), standard library only, read-only over ssh (cat/grep) plus the public NHL schedule at api-web.nhle.com for start times, writes only ~/syndicate_private/paper
+LOGGER_COMMIT=71eaf5b4cb2c4018b333f5985020f69593c4a74b
+LOGGER_SHA=86ff8b969667e0e91831ea891df77539589686bfa1857266e1b48ea2cc1e4559
 STAGE="$(mktemp -d)"
 for f in "${!SHA[@]}"; do
   mkdir -p "$STAGE/$(dirname "$f")"
