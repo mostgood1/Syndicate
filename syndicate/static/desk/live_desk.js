@@ -150,6 +150,17 @@
     return t == null ? true : ctDay(t) === ctDay(nowMs);
   }
   // "Not started today: Men's college 36, NBA 6 ..." so nothing is hidden, only one tap away in the read panel's tabs. Today's games only.
+  // game id -> "live" | "final" | "pre" over every game the schedules list, any day (what splitBets needs to tell a later game from a lost one)
+  function knownGames(results) {
+    var out = {}, any = false;
+    LEAGUES.concat(PREGAME_ONLY).forEach(function (lg) {
+      var r = results[lg.key];
+      if (!r || !r.games) return;
+      any = true;
+      r.games.forEach(function (g) { if (g && g.id != null) out[String(g.id)] = g.status === "live" ? "live" : g.status === "final" ? "final" : "pre"; });
+    });
+    return any ? out : null;
+  }
   function notStarted(results, nowMs) {
     var out = [];
     LEAGUES.concat(PREGAME_ONLY).forEach(function (lg) {
@@ -229,7 +240,7 @@
     return { side: m[1].toLowerCase(), line: parseFloat(m[2]), away: m[3], home: m[4], seg: m[5] === "1st half" ? "h1" : "g",
       odds: b.odds, stake: b.stake, book: b.book || "", selection: b.selection, savedAt: b.saved_at || null, result: b.result || "open",
       finalScore: b.final_score != null ? b.final_score : null, profit: b.profit != null ? b.profit : null,
-      gameDate: b.game_date || "", gradedTotal: b.graded_total != null ? b.graded_total : null, finalSource: b.final_source || "" };
+      eventId: b.event_id != null ? String(b.event_id) : "", gameDate: b.game_date || "", gradedTotal: b.graded_total != null ? b.graded_total : null, finalSource: b.final_source || "" };
   }
   // The Central calendar day (YYYY-MM-DD) of an instant, so "today's bets" means the bettor's day, not UTC's.
   function ctDay(ms) {
@@ -237,16 +248,28 @@
   }
   // Today's unfinished bets belong in "My live bets". Everything else (graded, or saved on an earlier day and never graded) goes to a small Settled list,
   // newest first. A bet is called won/lost/push only when the server says so; otherwise it says "not graded yet". Nothing is graded here.
-  function splitBets(list, nowMs, liveRows) {
+  // `known` maps a game id to its status ("live", "final", or not started) from the league schedules we read, for every day they cover. An open bet stays when its game is
+  // live or has not started (any day). A game we know is final goes to Settled. A game we cannot find at all is kept visible with p.check = true ("Check this bet"): it is
+  // never settled silently, unless it was saved today (the lists can lag a new save) in which case it simply stays.
+  function splitBets(list, nowMs, liveRows, known) {
     var today = ctDay(nowMs), live = [], settled = [];
     (list || []).forEach(function (b) {
       if (!b) return;
       var p = parseBet(b);
       if (!p) return;
       var day = p.gameDate || (p.savedAt ? ctDay(Date.parse(p.savedAt)) : "");   // the game's own Central date, not the save date
-      // a game still being played stays here until it is final, even after midnight Central (a West Coast game saved yesterday)
+      var savedDay = p.savedAt ? ctDay(Date.parse(p.savedAt)) : "";
       var onLive = (liveRows || []).some(function (r) { return r.title === p.away + " @ " + p.home; });
-      if (p.result === "open" && (day >= today || onLive)) live.push(p); else settled.push(p);
+      var g = known && p.eventId ? known[p.eventId] : null;
+      if (p.result !== "open") { settled.push(p); return; }
+      if (onLive || (g && g !== "final")) { live.push(p); return; }
+      if (g === "final") { settled.push(p); return; }
+      if (known) {   // the page knows the schedules: an open bet whose game is on none of them
+        if (savedDay >= today) live.push(p);
+        else { p.check = true; live.push(p); }
+        return;
+      }
+      if (day >= today) live.push(p); else settled.push(p);   // no schedule information: the older rule
     });
     settled.sort(function (a, b) { var x = a.gameDate || "", y = b.gameDate || ""; return x < y ? 1 : x > y ? -1 : (a.savedAt || "") < (b.savedAt || "") ? 1 : -1; });
     return { live: live, settled: settled.slice(0, 10) };
@@ -472,7 +495,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted };
+  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -533,7 +556,7 @@
   }
   function loadBets() {
     return getJSON("/api/ask/college_bets").then(function (a) {
-      var sp = betsVisible(a) ? splitBets(a.bets, Date.now(), S.rows) : { live: [], settled: [] };
+      var sp = betsVisible(a) ? splitBets(a.bets, Date.now(), S.rows, S.known) : { live: [], settled: [] };
       S.bets = sp.live; S.settledBets = sp.settled;
       var jobs = [];
       S.bets.forEach(function (b) {
@@ -559,7 +582,7 @@
       c.appendChild(el("div", "sy-desk__title", b.selection));
       c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + bookName(b.book) : "") + ". Saved by you; not placed by the app."));
       if (!row) {
-        c.appendChild(el("div", "sy-desk__line", "Not live in our feed right now: check your screen."));
+        c.appendChild(el("div", "sy-desk__line" + (b.check ? " sy-desk__note--bad" : ""), b.check ? "Check this bet: we cannot find this game's start time in our schedules. Check your screen." : "Not live in our feed right now: check your screen."));
       } else {
         c.appendChild(el("div", "sy-desk__score", row.scoreText));
         c.appendChild(el("div", "sy-desk__clock", row.timeText));
@@ -599,6 +622,7 @@
         var results = {};
         keys.forEach(function (k, i) { results[k] = rs[i]; });
         S.rows = deskRows(results);
+        S.known = knownGames(results);
         S.notStarted = notStarted(results, Date.now());
         S.next = nextRows(results, Date.now(), 8);
         S.boardAges = boardAges(results, Date.now());

@@ -727,3 +727,24 @@ def test_server_day_label_wins_and_card_note_and_counts_are_inert_when_absent():
     src = (ROOT / "syndicate" / "static" / "scenario" / "ask.js").read_text()
     assert "s.chosen && s.chosen.note" in src and "s.chosen === null" in src          # note shown only when the server sends `chosen`
     assert 'g.day === "later"' in src and "r.counts.today != null" in src and 't.counts && t.counts.today != null' in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_open_bet_is_kept_by_its_games_schedule_and_never_settled_silently():
+    now = "2026-12-31T21:10:00Z"   # 3:10 PM Central on 12-31
+    duke = {"selection": "Under 138.5 Duke Blue Devils @ Georgia Tech Yellow Jackets (Full game)", "odds": -125, "stake": 250, "book": "fanatics", "result": "open",
+            "saved_at": "2026-12-31T02:33:45Z", "game_date": "2026-12-31", "event_id": "401918098"}   # saved 8:33 PM CT on 12-30; the game date was stamped with the UTC date
+    later = {"selection": "Under 140.5 Dayton Flyers @ George Mason Patriots (Full game)", "odds": -110, "stake": 100, "book": "fanatics", "result": "open",
+             "saved_at": "2026-12-31T20:00:00Z", "game_date": "2026-12-31", "event_id": "55"}
+    sat = dict(later, selection="Under 141.5 Rice Owls @ Temple Owls (Full game)", saved_at="2026-12-31T05:00:00Z", game_date="2027-01-02", event_id="77")
+    gone = dict(later, selection="Under 120.5 Rice Owls @ Tulane Green Wave (Full game)", saved_at="2026-12-30T20:00:00Z", game_date="2026-12-30", event_id="88")
+    known = {"55": "pre", "77": "pre", "88": "final", "1": "live"}
+    r = _node("d.splitBets(%s, Date.parse('%s'), [], %s)" % (json.dumps([duke, later, sat, gone]), now, json.dumps(known)))
+    assert [b["eventId"] for b in r["live"]] == ["401918098", "55", "77"]   # Duke is kept but flagged; the Saturday game stays
+    assert [bool(b.get("check")) for b in r["live"]] == [True, False, False]
+    assert [b["eventId"] for b in r["settled"]] == ["88"]
+    # no schedule information at all: the older rule, unchanged
+    r0 = _node("d.splitBets(%s, Date.parse('%s'), [])" % (json.dumps([duke]), now))
+    assert len(r0["live"]) == 1 and not r0["live"][0].get("check")
+    assert _node("d.knownGames({})") is None
+    assert _node("d.knownGames({ncaamb:{games:[{id:5,status:'final'},{id:6,status:'live'},{id:7}]}})") == {"5": "final", "6": "live", "7": "pre"}
