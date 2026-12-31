@@ -223,6 +223,16 @@
   // none, so a number shown as "sim" must never come from it when `sim_display` is present. An older payload without
   // `sim_display` reads `sim.score` exactly as before.
   const NO_PROJECTION_LABEL = 'No projection yet';
+  // Quarter blocks: the server's display block when there is one (our own numbers or empty), never `sim.periods`
+  // that was filled from the book's total and margin divided by four.
+  function periodsOf(game) {
+    const shown = game && game.sim_display;
+    if (shown && typeof shown === 'object' && shown.periods && typeof shown.periods === 'object') {
+      return shown.periods;
+    }
+    return game?.sim?.periods || {};
+  }
+
   function simDisplay(game) {
     const shown = game && game.sim_display;
     if (shown && typeof shown === 'object') {
@@ -719,7 +729,7 @@
   }
 
   function simPeriodMean(game, periodKey) {
-    const periods = game?.sim?.periods || {};
+    const periods = periodsOf(game);
     const direct = Number(periods?.[periodKey]?.total_mean);
     if (Number.isFinite(direct)) {
       return direct;
@@ -919,7 +929,7 @@
   }
 
   function simPeriodMargin(game, periodKey) {
-    const periods = game?.sim?.periods || {};
+    const periods = periodsOf(game);
     const direct = Number(periods?.[periodKey]?.margin_mean);
     if (Number.isFinite(direct)) {
       return direct;
@@ -4803,7 +4813,7 @@
     }
     const betting = game?.betting || {};
     const score = game?.sim?.score || {};
-    const periods = game?.sim?.periods || {};
+    const periods = periodsOf(game);
     const periodLines = game?.lines || {};
     const livePending = hasStartedGame(getLiveState(game));
 

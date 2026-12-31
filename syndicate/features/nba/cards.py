@@ -626,6 +626,7 @@ def _sim_display(selected_date: str, row: dict[str, Any], home_tri: str, away_tr
         "p_home_win": None,
         "p_away_win": None,
         "sims": None,
+        "periods": {},
         # The page's per-market "Sim EV" is a hard-coded 0.0 in `betting` (no EV is computed on this page).
         "ev_available": False,
     }
@@ -645,21 +646,50 @@ def _sim_display(selected_date: str, row: dict[str, Any], home_tri: str, away_tr
         if total is None or margin is None:
             return empty
         win = _safe_float(getattr(entry, "p_home_win", None))
+        periods: dict[str, Any] = {}
+        for key in ("q1", "q2", "q3", "q4"):
+            q_total, q_margin = _segment_means(dist["segments"].get(key))
+            if q_total is not None and q_margin is not None:
+                periods[key] = {
+                    "total_mean": round(q_total, 1),
+                    "margin_mean": round(q_margin, 1),
+                    "away_mean": round((q_total - q_margin) / 2.0, 1),
+                    "home_mean": round((q_total + q_margin) / 2.0, 1),
+                }
         return {
             **empty,
+            "periods": periods,
             "available": True,
             "source": "smart_sim",
             "label": None,
-            "away_mean": (total - margin) / 2.0,
-            "home_mean": (total + margin) / 2.0,
-            "total_mean": total,
-            "margin_mean": margin,
+            # One decimal, each number rounded on its own, exactly like the main page's chip intervals (`_r1`).
+            "away_mean": round((total - margin) / 2.0, 1),
+            "home_mean": round((total + margin) / 2.0, 1),
+            "total_mean": round(total, 1),
+            "margin_mean": round(margin, 1),
             "p_home_win": win,
             "p_away_win": (1.0 - win) if win is not None else None,
             "sims": getattr(entry, "sim_draws", None),
         }
     except Exception:
         return empty
+
+
+def _sim_display_with_periods(display: dict[str, Any], periods_payload: dict[str, Any]) -> dict[str, Any]:
+    """DISPLAY ONLY: quarter blocks the page may show as ours. A real `sim.periods` entry wins; else the smart-sim
+    quarter means; else nothing. Never the book's total and margin divided by four (`_default_segment`)."""
+    out = dict(display)
+    merged: dict[str, Any] = {}
+    for key in ("q1", "q2", "q3", "q4"):
+        real = periods_payload.get(key) if isinstance(periods_payload, dict) else None
+        if isinstance(real, dict):
+            merged[key] = real
+        elif key in (display.get("periods") or {}):
+            merged[key] = display["periods"][key]
+        else:
+            merged[key] = {"total_mean": None, "margin_mean": None, "away_mean": None, "home_mean": None}
+    out["periods"] = merged
+    return out
 
 
 def _props_fallback_index(selected_date: str) -> dict[tuple[str, str], dict[str, Any]]:
@@ -2473,7 +2503,7 @@ def _game_from_row(
         },
         # DISPLAY ONLY. Our own projection (never the line), or "No projection yet". `sim.score` below is unchanged:
         # other readers take its market fallback as a number to compare against.
-        "sim_display": _sim_display(selected_date, row, home_tri, away_tri),
+        "sim_display": _sim_display_with_periods(_sim_display(selected_date, row, home_tri, away_tri), periods_payload),
         "props_source": "top_by_game" if props_from_top_by_game else None,
         "sim": {
             "game_id": game_id,

@@ -154,3 +154,36 @@ def test_cards_source_js_parses():
         pytest.skip("node not installed")
     path = __import__("pathlib").Path(__file__).resolve().parents[1] / "syndicate" / "static" / "nba" / "cards_source.js"
     assert subprocess.run([node, "--check", str(path)], capture_output=True).returncode == 0
+
+
+def _entry_with_quarters():
+    seg = {"home_mean": 25.0, "away_mean": 27.0}
+    dist = {"segments": {"full": {"home_mean": 101.0, "away_mean": 108.1}, "q1": seg, "q2": seg, "q3": seg, "q4": seg}}
+    return SimpleNamespace(dist=dist, p_home_win=0.31, sim_draws=500)
+
+
+def test_quarters_are_never_the_book_total_and_margin_divided_by_four(monkeypatch):
+    """No sim periods and no projection: the page's quarter blocks are empty, not 208.5 / 4 and 9 / 4."""
+    card = _card(monkeypatch, None)
+    assert card["sim"]["periods"]["q1"]["total_mean"] == 52.125  # the old fill still exists for other readers
+    for q in ("q1", "q2", "q3", "q4"):
+        shown = card["sim_display"]["periods"][q]
+        assert shown["total_mean"] is None and shown["margin_mean"] is None
+    quarter_fill = {card["sim"]["periods"][q]["total_mean"] for q in ("q1", "q2", "q3", "q4")}
+    with_proj = _card(monkeypatch, _Index(_entry_with_quarters()))
+    got = {with_proj["sim_display"]["periods"][q]["total_mean"] for q in ("q1", "q2", "q3", "q4")}
+    assert got == {52.0} and not (got & quarter_fill)
+
+
+def test_win_chance_is_not_the_books_no_vig_when_there_is_no_projection(monkeypatch):
+    """Without pred_margin the card's `betting.p_home_win` is the book's no-vig price; the page must not show it."""
+    row = {k: v for k, v in ROW.items() if k not in ("pred_margin", "pred_total")}
+    card = _card(monkeypatch, None, row=row)
+    assert 0.2 < card["betting"]["p_home_win"] < 0.3  # the book's no-vig for +306 / -306; unchanged, other code reads it
+    assert card["sim_display"]["p_home_win"] is None and card["sim_display"]["label"] == "No projection yet"
+
+
+def test_js_reads_quarters_from_the_display_block():
+    src = open(cards.__file__.replace("features/nba/cards.py", "static/nba/cards_source.js")).read()
+    assert "function periodsOf(game)" in src and src.count("const periods = periodsOf(game);") == 3
+    assert "const periods = game?.sim?.periods || {};" not in src.replace("return game?.sim?.periods || {};", "")
