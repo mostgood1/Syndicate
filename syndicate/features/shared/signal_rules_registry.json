@@ -411,7 +411,7 @@
     "fresh": "quote_30s"
    },
    "record": {
-    "text": "+9.5 points over the consensus fair [+1.6, +17.1], 145 games, 12-08..12-21 (one window, consensus not a price; coordinator's +11% [-4, +24] at real prices on ~190 games was NOT found in the repo) (consensus fair, not a price). At real prices: +7.6% [-12.1, +29.0] on 84 games (97.5%). The +11% [-4, +24] figure in the coordinator's notes belongs to W1-DK, a different women's rule",
+    "text": "+9.5 points over the consensus fair [+1.6, +17.1], 145 games, 12-08..12-21 (one window, consensus not a price) (consensus fair, not a price). At real prices: +7.6% [-12.1, +29.0] on 84 games (97.5%)",
     "basis": "consensus_fair",
     "games": 145,
     "return_pct": 9.5,
