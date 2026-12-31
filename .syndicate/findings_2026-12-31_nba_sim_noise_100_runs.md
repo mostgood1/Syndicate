@@ -39,3 +39,21 @@ The cost of N runs should be about linear in N; that is an expectation, not a re
 No code PR is needed: the knob already exists (`REFRESH_PREDICT_PROPS_SMART_SIM_N_SIMS`). Raising it is an env change on refresh-worker
 (`local_production.env`, drained full down/up). It changes the numbers bets are built from, so it is a betting change: 01-05 window, Amyn's yes,
 after a fleet timing run. Suggested size: 400 (halves the error; 4x cost) then read the cost; 1,000 if cost allows.
+
+## Timing and memory (measured 2026-12-31 18:30-18:50Z, one game, own copy, nothing on the fleet)
+One finished game's persisted engine inputs (12-30 CHI@BOS `engine_inputs/*.pkl`, 62 KB, read over the read-only route; its pickle globals were listed first with a
+non-executing scan: only builtins.slice, numpy, pandas and three engine classes). The engine's own `simulate_pbp_game_boxscore`, exact-target setting on, called n times
+in one process at `nice -n 19`, single thread, with an in-process 900 MB watchdog (`scripts/basketball_hunt/nba_engine_timing.py`). Laptop had 11 GB available.
+
+| runs | wall for the set | per simulated game | peak memory | seeds | spread of OUR number across seeds (margin / total / home win) |
+|---|---|---|---|---|---|
+| 100 | 10.5 s | 105 ms | 110 MB | 20 | 1.66 / 2.20 / 4.6 pp |
+| 400 | 42 s | 105 ms | 110 MB | 6 | 0.62 / 1.17 / 2.5 pp |
+| 1,000 | 105 s | 105 ms | 110 MB | 3 | 0.48 / 0.66 / 1.3 pp |
+| 2,500 | 258 s | 103 ms | 110 MB | 2 | 0.29 / 0.30 / 0.1 pp (2 seeds, read as small) |
+
+- Time is linear in runs; memory does not grow with runs (110 MB flat, 108 MB right after loading).
+- The seed spread at 100 runs (1.66 margin, 2.20 total, 4.6 pp) agrees with the bootstrap above (1.8 / 1.95 / 4.8 pp) on this game, so the bootstrap table stands.
+- Not included: the smart-sim wrapper around the engine (box score aggregation, prop frames, writing the file) and the fleet's worker pool and load. So this is the
+  engine's cost floor, one game on one core: 400 runs is about 42 s of engine time per game, a 10-game slate about 7 core-minutes per refresh; 100 runs is a quarter of that.
+- The fleet's memory problem (94-105% of its 8.96 GB cap) is not made worse by the run count itself in this measurement; it is made worse only by how many games run at once.
