@@ -6,7 +6,7 @@ def run(path,label):
         except: continue
         if r.get('segment')!='full' or r.get('carried_forward') or r.get('game_state')!='live': continue
         if r.get('model_margin_mean') is None or r.get('model_home_win_prob') is None or r.get('model_total_mean') is None or r.get('state_home_score') is None: continue
-        k=(r['event_id']); t=r['recorded_at']; rows[k][r['live_state_as_of']]=(t,r)   # one per live-state timestamp
+        k=(r['event_id'],r['market']); t=r['recorded_at']; rows[k][r['live_state_as_of']]=(t,r)   # one per live-state timestamp
     pairs=[]
     for ev,d in rows.items():
         seq=sorted(d.values(),key=lambda x:x[0])
@@ -18,7 +18,7 @@ def run(path,label):
             lead=a['state_home_score']-a['state_away_score']
             per=a['state_period']; rem=(max(0,(2-per))*1200 if per<=2 else 0)+c1  # seconds left in regulation (2 halves of 20:00)
             pairs.append((rem,b['model_margin_mean']-a['model_margin_mean'],b['model_total_mean']-a['model_total_mean'],b['model_home_win_prob']-a['model_home_win_prob'],a['model_home_win_prob']))
-    print(label,'pairs',len(pairs))
+    print(label,'pairs',len(pairs),'(paired within the same market; win chance is meaningful only for market h2h)')
     buckets=[(2400,1800,'first 10 min'),(1800,1200,'10-20 min (to half)'),(1200,600,'half 2, 20-10 left'),(600,180,'10-3 min left'),(180,0,'last 3 min')]
     hi=0
     for lo_,hi_,name in [(2400,1800,'>30 min left'),(1800,1200,'20-30 min left'),(1200,600,'10-20 min left'),(600,180,'3-10 min left'),(180,-1,'<3 min left')]:
