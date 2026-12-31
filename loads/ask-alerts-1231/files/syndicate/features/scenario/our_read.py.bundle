@@ -275,25 +275,40 @@ def shooting_lines(g: dict, prof: dict | None, women: bool = False) -> list[str]
     return out
 
 
-def headline(ours: float | None, source: str, market: float | None, market_label: str, unit: str = "point", fan_line: float | None = None) -> dict | None:
-    """The one comparison Amyn reads first: our number against the market line, in one place, with the numbers named so the page can set them in bold. Display only; a lower number is a comparison, not a bet call.
-    market_label names whose line it is (the books' middle; Fanatics' own line when it has one is returned too). Nothing is returned when either number is missing."""
-    if ours is None or market is None:
+def headline(live: dict | None, table: float | None, market: float | None, market_label: str, unit: str = "point", fan_line: float | None = None) -> dict | None:
+    """The one comparison Amyn reads first: OUR number against the market line, in one place, numbers marked for bold. 'Ours' is our live re-simulated total (the same value and reading the alerts use,
+    gap_alerts.resim_for); when there is no fresh re-simulation it is the past-game table's number, labelled 'Ours (past games)', and at a gap of 10 or more no under/over side is given then.
+    The table keeps its own line underneath and, when the two disagree by 5 or more, a plain line says so. Display only; a lower number is a comparison, not a bet call."""
+    if market is None:
         return None
-    ours, market = float(round(float(ours))), float(market)          # the gap is between the two numbers as shown
+    market = float(market)
+    if live and live.get("value") is not None:
+        ours, label, source = float(round(float(live["value"]))), "Ours", "the live re-simulation"
+    elif table is not None:
+        ours, label, source = float(round(float(table))), "Ours (past games)", "our past-game table"
+    else:
+        return None
     d = market - ours                                       # positive: the market is above ours, ours is on the under side
     gap = abs(d)
     u = unit if gap == 1 else unit + "s"
     if gap < 1.5:
         verdict, side = "about the same: no edge", None
+    elif source == "our past-game table" and gap >= 10:
+        verdict, side = f"{gap:g} {u} apart; a gap this big from the table alone is not read as a side, so check your screen", None
     else:
         verdict, side = f"ours is {gap:g} {u} {'lower' if d > 0 else 'higher'} ({'under' if d > 0 else 'over'} side)", ("under" if d > 0 else "over")
-    if gap >= 10:
-        verdict += "; a gap this big usually means the score, clock or line is off, so check your screen"
-    parts = [{"t": "Ours ", "b": False}, {"t": f"{ours:.0f}", "b": True}, {"t": " · ", "b": False}, {"t": f"{market_label} ", "b": False}, {"t": f"{market:g}", "b": True}, {"t": f" · {verdict}", "b": False}]
-    text = "".join(x["t"] for x in parts)
-    out = {"text": text, "parts": parts, "ours": round(ours, 1), "market": market, "market_label": market_label, "gap": round(gap, 1), "side": side, "ours_source": source,
+        if gap >= 10:
+            verdict += "; a gap this big usually means the score, clock or line is off, so check your screen"
+    parts = [{"t": f"{label} ", "b": False}, {"t": f"{ours:.0f}", "b": True}, {"t": " · ", "b": False}, {"t": f"{market_label} ", "b": False}, {"t": f"{market:g}", "b": True}, {"t": f" · {verdict}", "b": False}]
+    out = {"text": "".join(x["t"] for x in parts), "parts": parts, "ours": round(ours, 1), "market": market, "market_label": market_label, "gap": round(gap, 1), "side": side, "ours_source": source,
            "note": "A comparison of two numbers, not a bet call."}
+    if live and live.get("value") is not None:
+        out["live"] = {"value": round(float(live["value"]), 1), "as_of": live.get("as_of"), "age_s": live.get("age_s")}
+    if table is not None:
+        out["table"] = round(float(table), 1)
+        out["table_line"] = f"Past-game table: {float(table):.0f}."
+        if live and live.get("value") is not None and abs(float(live["value"]) - float(table)) >= 5:
+            out["disagree"] = f"Our live re-simulation says {float(live['value']):.0f} and our past-game table says {float(table):.0f}: they differ by {abs(float(live['value']) - float(table)):.0f} {unit}s."
     if fan_line is not None:
         out["fanatics_line"] = float(fan_line)
     return out

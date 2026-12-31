@@ -181,11 +181,27 @@ def test_the_paper_rule_has_its_own_switch_default_off_and_ranks_between_blowout
     assert BA.PRIORITY["women_lead_under"] < BA.PRIORITY["blowout_under_w"] and BA.PRIORITY["women_lead_under"] > BA.PRIORITY["blowout_close_w"]
 
 
-def test_headline_puts_our_number_against_the_market_in_one_line_with_the_numbers_marked_bold():
+def test_headline_uses_the_live_resim_number_and_falls_back_to_the_table_with_its_own_label():
     from syndicate.features.scenario import our_read as OR
-    h = OR.headline(150.0, "our past-game table", 153.5, "Market (books' middle)", fan_line=154.5)
+    live = {"value": 150.2, "as_of": "x", "age_s": 30}
+    h = OR.headline(live, 139.0, 153.5, "Market (books' middle)", fan_line=154.5)
     assert h["text"] == "Ours 150 · Market (books' middle) 153.5 · ours is 3.5 points lower (under side)" and h["side"] == "under" and h["gap"] == 3.5 and h["fanatics_line"] == 154.5
-    assert [p["t"] for p in h["parts"] if p["b"]] == ["150", "153.5"]
-    assert OR.headline(160, "x", 153.5, "Market")["side"] == "over" and "higher (over side)" in OR.headline(160, "x", 153.5, "Market")["text"]
-    assert OR.headline(153, "x", 153.5, "Market")["side"] is None and "no edge" in OR.headline(153, "x", 153.5, "Market")["text"]
-    assert OR.headline(None, "x", 153.5, "Market") is None and OR.headline(150, "x", None, "Market") is None
+    assert [p["t"] for p in h["parts"] if p["b"]] == ["150", "153.5"] and h["table_line"] == "Past-game table: 139." and "differ by 11" in h["disagree"]
+    assert "disagree" not in OR.headline(live, 148.0, 153.5, "M") and OR.headline(live, None, 153.5, "M").get("table") is None
+    t = OR.headline(None, 139.0, 163.5, "M")
+    assert t["text"].startswith("Ours (past games) 139 · M 163.5") and t["side"] is None and "check your screen" in t["text"]          # table alone, 10+ apart: no side
+    assert OR.headline(None, 150.0, 153.5, "M")["side"] == "under"                                        # a smaller table gap still gets one
+    assert OR.headline(live, None, 140.0, "M")["side"] == "over" and "no edge" in OR.headline({"value": 153}, None, 153.5, "M")["text"]
+    assert OR.headline(None, None, 153.5, "M") is None and OR.headline(live, None, None, "M") is None
+    assert OR.headline({"value": 150}, None, 151.0, "M", unit="goal")["text"].endswith("no edge")
+
+
+def test_the_headline_the_alert_and_the_job_give_the_same_number_for_the_same_game_and_moment(tmp_path):
+    now = _root(tmp_path, ours=146.4)
+    item = GA.items(tmp_path, now)[0]
+    got = GA.resim_for(tmp_path, "ncaaw", "7", "g", now)
+    assert got["value"] == item["ours"] == 146.4 and got["age_s"] == round(item["ours_age_s"])
+    from syndicate.features.scenario import slate as SL
+    assert SL._live_ours(tmp_path, "ncaaw", "7", "g", now)["value"] == 146.4
+    assert GA.resim_for(tmp_path, "ncaaw", "7", "g", now + 400) is None                 # past the freshness limit: no live number, the table takes over
+    GA._RESIM_CACHE.clear()

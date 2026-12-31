@@ -208,6 +208,33 @@ def latest_by_game(root, sport: str, now: float) -> dict:
     return out
 
 
+LEAGUE_DIR = {"ncaamb": "ncaab", "ncaaw": "wncaab", "nbalive": "nba", "nhllive": "nhl", "ncaaflive": "ncaaf"}      # slate key -> live_evidence folder
+_RESIM_CACHE: dict = {}
+CACHE_S = 10.0
+
+
+def resim_for(root, league: str, eid, seg: str, now: float) -> dict | None:
+    """Our live re-simulated total for one game and segment: THE number the alerts use (same record, same reader, same freshness limit), for the headline and the rail to show. None when there is no fresh
+    reading. The folder's tail is parsed at most once every 10 s per sport in a process, so a page request never re-reads it."""
+    sport = LEAGUE_DIR.get(league)
+    if not sport:
+        return None
+    key = (str(root), sport)
+    hit = _RESIM_CACHE.get(key)
+    if not hit or abs(now - hit[0]) > CACHE_S:
+        hit = (now, latest_by_game(root, sport, now))
+        _RESIM_CACHE[key] = hit
+    rec = hit[1].get(str(eid))
+    got = _resim(rec, seg) if rec else None
+    if not got:
+        return None
+    try:
+        obs = datetime.fromisoformat(str(rec.get("observed_at")).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+    return {"value": got[0], "label": got[1], "as_of": rec.get("as_of"), "observed_at": rec.get("observed_at"), "age_s": round(now - obs), "score_source": (rec.get("state") or {}).get("scoreSource")}
+
+
 def items(root, now: float, provider: str | None = None, rule: str | None = None) -> list[dict]:
     """One item per live game and segment where we have our number, from the same record as the score and clock."""
     from syndicate.features.scenario import slate as SL
