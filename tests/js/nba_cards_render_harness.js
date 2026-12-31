@@ -14,16 +14,12 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(utilsPath, 'utf8'), ctx);
 win.SyndicateCardsUtils = ctx.SyndicateCardsUtils || win.SyndicateCardsUtils;
 let src = fs.readFileSync(srcPath, 'utf8');
-src = src.replace(/  setupPolling\(\);\n  loadBoard\(\{ silent: false \}\);\n\}\)\(\);\s*$/, '  window.__t = { renderGameCard, renderScoreboardItem, buildGameLensRows, state };\n})();');
+src = src.replace(/  setupPolling\(\);\n  loadBoard\(\{ silent: false \}\);\n\}\)\(\);\s*$/, '  window.__t = { renderGameCard, renderScoreboardItem, buildGameLensRows };\n})();');
 if (!src.includes('window.__t')) { console.error('could not inject'); process.exit(2); }
 vm.runInContext(src, ctx);
 const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
 const out = payload.games.map((g) => {
   const t = win.__t;
-  const folded = String(t.renderGameCard(g));
-  t.state.openCardId = (g.sim && g.sim.game_id) || `${g.away_tri}@${g.home_tri}`;
-  const opened = String(t.renderGameCard(g));
-  t.state.openCardId = null;
-  return { away: g.away_tri, home: g.home_tri, card: opened, folded, strip: String(t.renderScoreboardItem(g)) };
+  return { away: g.away_tri, home: g.home_tri, card: String(t.renderGameCard(g)), strip: String(t.renderScoreboardItem(g)) };
 });
 process.stdout.write(JSON.stringify(out));

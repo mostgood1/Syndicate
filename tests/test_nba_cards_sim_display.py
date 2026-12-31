@@ -201,7 +201,7 @@ _HARNESS = _REPO / "tests" / "js" / "nba_cards_render_harness.js"
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 
-def _rendered_text(tmp_path, card, folded=False):
+def _rendered_text(tmp_path, card):
     payload = tmp_path / "payload.json"
     payload.write_text(json.dumps({"games": [card]}))
     out = subprocess.run(
@@ -211,8 +211,6 @@ def _rendered_text(tmp_path, card, folded=False):
     ).stdout
     item = json.loads(out)[0]
     flat = lambda h: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", h))
-    if folded:
-        return flat(item["folded"]), flat(item["strip"])
     return flat(item["card"]), flat(item["strip"])
 
 
@@ -245,16 +243,3 @@ def test_real_projection_page_agrees_everywhere_and_never_says_bet(monkeypatch, 
     assert not re.search(r"\bWATCH\b|Edge [+-]|Best edge|ML edge|ATS edge|Total edge", full), re.findall(r"WATCH|Edge [+-][^ ]*|Best edge", full)
     # quarters: ours, with no market and so no ML tile
     assert "No market for this period" in full
-
-
-@needs_node
-def test_cards_are_folded_until_opened_and_the_fold_hides_the_lens(monkeypatch, tmp_path):
-    """One game's detail open at a time: a folded card is the header and the four tiles only."""
-    card = _card(monkeypatch, _Index(_entry_with_quarters()))
-    folded, _ = _rendered_text(tmp_path, card, folded=True)
-    opened, _ = _rendered_text(tmp_path, card)
-    assert "Open game view" in folded and "Game lens" not in folded and "Box Score" not in folded
-    assert "Close game view" in opened and "Game lens" in opened and "Box Score" in opened
-    assert len(folded) < len(opened) / 2
-    src = open(cards.__file__.replace("features/nba/cards.py", "static/nba/cards_source.js")).read()
-    assert "state.openCardId = state.openCardId === cardTarget ? null : cardTarget;" in src  # one open at a time

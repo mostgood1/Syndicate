@@ -4033,22 +4033,3 @@ body[data-viewport='phone'] .cards-scoreboard {
 .cards-strip-card select {
   font-variant-numeric: inherit;
 }
-
-/* One game open at a time: the fold toggle is a button that looks like the old "Open game view" link. */
-.cards-game-fold-toggle {
-  appearance: none;
-  background: none;
-  border: 0;
-  padding: 4px 0;
-  font: inherit;
-  font-size: 10px;
-  cursor: pointer;
-  text-align: left;
-}
-
-@media (max-width: 720px) {
-  .cards-game-fold-toggle {
-    min-height: 44px;
-    font-size: 13px;
-  }
-}
