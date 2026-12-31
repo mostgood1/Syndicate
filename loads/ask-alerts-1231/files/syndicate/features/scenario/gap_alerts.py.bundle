@@ -220,9 +220,14 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
         for eid, rec in latest_by_game(root, sport, now).items():
             st = rec.get("state") or {}
             try:
-                oage = now - datetime.fromisoformat(str(rec.get("observed_at")).replace("Z", "+00:00")).timestamp()
+                obs = datetime.fromisoformat(str(rec.get("observed_at")).replace("Z", "+00:00")).timestamp()
+                oage = now - obs
             except ValueError:
-                oage = None
+                obs, oage = None, None
+            try:
+                lag = obs - datetime.fromisoformat(str(rec.get("as_of")).replace("Z", "+00:00")).timestamp() if obs is not None else None      # how far behind its own observation the reading was made
+            except ValueError:
+                lag = None
             for seg in SEGMENTS:
                 if rule and GROUP[seg] != rule:
                     continue
@@ -241,7 +246,7 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
                 left = float(st.get("clockSeconds") or 0)
                 out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
                             "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
-                            "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "ours_age_s": oage, "rows": rows, "threshold": thr})
+                            "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
     return out
 
 
@@ -301,9 +306,28 @@ def settle(alert: dict, root):
 # ---- Women's college, lead 20+ in any quarter, our live total at least 3 under the books' middle line: the under (a registered paper test, own switch, default off)
 LEAD_MIN = 20
 UNDER_BY = 3.0
+MIN_BOOKS = 3                       # the middle is the median of at least three US sportsbooks
+MID_MAX_AGE_S = 300.0               # a quote that goes into the middle may be this old
+ENTRY_DELAY_S = 45.0                # the bet price is the first one captured at or after our reading plus this
+MAX_READING_LAG_S = 90.0            # our reading's as_of must be this close to when it was observed
+US_BOOKS = ("fanatics", "draftkings", "fanduel", "betmgm", "betrivers", "bovada", "caesars", "williamhill", "espnbet", "hardrockbet")      # never Pinnacle, Kalshi, Polymarket
 NAMED_ORDER = ("draftkings", "fanduel", "betmgm", "betrivers")
 NAMED = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers"}
 PAPER = "Paper test: +22% at one bet a game, 140 games this season, found looking back"
+
+
+def _dec(a):
+    try:
+        a = float(a)
+    except (TypeError, ValueError):
+        return None
+    return 1 + (100 / abs(a) if a < 0 else a / 100) if abs(a) >= 100 else None
+
+
+def _main_line(r: dict) -> bool:
+    """One row per book already (its latest); it counts only when both prices sit near -110 (decimal 1.6 to 2.25), so an alternate rung is never the book's middle."""
+    o, u = _dec(r.get("over")), _dec(r.get("under"))
+    return o is not None and u is not None and 1.6 <= o <= 2.25 and 1.6 <= u <= 2.25
 
 
 def lead_rows(root, now: float) -> list[dict]:
@@ -311,8 +335,9 @@ def lead_rows(root, now: float) -> list[dict]:
 
 
 def lead_under_alert(item: dict, now: float) -> dict | None:
-    """Women's only, full game. Fires when the lead is 20+, our live total is 3+ under the middle of the fresh sportsbook lines (at least two books, each quote seen AFTER our reading), once per game, at the first of
-    DraftKings, FanDuel, BetMGM, BetRivers (in that order) with a fresh line. Never on the lead alone, never men's or NBA."""
+    """Women's only, full game, lead 20+ in any quarter. Fires when our live total is 3+ under the median of at least three US sportsbooks' main lines (each book once, quote up to 300 s old),
+    once per game, at the first of DraftKings, FanDuel, BetMGM, BetRivers (in that order) whose price was captured at or after our reading + 45 s. Our reading must have been made within 90 s of its
+    observation and not from a lagging score feed. Never on the lead alone, never men's or NBA."""
     if item.get("sport") != "wncaab" or item.get("seg") != "g":
         return None
     st = item["state"]
@@ -320,31 +345,34 @@ def lead_under_alert(item: dict, now: float) -> dict | None:
     oage = item.get("ours_age_s")
     if lead < LEAD_MIN or oage is None or int(st.get("period") or 0) < 1:
         return None
-    fresh = []
+    lag = item.get("lag_s")
+    if lag is None or lag > MAX_READING_LAG_S or "lagging" in str(item.get("score_source") or "").lower():
+        return None
+    mids, named = [], []
     for r in item["rows"]:
-        key = str(r.get("book") or "").lower().replace(" ", "")
-        if any(x in key for x in EXCLUDED) or r.get("line") is None or r.get("gone"):
+        key = str(r.get("book") or "").lower().replace(" ", "").replace("_", "")
+        if r.get("line") is None or r.get("gone") or not any(b in key for b in US_BOOKS) or not _main_line(r):
             continue
         seen = r.get("seen_age_s") if r.get("seen_age_s") is not None else r.get("age_s")
-        if seen is None or seen > FRESH_S or seen >= oage:      # fresh, and seen after our reading was made
+        if seen is None or seen > MID_MAX_AGE_S:
             continue
-        fresh.append((key, r))
-    if len(fresh) < 2:
+        mids.append(float(r["line"]))
+        want = next((w for w in NAMED_ORDER if w in key), None)
+        if want and seen <= oage - ENTRY_DELAY_S:                       # captured at or after our reading + 45 s
+            named.append((NAMED_ORDER.index(want), want, r))
+    if len(mids) < MIN_BOOKS or not named:
         return None
-    lines = sorted(float(r["line"]) for _, r in fresh)
-    mid = lines[len(lines) // 2] if len(lines) % 2 else (lines[len(lines) // 2 - 1] + lines[len(lines) // 2]) / 2
+    mids.sort()
+    mid = mids[len(mids) // 2] if len(mids) % 2 else (mids[len(mids) // 2 - 1] + mids[len(mids) // 2]) / 2
     gap = mid - float(item["ours"])
     if gap < UNDER_BY:
         return None
-    named = next(((k, r) for want in NAMED_ORDER for k, r in fresh if want in k), None)
-    if not named:
-        return None
-    key, row = named
-    book = NAMED[next(w for w in NAMED_ORDER if w in key)]
+    _, want, row = min(named, key=lambda x: x[0])
+    book = NAMED[want]
     under = row.get("under")
     price_txt = f", under {int(under):+d}" if under is not None else ""
     score = f"{item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}"
-    text = (f"{PAPER}. Lead {lead}; our live total {float(item['ours']):.1f} is {gap:.1f} under the middle of the books' lines ({mid:g}, {len(fresh)} fresh sportsbooks). "
+    text = (f"{PAPER}. Lead {lead}; our live total {float(item['ours']):.1f} is {gap:.1f} under the middle of the books' lines ({mid:g}, {len(mids)} US sportsbooks). "
             f"{book} total {float(row['line']):g}{price_txt}. Not Fanatics (our feed has no Fanatics women's lines): check your {book} screen. Watch level, a paper test and not a proven rule. Not a bet call. Display only.")
     return {"rule": "women_lead_under", "key": f"women_lead_under:{item['league']}:{item['id']}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
             "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": "g", "direction": "under", "gap": round(gap, 1),
