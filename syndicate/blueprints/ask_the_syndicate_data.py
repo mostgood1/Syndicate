@@ -3726,10 +3726,21 @@ def _board_candidates_evidence(question: str, context: dict[str, Any]) -> dict[s
         _in_play_on_market_price_only,
         _is_board_pick,
         _market_label,
+        _suggested_reason_rule_on,
+        _suggested_word,
     )
 
     rows.sort(key=_board_pick_rank_key, reverse=True)
     top = rows[:15]
+
+    def _board_pick_cell(row: dict[str, Any]) -> str:
+        on = _suggested_reason_rule_on()
+        if _is_board_pick(row):
+            return (_suggested_word(row) or "Suggested") if on else "Suggested"
+        if row.get("suggested") is True and _in_play_on_market_price_only(row):
+            # In play on a market price alone is price only by definition: "Better price" once the one rule is on.
+            return "Better price, in play: market price only" if on else "Suggested, in play: market price only"
+        return "—"
 
     table_rows = []
     for row in top:
@@ -3753,9 +3764,7 @@ def _board_candidates_evidence(question: str, context: dict[str, Any]) -> dict[s
             price_cell,
             f"{float(ev):+.2f}%" if isinstance(ev, (int, float)) else "-",
             f"{float(edge):+.2f}%" if isinstance(edge, (int, float)) else "no model",
-            "Suggested" if _is_board_pick(row)
-            else ("Suggested, in play: market price only" if row.get("suggested") is True and _in_play_on_market_price_only(row)
-                  else "—"),
+            _board_pick_cell(row),
         ])
 
     scope = ", ".join(filters) if filters else "whole board"

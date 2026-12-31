@@ -16,6 +16,7 @@ filtering or counting logic were deleted.
 
 from __future__ import annotations
 
+import os
 import unittest
 from unittest import mock
 
@@ -122,6 +123,12 @@ class FilterParsingTests(unittest.TestCase):
 
 
 class BoardCandidatesTests(unittest.TestCase):
+    def setUp(self) -> None:
+        # Pins the board order and the Board pick column, not the new Suggested meaning (tests/test_suggested_reason_ask.py).
+        patcher = mock.patch.dict(os.environ, {"SYNDICATE_SUGGESTED_REASON_ONLY": "off"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_the_whole_board_is_ranked_not_a_prefix(self) -> None:
         result = _fetch("what are the biggest edges on the board tonight?")
         self.assertIsNotNone(result)
