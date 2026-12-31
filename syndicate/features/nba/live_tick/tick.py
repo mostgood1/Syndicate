@@ -673,6 +673,101 @@ def _live_oddsapi_period_totals_for_game(date_str: str, home_tri: str, away_tri:
         return out
 
 
+def _collect_fanatics_prop(
+    bk: dict[str, Any],
+    market_to_stat: dict[str, str],
+    primary_market_by_stat: dict[str, str],
+    by_key: dict[str, dict[str, Any]],
+    by_short: dict[str, dict[str, Any]],
+) -> None:
+    """Fold one OddsAPI bookmaker block (Fanatics) into {"<NAME_KEY>|<stat>": {line, over, under, as_of}}.
+
+    Main (primary) markets only. The line is the book's own, never a median; over and under are kept only at that line.
+    """
+    bk_lu = bk.get("last_update")
+    for m in bk.get("markets") or []:
+        if not isinstance(m, dict):
+            continue
+        mkey = str(m.get("key") or "").strip()
+        stat = market_to_stat.get(mkey)
+        if not stat or primary_market_by_stat.get(stat) != mkey:
+            continue
+        as_of = m.get("last_update") or bk_lu
+        for oc in m.get("outcomes") or []:
+            if not isinstance(oc, dict):
+                continue
+            nm = oc.get("description") or oc.get("participant")
+            nk = _norm_player_name(str(nm)) if nm else ""
+            side_raw = str(oc.get("name") or oc.get("side") or "").strip().upper()
+            side = "over" if side_raw in {"OVER", "O"} else ("under" if side_raw in {"UNDER", "U"} else None)
+            try:
+                pt = float(oc.get("point"))
+                pr = float(oc.get("price"))
+            except Exception:
+                continue
+            if not nk or side is None or not np.isfinite(pt) or not np.isfinite(pr) or abs(pr) > 20000:
+                continue
+            keys = [f"{nk}|{stat}"]
+            keys_short = []
+            try:
+                sk = str(_short_player_key(nk) or "").strip().upper()
+                if sk:
+                    keys_short.append(f"{sk}|{stat}")
+            except Exception:
+                pass
+            for target, ks in ((by_key, keys), (by_short, keys_short)):
+                for k in ks:
+                    rec = target.get(k)
+                    if rec is None or float(rec.get("line")) != pt:
+                        # A different line from the same book replaces the record; one line per key.
+                        if rec is not None and float(rec.get("line")) != pt:
+                            continue
+                        rec = {"line": pt, "over": None, "under": None, "as_of": str(as_of) if as_of else None}
+                        target[k] = rec
+                    rec[side] = pr
+
+
+def _fanatics_live_prop_display_enabled() -> bool:
+    """DISPLAY ONLY, default OFF. When on, Fanatics' own live prop line/price is fetched (a fifth book in the same
+    `us` region group of up to 10, so no extra credit) and kept OUT of the consensus, the book counts and every pick:
+    it is only carried beside the live prop row as `fanatics_live`."""
+    return str(os.environ.get("LIVE_PLAYER_PROPS_FANATICS_DISPLAY", "0")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _fanatics_live_row(fan: Any, fan_short: Any, name_key: str, stat_key: str, now_utc: datetime | None = None) -> dict[str, Any]:
+    """DISPLAY ONLY: Fanatics' own live line/price/age for one prop row, or `offered: False`."""
+    rec = None
+    try:
+        if isinstance(fan, dict):
+            rec = fan.get(f"{name_key}|{stat_key}")
+        if rec is None and isinstance(fan_short, dict):
+            sk = str(_short_player_key(name_key) or "").strip().upper()
+            if sk:
+                rec = fan_short.get(f"{sk}|{stat_key}")
+    except Exception:
+        rec = None
+    if not isinstance(rec, dict) or rec.get("line") is None:
+        return {"offered": False, "label": "not offered at Fanatics"}
+    age = None
+    as_of = rec.get("as_of")
+    try:
+        if as_of:
+            dt = datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))
+            if dt.tzinfo is not None:
+                dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+            age = float(((now_utc or datetime.utcnow()) - dt).total_seconds())
+    except Exception:
+        age = None
+    return {
+        "offered": True,
+        "line": float(rec["line"]),
+        "price_over": rec.get("over"),
+        "price_under": rec.get("under"),
+        "as_of": as_of,
+        "age_sec": age,
+    }
+
+
 def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: str) -> dict[str, Any]:
     """Best-effort OddsAPI live player prop lines for a matchup.
 
@@ -728,6 +823,11 @@ def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: 
     # Example: set LIVE_PLAYER_PROPS_REGIONS="us,us2".
     regions = str(os.environ.get("LIVE_PLAYER_PROPS_REGIONS", "us") or "us").strip() or "us"
     books_sig = bookmakers_csv or "all"
+    # Display-only Fanatics: ask for it in the same books list, but never let it into `allowed_books` (consensus).
+    fan_display = bool(_fanatics_live_prop_display_enabled() and bookmakers_csv and "fanatics" not in allowed_books)
+    fetch_books_csv = (str(bookmakers_csv) + ",fanatics") if fan_display else bookmakers_csv
+    if fan_display:
+        books_sig = f"{books_sig}+fanatics"
     matchup_key = f"{date_str}:{h}:{a}:{regions}:{books_sig}"
     now = time.time()
 
@@ -1040,8 +1140,8 @@ def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: 
         keys: set[str] = set()
         try:
             params = {"apiKey": api_key, "regions": regions}
-            if bookmakers_csv:
-                params["bookmakers"] = bookmakers_csv
+            if fetch_books_csv:
+                params["bookmakers"] = fetch_books_csv
             r = requests.get(
                 f"{base}/v4/sports/{sport}/events/{event_id}/markets",
                 params=params,
@@ -1104,6 +1204,9 @@ def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: 
             outc.append(cur)
         return outc
 
+
+    fan_by_key: dict[str, dict[str, Any]] = {}
+    fan_by_short: dict[str, dict[str, Any]] = {}
 
     # Collect points + prices across books; reduce with median.
     # Core (lens) keys: (name_key, stat_key)
@@ -1182,8 +1285,8 @@ def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: 
                 "markets": ",".join(batch),
                 "oddsFormat": "american",
             }
-            if bookmakers_csv:
-                params["bookmakers"] = bookmakers_csv
+            if fetch_books_csv:
+                params["bookmakers"] = fetch_books_csv
             r = requests.get(
                 f"{base}/v4/sports/{sport}/events/{event_id}/odds",
                 params=params,
@@ -1205,6 +1308,10 @@ def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: 
             if not isinstance(bk, dict):
                 continue
             bk_key = _canonical_bookmaker_key(bk.get("key") or bk.get("title"))
+            if fan_display and bk_key == "fanatics":
+                # DISPLAY ONLY: collected apart from the consensus and returned as `fanatics` / `fanatics_short`.
+                _collect_fanatics_prop(bk, market_to_stat, primary_market_by_stat, fan_by_key, fan_by_short)
+                continue
             if allowed_books and (not bk_key or bk_key not in allowed_books):
                 continue
             bk_lu = _parse_iso_utc_naive(bk.get("last_update"))
@@ -1599,6 +1706,9 @@ def _live_oddsapi_player_props_for_game(date_str: str, home_tri: str, away_tri: 
     except Exception:
         pass
 
+    if fan_display:
+        out["fanatics"] = fan_by_key
+        out["fanatics_short"] = fan_by_short
     _live_oddsapi_player_props_cache[matchup_key] = (now, out)
     return out
 
@@ -6829,10 +6939,14 @@ def api_live_player_lens():
         live_prop_last_update_max: str | None = None
         live_prop_points_span_by_key: dict[str, Any] = {}
         live_prop_points_n_by_key: dict[str, Any] = {}
+        live_prop_fanatics: dict[str, Any] = {}
+        live_prop_fanatics_short: dict[str, Any] = {}
         try:
             if in_progress and not is_final and home and away:
                 live_prop_meta = _live_oddsapi_player_props_for_game(d or "", str(home), str(away))
                 if isinstance(live_prop_meta, dict):
+                    live_prop_fanatics = live_prop_meta.get("fanatics") if isinstance(live_prop_meta.get("fanatics"), dict) else {}
+                    live_prop_fanatics_short = live_prop_meta.get("fanatics_short") if isinstance(live_prop_meta.get("fanatics_short"), dict) else {}
                     live_prop_lines = live_prop_meta.get("lines") if isinstance(live_prop_meta.get("lines"), dict) else {}
                     live_prop_prices = live_prop_meta.get("prices") if isinstance(live_prop_meta.get("prices"), dict) else {}
                     live_prop_short_lines = live_prop_meta.get("short_lines") if isinstance(live_prop_meta.get("short_lines"), dict) else {}
@@ -8484,6 +8598,11 @@ def api_live_player_lens():
                             "line_live": float(line_live) if line_live is not None else None,
                             "line_live_as_of": line_live_as_of,
                             "line_live_age_sec": line_live_age_sec,
+                            **(
+                                {"fanatics_live": _fanatics_live_row(live_prop_fanatics, live_prop_fanatics_short, nk, stat_key)}
+                                if _fanatics_live_prop_display_enabled()
+                                else {}
+                            ),
                             "line_live_span": line_live_span,
                             "line_live_n": line_live_n,
                             "first_seen_at": line_live_first_seen_at,
