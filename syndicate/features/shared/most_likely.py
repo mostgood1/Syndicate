@@ -37,7 +37,6 @@ from syndicate.features.shared.bet_slip import (
     PREGAME_BOOK_MAX_SEEN_AGE_SECONDS,
     american_to_decimal,
     best_book,
-    book_cell_any_line,
     book_quote,
 )
 
@@ -321,7 +320,7 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
                              if isinstance(anywhere, Mapping) and anywhere.get("price") is not None else None),
                 # DISPLAY AND ASK ONLY (2026-12-30): BOTH books' own price at this exact line, because `dk_fanatics` keeps only the better of the two
                 # (DraftKings on 86 of 108 NFL candidates for BAL @ CIN), so a ticket priced "at Fanatics" had no Fanatics price to show.
-                # `fanatics_other_line` is Fanatics's own number when it is NOT this line (marked, never priced as this bet).
+                # `fanatics_other_line` (added by `_attach_fanatics_current_line`) is Fanatics's own current number when its cell at this line is stale (marked, never priced as this bet).
                 "book_quotes": _book_quotes(row, side, both_quotes),
             })
     _attach_fanatics_current_line(out)
@@ -353,14 +352,6 @@ def _book_quotes(row: Mapping[str, Any], side: str, quotes: list[dict[str, Any]]
     for q in quotes or []:
         out[q["book"]] = {"book": q["book"], "label": BOOK_LABELS.get(q["book"], q["book"]), "price": q["price"], "line": q.get("line"),
                           "break_even": round(1 / q["decimal"], 4), "age_seconds": q.get("seen_age_seconds")}
-    if "fanatics" not in out:
-        try:
-            other = book_cell_any_line(row, "fanatics", side, line=row.get("line"), max_seen_age=PREGAME_BOOK_MAX_SEEN_AGE_SECONDS)
-        except Exception:  # noqa: BLE001 -- a display note never breaks the candidate file
-            other = None
-        if other is not None and not other.get("same_line", True):
-            out["fanatics_other_line"] = {"book": "fanatics", "label": "Fanatics", "price": other.get("price"), "line": other.get("line"),
-                                          "age_seconds": other.get("seen_age_seconds")}
     return out
 
 

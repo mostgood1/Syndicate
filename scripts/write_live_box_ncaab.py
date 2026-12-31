@@ -76,6 +76,21 @@ def _possessions(team: dict) -> float | None:
     return fg[1] - orb + tov + 0.475 * ft[1]
 
 
+def _team_box(team: dict | None) -> dict | None:
+    """One team's live shooting and ball-control totals from the same ESPN summary (made and tried by type, turnovers, rebounds), or None when the summary has none yet."""
+    if not team:
+        return None
+    fg = _made_att(team, "fieldGoalsMade-fieldGoalsAttempted")
+    tp = _made_att(team, "threePointFieldGoalsMade-threePointFieldGoalsAttempted")
+    ft = _made_att(team, "freeThrowsMade-freeThrowsAttempted")
+    if fg is None or ft is None:
+        return None
+    out = {"fgm": fg[0], "fga": fg[1], "ftm": ft[0], "fta": ft[1], "tpm": tp[0] if tp else None, "tpa": tp[1] if tp else None}
+    for key, name in (("orb", "offensiveRebounds"), ("drb", "defensiveRebounds"), ("tov", "totalTurnovers"), ("stl", "steals"), ("blk", "blocks")):
+        out[key] = _stat(team, name)
+    return out
+
+
 def team_fouls_by_period(plays: list[dict]) -> dict[int, dict[str, int]]:
     """{period: {team id: personal fouls}} from the play-by-play (technicals are other play types and are not counted)."""
     out: dict[int, dict[str, int]] = {}
@@ -114,7 +129,7 @@ def game_from_summary(d: dict) -> dict | None:
                 "home_pts": int(float(side["home"]["score"])), "away_pts": int(float(side["away"]["score"])),
                 "home_fouls_half": hf, "away_fouls_half": af,
                 "bonus_teams": int(hf >= BONUS_FOULS) + int(af >= BONUS_FOULS), "double_bonus_teams": int(hf >= DOUBLE_BONUS_FOULS) + int(af >= DOUBLE_BONUS_FOULS),
-                "possessions": poss, "conference": bool(comp.get("conferenceCompetition")), "neutral": bool(comp.get("neutralSite")),
+                "possessions": poss, "home_box": _team_box(teams.get(hid)), "away_box": _team_box(teams.get(aid)), "conference": bool(comp.get("conferenceCompetition")), "neutral": bool(comp.get("neutralSite")),
                 "last_play_at": last_wall, "final": bool((st.get("type") or {}).get("completed")), "state": (st.get("type") or {}).get("state")}
     except (KeyError, TypeError, ValueError, IndexError):
         return None

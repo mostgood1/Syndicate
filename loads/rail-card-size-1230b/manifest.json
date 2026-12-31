@@ -1,0 +1,47 @@
+{
+  "name": "rail-card-size-1230b",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/templates/intelligence.html",
+      "new_sha256": "485bc97a1645eed5980a78d686d85bb647aed15087876daf53b751d1144a951a",
+      "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
+      "after_bundles": [
+        "rail-book-lines-1230",
+        "rail-alt-line-1230",
+        "fanatics-first-1230",
+        "rail-real-prices-1225b",
+        "warnings-1225"
+      ]
+    },
+    {
+      "path": "syndicate/static/shared/board_cards.css",
+      "new_sha256": "c1ed357b0835d9a24a177e5ab89743ccbd13560a7230249c29d2080f26920305",
+      "live_sha256": "61051cfb5914addaf1b2203ae956eb25f886d82d808f147ad92515ecb82e482c",
+      "after_bundles": [
+        "rail-book-lines-1230",
+        "rail-alt-line-1230",
+        "fanatics-first-1230"
+      ]
+    },
+    {
+      "path": "syndicate/features/shared/live_rail_rows.py",
+      "new_sha256": "2a0273f99fbbaeff1b4fd68c5470f3eb75cea668be07df36ce265f8be6279237",
+      "live_sha256": "68aaf3cc7a6dd0186bf66081bb08ef21fa2c7078e48bfa5d7b98e731e0598862",
+      "after_bundles": [
+        "rail-book-lines-1230",
+        "rail-alt-line-1230",
+        "fanatics-first-1230"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers blueprints/intelligence.py, the only caller. The change adds one read-only field to the row the live-rail endpoint returns (trim_row copies the run state of the card); no worker-reachable code outside the blueprints mentions it, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_rail_book_lines_worker_safety.py::test_no_worker_code_outside_the_one_file_mentions_a_changed_name"
+    }
+  ]
+}

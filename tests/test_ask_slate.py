@@ -168,3 +168,34 @@ def test_quiet_market_we_checked_stays_listed_and_a_book_our_pull_dropped_is_fla
     c = SL.card("ncaamb", tmp_path, "1", NOW)["segments"]["g"]
     by = {b["book"]: b for b in c["books"]}
     assert "Fanatics" in by and by["Fanatics"]["seen_age_s"] == 20 and by["DraftKings"]["gone"] is True and "BetMGM" not in by   # old and never re-checked: dropped from the table
+
+
+def test_my_screen_shows_replaces_feed_score_and_clock_and_drops_feed_pace(tmp_path):
+    _write(tmp_path, {"games": {"1": _live(possessions=10.0, last_play_at=ISO(NOW - 40), updated=ISO(NOW - 5))}, "upcoming": []}, {"games": {"1": {"g": {"books": _books()}}}})
+    feed = SL.card("ncaamb", tmp_path, "1", NOW)
+    me = SL.card("ncaamb", tmp_path, "1", NOW, screen={"period": 1, "away_pts": 40, "home_pts": 38, "clock_seconds": 90.0})
+    assert (feed["away_pts"], feed["home_pts"]) == (28, 30) and (me["away_pts"], me["home_pts"]) == (40, 38)
+    assert me["clock"] == "1st half 1:30" and me["points"] == 78
+    assert "YOUR SCREEN" in me["segments"]["g"]["basis"] and "feed read" not in me["segments"]["g"]["basis"]
+    assert not any("possessions each so far" in x for x in me["segments"]["g"].get("ours", []))
+
+
+def test_nba_live_card_uses_twelve_minute_quarters_books_only_and_no_chance(tmp_path):
+    (tmp_path / "scenario").mkdir(parents=True, exist_ok=True)
+    g = {"home": "Utah Jazz", "away": "New York Knicks", "home_pts": 60, "away_pts": 58, "period": 2, "clock_seconds": 300.0, "state": "in", "final": False}
+    (tmp_path / "scenario" / "live_box_nba.json").write_text(json.dumps({"games": {"9": g}}))
+    rows = [{"book": "draftkings", "line": 231.5, "over": -110, "under": -110, "at": ISO(NOW - 10), "live": True}, {"book": "fanduel", "line": 232.5, "over": -110, "under": -110, "at": ISO(NOW - 12), "live": True}]
+    (tmp_path / "scenario" / "live_total_lines_nba.json").write_text(json.dumps({"games": {"9": {"g": {"books": rows}}}}))
+    lst = SL.build("nbalive", tmp_path, NOW)
+    assert lst["live"] == 1 and lst["games"][0]["clock"] == "Q2 5:00"
+    c = SL.card("nbalive", tmp_path, "9", NOW)
+    s = c["segments"]["g"]
+    assert "h1" not in c["segments"] and c["clock"] == "Q2 5:00"
+    txt = " ".join(s["ours"]) + " " + " ".join(s["books_read"]["lines"])
+    assert "118 points in 19 minutes" in " ".join(s["read"]) or "points so far in 19 minutes" in " ".join(s["read"])
+    assert "not been checked" in txt and "232" in txt and "chance of the over" in txt.lower() or "no-vig" in txt
+
+
+def test_live_rows_carry_the_age_of_the_score_file(tmp_path):
+    _write(tmp_path, {"updated": ISO(NOW - 12), "games": {"1": _live()}, "upcoming": []}, {"games": {"1": {"g": {"books": _books()}}}})
+    assert SL.build("ncaamb", tmp_path, NOW)["games"][0]["score_age_s"] == 12
