@@ -83,9 +83,9 @@ def same_team(a: str, b: str, sport: str | None = None) -> bool:
     return difflib.SequenceMatcher(None, na, nb).ratio() >= 0.86
 
 
-def _get(url: str) -> dict:
+def _get(url: str, timeout: float = 25) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=25) as r:   # nosec: ESPN public feed
+    with urllib.request.urlopen(req, timeout=timeout) as r:   # nosec: ESPN public feed
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -166,8 +166,10 @@ def add_extras(games: list, fetch=_get) -> None:
         ex = league_extras(path, fetch)
         for g in games:
             if g.get("espn_path") == path:
-                g["records"] = {"home": ex["standings"].get(g.get("home_id")), "away": ex["standings"].get(g.get("away_id"))}
-                g["news"] = ex["news"]
+                if ex["standings"]:
+                    g["records"] = {"home": ex["standings"].get(g.get("home_id")), "away": ex["standings"].get(g.get("away_id"))}
+                if ex["news"]:
+                    g["news"] = ex["news"]
 
 
 _ROSTER: dict = {}
@@ -436,9 +438,6 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
     et = datetime.fromtimestamp(now, ZoneInfo("America/New_York")).date()
     dates = [f"{et:%Y%m%d}", f"{(et + timedelta(days=1)):%Y%m%d}"]
     games = espn_games(cfg["espn"], dates, fetch)
-    add_extras(games, fetch)
-    add_rosters(games, fetch)
-    add_plays(games, fetch)
     qdir = root / cfg["src"] / "tracking" / "book_quotes"
     sfiles = _state_files(qdir, cfg, now)
     names = name_index(qdir, root / "scenario" / f".board_names_{sport}.json", [f.replace(".state.json", ".jsonl") for f in sfiles])
@@ -450,6 +449,38 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
             "unmatched": unmatched, "espn_games": len(games), "with_lines": sum(1 for r in rows if r["books"]), "with_fanatics": sum(1 for r in rows if "fanatics" in r["books"])}
 
 
+EXTRA_TIMEOUT_S = 6          # one extra ESPN call never holds the loop longer than this
+EXTRA_BUDGET_S = 10          # all extras of one sport in one pass
+
+
+def enrich(rows: list, fetch=_get, budget_s: float = EXTRA_BUDGET_S) -> bool:
+    """The page's extras (standings, news, rosters, live plays) added to already-built board rows AFTER the board is written, so they can only add to it: short timeouts, a time budget for
+    the whole step, and any failure (a feed, a parser) is skipped and counted, never raised. True when anything was added."""
+    deadline = time.monotonic() + budget_s
+
+    def short(url: str) -> dict:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("extras budget spent")
+        return fetch(url, timeout=min(EXTRA_TIMEOUT_S, left)) if fetch is _get else fetch(url)
+
+    before = json.dumps(rows, sort_keys=True, default=str)
+    for step in (add_extras, add_rosters, add_plays):
+        try:
+            step(rows, short)
+        except Exception as exc:  # noqa: BLE001 -- an extra must never break the board
+            print(f"BOARD_EXTRA_FAILED {step.__name__} {type(exc).__name__}: {exc}"[:200], file=sys.stderr, flush=True)
+    return json.dumps(rows, sort_keys=True, default=str) != before
+
+
+def _write(root: Path, sport: str, doc: dict) -> None:
+    out = root / "scenario" / f"slate_board_{sport}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, out)
+
+
 def one_pass(root: Path, sports: list[str], now: float | None = None, fetch=_get) -> dict:
     now = time.time() if now is None else now
     done = {}
@@ -459,11 +490,9 @@ def one_pass(root: Path, sports: list[str], now: float | None = None, fetch=_get
         except Exception as exc:  # noqa: BLE001 -- one sport failing keeps the others and its own last file
             print(f"BOARD_SPORT_FAILED {s} {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             continue
-        out = root / "scenario" / f"slate_board_{s}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(".tmp")
-        tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
-        os.replace(tmp, out)
+        _write(root, s, doc)                       # the board first
+        if enrich(doc["games"], fetch):            # then the extras, which can only add to it
+            _write(root, s, doc)
         done[s] = (doc["espn_games"], doc["with_lines"], doc["with_fanatics"], len(doc["unmatched"]))
     return done
 

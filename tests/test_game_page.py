@@ -306,3 +306,24 @@ def test_college_espn_abbreviation_wins_over_chip_label():
     out = bp._espn_codes(chip, {"away_code": "FLA", "home_code": "NEB"}, "ncaaf")
     assert out["away"]["abbr"] == "FLA" and out["away"]["name"] == "Florida"
     assert bp._espn_codes(chip, {"away_code": "X"}, "nba") is chip
+
+
+def test_board_is_written_before_extras_and_extras_never_break_it(tmp_path):
+    import importlib.util, json, time
+    spec = importlib.util.spec_from_file_location("wsb2", "scripts/write_slate_board.py"); w = importlib.util.module_from_spec(spec); spec.loader.exec_module(w)
+    sb = {"events": []}
+    calls = {"n": 0}
+
+    def fetch(url, timeout=None):
+        calls["n"] += 1
+        if "standings" in url or "news" in url or "summary" in url:
+            raise OSError("espn down")
+        return sb
+    done = w.one_pass(tmp_path, ["nba"], now=time.time(), fetch=fetch)
+    assert "nba" in done and (tmp_path / "scenario" / "slate_board_nba.json").exists()
+    # a parser blowing up inside an extra is skipped, the board file stays
+    rows = [{"id": "1", "state": "in", "espn_path": "basketball/nba", "home_id": "1", "away_id": "2"}]
+    assert w.enrich(rows, lambda url, timeout=None: (_ for _ in ()).throw(ValueError("bad json"))) is False
+    # budget spent: no further calls
+    n0 = calls["n"]
+    assert w.enrich(rows, fetch, budget_s=0) is False and calls["n"] == n0
