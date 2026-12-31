@@ -339,3 +339,27 @@ def test_status_route_reports_the_switch_and_is_never_404(monkeypatch, tmp_path)
     (tmp_path / "scenario").mkdir()
     (tmp_path / "scenario" / "game_page.switch").write_text("on")
     assert c.get("/api/game-page/status").get_json() == {"on": True}
+
+def test_college_basketball_page_from_the_real_espn_scoreboard(tmp_path):
+    import importlib.util, json, os
+    if not os.path.exists("/mnt/project-files/espn_samples/scoreboard_mens_college_basketball.json"):
+        import pytest; pytest.skip("no ESPN sample")
+    spec = importlib.util.spec_from_file_location("wsb", "scripts/write_slate_board.py"); w = importlib.util.module_from_spec(spec); spec.loader.exec_module(w)
+    sb = json.load(open("/mnt/project-files/espn_samples/scoreboard_mens_college_basketball.json"))
+    games = w.espn_games(["basketball/mens-college-basketball"], ["20261231"], lambda u: sb)
+    F.write_board(tmp_path, "ncaab", games)
+    page = gp.build("ncaab", games[0]["id"], tmp_path, now=F.NOW)
+    assert page["available"] and page["title"] == "College basketball"
+    assert page["away_short"] == "UConn" and page["home_short"] == "Butler" and page["away_code"] == "CONN"
+    assert "ncaab" in gp.SPORTS
+
+
+def test_college_basketball_next_possessions_use_halves_and_college_pace(tmp_path):
+    g = F.nba_game("in"); g.update(league="ncaab", away="UConn Huskies", home="Butler Bulldogs", period=2, clock="10:00", detail="10:00 - 2nd", away_pts=40, home_pts=35)
+    g["markets"]["total"] = [{"book": "fanatics", "line": 140.5, "over": -110, "under": -110, "seen": F._iso(30)}]
+    F.write_board(tmp_path, "ncaab", [g])
+    page = gp.build("ncaab", "401000001", tmp_path, now=F.NOW)
+    text = " ".join(page["next_drive"]["facts"])
+    assert "17 possessions left" in text and "68 per 40" in text and "Pace so far: 2.50" in text   # 10 minutes = 17 possessions; 75 points in 30 minutes played
+    assert page["next_title"] == "Next possessions"
+    assert gp.period_label("ncaab", 1) == "H1" and gp.period_label("ncaab", 3) == "OT"

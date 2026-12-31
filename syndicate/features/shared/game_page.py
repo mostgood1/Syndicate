@@ -25,11 +25,12 @@ from pathlib import Path
 from typing import Any
 
 SWITCH = "SYNDICATE_GAME_PAGE"
-SPORTS = ("nba", "nhl", "ncaaf", "nfl", "soccer")
-TITLES = {"nba": "NBA", "nhl": "NHL", "ncaaf": "College football", "nfl": "NFL", "soccer": "Soccer"}
+SPORTS = ("nba", "nhl", "ncaaf", "ncaab", "nfl", "soccer")
+TITLES = {"nba": "NBA", "nhl": "NHL", "ncaaf": "College football", "ncaab": "College basketball", "nfl": "NFL", "soccer": "Soccer"}
 MARKET_LABEL = {"spread": "Spread", "total": "Total", "ml": "Moneyline"}
 # Basketball: the league's own pace is about 100 possessions per team per 48 minutes; shown as "about", with the assumption stated on the page.
 BASKETBALL_POSS_PER_TEAM_MIN = 100 / 48
+COLLEGE_BASKETBALL_POSS_PER_TEAM_MIN = 68 / 40   # about 68 possessions a team in 40 minutes (assumption, said as such on the page)
 NO_RULE = "No tested betting rule for {sport} game lines yet: the numbers are shown and no bet is called."
 
 
@@ -486,6 +487,18 @@ def next_drive(sport: str, game: Mapping[str, Any], lines: Mapping[str, Any] | N
         ml = _mins_left(game, 4, 15)
         if ml is not None:
             facts.append(f"About {ml:.0f} game minutes left; each team usually gets a handful of drives in that time.")
+    elif sport == "ncaab":
+        ml = _mins_left(game, 2, 20)
+        out["head"] = f"Next few possessions · {game.get('detail') or ''}".strip(" ·")
+        if ml is not None:
+            facts.append(f"About {ml * COLLEGE_BASKETBALL_POSS_PER_TEAM_MIN:.0f} possessions left for each team (about 68 per 40 minutes; assumption, not this game's pace).")
+        facts.append(f"Margin now: {away if a > h else home} by {abs(a - h)}." if a != h else "Tied.")
+        if total is not None:
+            facts.append(f"The game has {pts} points; the total line is {total:g}.")
+            if ml is not None and 0 < ml < 40:
+                played = 40 - ml
+                facts.append(f"Pace so far: {pts / played:.2f} points a minute. To reach {total:g} the rest of the game needs {max(0.0, total - pts) / ml:.2f} a minute "
+                             f"({'faster' if (total - pts) / ml > pts / played else 'slower'} than so far). Arithmetic on the clock, not a forecast.")
     elif sport == "nba":
         ml = _mins_left(game, 4, 12)
         out["head"] = f"Next few possessions · {game.get('detail') or ''}".strip(" ·")
@@ -572,6 +585,8 @@ def period_label(sport: str, n: Any) -> str:
         n = int(n)
     except (TypeError, ValueError):
         return ""
+    if sport == "ncaab":
+        return f"H{n}" if n <= 2 else "OT" if n == 3 else f"{n - 2}OT"
     reg, letter = (3, "P") if sport == "nhl" else (4, "Q")
     return f"{letter}{n}" if n <= reg else "OT" if n == reg + 1 else f"{n - reg}OT"
 
@@ -826,7 +841,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
-            "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "next_title": {"nba": "Next possessions", "wnba": "Next possessions", "nhl": "Next few minutes"}.get(sport, "Next drive"), "momentum": mom,
+            "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "next_title": {"nba": "Next possessions", "ncaab": "Next possessions", "wnba": "Next possessions", "nhl": "Next few minutes"}.get(sport, "Next drive"), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
             "info_pending": ["Who is out (shown only when two sources agree; none yet)", "Standings and last 5", "News"]}
 

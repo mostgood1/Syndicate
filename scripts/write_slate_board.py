@@ -30,6 +30,7 @@ SPORTS = {
     "nba": {"title": "NBA", "espn": ["basketball/nba"], "src": "nba_source", "dated": "utc"},
     "nhl": {"title": "NHL", "espn": ["hockey/nhl"], "src": "nhl_source", "dated": "utc"},
     "ncaaf": {"title": "College football", "espn": ["football/college-football"], "src": "ncaaf_source", "dated": "slate"},
+    "ncaab": {"title": "College basketball", "espn": ["basketball/mens-college-basketball"], "src": "ncaab_source", "dated": "utc"},
     "nfl": {"title": "NFL", "espn": ["football/nfl"], "src": "nfl_source", "dated": "slate"},
     "soccer": {"title": "Soccer", "espn": ["soccer/eng.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/uefa.champions", "soccer/usa.1"],
                "src": "soccer_source", "dated": "slate"},
