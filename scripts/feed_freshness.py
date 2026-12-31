@@ -61,6 +61,13 @@ FEEDS: list[tuple[str, str, str, float, tuple[int, ...]]] = [
     ("soccer", "odds opening", "soccer_source/tracking/odds_soccer_game_odds_opening_*.csv", 6, ALL),
     ("soccer", "book grid", "soccer_source/data/book_grid/book_grid_*.json", 4, ALL),
     ("soccer", "understat status", "soccer_source/_understat_status.json", 36, ALL),
+    # 2026-12-31 (reason-data work): feeds that stopped for weeks without anyone noticing, plus the ones the written
+    # reasons will read. nflverse player stats stood at week 3 from 10-02; the fleet's own weather loop last ran 09-30.
+    ("nfl", "nflverse player stats", "nfl_source/tracking/nflverse/player_stats/player_stats_*.csv", 36, NFL_M),
+    ("nfl", "weather loop", "reports/live_refresh_loop/last_weather_fetch.json", 36, (9, 10, 11, 12, 1)),
+    ("nhl", "boxscore cache", "nhl_source/data/ingestion_cache/boxscore_*.json", 36, (10, 11, 12, 1, 2, 3, 4, 5, 6)),
+    ("nhl", "player game stats", "nhl_source/source_artifacts/data/raw/player_game_stats.csv", 12, (10, 11, 12, 1, 2, 3, 4, 5, 6)),
+    ("nba", "recon props", "nba_source/data/processed/recon_props_*.csv", 36, NBA_M),
 ]
 
 # Runs inside WSL. argv[1] = JSON list of globs; prints {glob: [files, newest_epoch]}.
