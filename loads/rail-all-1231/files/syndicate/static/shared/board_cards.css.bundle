@@ -2761,3 +2761,7 @@ table.board-blotter tbody tr:last-child td {
 .game-mini-card__live-book { display: inline-flex; flex-direction: column; line-height: 1.15; }
 .game-mini-card__live-book[data-book-name]::after { content: attr(data-book-name); font-size: 9px; font-weight: 400; color: var(--cards-text-dim); }
 #board-game-cards .game-mini-card__books-px { overflow-wrap: anywhere; }
+
+/* A card with no plays was drawn at 55%, which with few plays is nearly every card, live games included. Live games at full strength, the rest about 80%. Formatting and logos as they were. */
+.game-mini-card--empty { opacity: 0.8; }
+.game-mini-card--empty.game-mini-card--is-live { opacity: 1; }

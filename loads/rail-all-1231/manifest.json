@@ -6,7 +6,7 @@
   "files": [
     {
       "path": "syndicate/templates/intelligence.html",
-      "new_sha256": "06461d9a9d1dbe7b6bddad8e96c5fc6b4b5b136691b94096f17db7b5b2b71197",
+      "new_sha256": "3fec7a6779a5e71f410332b4227be7a7d86fa09dd18e428d2c89bfdf5f232773",
       "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
       "after_bundles": [
         "rail-watch-1231",
@@ -16,7 +16,7 @@
     },
     {
       "path": "syndicate/static/shared/board_cards.css",
-      "new_sha256": "cef2a6df5afab95ce023bb175aca2a6b791e4b4b2458fe1b0d7e6d04bd1a3b7b",
+      "new_sha256": "7137cc2e4768593039923320e93e241b57ae72eacdf5a0668dafa65c29fe93b3",
       "live_sha256": "61051cfb5914addaf1b2203ae956eb25f886d82d808f147ad92515ecb82e482c",
       "after_bundles": [
         "rail-card-size-1230b",
@@ -25,7 +25,7 @@
     },
     {
       "path": "syndicate/blueprints/intelligence.py",
-      "new_sha256": "ff11cd376a64306685358857a647c48061a19f7bf09bcc100eafe2c1511a2d84",
+      "new_sha256": "e8e588a2dd6e107a40584cc83636e7dd4c4ec5d60a780aaae1fffd153424d58c",
       "live_sha256": "7df046aa698d8011683f0c703aa364cc3b99d35958189e9cad8c8771098ea176",
       "worker_imported": true,
       "worker_roles": [
@@ -33,7 +33,10 @@
         "scripts/run_refresh_worker.py"
       ],
       "worker_reason": "Reached by workers only because syndicate.app registers the page blueprints at start-up. Display only: the three chip hooks sit inside the board_game_chips_api request handler, and the proof test checks that no worker-reachable code outside the blueprints uses a new name and that each module imports cleanly and writes nothing.",
-      "worker_test": "tests/test_load_rail_all_worker_safety.py::test_no_worker_code_outside_the_one_file_mentions_a_changed_name"
+      "worker_test": "tests/test_load_rail_all_worker_safety.py::test_no_worker_code_outside_the_one_file_mentions_a_changed_name",
+      "after_bundles": [
+        "warnings-1225b"
+      ]
     },
     {
       "path": "syndicate/features/shared/chip_current_line.py",

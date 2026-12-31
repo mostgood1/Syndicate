@@ -3358,6 +3358,20 @@
   // as a live projection from its own score plus the pregame sim's
   // per-period means for the time left. Tagged PACE, not PROJ, and never a
   // win %: no live sim ran.
+  // The run note ("SA on a 9–4 run") names the team as ESPN's play text does; the card's own label may differ (SAS). ESPN's short form is the logo's file name
+  // (`.../sa.png`), so a token that is the logo's name is swapped for the card's label. Display only; a token that matches nothing is left as it was.
+  function chipSituationText(chip) {
+    let text = String((chip && chip.situation) || "");
+    for (const side of ["away", "home"]) {
+      const team = (chip && chip[side]) || {};
+      const label = team.abbr_display || team.abbr;
+      const m = String(team.logo || "").match(/\/([a-z0-9]+)\.(?:png|svg|jpg)(?:\?.*)?$/i);
+      if (!label || !m || m[1].toUpperCase() === String(label).toUpperCase()) continue;
+      text = text.replace(new RegExp(`(^|\\s)${m[1].toUpperCase()}(?= on a )`, "g"), `$1${label}`);
+    }
+    return text;
+  }
+
   function chipIntervals(chip, omit) {
     // ONE SOURCE PER CARD (Amyn 2026-12-30): where the card's lines already show OURS for a total or a winner, this projection line leaves its own
     // O/U and margin/win % out, so one card never shows two different totals or winners.
@@ -5942,7 +5956,8 @@
       edgeCounts[tab.value] = tab.value === "all" ? sportGames.length
         : sportGames.filter((game) => liveEdgeFilterMatches(liveSummaries.get(game.key), tab.value)).length;
     }
-    const liveNowCount = games.filter((game) => liveStatusOf.get(game.key) === "live").length;
+    // The count follows the picked sports (it said 17 with NBA and NHL picked and showed 1).
+    const liveNowCount = games.filter((game) => liveStatusOf.get(game.key) === "live" && railSportMatches(game, railSport)).length;
     const liveButton = games.length ? railLiveButton(liveNowCount) : "";
     const railSports = new Set(games.map(railSportOf).filter(Boolean));
     // A lane hidden by the sport picks does not vanish without a trace: live games in the sports not picked are counted beside the chips.
@@ -6004,10 +6019,10 @@
             // than an impossible one. Without it a count-0 card is
             // indistinguishable from one whose opportunities failed to load.
             return `
-              <button type="button" class="game-mini-card${game.count ? "" : " game-mini-card--empty"}${liveEdgeClass}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}" title="${game.count} opportunit${game.count === 1 ? "y" : "ies"}">
+              <button type="button" class="game-mini-card${game.count ? "" : " game-mini-card--empty"}${isLive ? " game-mini-card--is-live" : ""}${liveEdgeClass}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}" title="${game.count} opportunit${game.count === 1 ? "y" : "ies"}">
                 <div class="game-mini-card__head"><span>${headLeft}</span><span>${edgeBadge}${stateLabel}</span></div>
                 ${(isLive || chip.state === "final") && chipLineScore(chip) ? chipLineScore(chip) : `${chipTeamRow("away", chip)}${chipTeamRow("home", chip)}`}
-                ${isLive && chip.situation ? `<div class="game-mini-card__situation">${escapeHtml(chip.situation)}</div>` : ""}
+                ${isLive && chip.situation ? `<div class="game-mini-card__situation">${escapeHtml(chipSituationText(chip))}</div>` : ""}
                 ${chip.state !== "final" ? chipIntervals(chip, isLive ? ownsNumbers(liveSummary) : null) : ""}
                 ${isLive ? renderLiveRailLines(liveSummary) : ""}
                 ${footer ? `<div class="game-mini-card__footer">${escapeHtml(footer)}</div>` : ""}
