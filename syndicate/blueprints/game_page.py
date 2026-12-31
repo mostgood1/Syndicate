@@ -16,6 +16,25 @@ def _projections(sport: str, game: dict) -> dict:
     return gp.shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
 
 
+def _live_chip(sport: str, page: dict) -> dict | None:
+    """The rail's own live chip for this game (same cached scoreboard build the rail reads), with its interval projection refreshed at serve time as the scoreboard does. None when absent."""
+    try:
+        from syndicate.features.shared.game_chip_intervals import attach_interval_projections
+        from syndicate.features.shared.game_chip_scoreboard import build_game_chips
+        from syndicate.features.shared.timezone import central_today_iso
+
+        date = central_today_iso()
+        chips = build_game_chips(date, [sport])
+        chip = next((dict(c) for c in chips if str(c.get("game_key")) == str(page.get("id"))), None)
+        if chip is None:
+            return None
+        attach_interval_projections([chip], date, live_only=True)
+        return chip
+    except Exception as exc:  # noqa: BLE001 -- an extra
+        print(f"GAME_PAGE_CHIP_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
+        return None
+
+
 def _live_grid(page: dict) -> list:
     """The live lines for this game from the rail's own rows (`live_rail_rows`): ours, the book and its name, and the age. [] when the rail has none."""
     try:
@@ -36,10 +55,17 @@ def _page(sport: str, eid: str) -> dict:
     from syndicate.features.shared.refresh_state_store import data_root
 
     probe = gp.build(sport, eid, data_root())
+    chip = None
     if probe.get("available"):
-        proj = _projections(sport, probe)
+        chip = _live_chip(sport, probe) if probe.get("status") == "live" else None
+        proj = gp.chip_projection(chip) if chip else {}
+        if not proj and probe.get("status") != "live":
+            proj = _projections(sport, probe)
         if proj:
             probe = gp.build(sport, eid, data_root(), projections=proj)
+        if chip:
+            probe["away_code"] = (chip.get("away") or {}).get("abbr") or probe.get("away_code")
+            probe["home_code"] = (chip.get("home") or {}).get("abbr") or probe.get("home_code")
         probe["live_grid"] = _live_grid(probe) if probe.get("status") == "live" else []
         probe["away_logo"] = logo_url(sport, probe["away"])
         probe["home_logo"] = logo_url(sport, probe["home"])

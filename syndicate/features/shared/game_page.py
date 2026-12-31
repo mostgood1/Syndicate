@@ -136,6 +136,23 @@ def lines_table(game: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------- our numbers
+def chip_projection(chip: Mapping[str, Any]) -> dict[str, Any]:
+    """OUR live number from the rail's own game chip (`intervals.final` of a live re-sim chip, the same source as the rail's 'Proj final ...' line), in the shape `our_numbers` reads, with the
+    chip's own time and its wording (`chip_proj_line.proj_line`). {} when the chip has no projection."""
+    from syndicate.features.shared.chip_proj_line import proj_line
+
+    iv = (chip or {}).get("intervals") or {}
+    fin = iv.get("final") or {}
+    if fin.get("home_margin") is None and fin.get("total") is None:
+        return {}
+    out: dict[str, Any] = {"spreads": {"projected": fin.get("home_margin")}, "totals": {"projected": fin.get("total")},
+                           "h2h": {"projected": fin.get("home_margin"), "model_prob_over": fin.get("home_win_prob")}}
+    out["_live"] = iv.get("source") == "live_resim"
+    out["_sim_ran"] = iv.get("as_of")
+    out["_wording"] = proj_line(chip)
+    return out
+
+
 def shared_projection(sport: str, home: Any, away: Any, commence: Any, slate_date: str) -> dict[str, dict[str, Any]]:
     """OUR projection from the SAME loaders the rail chips and the NBA page read (`nba_game_projections`, `nfl_game_projections`), never a second derivation.
     Returns {"h2h": {projected (home margin), model_prob_over (home win)}, "spreads": {...}, "totals": {projected}} or {} (the page then says why).
@@ -185,8 +202,10 @@ def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, 
     for spreads and moneylines and the total for totals (the board file's own convention). Never a bookmaker's number."""
     p = dict(projections or {})
     ran = p.pop("_sim_ran", None)
-    out: dict[str, Any] = {"available": bool(p), "why": None if p else "No sim projection for this game yet", "sim_ran": ran,
-                           "sim_ran_label": f"sim last ran {start_label(ran).split(' ', 3)[-1]}" if ran else None}
+    live = bool(p.pop("_live", False))
+    wording = p.pop("_wording", None)
+    out: dict[str, Any] = {"available": bool(p), "why": None if p else "No sim projection for this game yet", "sim_ran": ran, "live": live, "wording": wording,
+                           "sim_ran_label": (f"{'live re-sim as of' if live else 'sim last ran'} {start_label(ran).split(' ', 3)[-1]}") if ran else None}
     away, home = game.get("away") or "Away", game.get("home") or "Home"
     sp = p.get("spreads") or p.get("h2h")
     if sp and sp.get("projected") is not None:
@@ -209,7 +228,8 @@ def read_cards(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dic
     'No pick': no game-line rule is registered for these sports."""
     fan = {r["market"]: r["fanatics"] for r in table}
     bits: list[str] = []
-    s, t = ours.get("spread"), ours.get("total")
+    live_game = game.get("status") == "live"
+    s, t = (ours.get("spread"), ours.get("total")) if (not live_game or ours.get("live")) else (None, None)   # never a pregame number against a live line
     if s and fan.get("spread") and fan["spread"].get("line") is not None:
         bits.append(f"Our margin {s['text']}, Fanatics {_fanatics_spread(fan['spread'], game)}.")
     if t and fan.get("total") and fan["total"].get("line") is not None:
@@ -751,7 +771,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": raw.get("box") or [], "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
-            "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "momentum": mom,
+            "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "next_title": {"nba": "Next possessions", "wnba": "Next possessions", "nhl": "Next few minutes"}.get(sport, "Next drive"), "momentum": mom,
             "tv": raw.get("tv") or [], "updated": card.get("updated"), "updated_label": updated_label(card.get("updated"), now),
             "info_pending": ["Who is out (shown only when two sources agree; none yet)", "Standings and last 5", "News"]}
 

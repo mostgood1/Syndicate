@@ -260,3 +260,19 @@ def test_started_game_without_live_data_is_flagged(tmp_path):
     g["start"] = "2020-01-01T00:00:00Z"
     F.write_board(tmp_path, "nba", [g])
     assert gp.build("nba", "401000001", tmp_path)["started_waiting"] is True
+
+
+def test_live_our_line_is_the_rail_chip_and_never_compared_with_a_pregame_number(tmp_path):
+    chip = {"away": {"abbr": "SAS"}, "home": {"abbr": "CHA"},
+            "intervals": {"source": "live_resim", "as_of": "2026-12-31T18:20:51+00:00", "final": {"away": 103.0, "home": 92.0, "total": 202.7, "home_margin": -11.0, "home_win_prob": 0.25}}}
+    proj = gp.chip_projection(chip)
+    assert proj["_live"] is True and proj["_wording"] == "Proj final SAS \u221211.0 \u00b7 O/U 202.7 \u00b7 SAS 75%"
+    g = F.nba_game("in")
+    F.write_board(tmp_path, "nba", [g])
+    page = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=proj)
+    assert page["ours"]["live"] and page["ours"]["spread"]["text"] == "Spurs -11.0" and page["ours"]["sim_ran_label"].startswith("live re-sim as of 12:20 PM CT")
+    assert page["next_title"] == "Next possessions"
+    # no live number: the verdict card must not set our pregame total against the live line
+    live_no_chip = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=F.PROJ["nba"])
+    assert "Our total" not in live_no_chip["read"][0]["body"] and "Our margin" not in live_no_chip["read"][0]["body"]
+    assert gp.build("nhl", "x", tmp_path)["available"] is False
