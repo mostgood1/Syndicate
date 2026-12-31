@@ -160,7 +160,7 @@ def _flag(g: dict, fan: dict | None, now: float, others: list[dict] | None) -> d
         if lead >= CLOSE_LEAD and left < CLOSE_LEFT_S:
             need = "a 20-point lead" if lead < LEAD_MIN else "3:00 to 6:00 left"
             return {"state": "close", "title": "Getting close to the blowout-under spot",
-                    "lines": [f"{leader} lead by {lead} with {int(left // 60)}:{int(left % 60):02d} left. The spot needs {need} (and then a Fanatics total well above the pace). Not a bet call."]}
+                    "lines": [f"{leader} lead by {lead} with {int(left // 60)}:{int(left % 60):02d} left. The spot needs {need} (and then a Fanatics total well above the pace). Not a bet call."], "left_s": left, "lead": lead}
         return None
     fails = []
     line = fan.get("line") if fan else None
@@ -212,8 +212,8 @@ W_CLOSE_LEFT_S = 540.0
 W_BOOKS = ALT_BOOKS + ("espnbet", "hardrockbet", "fanatics")
 W_NAMES = {**ALT_NAMES, "espnbet": "ESPN BET", "hardrockbet": "Hard Rock Bet", "fanatics": "Fanatics"}
 W_NO_FANATICS = "Fanatics has no women's college lines in our feed, so this is not a Fanatics line: check the book named here, and never read it as Fanatics."
-W_RECORD_STRONG = "On this season's saved quotes (the rule was shaped on those games, so this is a development result, not proof), a lead of 30+ earned +46.5% over 118 games. The forward test started 2026-12-30 and has no result yet (it needs 40 games)."
-W_RECORD_WEAK = "On this season's saved quotes (shaped on those games), a lead of 20 to 29 earned +11.4% over 75 games, with a range of -5.8% to +28.9%: not proven. The forward test started 2026-12-30 and has no result yet (it needs 60 games)."
+W_RECORD_STRONG = "That record is every sportsbook pooled, not this one book's own. On this season's saved quotes (the rule was shaped on those games, so this is a development result, not proof), a lead of 30+ earned +46.5% over 118 games. The forward test started 2026-12-30 and has no result yet (it needs 40 games)."
+W_RECORD_WEAK = "That record is every sportsbook pooled, not this one book's own. On this season's saved quotes (shaped on those games), a lead of 20 to 29 earned +11.4% over 75 games, with a range of -5.8% to +28.9%: not proven. The forward test started 2026-12-30 and has no result yet (it needs 60 games)."
 W_STAKE_STRONG = "Plan size for a lead of 30+: $25."
 W_STAKE_WEAK = "No plan size for a lead of 20 to 29: not proven."
 
@@ -243,7 +243,7 @@ def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> di
     if not (lead >= LEAD_MIN and W_LEFT_MIN_S <= left <= W_LEFT_MAX_S):
         need = "a 20-point lead" if lead < LEAD_MIN else ("2:00 to 6:00 left" if left > W_LEFT_MAX_S else "more than 2:00 left")
         return done({"state": "close", "title": "Women's game: getting close to the blowout-under spot",
-                     "lines": [f"{head} The spot needs {need}, and then a total well above the pace. Not a bet call."]})
+                     "lines": [f"{head} The spot needs {need}, and then a total well above the pace. Not a bet call."], "left_s": left, "lead": lead})
     fits, why = [], []
     for r in rows or []:
         key = str(r.get("book") or "").lower().replace(" ", "_")
@@ -263,7 +263,9 @@ def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> di
     if not fits:
         return done({"state": "no_book", "title": "Women's game in the blowout-under spot, but no book fits",
                      "lines": [head + " The game is in the spot, but no sportsbook passes the rule:"] + (why[:4] or ["No sportsbook has a live total for this game in our quotes right now."]) + [W_NO_FANATICS, "Not a bet call."]})
-    line, under, nm, gap, r = max(fits, key=lambda x: (x[0], x[1], x[2]))
+    # Fanatics first, then DraftKings, then the best other book (highest total, better price); the one named is never read as Fanatics.
+    pref = [f for f in fits if f[2] == "Fanatics"] or [f for f in fits if f[2] == "DraftKings"] or fits
+    line, under, nm, gap, r = max(pref, key=lambda x: (x[0], x[1], x[2]))
     strong = lead >= STRONG_LEAD
     age = f"last moved {int(r['age_s'])} s ago" if r.get("age_s") is not None else "age unknown"
     if r.get("seen_age_s") is not None:

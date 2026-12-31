@@ -48,8 +48,39 @@ def test_full_game_totals_grade_from_the_final_box_and_first_half_does_not(tmp_p
 
 def test_bad_inputs_are_refused_and_the_game_must_be_on_the_list(tmp_path):
     root = _root(tmp_path); led = tmp_path / "ledger.json"
-    for kw in (dict(price=50), dict(stake=0), dict(stake=20000), dict(book="nonsense"), dict(line="x"), dict(eid="404")):
+    for kw in (dict(price=50), dict(stake=0), dict(stake=20000), dict(line="x"), dict(eid="404")):
         a = dict(eid="9", seg="g", side="under", line=158.5, price=-115, stake=50, book="fanatics"); a.update(kw)
         with pytest.raises(ValueError):
             CB.save(root, ledger_path=led, **a)
     assert not led.exists() or CB.listing(root, ledger_path=led) == []
+
+
+def test_a_placed_bet_saves_for_a_womens_game_and_for_a_game_no_longer_listed(tmp_path):
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    (root / "scenario" / "live_box_wncaab.json").write_text(json.dumps({"games": {"77": {"home": "Boston College", "away": "Louisville", "state": "in"}}}))
+    r = CB.save(root, eid="77", seg="g", side="under", line=146.5, price=-110, stake=250, book="fanatics", ledger_path=led, now=1_800_000_000)
+    assert "Louisville @ Boston College" in r["selection"]
+    r2 = CB.save(root, eid="555", seg="h1", side="under", line=60.5, price=-110, stake=50, book="fanatics", ledger_path=led, now=1_800_000_000, away="A", home="B")
+    assert "A @ B" in r2["selection"]
+    with pytest.raises(ValueError):
+        CB.save(root, eid="556", seg="g", side="under", line=60.5, price=-110, stake=50, book="fanatics", ledger_path=led)
+
+
+def test_a_boosted_bet_and_any_sportsbook_name_are_kept_and_the_capability_flag_is_exposed(tmp_path):
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    r = CB.save(root, eid="9", seg="g", side="under", line=158.5, price=-110, stake=50, book="Hard Rock Bet", boosted=True, ledger_path=led, now=1_800_000_000)
+    row = CB.listing(root, ledger_path=led)[0]
+    assert row["boosted"] is True and row["book_name"] == "Hard Rock Bet" and row["book"] in ("hardrockbet", "other")
+    assert CB.CAPABILITIES["save_any_game"] and CB.CAPABILITIES["womens"] and CB.CAPABILITIES["finished_games"]
+
+
+def test_a_bet_saved_at_8_33_pm_central_gets_the_central_game_date_not_the_utc_one(tmp_path):
+    from datetime import datetime, timezone
+    root = _root(tmp_path); led = tmp_path / "ledger.json"
+    t = datetime(2026, 12, 31, 2, 33, tzinfo=timezone.utc).timestamp()          # 8:33 PM CT on 12-30 is 02:33 UTC on 12-31
+    CB.save(root, eid="31", seg="g", side="under", line=139.5, price=-122, stake=100, book="betrivers", ledger_path=led, now=t, away="Duke", home="Georgia Tech")
+    row = CB.listing(root, ledger_path=led, now=t)[0]
+    assert row["game_date"] == "2026-12-30" and row["result"] == "open"
+    assert CB.game_date_central({"start": "2026-12-31T02:00Z"}, t) == "2026-12-30"          # the game's own start wins
+    assert CB.game_date_central({"start": "2026-12-31T19:00Z"}, t) == "2026-12-31"
+    assert CB.game_date_central({}, t) == "2026-12-30"

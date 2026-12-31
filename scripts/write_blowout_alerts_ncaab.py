@@ -23,6 +23,9 @@ def main() -> int:
     from syndicate.features.scenario import blowout_alerts as BA
     from syndicate.features.shared.refresh_state_store import data_root
     root = a.root or data_root()
+    sig = BA.code_signature()
+    me = Path(__file__).resolve()
+    sig[str(me)] = (me.stat().st_mtime_ns, me.stat().st_size)       # this script itself, replaced by a later sitting, counts too
     while True:
         try:
             r = BA.update(root)
@@ -31,6 +34,10 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"BLOWOUT_ALERTS_FAILED {type(exc).__name__}: {exc}", flush=True)
         if a.once:
+            return 0
+        changed = BA.code_changed(sig)
+        if changed:      # a load replaced code this loop already imported: leave cleanly, the schedule starts it again within 5 minutes with the new code
+            print(f"BLOWOUT_ALERTS_RESTART code changed on disk: {', '.join(Path(f).name for f in changed[:6])}", flush=True)
             return 0
         time.sleep(max(5.0, a.loop))
 
