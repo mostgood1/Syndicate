@@ -154,3 +154,16 @@ def test_a_game_in_the_spot_with_no_fitting_book_leaves_one_watch_line_not_silen
     assert BA.update(tmp_path, now)["fired"] == 0 and BA.update(tmp_path, now + 15)["fired"] == 0
     log = [json.loads(l) for l in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
     assert [x["event"] for x in log] == ["watch"] and log[0]["state"] == "no_book" and any("2.4" in w or "only" in w for w in log[0]["why"])
+
+
+def test_state_names_the_code_and_rules_and_a_replaced_file_is_noticed(tmp_path):
+    now = _women(tmp_path, left=900)
+    BA.update(tmp_path, now)
+    st = json.loads((tmp_path / "scenario" / BA.STATE).read_text())
+    assert st["code"]["sha"] and set(st["code"]["rules"]) >= {"blowout_under", "blowout_under_w", "blowout_close", "blowout_close_w"}
+    assert BA.current(tmp_path, now)["code"]["rules"] == st["code"]["rules"]
+    sig = BA.code_signature()
+    assert BA.code_changed(sig) == []
+    f = next(iter(sig))
+    sig[f] = (0, 0)                                                     # pretend a load replaced that file after the loop read it
+    assert BA.code_changed(sig) == [f]

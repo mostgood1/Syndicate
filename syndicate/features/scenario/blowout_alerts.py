@@ -6,8 +6,10 @@ One alert per game, the first time the Ask blowout flag (`blowout.flag`, through
 logged against the line shown (won, lost or push). Switch: `scenario/blowout_alerts.json` {"on": true}; absent or false = nothing fires and the banner stays hidden."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -168,6 +170,42 @@ RULES = [{"name": "blowout_under", "rows": _blowout_rows, "alert": alert_for, "s
          {"name": "blowout_close_w", "rows": _women_rows, "alert": women_close_alert_for, "settle": _women_settle}]
 
 
+def _own_sha() -> str:
+    try:
+        return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+    except OSError:
+        return "unknown"
+
+
+_STARTED_SHA = _own_sha()
+_STARTED_AT = time.time()
+
+
+def code_signature() -> dict:
+    """{file: (mtime_ns, size)} of every Syndicate module this process has loaded. A long-running loop compares it with a later reading: when a load replaced a file, the loop is running old code."""
+    out = {}
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None)
+        if name.startswith("syndicate") and f and f.endswith(".py"):
+            try:
+                st = os.stat(f)
+                out[f] = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                pass
+    return out
+
+
+def code_changed(before: dict) -> list[str]:
+    """The files that changed (or vanished) on disk since `before` was read."""
+    now = code_signature()
+    return sorted(f for f, v in before.items() if now.get(f) != v)
+
+
+def code_info() -> dict:
+    """What this process is running: the module's own hash when it started, the rules it watches, when it started. Written into the state file so the page can say what is being watched."""
+    return {"sha": _STARTED_SHA, "rules": [r["name"] for r in RULES], "started": _STARTED_AT}
+
+
 WATCH_STATES = ("no_book", "fails_fanatics")
 WATCH_EVERY_S = 45.0
 
@@ -232,7 +270,7 @@ def update(root, now: float | None = None) -> dict:
         elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
             a["status"] = "unknown"          # the game left the box without a final we saw
             _log(root, {"event": "result_unknown", "at": now, "key": key})
-    st = {"updated": now, "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600}}
+    st = {"updated": now, "code": code_info(), "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600}}
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")
@@ -270,7 +308,7 @@ def current(root, now: float | None = None) -> dict:
     st = _load(Path(root) / "scenario" / STATE)
     rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
     rows.sort(key=lambda a: -float(a.get("fired_at") or 0))
-    out = {"on": True, "alerts": rows[:10], "updated": st.get("updated")}
+    out = {"on": True, "alerts": rows[:10], "updated": st.get("updated"), "code": st.get("code")}
     out.update(job_status(root, st.get("updated"), now))
     try:
         from syndicate.features.scenario import webpush
