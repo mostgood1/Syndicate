@@ -60,9 +60,16 @@ def bet_slip_placed():
     return jsonify({"ok": True, "id": rec.get("id"), "odds": rec.get("odds"), "stake": rec.get("stake")}), 200
 
 
+def _watch_label_enabled() -> bool:
+    """Display only, default OFF: adds a 'Watch' line to college totals picks. It never hides a pick or changes a stake, price or grade."""
+    import os
+
+    return str(os.environ.get("SYNDICATE_BET_SLIP_WATCH_LABEL") or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
 @bet_slip_bp.get("/bet-slip")
 def bet_slip_page():
     from syndicate.features.shared.bet_slip import bet_slip_enabled
 
-    response = render_template("bet_slip.html", enabled=bet_slip_enabled())
+    response = render_template("bet_slip.html", enabled=bet_slip_enabled(), watch_label=_watch_label_enabled())
     return response, 200, {"Cache-Control": "no-store"}
