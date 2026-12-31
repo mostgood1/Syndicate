@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 STAGES = (("all", "All possible bets"), ("opportunity", "Opportunity for betting"), ("place", "Place this bet"))
+WATCH_STAGE = ("watch", "Watch")  # a fourth stage the decision engine may write; shown only when the files carry it
 TOP_N = 5
 _CACHE: dict[str, tuple[float, Any]] = {}
 
@@ -107,6 +108,10 @@ def overview(root: Path, sport=None, phase=None, typ=None, now: float | None = N
         return {"ok": True, "available": False}
     rows = [r for r in counts.get("stages") or [] if _matches(r, sport, phase, typ)]
     n = {"all": sum(int(r.get("all_lines") or 0) for r in rows), "opportunity": sum(int(r.get("opportunity") or 0) for r in rows), "place": sum(int(r.get("place") or 0) for r in rows)}
+    has_watch = any("watch" in r for r in rows) or any(L.get("stage") == "watch" for L in (top or {}).get("lists") or [])
+    stages = STAGES + ((WATCH_STAGE,) if has_watch else ())
+    if has_watch:
+        n["watch"] = sum(int(r.get("watch") or 0) for r in rows)
     reasons = counts.get("reason_text") or {}
     why: dict[str, str] = {}
     for st in ("opportunity", "place"):
@@ -114,7 +119,7 @@ def overview(root: Path, sport=None, phase=None, typ=None, now: float | None = N
             codes = [((r.get("blocked") or {}).get(st)) for r in rows if (r.get("blocked") or {}).get(st)]
             code = max(set(codes), key=codes.count) if codes else None
             why[st] = reasons.get(code) or FALLBACK_REASON.get(code or "", "Nothing has reached this stage yet.")
-    lists: dict[str, list] = {s: [] for s, _ in STAGES}
+    lists: dict[str, list] = {s: [] for s, _ in stages}
     for L in (top or {}).get("lists") or []:
         if _matches(L, sport, phase, typ) and L.get("stage") in lists:
             lists[L["stage"]] += [brief(x, now) for x in L.get("items") or []]
@@ -124,9 +129,17 @@ def overview(root: Path, sport=None, phase=None, typ=None, now: float | None = N
     age = _age_s(counts.get("updated_at"), now)
     proven = counts.get("proven") or {}
     return {"ok": True, "available": True, "updated_at": counts.get("updated_at"), "age_s": age, "stale": age is None or age > float(stale_after), "model_version": counts.get("model_version"),
-            "unproven": not proven.get("any"), "why_unproven": proven.get("why_empty"), "funnel": [{"stage": s, "label": lab, "n": n[s]} for s, lab in STAGES],
+            "unproven": not proven.get("any"), "why_unproven": proven.get("why_empty"), "funnel": [{"stage": s, "label": lab, "n": n[s]} for s, lab in stages],
             "why_empty": why, "lists": lists, "sports": sorted({r.get("sport") for r in counts.get("stages") or [] if r.get("sport")}),
             "sample": bool((top or {}).get("sample") or counts.get("sample"))}
+
+
+def rules(root: Path) -> dict:
+    """The decision engine's rules file, returned as written. Not available when it is missing or unreadable."""
+    doc = read(root / "signal_score" / "rules.json")
+    if doc is None:
+        return {"ok": True, "available": False, "message": "not available"}
+    return {"ok": True, "available": True, "rules": doc}
 
 
 def find_line(root: Path, key: str, game_key: str | None) -> dict | None:
@@ -164,7 +177,7 @@ def bet_blocks(line: dict, now: float | None = None, unproven: bool = True) -> l
     import time
     now = now if now is not None else time.time()
     T = lambda t: {"type": "text", "text": t}
-    stage = {"all": "All possible bets", "opportunity": "Opportunity for betting", "place": "Place this bet"}.get(line.get("stage"), "All possible bets")
+    stage = {"all": "All possible bets", "opportunity": "Opportunity for betting", "place": "Place this bet", "watch": "Watch"}.get(line.get("stage"), "All possible bets")
     out = [T(f"{plain_label(line)} is on the {STAGE_NAME.get(stage, stage)} list." + (" Unproven: the scored list has not proved any signal yet, so the chance below is the market's own and there is no edge claimed." if unproven else ""))]
     out += [T(s) for s in reason_sentences(line)]
     sig = line.get("signals") or []
@@ -204,7 +217,7 @@ def age_phrase(a):
     return f"{a / 86400:.0f} days old"
 
 
-STAGE_NAME = {"all": "All possible bets", "opportunity": "Opportunity for betting", "place": "Place this bet"}
+STAGE_NAME = {"all": "All possible bets", "opportunity": "Opportunity for betting", "place": "Place this bet", "watch": "Watch"}
 
 
 def drop_text(d):
