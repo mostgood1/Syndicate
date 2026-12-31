@@ -16,7 +16,7 @@ def _projections(sport: str, game: dict) -> dict:
     return gp.shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
 
 
-def _live_chip(sport: str, page: dict) -> dict | None:
+def _live_chip(sport: str, page: dict, live: bool = True) -> dict | None:
     """The rail's own live chip for this game (same cached scoreboard build the rail reads), with its interval projection refreshed at serve time as the scoreboard does. None when absent."""
     try:
         from syndicate.features.shared.game_chip_intervals import attach_interval_projections
@@ -28,7 +28,7 @@ def _live_chip(sport: str, page: dict) -> dict | None:
         chip = next((dict(c) for c in chips if str(c.get("game_key")) == str(page.get("id"))), None)
         if chip is None:
             return None
-        attach_interval_projections([chip], date, live_only=True)
+        attach_interval_projections([chip], date, live_only=live)
         return chip
     except Exception as exc:  # noqa: BLE001 -- an extra
         print(f"GAME_PAGE_CHIP_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
@@ -57,10 +57,14 @@ def _page(sport: str, eid: str) -> dict:
     probe = gp.build(sport, eid, data_root())
     chip = None
     if probe.get("available"):
-        chip = _live_chip(sport, probe) if probe.get("status") == "live" else None
+        is_live = probe.get("status") == "live"
+        chip = _live_chip(sport, probe) if is_live else None
         proj = gp.chip_projection(chip) if chip else {}
-        if not proj and probe.get("status") != "live":
-            proj = _projections(sport, probe)
+        if not proj and not is_live:
+            proj = _projections(sport, probe)          # NBA / NFL shared loaders first
+            if not proj:                                # NHL, college: the rail's chip projection, same source as the rail
+                chip = _live_chip(sport, probe, live=False)
+                proj = gp.chip_projection(chip) if chip else {}
         if proj:
             probe = gp.build(sport, eid, data_root(), projections=proj)
         if chip:
