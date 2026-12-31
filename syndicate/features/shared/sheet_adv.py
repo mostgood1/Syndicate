@@ -14,7 +14,8 @@ Rules that came with the ask:
   * History is computed against TONIGHT's line, from games BEFORE the slate date in which the player PLAYED.
   * Defence-vs-position RANK is withheld under `MIN_DVP_GAMES` (15) games; the sample is always shown.
   * A teammate out is listed only if he averaged 15+ minutes over his last 10 games.
-  * An injury is used only from its player's LATEST row and only if dated today or yesterday. One feed alone is marked
+  * An injury is used only from its player's LATEST row and only if dated today; yesterday's row counts only for a team
+    whose report for today is not out yet. One feed alone is marked
     `confirmed: false`; it is confirmed only where a second source (the row's own evidence status) agrees.
   * NBA defence-vs-position is this season's (2026-27) or nothing; it never falls back to last season's file.
 """
@@ -278,7 +279,11 @@ class NbaContext:
             if key not in latest or str(r.get("date") or "") >= str(latest[key].get("date") or ""):
                 latest[key] = r
         floor = _prev(slate)
-        return {k: v for k, v in latest.items() if str(v.get("date") or "") >= floor}
+        published = {t for (t, _n), v in latest.items() if str(v.get("date") or "") >= slate}
+        # A team whose report for the slate day is already out is read from THAT report only: a player not on it is not
+        # listed out tonight, whatever yesterday's report said. A team with no report yet falls back to yesterday's rows.
+        return {k: v for k, v in latest.items()
+                if (str(v.get("date") or "") >= slate) or (k[0] not in published and str(v.get("date") or "") >= floor)}
 
     @staticmethod
     def _starters(proc: Path, slate: str) -> dict[str, dict[str, Any]]:
@@ -466,7 +471,7 @@ def _nba_injury_facts(adv: dict[str, Any], ctx: NbaContext, key: str, team: str 
         status = INJURY_USE.get(str(own.get("status") or "").strip().upper(), str(own.get("status") or "").lower())
         agree = bool(evidence) and (status in evidence or evidence in status)
         adv["injury_self"] = {"status": status, "feed_date": own.get("date"), "detail": own.get("injury"),
-                              "confirmed": agree, "sources": ["injuries.csv"] + (["row evidence"] if evidence else [])}
+                              "confirmed": agree, "sources": [own.get("source") or "injuries.csv"] + (["row evidence"] if evidence else [])}
     out = []
     for (t, name), r in ctx.injuries.items():
         if t != team or name == key:
@@ -481,7 +486,8 @@ def _nba_injury_facts(adv: dict[str, Any], ctx: NbaContext, key: str, team: str 
             continue                       # a bench player's absence changes nobody's usage
         out.append({"player": r.get("player"), "status": status, "feed_date": r.get("date"), "detail": r.get("injury"),
                     "avg_min_l10": round(avg, 1), "games_basis": len(recent), "confirmed": False,
-                    "sources": ["injuries.csv"]})
+                    "sources": [r.get("source") or "injuries.csv"],
+                    "from_slate_report": str(r.get("date") or "") >= ctx.slate})
     out.sort(key=lambda d: (d["status"] != "out", -d["avg_min_l10"]))
     if out:
         adv["teammates_out"] = out

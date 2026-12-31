@@ -207,3 +207,15 @@ def test_a_teammate_under_15_minutes_a_game_is_not_listed(tmp_path):
     rows = [_row(player="Ann Star")]
     sa.attach_nba(rows, SLATE, root)
     assert rows[0]["adv"]["teammates_out"][0]["player"] == "Bench Guy" and rows[0]["adv"]["teammates_out"][0]["avg_min_l10"] == 16.0
+
+
+def test_a_team_with_todays_report_ignores_yesterdays_out_rows(tmp_path):
+    root = _nba_root(tmp_path)
+    proc = root / "nba_source" / "data" / "processed"
+    for path in proc.glob("recon_props_2026-12-*.csv"):
+        path.write_text(path.read_text().replace("Bench Two,BBB,2,1,1,0,0,0,0,0,0,0,0,0,espn", "Bench Two,BBB,2,1,1,0,0,0,0,0,0,0,0,25,espn"))
+    inj = root / "nba_source" / "data" / "raw" / "injuries.csv"
+    inj.write_text(inj.read_text() + "BBB,Bench Two,OUT,Out,2026-12-30,nba_official\nBBB,Someone Else,OUT,Out,2026-12-31,nba_official\n")
+    rows = [_row(player="Bob Rival", team="Beta Town Bees", opponent="AAA")]
+    sa.attach_nba(rows, SLATE, root)
+    assert not rows[0]["adv"].get("teammates_out")      # BBB's report for today is out and does not list Bench Two
