@@ -60,9 +60,9 @@
   {% else %}
     <div class="meta">{{ g.title }} · {{ g.start_label }}{% if g.status == 'live' %} · <span class="live">● LIVE</span> {{ g.words }}{% elif g.status == 'final' %} · Final{% endif %}{% if g.tv %} · TV: {{ g.tv|join(', ') }}{% endif %}</div>
     <section class="hero">
-      <div class="team">{% if g.away_logo %}<img class="logo" src="{{ g.away_logo }}" alt="">{% endif %}<span class="badge" {% if g.away_logo %}hidden{% endif %}>{{ g.away_short }}</span><span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
+      <div class="team">{% if g.away_logo %}<img class="logo" src="{{ g.away_logo }}" alt="">{% endif %}<span class="badge" {% if g.away_logo %}hidden{% endif %}>{{ g.away_short[:3]|upper }}</span><span>{{ g.away }}{% if g.teams.away.rating %}<small class="rtg">{{ g.teams.away.rating }}</small>{% endif %}</span>{% if g.away_pts is not none %}<span class="pts">{{ g.away_pts }}</span>{% endif %}</div>
       <div class="at">{{ '–' if g.status != 'pre' else '@' }}</div>
-      <div class="team home">{% if g.home_logo %}<img class="logo" src="{{ g.home_logo }}" alt="">{% endif %}<span class="badge" {% if g.home_logo %}hidden{% endif %}>{{ g.home_short }}</span><span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
+      <div class="team home">{% if g.home_logo %}<img class="logo" src="{{ g.home_logo }}" alt="">{% endif %}<span class="badge" {% if g.home_logo %}hidden{% endif %}>{{ g.home_short[:3]|upper }}</span><span>{{ g.home }}{% if g.teams.home.rating %}<small class="rtg">{{ g.teams.home.rating }}</small>{% endif %}</span>{% if g.home_pts is not none %}<span class="pts">{{ g.home_pts }}</span>{% endif %}</div>
     </section>
 
     <div class="cols">
