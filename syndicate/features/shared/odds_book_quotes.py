@@ -2556,6 +2556,17 @@ def _quote_shard_index(rows: list[dict[str, Any]], cache_key: tuple[str, int, in
     return index
 
 
+STRICT_LINE_ENV = "SYNDICATE_QUOTE_JOIN_STRICT_LINE"
+
+
+def strict_line_mode() -> str:
+    """off (absent, anything else) | mark | on. Read per call, never cached."""
+    import os
+
+    raw = str(os.environ.get(STRICT_LINE_ENV) or "").strip().lower()
+    return raw if raw in ("mark", "on") else "off"
+
+
 def quote_ref_for_bet(
     *,
     sport: Any,
@@ -2682,8 +2693,17 @@ def quote_ref_for_bet(
         narrowed = [row for row in candidates if _selection_matches(row, wanted_selection)]
         candidates = narrowed or candidates
     line_value = _coerce_line(line)
+    line_mismatch = False
     if line_value is not None:
         narrowed = [row for row in candidates if _coerce_line(row.get("line")) == line_value]
+        if not narrowed:
+            # No quote at the bet's own line. The old behaviour kept every line and answered with the main line's price, so a chance worked out at
+            # ONE line could be priced against ANOTHER (NBA 12-31: the csv's average line against the book's). `SYNDICATE_QUOTE_JOIN_STRICT_LINE`:
+            # absent/off = unchanged; `mark` = same answer, stamped `line_mismatch`; `on` = no quote at all.
+            mode = strict_line_mode()
+            if mode == "on":
+                return None
+            line_mismatch = mode == "mark"
         candidates = narrowed or candidates
 
     grouped = quotes_by_market(candidates)
@@ -2698,12 +2718,15 @@ def quote_ref_for_bet(
     # market/selection/line narrowing above has by then filtered the other side
     # out by construction -- it narrows TO one selection, which is exactly what
     # de-vigging needs the complement of.
-    return quote_ref(
+    ref = quote_ref(
         chosen_market,
         chosen_bookmaker=bookmaker,
         now=now,
         market_sides=market_sides_for_quote(identified, chosen_market[0]),
     )
+    if line_mismatch and isinstance(ref, dict):
+        ref["line_mismatch"] = {"asked": line_value, "quoted": ref.get("line")}
+    return ref
 
 
 def _team_tokens(home_team: Any, away_team: Any, matchup: Any) -> set[str]:
