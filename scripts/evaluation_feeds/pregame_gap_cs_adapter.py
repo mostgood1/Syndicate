@@ -81,6 +81,7 @@ for f_ in frames:
                   "favorite size": None if cl is None else ("under 3" if abs(cl) < 3 else ("3 to under 7" if abs(cl) < 7 else ("7 to under 12" if abs(cl) < 12 else "12 or more"))),
                                     "month": f_["date"][:7]}
     f_["tags"] = {k: v for k, v in f_["tags"].items() if v}
+json.dump(frames, open(OUT.replace(".txt", ".frames.json"), "w"))
 res = G.grade(frames, TRAIN); ver = G.verdicts(res["rows"])
 out = []; P = out.append
 P(f"{SPORT} 2026-27 pregame gap record from as-published numbers stamped before kickoff. Games graded {len(frames)}; dates {min(f['date'] for f in frames)}..{max(f['date'] for f in frames)}; train = date up to {TRAIN//100}-{TRAIN%100:02d}, check = later (up to {LAST}).")
