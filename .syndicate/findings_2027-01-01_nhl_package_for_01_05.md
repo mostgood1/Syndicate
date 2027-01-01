@@ -47,3 +47,9 @@ Every Brier in this note is the RAW model (`p_home_ml_raw`) from the last write 
 
 ### Registration change, 2027-01-01 18:40Z (before anything from 12-14 on is opened)
 The holdout pass mark above is unchanged, but it is graded on raw numbers rebuilt with team ratings through the day BEFORE each game (`scripts/nhl_leak_ratings_check.py` method: cached play-by-play, saved lambdas rescaled by the clean/leaky projection ratio), not on the saved files as written. Guard added, default off: `SYNDICATE_NHL_XG_STRICT_CUTOFF` makes `refresh_inseason_team_xg` use only games dated before today's ET date. The evening file bets are made from is built before the games and is unaffected; the guard is for clean records.
+
+## Why we like the underdog, and what the package does about it (2027-01-01, 459 games through 12-13; clean raw ratings, raw vs close)
+- Gaps of 2.5 points or more: 276 of 459 games. 89% of them (247) are on the UNDERDOG side (we say 44.9%, market 38.9%, result 34.4%); the 29 on favorites: we 57.8%, market 53.9%, won 55.2%. Home-side picks 33%, away 67%.
+- Regressing the gap (raw minus close, points) on the close: slope -30 points per 1.0 of close probability. Our raw number is too FLAT: the favorite is 3 points too low at a 60% close, the underdog 3 points too high at 40%. That, not any single input, produces most of the big gaps.
+- Back-to-back explains the smaller part: gap +4.1 points when the home club is on one, -3.4 when the away club is. (Goalie and recent-form inputs are not stamped per game in the files I can read, so they are not separated here.)
+- Package (all three on): mean gap -1.51 -> -0.49; games with a 2.5-point gap 276 -> 247; the big gaps shrink from 5.8 to 4.3 points on average and 219 of 276 shrink. It reduces the disagreement but leaves the underdog lean. A flatness fix (a stretch of the model's log-odds toward the market-implied spread) is the next candidate, not built.
