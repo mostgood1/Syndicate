@@ -177,16 +177,23 @@ def test_tonight_facts():
     assert sr.with_without_fact(ww, "player_points", 15.5, 1)["stance"] == "for"
 
 
-def test_nhl_with_without_names_map_to_codes_on_the_real_file():
-    import csv, os
+def test_all_32_nhl_names_map_to_distinct_codes():
     from syndicate.features.shared import sport_reason as sr
-    assert sr.nhl_team_code("Montréal Canadiens") == "MTL" and sr.nhl_team_code("CGY") == "CGY" and sr.nhl_team_code("Nowhere") is None
-    fn = "/tmp/claude-1002/tn/src/tonight_with_without_nhl.csv"
-    if not os.path.exists(fn):
-        import pytest; pytest.skip("real file not on this machine")
-    import tempfile, shutil
-    d = tempfile.mkdtemp()
-    shutil.copy(fn, f"{d}/ww_nhl.csv")
-    t = sr.load_tonight_nhl(d)
+    names = ["Anaheim Ducks", "Boston Bruins", "Buffalo Sabres", "Calgary Flames", "Carolina Hurricanes", "Chicago Blackhawks", "Colorado Avalanche",
+             "Columbus Blue Jackets", "Dallas Stars", "Detroit Red Wings", "Edmonton Oilers", "Florida Panthers", "Los Angeles Kings", "Minnesota Wild",
+             "Montréal Canadiens", "Nashville Predators", "New Jersey Devils", "New York Islanders", "New York Rangers", "Ottawa Senators",
+             "Philadelphia Flyers", "Pittsburgh Penguins", "San Jose Sharks", "Seattle Kraken", "St. Louis Blues", "Tampa Bay Lightning",
+             "Toronto Maple Leafs", "Utah Mammoth", "Vancouver Canucks", "Vegas Golden Knights", "Washington Capitals", "Winnipeg Jets"]
+    codes = [sr.nhl_team_code(n) for n in names]
+    assert len(names) == 32 and None not in codes and len(set(codes)) == 32
+    assert sr.nhl_team_code("CGY") == "CGY" and sr.nhl_team_code("Nowhere") is None
+
+
+def test_nhl_with_without_fixture_from_the_real_file(tmp_path):
+    import shutil
+    from pathlib import Path
+    from syndicate.features.shared import sport_reason as sr
+    shutil.copy(Path(__file__).parent / "fixtures" / "ww_nhl_sample.csv", tmp_path / "ww_nhl.csv")
+    t = sr.load_tonight_nhl(str(tmp_path))
     assert t["ww_unmapped"] == set()
-    assert any(k[1] == "CGY" for k in t["ww_name"]) and any(k[1] == "MTL" for k in t["ww_name"])
+    assert {k[1] for k in t["ww_name"] if len(k[1]) == 3} >= {"CGY", "MTL", "DAL", "NYR", "OTT", "PIT", "TBL", "VGK", "WSH", "WPG"}
