@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ONE-SNAPSHOT CHECK: does The Odds API historical data hold IN-PLAY NFL totals? Costs 10 credits (1 snapshot x 1 market x 1 region).
-Run by Amyn on the laptop:   ODDS_API_KEY=<key> python3 odds_history_check.py --yes
+Run by Amyn on the laptop:   bash odds_history_check.sh   (it reads the key from ~/inplay/.env, checks this file's hash, and asks for a typed YES 10)
+  or directly:                ODDS_API_KEY=<key> python3 odds_history_check.py --yes
 What it does, and ONLY this:
   1. GET /v4/sports (costs nothing) to read your credit balance BEFORE.
   2. ONE call: GET /v4/historical/sports/americanfootball_nfl/odds?regions=us&markets=totals&date=2026-11-01T20:00:00Z   (10 credits)
@@ -15,7 +16,7 @@ if '--yes' not in sys.argv:
     print('Dry run: nothing sent. Add --yes to make the one 10-credit call.'); sys.exit(0)
 key = os.environ.get('ODDS_API_KEY')
 if not key: print('Set ODDS_API_KEY in the environment first.'); sys.exit(1)
-B = 'https://api.the-odds-api.com/v4'
+B = os.environ.get('ODDS_API_BASE', 'https://api.the-odds-api.com') + '/v4'   # override is for offline tests only
 def get(path, **q):
     q['apiKey'] = key
     url = B + path + '?' + '&'.join(f'{k}={v}' for k, v in q.items())

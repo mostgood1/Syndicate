@@ -29,7 +29,7 @@ for e, plist in bypoll.items():
     i = eid(e)
     if not i or i not in DG: continue
     plist.sort(key=lambda x: x[0]); used = set()
-    for dr in sorted(DG[i], key=lambda x: (x['endPeriod'], -(x['endTime']['minutes'] * 60 + x['endTime']['seconds']))):
+    for dr in sorted([x for x in DG[i] if x.get('endTime') and x.get('endPeriod')], key=lambda x: (x['endPeriod'], -(x['endTime']['minutes'] * 60 + x['endTime']['seconds']))):
         k = KIND.get(dr['driveResult'])
         if not k or k in used: continue
         ep, ec = dr['endPeriod'], dr['endTime']['minutes'] * 60 + dr['endTime']['seconds']
