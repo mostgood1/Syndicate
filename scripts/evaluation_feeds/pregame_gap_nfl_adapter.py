@@ -43,12 +43,12 @@ def frames_for(pattern, published_only):
             kick = dt.datetime.fromisoformat(s["gameday"] + "T" + (s["gametime"] or "13:00")).replace(tzinfo=ny).timestamp()
             gen = dt.datetime.fromisoformat(r["generated_at"]).timestamp()
             if published_only and gen >= kick: skipped += 1; continue
-            if r["game_id"] in fr and fr[r["game_id"]]["gen_at"] <= gen: continue
+            if r["game_id"] in fr and ((fr[r["game_id"]]["gen_at"] >= gen) if published_only else (fr[r["game_id"]]["gen_at"] <= gen)): continue   # published games: keep the LAST version saved before kickoff; rebuilds: earliest
             hs, as_ = f(s["home_score"]), f(s["away_score"]); sl = f(s["spread_line"]); tl = f(s["total_line"])
             po = f(s["over_odds"]) or -110; pu = f(s["under_odds"]) or -110; ph = f(s["home_spread_odds"]) or -110; pa = f(s["away_spread_odds"]) or -110
             snap = {"nflverse": {"spread": (-sl, ph, pa), "total": (tl, po, pu), "ml": (f(s["home_moneyline"]), f(s["away_moneyline"]))}}
             fr[r["game_id"]] = dict(sport="nfl", season=int(s["season"]), game=r["game_id"], date=s["gameday"], week=int(s["week"]), group="regular" if s["game_type"] == "REG" else "postseason", gen_at=gen, kick=kick,
-                                    model_margin=f(r["margin_mean"]), model_total=f(r["total_mean"]), model_pwin_home=f(r["home_win_rate"]), margin=hs - as_, total=hs + as_, snap={"close": snap, "pub": snap})
+                                    model_margin=(-f(r["margin_mean"]) if (r.get("home_team") and r.get("home_team") == s["away_team"] and f(r["margin_mean"]) is not None) else f(r["margin_mean"])), model_total=f(r["total_mean"]), model_pwin_home=(1 - f(r["home_win_rate"]) if (r.get("home_team") and r.get("home_team") == s["away_team"] and f(r["home_win_rate"]) is not None) else f(r["home_win_rate"])), margin=hs - as_, total=hs + as_, snap={"close": snap, "pub": snap})
     return list(fr.values()), skipped
 import json
 EXC = {"under 2": (0, 2), "2-4": (2, 4), "4-7": (4, 7), "7-10 (exclusive)": (7, 10), "10+ (side)": (10, None)}
@@ -56,6 +56,7 @@ CARDS, OTHER = [], []
 out = []; P = out.append
 for label, pat, pub in (("2026 as published (generated before kickoff)", f"{W}/proj/wk*.csv", True), ("2025 rebuilt on 2026-08-01 (NOT as published)", f"{W}/proj/y25_wk*.csv", False)):
     fr, sk = frames_for(pat, pub)
+    if pub: json.dump(fr, open(OUT.replace(".txt", ".frames.json"), "w"))
     P(f"\n##### {label}: {len(fr)} games graded" + (f" ({sk} projections skipped because the file was written after kickoff)" if pub else ""))
     if len(fr) < 10: continue
     res = G.grade(fr, 99, books=("nflverse",), views=("close",))
