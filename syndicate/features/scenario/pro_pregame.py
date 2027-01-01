@@ -94,7 +94,8 @@ def for_game(sport, root, game, now):
         aw, an = f(r.get("anchor_weight")), str(r.get("anchor_state") or "")
         if an == "anchored" and aw:
             ours.append("That win chance is blended %d%% of the way toward the market's price, so it is not fully our own." % round(aw * 100))
-    ours.append("Made %s." % FP._when(mt, now))
+    if mt:      # the time the day's projection file was last written (its own modified time), never the time this page was built
+        ours.append("Our file for this day was last written %s." % FP._when(mt, now))
     secs = [{"h": "Our number", "lines": ours}]
     lines, books, gaps = game.get("lines") or {}, [], []
     row, who = FP._view_row(lines.get("spread"))
@@ -102,7 +103,8 @@ def for_game(sport, root, game, now):
         hl = f(row["home_line"])
         books.append("%s spread: %s %s, %s %s." % (who, home, FP._sgn(hl), away, FP._sgn(-hl)))
         bfav, bmg = (home, -hl) if hl <= 0 else (away, hl)
-        gaps.append("Margin: we have %s by %.1f; the book has %s by %.1f." % (fav, fmg, bfav, bmg) if fmg > 0 else "Margin: we have the game even; the book has %s by %.1f." % (bfav, bmg))
+        if sport == "nba":      # hockey's 1.5 is a fixed handicap, not the book's margin, so hockey gets no margin line
+            gaps.append("Margin: we have %s by %.1f; the book has %s by %.1f." % (fav, fmg, bfav, bmg) if fmg > 0 else "Margin: we have the game even; the book has %s by %.1f." % (bfav, bmg))
     row, who = FP._view_row(lines.get("total"))
     if row and f(row.get("line")) is not None:
         tl = f(row["line"])
@@ -121,4 +123,4 @@ def for_game(sport, root, game, now):
         secs.append({"h": "The gap", "lines": gaps + ["A gap is where we and the book differ. It is not a reason to bet."]})
     else:
         secs.append({"h": "The books' number", "lines": ["No sportsbook line for this game in our feed. Our number stands on its own, with nothing to compare it to."]})
-    return {"available": True, "made_at": datetime.fromtimestamp(mt, timezone.utc).isoformat(timespec="seconds"), "sections": secs}
+    return {"available": True, "made_at": datetime.fromtimestamp(mt, timezone.utc).isoformat(timespec="seconds") if mt else None, "sections": secs}
