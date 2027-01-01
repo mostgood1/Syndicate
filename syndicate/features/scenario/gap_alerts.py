@@ -164,6 +164,34 @@ def at_half(sport: str, state: dict, seg: str, now: float, gid, rows):
     return True, not any(r.get("age_s") is not None and r["age_s"] <= now - first for r in rows)
 
 
+def foul_table(root) -> dict:
+    """Late-foul allowance, measured per league by the games owner: `scenario/late_foul_adjust.json` {"ncaaw": [{"max_left_s": 240, "max_margin": 8, "add": 3.0}, ...]} (first matching row wins, full game only).
+    Absent, empty or unreadable means no change: our number is compared as it is."""
+    try:
+        t = json.loads((Path(root) / "scenario" / "late_foul_adjust.json").read_text(encoding="utf-8"))
+        return t if isinstance(t, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def foul_add(table: dict, league: str, state: dict, home, away, seg: str) -> float:
+    if seg != "g" or not table.get(league):
+        return 0.0
+    try:
+        left, margin = float((state or {}).get("clockSeconds") or 0), abs(float(home) - float(away))
+    except (TypeError, ValueError):
+        return 0.0
+    if int((state or {}).get("period") or 0) < (2 if league == "ncaamb" else 4):
+        return 0.0
+    for r in table[league]:
+        try:
+            if left <= float(r["max_left_s"]) and margin <= float(r["max_margin"]):
+                return float(r["add"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return 0.0
+
+
 def _foul_note(item: dict, direction: str) -> str:
     st = item["state"]
     try:
@@ -206,11 +234,12 @@ def alert_for(item: dict, now: float) -> dict | None:
     chk = f"checked {int(lage)} s ago" if lage is not None else "check time unknown"
     score = f"{item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}"
     word = "above" if gap > 0 else "below"
+    fa = float(item.get("foul_add") or 0)
     ours_s, line_s = f"{float(item['ours']):.1f}", f"{float(row['line']):g}"
     lead = f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours {ours_s} vs Market {book} {line_s}"
     text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the line (it leans {direction}). {score}, {item['clock']}. "
             f"{'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
-            f"Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup).{_foul_note(item, direction)} Not a bet call. Display only.")
+            f"Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup).{(f' Our number includes +{fa:g} for late fouling (measured table).') if fa else _foul_note(item, direction)} Not a bet call. Display only.")
     parts = [{"t": f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours ", "b": False}, {"t": ours_s, "b": True}, {"t": f" vs Market {book} ", "b": False}, {"t": line_s, "b": True}, {"t": f" ({direction}{price_txt.replace(', ' + direction, '')}), {item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}, {item['clock']}", "b": False}]
     return {"rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
             "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
@@ -304,6 +333,7 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
     for sport, league in SPORTS.items():
         cfg = SL.SLATES[league]
         thr = threshold_for(root, league)
+        ftab = foul_table(root)
         lines = SL._load(root, cfg["lines"]).get("games") or {}
         for eid, rec in latest_by_game(root, sport, now).items():
             st = rec.get("state") or {}
@@ -334,7 +364,7 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
                 left = float(st.get("clockSeconds") or 0)
                 out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
                             "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
-                            "state": st, "seg": seg, "ours": got[0], "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
+                            "state": st, "seg": seg, "ours": got[0] + foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
     return out
 
 

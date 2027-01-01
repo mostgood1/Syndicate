@@ -284,3 +284,13 @@ def test_the_headline_the_alert_and_the_job_give_the_same_number_for_the_same_ga
     assert SL._live_ours(tmp_path, "ncaaw", "7", "g", now)["value"] == 146.4
     assert GA.resim_for(tmp_path, "ncaaw", "7", "g", now + 400) is None                 # past the freshness limit: no live number, the table takes over
     GA._RESIM_CACHE.clear()
+
+
+def test_late_foul_table_hook_empty_means_no_change_and_a_row_adds_to_ours(tmp_path):
+    assert GA.foul_table(tmp_path) == {} and GA.foul_add({}, "ncaaw", {"period": 4, "clockSeconds": 100}, 60, 58, "g") == 0.0
+    t = {"ncaaw": [{"max_left_s": 240, "max_margin": 8, "add": 3.0}]}
+    assert GA.foul_add(t, "ncaaw", {"period": 4, "clockSeconds": 100}, 60, 58, "g") == 3.0
+    assert GA.foul_add(t, "ncaaw", {"period": 4, "clockSeconds": 100}, 80, 58, "g") == 0.0
+    assert GA.foul_add(t, "ncaaw", {"period": 4, "clockSeconds": 100}, 60, 58, "h1") == 0.0
+    a = GA.alert_for({**_item(ours=140.0, per=4, left=200, rows=[{"book": "draftkings", "line": 146.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]), "foul_add": 3.0}, 1.0)
+    assert "includes +3 for late fouling" in a["text"]
