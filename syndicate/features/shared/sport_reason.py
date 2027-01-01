@@ -763,18 +763,20 @@ def price_worth_taking(check: Mapping[str, Any]) -> bool | None:
 
 # ---- NBA prop line history from the saved opening quotes ------------------------------------------------------------------
 
-def nba_prop_lines(dirpath: str) -> dict[tuple[str, str], list[tuple[str, float]]]:
+def nba_prop_lines(dirpath: str, files: Sequence[str] | None = None) -> dict[tuple[str, str], list[tuple[str, float]]]:
     """{(player, market): [(game start, main line)...]} oldest first, from `open_<date>.csv` files (player rows of the saved opening
     quotes). Main line per game = median over books of the line whose over price is nearest even money, at the first snapshot."""
     import csv, glob, statistics
     best: dict[tuple[str, str, str], dict[str, tuple[float, float]]] = {}
     first: dict[tuple[str, str, str], str] = {}
-    for fn in sorted(glob.glob(f"{dirpath}/open_*.csv")):
+    for fn in (sorted(files) if files is not None else sorted(glob.glob(f"{dirpath}/open_*.csv"))):
         with open(fn, newline="") as fh:
             for rec in csv.reader(fh):
                 if len(rec) < 9 or rec[5] != "Over":
                     continue
                 ts, ev, start, book, mkt, _o, pl, pt, px = rec[:9]
+                if not pl or not mkt.startswith("player_"):
+                    continue
                 key = (pl, mkt, ev)
                 if key in first and first[key] != ts[:13]:
                     continue
