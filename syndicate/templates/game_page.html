@@ -69,9 +69,9 @@
       {% endif %}{% if part == 'top' %}
       {% if c.card.big_gap and c.big_line %}<div class="warn"><b>Big gap.</b> {{ c.big_line }}</div>{% endif %}
       {% endif %}{% if part == 'out' %}
-      <h2>Who is out <small>{{ c.out.text }}</small></h2>
+      <h2>Who is out{% if c.out.read %} <small>{{ c.out.text }}</small>{% endif %}</h2>
       <div class="card">{% if c.out.read %}{% for tm in c.out.teams %}<div class="row"><div><b>{{ tm.team }}</b>{% for p in tm.players %}<span class="sub">{{ p.name }}, {{ p.pos }} · {{ p.status }}</span>{% endfor %}</div></div>{% endfor %}{% else %}<div class="note">{{ c.out.text }}</div>{% endif %}</div>
-      {% if c.record or c.measured %}<h2>How we have done</h2>
+      {% if c.record or c.measured %}<h2>How we have done <small>{{ 'our pregame record' if g.status != 'pre' else '' }}</small></h2>
       <div class="card">{% for l in c.record %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ l }}</span></div></div>{% endfor %}{% for l in c.measured %}<div class="row"><div><span class="sub">{{ l }}</span></div></div>{% endfor %}</div>{% endif %}
       {% endif %}{% if part == 'why' %}
       {% if c.why %}<h2>Why our number is what it is</h2>
@@ -92,13 +92,14 @@
     <div class="cols">
     <div>
       {% if g.status == 'pre' %}{{ college_block(g, 'top') }}{% endif %}
-      {% if g.status == 'live' and g.ours.live %}
-      <h2>Our live number <small>{{ g.ours.sim_ran_label }}</small></h2>
+      {% if g.status == 'live' and g.ours.live %}{% set o = g.ours %}{% set old = (o.sim_age_s or 0) > 300 %}
+      <h2>Our live number <small style="{{ 'color:var(--gold);font-weight:700' if old }}">{{ o.sim_ran_label }}{% if o.sim_age_s is not none %} · {{ 'just now' if o.sim_age_s < 60 else ((o.sim_age_s // 60) ~ ' min ago') if o.sim_age_s < 3600 else ((o.sim_age_s // 3600) ~ ' h ago') }}{% if old %} · OLD, a fresh one is due{% endif %}{% endif %}</small></h2>
       <div class="card" style="padding:16px">
-        <div class="tiles" style="grid-template-columns:repeat(2,1fr)">
-          {% for key, title in (('spread','Projected final margin'),('total','Projected final total')) %}{% set o = g.ours[key] %}{% if o %}{% set fq = (g.lines|selectattr('market','equalto',key)|first).fanatics %}<div class="tile"><div class="th">{{ title }}</div><div class="tb">{{ o.text if key == 'spread' else ('%.1f' % o.value) }}</div>{% if fq %}<div class="ts fan">Fanatics now: {{ fq.text }}</div><div class="ts">{{ (g.lines|selectattr('market','equalto',key)|first).fanatics.age }} ago</div>{% endif %}</div>{% endif %}{% endfor %}
+        {% if o.final %}<div style="font-size:26px;font-weight:800;margin-bottom:12px">{{ o.final.away_name }} {{ o.final.away }}, {{ o.final.home_name }} {{ o.final.home }} <small style="font-size:13px;font-weight:400;color:var(--muted)">our projected final</small></div>{% endif %}
+        <div class="tiles">
+          {% for key, title in (('spread','Margin'),('total','Total')) %}{% set ov = o[key] %}{% if ov %}{% set row = (g.lines|selectattr('market','equalto',key)|first) %}<div class="tile"><div class="th">{{ title }}</div><div class="tb">{{ (ov.team ~ ' by ' ~ ov.margin) if key == 'spread' and ov.margin else ('Even' if key == 'spread' else ov.text) }}</div>{% if row.fanatics %}<div class="ts fan">Fanatics now: {{ row.fanatics.text }}</div><div class="ts">{{ row.fanatics.age }} ago</div>{% endif %}</div>{% endif %}{% endfor %}
+          {% if o.ml %}<div class="tile"><div class="th">Win chance</div><div class="tb">{{ (o.ml.prob * 100)|round|int }}%</div><div class="ts">{{ o.ml.team }}</div></div>{% endif %}
         </div>
-        <div class="note" style="padding:8px 0 0">{{ g.ours.wording }} · the same source as the rail's card.</div>
       </div>
       {% endif %}
       {% if g.status == 'live' %}
@@ -133,7 +134,7 @@
         {% endfor %}
       </table></div>
       {% if g.status != 'live' and g.ours.sim_ran_label %}<div class="note">Our line: {{ g.ours.sim_ran_label }}.</div>{% endif %}
-      {% if g.status == 'live' and g.ours.live %}<div class="note">{{ g.ours.wording }} · {{ g.ours.sim_ran_label }}, the same source as the rail's card.</div>{% elif g.status == 'live' and g.ours.available %}<div class="note">Our pregame sim (not live): {% if g.ours.spread %}{{ g.ours.spread.text }}{% endif %}{% if g.ours.total %} · total {{ g.ours.total.text }}{% endif %}{% if g.ours.ml %} · {{ g.ours.ml.text }}{% endif %}</div>{% endif %}
+      {% if g.status == 'live' and g.ours.available and not g.ours.live %}<div class="note">Our pregame sim (not live): {% if g.ours.spread %}{{ g.ours.spread.text }}{% endif %}{% if g.ours.total %} · total {{ g.ours.total.text }}{% endif %}{% if g.ours.ml %} · {{ g.ours.ml.text }}{% endif %}</div>{% endif %}
 
 
       {% endif %}

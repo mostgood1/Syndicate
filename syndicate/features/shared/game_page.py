@@ -268,6 +268,10 @@ def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, 
     tot = p.get("totals")
     if tot and tot.get("projected") is not None:
         out["total"] = {"value": round(float(tot["projected"]), 1), "text": f"{float(tot['projected']):.1f}"}
+    if out.get("spread") and out.get("total"):
+        m = float(sp["projected"])            # home margin; the same two numbers as the tiles, so the score below cannot disagree with them
+        t = float(tot["projected"])
+        out["final"] = {"home": round((t + m) / 2), "away": round((t - m) / 2), "home_name": _abbr(home), "away_name": _abbr(away)}
     return out
 
 
@@ -838,6 +842,11 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     g = {**g, "league_slug": sport, "period": raw.get("period"), "clock": raw.get("clock"), "situation": raw.get("situation") or {}, "plays": raw.get("plays")}
     table = lines_table(g)
     ours = our_numbers(g, projections)
+    if ours.get("sim_ran"):
+        try:
+            ours["sim_age_s"] = max(0, int(now - datetime.fromisoformat(str(ours["sim_ran"]).replace("Z", "+00:00")).timestamp()))
+        except ValueError:
+            pass
     fan = {r["market"]: r["fanatics"] for r in table}
     cur = {"total": _num((fan.get("total") or {}).get("line")), "spread_home": _num((fan.get("spread") or {}).get("line"))}
     mom = momentum(raw.get("plays"), g.get("away"), g.get("home"), sport, g["status"])
@@ -854,7 +863,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         cc = GC.football_card(sport, root, card["game"], now)
         sec = {x.get("h"): x.get("lines") or [] for x in ((cc or {}).get("sections") or [])}
         college = {"card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
-                   "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
+                   "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x) and str(x) not in GC.summary(root, sport)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
     shown = [r for r in table if r["fanatics"] or r["other"] or ours.get(r["market"])]
     return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "lines_shown": shown, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
