@@ -21,3 +21,6 @@ Edge and accuracy are reported separately: edge = return at the book's price aga
 
 ## Tries counted
 Q1 1 set of delay cuts (5 delays) x books with at least 15 rows; Q1 skip rule 1; Q2 main 1 (thirds of 1 pace measure: last 4 minutes; the 4th-quarter pace is shown but is the same try only if reported beside it); Q2 widened 1 (extra); Q3 1. Total 5 tries plus the rebuild check.
+
+## Amendment 1 (2027-01-01, written after the first run, before anything was concluded)
+The first run showed the rebuild cannot reproduce the recorder's 8 forward rows: our change-only quote log holds no quotes for 14 of the 27 women's games that reached a 20+ lead in Q4 on 12-30/12-31, and a book's `book_updated_at` in the log is often older than 60 s even when the line is live. So the registered 60 s freshness gives only 3 forward rows and 66 history rows. I ALSO ran the same rule with freshness 300 s (labelled sensitivity, extra try 6; it picks stale high lines and is biased up) and the lead-15 widening (extra try 7, the widened Q2 above). All three outputs are in data_2027-01-01_womens_blowout_three_questions_*.txt. The Q1 and Q3 forward numbers need the recorder's own 8 rows (line and price at the alert, +15..+60 s) and are marked "needs the recorder rows" in the report.
