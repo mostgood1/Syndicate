@@ -856,6 +856,21 @@ def ask_board():
         return jsonify({"ok": True, "enabled": True, "available": False, "games": []})
 
 
+@scenario_bp.route("/api/ask/pregame_card")
+def ask_pregame_card():
+    """A college basketball game that has not started: our number first, then the books' number and the gap. Display only."""
+    league = str(request.args.get("league") or "")
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        if not ncaab_enabled() or league not in ("ncaamb", "ncaaw"):
+            return jsonify({"ok": True, "enabled": False})
+        return jsonify({"ok": True, "enabled": True, **SL.pregame_card(league, data_root(), str(request.args.get("id") or "")[:40])})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_PREGAME_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False})
+
+
 @scenario_bp.route("/api/ask/board_card")
 def ask_board_card():
     """One board game with every book's moneyline, spread and total (Fanatics first). Display only."""
