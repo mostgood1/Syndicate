@@ -778,6 +778,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-10: lane nfl-props-kickoff opened in this area by session 443e058e-51b8-4f19-ab6d-55388dee9426 (scripts/lane_open.py --area football).
 - 2026-12-12 7:01 PM CST #835 POST-LOAD CHECK at Army-Navy (scheduled task ncaaf835-postload-armynavy-1212): MET -- calibration anchored on 101 of 101 live ticks, 0 damping lines, both GLOBAL lines on all three roles, k=1, 0 tick errors. (The ncaaf-margin-aware-endgame line was skipped: that lane is CLOSED and has no `### ` block to anchor on.) Read-only; betting change no.
 - CHILD 2026-12-24: lane nfl-total-close-anchor opened in this area by session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9 (scripts/lane_open.py --area nfl-games).
+- CHILD 2027-01-01: lane nfl-rest-gate opened in this area by session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9 (scripts/lane_open.py --area nfl-games).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1328,6 +1329,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: node-run test of the ordering and row text; a headless render at 1280 and 390 px when a browser exists; then a web-only load bundle with the question engine thread
 - Blocked by: question engine thread holds ask.js, ask.html, scenario.css (PR 584 in CI): the two small hooks are theirs
+
+### nfl-rest-gate — OPEN — opened 2027-01-01 — session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9
+- Area: nfl-games
+- Goal: Default-off display gate: label NFL games whose usual starters are out or resting on two sources, withhold the model cross-check for them; early warning for a locked top seed. Display only.
+- Files: syndicate/features/nfl/rest_gate.py, scripts/build_nfl_rest_context.py, syndicate/features/shared/most_likely.py, tests/test_nfl_rest_gate.py
+- Hypothesis: A game with 4+ usual starters out on two sources is one where the model number (rated from season plays whoever plays) should not be shown as a cross-check.
+- Falsification test: Gate flags a game whose starters actually play, or changes any candidate number, price or rank.
+- Verification: tests/test_nfl_rest_gate.py; candidates byte-identical with env absent; offline run on the 01-01 status file flags no week-17 game yet.
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
