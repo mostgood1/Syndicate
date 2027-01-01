@@ -44,6 +44,7 @@ def build(*games_json: str) -> list[dict]:
     games.sort(key=lambda g: (g["start"], g["id"]))
     hist = defaultdict(list)          # (team, season) -> [(day, arena_of_game)]: rest and strength restart each season
     gd = defaultdict(list)            # (team, season) -> [goal diff per game so far]
+    gt = defaultdict(list)            # (team, season) -> [total goals in its games so far]
     out = []
     for g in games:
         row = {"id": g["id"], "day": str(g["day"]), "home": g["home"], "away": g["away"], "hs": g["hs"], "as": g["as_"], "so": int(g.get("last") == "SO"), "season": season_of(g["day"])}
@@ -65,8 +66,10 @@ def build(*games_json: str) -> list[dict]:
             n = len(gd[(team, ssn)])
             row[f"{side}_n"] = n
             row[f"{side}_gd"] = sum(gd[(team, ssn)]) / n if n else 0.0
+            row[f"{side}_gt"] = sum(gt[(team, ssn)]) / n if n else float("nan")
         row["usable"] = int(ok)
         out.append(row)
         hist[(g["home"], ssn)].append((g["day"], g["home"])); hist[(g["away"], ssn)].append((g["day"], g["home"]))
         gd[(g["home"], ssn)].append(g["hs"] - g["as_"]); gd[(g["away"], ssn)].append(g["as_"] - g["hs"])
+        gt[(g["home"], ssn)].append(g["hs"] + g["as_"]); gt[(g["away"], ssn)].append(g["hs"] + g["as_"])
     return out
