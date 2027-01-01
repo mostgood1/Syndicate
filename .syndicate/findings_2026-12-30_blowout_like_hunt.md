@@ -242,3 +242,20 @@ Scripts: `extract_pre_props.py`, `box_fetch.py`, `props_common.py`, `props_count
 | J3 4th foul in Q3 | +16.2% [-8.6, +41.2], 36 | +19.0% [-14.6, +52.2], 18 | too few |
 | control: healthy starter (0-1 fouls), same moment, under | -18.0% [-30.2, -5.3], 158 | -6.9% [-23.9, +10.3], 80 | |
 Reading: the earlier set looked like a lead (range above 0 on 158 games), but the unseen 80 games returned about zero. The control also moved from -18% to -7%, so part of the earlier gap was a weak stretch for unders in general. Counts as one try family of three cells (running total about 128). Expected by chance across this round: about 6 early-looking winners; this is one of them.
+
+## Part 14 (2027-01-01): NHL saves (addendum J), NBA teammate out (addendum K), and the night's table
+| id | rule | earlier | later | verdict |
+|---|---|---|---|---|
+| F1 | College football Q4 over, median book | -3.2%, 52 games | +14.3%, 25 games | dead (train negative); too few later |
+| F1r | College football Q4 under | -16.5%, 52 | -18.5%, 25 | dead |
+| F2 | College football trailing team down 9-16, over / under | +5.3% / -12.0%, 16 | -3.9% / -9.9%, 12 | too few |
+| F3 | Men's college, both teams in the bonus, 2nd half, over | +7.1%, 23 games | not opened | too few |
+| F4 | Soccer red card before minute 70, over | +6.2%, 23 | not opened | too few |
+| F5 | Soccer goal before minute 15, over | -3.2%, 47 | not opened | dead |
+| F6 | NBA road team on a back-to-back, pregame total under | -8.6%, 19 (control +8.2%, 57) | not opened | dead |
+| H1-H5 | NBA pregame props, favourite/underdog 6+ unders (points, rebounds, assists), control | -7.2% to -0.2%, 129-263 games | not opened (all at or below 0) | dead |
+| I J1-J3 | NBA live foul trouble, points under | +18.6%, 158 games | -2.9%, 80 games | did not hold; J3 too few |
+| J | NHL pregame saves over, underdog goalie (control: favourite's goalie) | -8.1% [-27, +13], 62 games (control -2.7%, 72) | not opened | dead |
+| K | NBA teammate out, remaining top player over (points / rebounds / assists) | -12.1% (57), -25.3% [-46, -4] (58), -5.7% (58) | not opened | dead |
+Not run: NFL/college football props (no box-score join), NHL live props (no book time), NHL roles (decision engine's rule in test).
+Chance note: about 133 tries, so about 7 will look positive on the first set by luck; the foul-trouble under was one.
