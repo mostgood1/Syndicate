@@ -146,3 +146,6 @@ Cells, each read as OVER and as UNDER (so each cell counts twice):
 Total cells read: 100 (running total about 233).
 Not run: favourite-trailing states (no pre-game line is held live-only), turnover / fourth-down stop / field position (the saved play-by-play holds scores only), NFL (next), NBA and men's college (later).
 Pass mark: a cell is a WATCH if train has 40+ games, its 90% range is above 0, and the later point return is positive on 20+ games. A LEAD needs 40+ later games; PROVEN needs 150 (none can reach these in college football this season). With 100 cells expect about 5 train "range above 0" cells by chance and about 2 to 3 with a positive later return, so one or two WATCH cells are noise. Nothing here is bettable; the result feeds the page's record and the next season.
+
+## Addendum M (2027-01-01): NFL live situations vs the market total, same list as addendum L, written before the NFL run
+Cells: 24 score-state x slot + 2 fast/slow start, each over and under = 52 (no rank or conference groups). Same entry, pass mark and rules. Running total about 285 cells read. Later games opened only for cells with train 40+ games and a range above 0.
