@@ -272,3 +272,26 @@ Verdict: no cell passes the WATCH mark; the market total is not missing by a siz
 NFL, 52 cells (`SPORT=nfl analyze10.py`): two cells have a train range above 0, both in blowouts: lead 17+ at the first Q4 poll, UNDER +34.9% [+13.8, +54.8], 43 games (over -45.1%), Fanatics +26.9%; and lead 17+ in the last 5 minutes of Q4, UNDER +40.8% [+19.2, +63.1], 31 games. Later NFL games: fewer than 8 in each cell, too few to grade. The reason is plausible (garbage-time clock management, teams run the ball and the clock once the game is decided), so this goes on the forward list for the NFL weekend, not a bet. About 3 of 52 cells would show a range above 0 by chance.
 Favourite trailing (addendum N, live spreads, 20 cells, `analyze11.py`): no cell has a range above 0 on train. College football favourite trailing at halftime: fav -8.4% [-24.5, +6.9] (106 games), with a spread of 7+: -2.1% (39 games). Favourite trailing by 8 or less in Q4: fav +11.3% [-8.6, +31.9] (71); last 5 min of Q4: fav +28.3% [-2.9, +59.3] (76), Fanatics +21.5%: the best CFB spread cell, range crosses 0 (the later games were not opened). NFL favourite trailing at halftime: fav +9.3% (43), last 5 min: dog +21.0% [-13.0, +58.2] (33), ranges cross 0; a 7+ favourite trailing at halftime has only 4 NFL games.
 Cells read so far in this situations work: 100 (college football totals) + 52 (NFL totals) + 20 (favourite trailing) = 172; about 305 tries in the whole hunt.
+
+## Part 17 (2027-01-01): NFL blowout Q4 under: audit, free history, cost (addendum O; `analyze12.py`, `nfl_hist_q4.py`)
+1. Audit, train only (before 12-15), one price per game, price = first recorder poll listing the book at least 45 s later, book's own time:
+| cell | median-book under | median line move, trigger to delayed |
+|---|---|---|
+| Q4, lead 10-16 | -1.8% [-22.3, +18.0], 62 games | 0.00 (299 book-games) |
+| Q4, lead 17-23 | +33.5% [+9.6, +55.5], 36 games | 0.00 (163) |
+| Q4, lead 24+ | +16.6% [-18.6, +52.4], 18 games | 0.00 (83) |
+| last 5 min, 10-16 | -18.5% [-43.5, +7.5], 34 | 0.00 (154) |
+| last 5 min, 17-23 | +36.5% [+12.2, +59.4], 20 | 0.00 (86) |
+| last 5 min, 24+ | +36.2% [-3.5, +83.6], 12 | 0.00 (56) |
+Each book alone, Q4 at 17+: BetMGM +23.1% (37 games), BetRivers +21.2% (39), DraftKings +30.8% (44), Fanatics +21.7% (34), FanDuel +20.2% (49), William Hill +26.2% (43); last 5 min, 17+: Fanatics +39.1% (26), DraftKings +24.0% (28), BetMGM +28.4% (24), FanDuel +21.4% (24), William Hill +28.4% (31). It builds at 17 (10-16 is about 0) but thin at 24+. The delayed price was the same line as the trigger line in every cell, so the 45 s delay did not cost the edge. Later NFL games stay closed (fewer than 8 per cell).
+2. Free history, no prices: 4,355 NFL games, 16 seasons (2010-2025, ESPN scoreboard quarter scores), Q4 points against the game's own first-three-quarter pace:
+| lead after Q3 | games | Q4 points | pace per quarter | Q4 minus pace |
+|---|---|---|---|---|
+| 0-9 | 2,250 | 13.34 | 10.27 | +3.07 [+2.81, +3.36] |
+| 10-16 | 1,126 | 13.11 | 10.63 | +2.49 [+2.09, +2.87] |
+| 17-23 | 583 | 12.28 | 11.56 | +0.72 [+0.19, +1.28] |
+| 24+ | 396 | 10.70 | 13.40 | -2.69 [-3.33, -2.03] |
+| 17+ | 979 | 11.64 | 12.30 | -0.66 [-1.09, -0.22] |
+Reading: the later a game is decided, the fewer Q4 points relative to pace: the gap from a close game falls by about 2.4 points at a 10-16 lead's step to 17-23, and a further 3.4 at 24+. The mechanism (leaders run the clock) is real across 979 games. It does not prove a betting edge: the games that get to a 17+ lead scored fast, so pace overstates what the live line should expect, and the live line already moves with the lead. What the real proof must do is compare Q4 points with the LIVE line in those games, which needs past live prices.
+3. Cost of past live prices (quote only, nothing bought). The Odds API historical endpoint: totals are a featured market, 10 credits per snapshot per market per region, and one snapshot covers every game live at that moment; snapshots are every 5 minutes. An NFL Q4 runs about 50 min of clock, so about 10-12 snapshots per window; a regular-season weekend has about 3.5 windows (early Sunday, late Sunday, Sunday night, plus Thursday/Monday), about 40 snapshots a week, about 760 a season with playoffs: about 7,600 credits a season for totals in one region, about 38,000 for five seasons; with spreads too, double. The college basketball pull was withdrawn because 5-minute snapshots leave the price at the next snapshot, so 45 s after the trigger is not observable: here the audit found the line did not move in 45 s, but the next snapshot is 2.5 minutes away on average, so the test would measure a 0-5 minute delay, a weaker proof. Whether in-play lines are in the history at all is unconfirmed; one snapshot during a past game window costs 10 credits and would settle it (asks Amyn's yes). Expected trigger games: about 30-35% of NFL games reach 17+ in Q4 in the recorded season, so about 85-100 games a season, about 400-500 over five seasons: enough for the 150-game bar if the lines exist.
+Reads added: 6 cells + 54 book splits. Cells read in the situations work: 172 plus 60 = 232; about 360 tries in the hunt overall.
