@@ -1144,8 +1144,9 @@ def _game_sim(subject: PropSubject, ctx: Resolved, meta: Mapping[str, Any]) -> L
         [f"{home} margin (mean)", C.fmt_num(team.get("margin_mean"), 2)],
     ]
     sims = match.get("simulations") or meta.get("simulations")
+    stale_note = _shot_quality_stale_note(ctx.league)
     tables = [
-        table(f"Match sim — {away} @ {home} ({ctx.match_date}, {sims or '?'} sims)", ["Metric", away, home],
+        table(f"Match sim — {away} @ {home} ({ctx.match_date}, {sims or '?'} sims){stale_note}", ["Metric", away, home],
               [r for r in rows if any(c not in ("—", "— / —") for c in r[1:])], Layer.GAME_SIM),
         table(f"Match sim goals — {away} @ {home}", ["Metric", "Value"], [r for r in outlook if r[1] != "—"], Layer.GAME_SIM),
     ]
@@ -1168,6 +1169,21 @@ def _game_sim(subject: PropSubject, ctx: Resolved, meta: Mapping[str, Any]) -> L
                          facts={"match_id": ctx.match_id, "league": ctx.league, "win_probability": dict(win),
                                 "team_projection": dict(team), "total_distribution": dict(goals), "simulations": sims},
                          source="soccer:recommendations.matches", as_of=generated or ctx.match_date)
+
+
+def _shot_quality_stale_note(league: Any) -> str:
+    """Display only: says so when the team ratings under this sim rest on shot-quality data that stopped updating.
+
+    Understat (the source of the big five's xG ratings) has been unreachable since 2026-11-18; the ratings keep
+    the last file. Empty for every other league, and when the outage marker is absent or unreadable."""
+    try:
+        from syndicate.features.intelligence_season_evidence import _UNDERSTAT_LEAGUES, understat_down_since
+        if str(league or "").strip().lower() not in _UNDERSTAT_LEAGUES:
+            return ""
+        since = understat_down_since()
+    except Exception:
+        return ""
+    return f" — ratings use shot-quality data that stopped updating (Understat down since {since})" if since else ""
 
 
 def _hours_before(generated_at: Any, kickoff: Any) -> float | None:

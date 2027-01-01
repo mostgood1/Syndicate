@@ -60,3 +60,18 @@ So: the source makes us less wrong by about 0.004 on 1X2, and we are still behin
 1. CI upper bound below 0: FAILS (+0.0025). 2. FDXG below GOALS: passes (−0.0036). 3. totals not worse: passes (−0.0015). 4. no league significantly worse: passes.
 The direction and size match the 11-18 backtest (−0.005 for the shots splice at k=8), and the real source is not distinguishable from the shots proxy (−0.0004), which is also what that backtest's weights would predict with r 0.80 vs 0.94. With 306 matches the CI cannot resolve an effect of this size (half-width about 0.006). The sample roughly doubles by late January.
 Read: no evidence the source hurts; weak, consistent evidence it helps; nothing here supports loading it on its own, and the ESPN-box proxy is about as good at r 0.80, but only for matches the live poller saw.
+
+---
+## PRE-REGISTRATION 2 (written 2027-01-01 before any replay arm was scored; coordinator asked for a bigger sample)
+
+**Deciding read for the live FDXG test: 2027-01-31, the rule above unchanged, matches 11-01 through 01-31.** The 01-15 read is a progress check only and changes nothing. The 01-01 read above is the first look, also progress only.
+
+**xG history:** football-data's 2025-26 and 2024-25 files carry NO `HxG/AxG` (checked: 0 of 380 EPL rows in 2025-26; the 2024-25 header has no xG columns). The real-xG source exists for 2026-27 only, so it cannot be replayed. The shots proxy can: football-data shots and shots on target exist for every past season, and Understat is the reference xG for 2024-25 and 2025-26.
+
+**Replay of the shots proxy (PROXY) on 2025-26.** It bounds, from below, what football-data xG would do (r 0.80 vs 0.94 against Understat), so a PROXY pass is a pass for FDXG and a PROXY fail is not a fail for FDXG.
+- Freeze Understat history at 2025-10-31. Blocks of matches: **A** = 11-01..12-30 (primary, the same horizon as today's outage), **B** = 01-01..02-28 (secondary; a longer gap, the outage's path by late February).
+- Arms: FROZEN, GOALS, PROXY (weights unchanged from the splice: -0.142, 0.075, 0.070, 0.296; fit on football-data 2024-25, so 2025-26 is out of sample), ORACLE (live Understat, the best any source can do).
+- Link fitted per league on 2024-25 matches only (skipping a match where either club has under 5 prior rows); same fixed map for every arm and block. Everything else as in the first registration (45-row window, strictly before the day, match bootstrap, 1X2 primary, totals 1.5/2.0/2.5/3.0/3.5, Asian handicap at closing half lines, closes from football-data `AvgC*`).
+- **Pass mark:** in block A pooled, PROXY minus FROZEN on 1X2 log loss has its 95% CI upper bound below 0; AND totals (mean of the five lines) PROXY minus FROZEN point estimate at or below 0; AND no league has PROXY worse than FROZEN with its own CI entirely above 0. Block B is reported on the same three conditions as a secondary read; a block-A pass with a block-B fail is reported as "passes at the current horizon, not at the longer one".
+- The ORACLE row is reported to show the ceiling: how much of the oracle's gain over FROZEN each arm recovers.
+- Expect about 1,100 matches in block A (5 leagues, 60 days), so the CI half-width should be near 0.004 (this replay answers the width problem only for the proxy).
