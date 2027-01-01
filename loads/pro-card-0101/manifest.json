@@ -1712,7 +1712,7 @@
     },
     {
       "path": "syndicate/features/scenario/availability.py",
-      "new_sha256": "b1d844794faa13bd1aaed39fc0ce315fa9a1edd20e83d765f9edbfbb86c91689",
+      "new_sha256": "cadbecffdbbe77f8627edbb8a4d39da3f55496025f343de4a1a7cc55417486d4",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
@@ -1720,7 +1720,10 @@
         "scripts/run_refresh_worker.py"
       ],
       "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up (slate.py imports it inside the card function, never at import). It reads small files when a card is built for a page. Display only.",
-      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
+      "after_bundles": [
+        "cbb-card-0101"
+      ]
     },
     {
       "path": "syndicate/features/scenario/pro_pregame.py",
