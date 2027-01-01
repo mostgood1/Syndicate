@@ -735,7 +735,9 @@ def _infer_nfl_context(source_root: Path | None, artifact_root: Path, season: in
             payload = json.loads(current_week_path.read_text(encoding="utf-8"))
         except Exception:
             payload = {}
-    resolved_season = int(season if season is not None else payload.get("season") or datetime.now().year)
+    from syndicate.features.shared.football_season import football_season
+
+    resolved_season = int(season if season is not None else payload.get("season") or football_season())
     if week is not None:
         resolved_week = int(week)
     else:
@@ -1439,7 +1441,9 @@ def _infer_ncaaf_context(season: int | None, week: int | None) -> tuple[int, int
     inside a sweep that must not be taken down by a props-side lookup, and an
     over-eager week 1 capture is a wasted call, not a wrong number.
     """
-    resolved_season = int(season) if season else datetime.now(timezone.utc).year
+    from syndicate.features.shared.football_season import football_season
+
+    resolved_season = int(season) if season else football_season()
     if week:
         return resolved_season, int(week)
     try:

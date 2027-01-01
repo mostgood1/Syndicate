@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from syndicate.features.shared.football_season import football_season
 from syndicate.features.shared.refresh_state_store import build_input_hash
 from syndicate.features.shared.refresh_state_store import path_fingerprint
 from syndicate.features.shared.refresh_state_store import record_refresh_state
@@ -229,7 +230,7 @@ def _resolve_context(*, source_data_root: Path, season: int | None, week: int | 
             payload = json.loads(current_week_path.read_text(encoding="utf-8"))
         except Exception:
             payload = {}
-    resolved_season = int(season if season is not None else payload.get("season") or payload.get("current_season") or datetime.now().year)
+    resolved_season = int(season if season is not None else payload.get("season") or payload.get("current_season") or football_season())
     if week is not None:
         resolved_week = int(week)
     else:
