@@ -120,3 +120,7 @@ PRIMARY: NFL player-prop UNDERS where the consensus line is at least max(0.5, 25
 
 ## Funnel gate proposal inputs (tonight's sheets, 2026-12-31)
 Lines checked / live board Suggested flag / starting-guess score Watch / fitted Watch / fitted Opportunity: NBA 168 / 25 / 30 / 1 / 0; NHL 42 / 5 / 4 / 7 / 3 (2 with the posterior chance and the market-grade exclusion); NFL 117 / 0 / 29 / 3 ("early lead", Watch only) / 0. Starting-guess Opportunity 0 everywhere.
+
+
+### 2027-01-01 (UTC) note: paper-logger day window fixed BEFORE the first reading
+The forward logger (frozen at 71eaf5b4c) read the raw files for UTC today and tomorrow. Those files are named by the CENTRAL slate date, and from 6 PM CT the UTC date is already tomorrow's, so a tip from about 7 PM CT on (for example the 2027-01-01T02:11Z NBA game in the 2026-12-31 file) was never read. That would have skewed the sample toward early tips. Fix: the NBA quote reader, the NHL props reader and the NHL schedule fetch now read yesterday, today and tomorrow; NHL also skips a group whose game has already started, so an in-play quote is never logged as a first sighting. No logger reading existed when this changed (the log starts with games from 2027-01-01T12:00Z), so no result changes. The frozen copy stays at 71eaf5b4c for the record; the corrected file replaces it in the Friday installer. Tests: tests/test_line_history_paper_logger.py (real rows from the 12-31 file).

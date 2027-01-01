@@ -78,10 +78,10 @@ def opening_history(today):
 
 
 def current(today):
-    """Latest quotes per (player, market, event) from today's and tomorrow's raw files for games starting in the next 36 h."""
+    """Latest quotes per (player, market, event) from yesterday's, today's and tomorrow's raw files for games starting in the next 36 h."""
     now = datetime.now(timezone.utc)
     cur = {}
-    for k in (0, 1):
+    for k in (-1, 0, 1):
         day = (today + timedelta(days=k)).strftime("%Y-%m-%d")
         txt = ro(f"grep -h player_ {RAW}/odds_nba_player_props_{day}.csv")
         for rec in rows_of(txt):
@@ -112,7 +112,7 @@ def nhl_schedule(today):
     """{(home commonName, away commonName): startTimeUTC} for today and tomorrow from the NHL schedule API."""
     import urllib.request
     out = {}
-    for k in (0, 1):
+    for k in (-1, 0, 1):
         day = (today + timedelta(days=k)).strftime("%Y-%m-%d")
         try:
             d = json.load(urllib.request.urlopen(urllib.request.Request(f"https://api-web.nhle.com/v1/schedule/{day}", headers={"User-Agent": "paper-logger"}), timeout=20))
@@ -136,7 +136,7 @@ def nhl(now, today):
         for ln in open(NHL_LOG):
             r = json.loads(ln); done.add((r["key"], r["reading"]))
     groups = {}
-    for k in (0, 1):
+    for k in (-1, 0, 1):
         day = (today + timedelta(days=k)).strftime("%Y-%m-%d")
         for rec in csv.DictReader(io.StringIO(ro(f"cat {NHL_PROPS}/date={day}/oddsapi.csv"))):
             if rec.get("is_current") != "True" or rec["market"] not in ("GOALS", "ASSISTS", "POINTS", "SOG"):
@@ -147,8 +147,8 @@ def nhl(now, today):
             except ValueError:
                 continue
             start = next((v for (h, a), v in sched.items() if h in rec["home_team"] and a in rec["away_team"]), None)
-            if start is None or start < NHL_CLEAN_FROM:
-                continue
+            if start is None or start < NHL_CLEAN_FROM or datetime.fromisoformat(start.replace("Z", "+00:00")) <= now:
+                continue            # skip a game already started: in-play quotes are not pregame prices
             groups.setdefault((rec["player_name"], rec["market"], rec["home_team"], rec["away_team"], start), []).append((rec["book"], ln, op, up, rec["last_seen_at"]))
     new = []
     for (pl, mkt, ht, at, start), recs in groups.items():
