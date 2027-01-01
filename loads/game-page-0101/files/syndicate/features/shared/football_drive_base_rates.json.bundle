@@ -1,0 +1,458 @@
+{
+ "what": "Past NFL drives from this down and field position: share ending in a touchdown, a field goal or no points, with average game time used. Past games only; DISPLAY ONLY, not a prediction and not a bet signal.",
+ "source": "nflverse play-by-play, NFL regular season 2023-2025 (816 games, 104222 drive-cell cases), built 2026-12-31 by scripts/build_football_drive_base_rates.py",
+ "rules": "a drive counts once per cell (first play there); drives that end a half or the game and drives with a QB kneel are left out; cells under 100 drives are merged with a neighbouring band, or dropped; 3rd short = 3 yards or fewer to go; avg_seconds_used = game seconds from that play to the start of the drive's last play; 4th down counts every play there (go for it, punt, kick); no_points includes punts, turnovers, turnovers on downs, missed field goals, safeties and opponent touchdowns",
+ "college_football": "not built: the only college data on this machine is score and clock snapshots, with no down, distance or field position",
+ "sample_row": {
+  "down": "1st",
+  "yards_to_end_zone": "1-10",
+  "cases": 2632,
+  "touchdown": 0.751,
+  "field_goal": 0.171,
+  "no_points": 0.078,
+  "avg_seconds_used": 41.4
+ },
+ "rows": [
+  {
+   "down": "1st",
+   "yards_to_end_zone": "1-10",
+   "cases": 2632,
+   "touchdown": 0.751,
+   "field_goal": 0.171,
+   "no_points": 0.078,
+   "avg_seconds_used": 41.4
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "11-20",
+   "cases": 3138,
+   "touchdown": 0.56,
+   "field_goal": 0.317,
+   "no_points": 0.123,
+   "avg_seconds_used": 76.6
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "21-30",
+   "cases": 3583,
+   "touchdown": 0.481,
+   "field_goal": 0.354,
+   "no_points": 0.165,
+   "avg_seconds_used": 102.1
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "31-40",
+   "cases": 4253,
+   "touchdown": 0.397,
+   "field_goal": 0.338,
+   "no_points": 0.265,
+   "avg_seconds_used": 122.6
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "41-50",
+   "cases": 4849,
+   "touchdown": 0.351,
+   "field_goal": 0.266,
+   "no_points": 0.383,
+   "avg_seconds_used": 141.5
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "51-60",
+   "cases": 5765,
+   "touchdown": 0.298,
+   "field_goal": 0.223,
+   "no_points": 0.479,
+   "avg_seconds_used": 156.0
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "61-70",
+   "cases": 7376,
+   "touchdown": 0.251,
+   "field_goal": 0.173,
+   "no_points": 0.576,
+   "avg_seconds_used": 169.4
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "71-80",
+   "cases": 6670,
+   "touchdown": 0.21,
+   "field_goal": 0.144,
+   "no_points": 0.646,
+   "avg_seconds_used": 175.1
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "81-90",
+   "cases": 2378,
+   "touchdown": 0.177,
+   "field_goal": 0.108,
+   "no_points": 0.714,
+   "avg_seconds_used": 181.2
+  },
+  {
+   "down": "1st",
+   "yards_to_end_zone": "91-99",
+   "cases": 1090,
+   "touchdown": 0.172,
+   "field_goal": 0.087,
+   "no_points": 0.74,
+   "avg_seconds_used": 183.4
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "1-10",
+   "cases": 2326,
+   "touchdown": 0.668,
+   "field_goal": 0.239,
+   "no_points": 0.093,
+   "avg_seconds_used": 33.6
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "11-20",
+   "cases": 2532,
+   "touchdown": 0.486,
+   "field_goal": 0.383,
+   "no_points": 0.132,
+   "avg_seconds_used": 65.0
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "21-30",
+   "cases": 2699,
+   "touchdown": 0.418,
+   "field_goal": 0.391,
+   "no_points": 0.19,
+   "avg_seconds_used": 86.9
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "31-40",
+   "cases": 3260,
+   "touchdown": 0.342,
+   "field_goal": 0.351,
+   "no_points": 0.308,
+   "avg_seconds_used": 104.9
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "41-50",
+   "cases": 3674,
+   "touchdown": 0.308,
+   "field_goal": 0.246,
+   "no_points": 0.447,
+   "avg_seconds_used": 124.2
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "51-60",
+   "cases": 4265,
+   "touchdown": 0.255,
+   "field_goal": 0.194,
+   "no_points": 0.551,
+   "avg_seconds_used": 136.6
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "61-70",
+   "cases": 5449,
+   "touchdown": 0.222,
+   "field_goal": 0.15,
+   "no_points": 0.628,
+   "avg_seconds_used": 146.0
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "71-80",
+   "cases": 4211,
+   "touchdown": 0.164,
+   "field_goal": 0.123,
+   "no_points": 0.713,
+   "avg_seconds_used": 140.8
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "81-90",
+   "cases": 1767,
+   "touchdown": 0.131,
+   "field_goal": 0.093,
+   "no_points": 0.776,
+   "avg_seconds_used": 143.0
+  },
+  {
+   "down": "2nd",
+   "yards_to_end_zone": "91-99",
+   "cases": 591,
+   "touchdown": 0.13,
+   "field_goal": 0.071,
+   "no_points": 0.799,
+   "avg_seconds_used": 135.0
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "1-10",
+   "cases": 846,
+   "touchdown": 0.631,
+   "field_goal": 0.226,
+   "no_points": 0.143,
+   "avg_seconds_used": 26.3
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "11-20",
+   "cases": 493,
+   "touchdown": 0.481,
+   "field_goal": 0.343,
+   "no_points": 0.176,
+   "avg_seconds_used": 68.8
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "21-30",
+   "cases": 540,
+   "touchdown": 0.411,
+   "field_goal": 0.363,
+   "no_points": 0.226,
+   "avg_seconds_used": 90.2
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "31-40",
+   "cases": 637,
+   "touchdown": 0.345,
+   "field_goal": 0.327,
+   "no_points": 0.328,
+   "avg_seconds_used": 112.2
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "41-50",
+   "cases": 730,
+   "touchdown": 0.258,
+   "field_goal": 0.255,
+   "no_points": 0.488,
+   "avg_seconds_used": 126.8
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "51-60",
+   "cases": 825,
+   "touchdown": 0.261,
+   "field_goal": 0.158,
+   "no_points": 0.582,
+   "avg_seconds_used": 130.7
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "61-70",
+   "cases": 1092,
+   "touchdown": 0.192,
+   "field_goal": 0.141,
+   "no_points": 0.667,
+   "avg_seconds_used": 131.4
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "71-80",
+   "cases": 429,
+   "touchdown": 0.156,
+   "field_goal": 0.131,
+   "no_points": 0.713,
+   "avg_seconds_used": 133.3
+  },
+  {
+   "down": "3rd short",
+   "yards_to_end_zone": "81-99",
+   "cases": 227,
+   "touchdown": 0.15,
+   "field_goal": 0.075,
+   "no_points": 0.775,
+   "avg_seconds_used": 124.9
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "1-10",
+   "cases": 837,
+   "touchdown": 0.387,
+   "field_goal": 0.495,
+   "no_points": 0.118,
+   "avg_seconds_used": 15.9
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "11-20",
+   "cases": 1246,
+   "touchdown": 0.301,
+   "field_goal": 0.561,
+   "no_points": 0.138,
+   "avg_seconds_used": 32.3
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "21-30",
+   "cases": 1326,
+   "touchdown": 0.253,
+   "field_goal": 0.535,
+   "no_points": 0.212,
+   "avg_seconds_used": 48.9
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "31-40",
+   "cases": 1576,
+   "touchdown": 0.221,
+   "field_goal": 0.388,
+   "no_points": 0.391,
+   "avg_seconds_used": 60.1
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "41-50",
+   "cases": 1666,
+   "touchdown": 0.207,
+   "field_goal": 0.182,
+   "no_points": 0.61,
+   "avg_seconds_used": 73.4
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "51-60",
+   "cases": 1970,
+   "touchdown": 0.152,
+   "field_goal": 0.124,
+   "no_points": 0.724,
+   "avg_seconds_used": 74.1
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "61-70",
+   "cases": 2457,
+   "touchdown": 0.131,
+   "field_goal": 0.087,
+   "no_points": 0.783,
+   "avg_seconds_used": 80.6
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "71-80",
+   "cases": 2040,
+   "touchdown": 0.093,
+   "field_goal": 0.074,
+   "no_points": 0.833,
+   "avg_seconds_used": 77.1
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "81-90",
+   "cases": 954,
+   "touchdown": 0.063,
+   "field_goal": 0.055,
+   "no_points": 0.883,
+   "avg_seconds_used": 73.6
+  },
+  {
+   "down": "3rd long",
+   "yards_to_end_zone": "91-99",
+   "cases": 321,
+   "touchdown": 0.056,
+   "field_goal": 0.025,
+   "no_points": 0.919,
+   "avg_seconds_used": 65.1
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "1-10",
+   "cases": 951,
+   "touchdown": 0.213,
+   "field_goal": 0.598,
+   "no_points": 0.188,
+   "avg_seconds_used": 4.7
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "11-20",
+   "cases": 1052,
+   "touchdown": 0.084,
+   "field_goal": 0.764,
+   "no_points": 0.152,
+   "avg_seconds_used": 9.6
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "21-30",
+   "cases": 1056,
+   "touchdown": 0.069,
+   "field_goal": 0.65,
+   "no_points": 0.281,
+   "avg_seconds_used": 14.9
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "31-40",
+   "cases": 1213,
+   "touchdown": 0.092,
+   "field_goal": 0.463,
+   "no_points": 0.444,
+   "avg_seconds_used": 22.6
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "41-50",
+   "cases": 1289,
+   "touchdown": 0.075,
+   "field_goal": 0.067,
+   "no_points": 0.858,
+   "avg_seconds_used": 25.9
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "51-60",
+   "cases": 1535,
+   "touchdown": 0.036,
+   "field_goal": 0.023,
+   "no_points": 0.941,
+   "avg_seconds_used": 17.2
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "61-70",
+   "cases": 1961,
+   "touchdown": 0.017,
+   "field_goal": 0.01,
+   "no_points": 0.973,
+   "avg_seconds_used": 9.1
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "71-80",
+   "cases": 1495,
+   "touchdown": 0.008,
+   "field_goal": 0.004,
+   "no_points": 0.988,
+   "avg_seconds_used": 3.8
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "81-90",
+   "cases": 741,
+   "touchdown": 0.004,
+   "field_goal": 0.0,
+   "no_points": 0.996,
+   "avg_seconds_used": 3.2
+  },
+  {
+   "down": "4th",
+   "yards_to_end_zone": "91-99",
+   "cases": 209,
+   "touchdown": 0.0,
+   "field_goal": 0.0,
+   "no_points": 1.0,
+   "avg_seconds_used": 0.3
+  }
+ ]
+}
