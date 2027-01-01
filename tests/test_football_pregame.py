@@ -85,7 +85,7 @@ def test_the_board_card_carries_it_and_the_season_record_slot_stays_hidden_until
     assert c["our_number"]["sections"][0]["h"] == "Our number" and "season_record" not in c and "our_live" not in c
     cell = {"market": "spread", "phase": "pregame", "side": "favorite", "gap_min": 2, "gap_max": 5, "games": 40, "line": "Spreads like this: we were 18-22; the books did better."}
     (sc / "season_record_cards.json").write_text(json.dumps({"version": 1, "sports": {"ncaaf": {"summary": "Summary line.", "cells": [cell]}, "nba": {"summary": "NBA summary.", "cells": []}}}))
-    g["markets"]["spread"] = [{"book": "fanatics", "home_line": -11.0, "home_price": -110.0, "away_price": -110.0, "seen": "2027-01-01T16:59:40+00:00"}]
+    g["markets"]["spread"] = [{"book": b, "home_line": -11.0, "home_price": -110.0, "away_price": -110.0, "seen": "2027-01-01T16:59:40+00:00"} for b in ("fanatics", "draftkings", "fanduel")]
     (sc / "slate_board_ncaaf.json").write_text(json.dumps({"updated": "x", "games": [g]}))
     c2 = SL.board_card("ncaaf", root, "401874320", NOW)                           # our 14.8 vs the book's 11: a 3.8 gap on the favourite side: one matching cell
     assert c2["season_record"]["lines"] == ["Spreads like this: we were 18-22; the books did better."]
@@ -120,3 +120,40 @@ def test_a_big_margin_gap_carries_the_measured_warning_right_beside_it(tmp_path)
     assert r["big_gap"] is True and r["gaps"]["margin_points"] == 18.3
     small = FP.for_game("ncaaf", _root(tmp_path / "s"), _game(), NOW)         # 3.8 points: no warning
     assert FP.BIG_GAP_LINE not in _text(small) and small["big_gap"] is False and small["gaps"]["margin_points"] == 3.8
+
+
+def _spots(tmp_path, home_lines, total_lines=(45.5, 45.5, 45.5), our_margin=14.78, our_total=47.367):
+    """The spots the card hands the record matcher, from N books' lines (the record is measured against the CONSENSUS line, the middle of the books)."""
+    g = _game()
+    g["lines"]["spread"] = {"fanatics": {"home_line": home_lines[0], "home_price": -110, "away_price": -110, "book": "fanatics", "book_name": "Fanatics"}, "other": None, "all": [{"book": "b%d" % i, "home_line": h} for i, h in enumerate(home_lines)]}
+    g["lines"]["total"] = {"fanatics": {"line": total_lines[0], "over": -110, "under": -110, "book": "fanatics", "book_name": "Fanatics"}, "other": None, "all": [{"book": "b%d" % i, "line": x, "over": -110, "under": -110} for i, x in enumerate(total_lines)]}
+    cap = {}
+    from syndicate.features.scenario import record_cells as RC
+    orig = RC.lines
+    RC.lines = lambda root, sport, spots=None: cap.setdefault("spots", spots) or []
+    try:
+        row = ROW.replace("14.78", str(our_margin)).replace("47.367", str(our_total))
+        FP.for_game("ncaaf", _root(tmp_path, row), g, NOW)
+    finally:
+        RC.lines = orig
+    return {s["market"]: s for s in cap["spots"]}
+
+
+def test_the_record_spot_uses_the_middle_of_the_books_and_names_the_side_we_would_bet(tmp_path):
+    sp = _spots(tmp_path / "a", [-10.0, -11.0, -12.0])                       # consensus home -11; we have -14.8: we bet home, the favourite, gap 3.8
+    assert sp["spread"]["side"] == "favorite" and round(sp["spread"]["gap"], 1) == 3.8
+    sp = _spots(tmp_path / "b", [3.0, 3.5, 4.0])                             # consensus home +3.5; our home margin +14.8: we bet home, the underdog, gap 18.3
+    assert sp["spread"]["side"] == "underdog" and round(sp["spread"]["gap"], 1) == 18.3
+    sp = _spots(tmp_path / "c", [-3.0, -3.5, -4.0], our_margin=-10.0)        # consensus home -3.5; we have the away team by 10: we bet away, the underdog
+    assert sp["spread"]["side"] == "underdog" and round(sp["spread"]["gap"], 1) == 13.5
+    sp = _spots(tmp_path / "d", [0.0, 0.0, 0.0], our_margin=-2.0)            # a pick'em: the side we bet is an underdog whichever team it is
+    assert sp["spread"]["side"] == "underdog"
+    sp = _spots(tmp_path / "e", [0.0, 0.0, 0.0], our_margin=2.0)
+    assert sp["spread"]["side"] == "underdog"
+    assert sp["total"]["side"] == "over" and round(sp["total"]["gap"], 1) == 1.9
+
+
+def test_fewer_than_three_books_gives_no_spot_and_the_card_says_nothing_it_cannot_back(tmp_path):
+    g = _game()       # one book each (Fanatics): no consensus, so no spot for the record file
+    r = FP.for_game("ncaaf", _root(tmp_path), g, NOW)
+    assert "measured against the consensus" not in _text(r)

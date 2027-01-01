@@ -112,6 +112,20 @@ def _why(src) -> list[str]:
     return out
 
 
+def _median(xs):
+    xs = sorted(x for x in xs if x is not None)
+    n = len(xs)
+    return None if not n else (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0)
+
+
+def _consensus(view, key, min_books=3):
+    """(value, n): the middle number across every book's row for this market, which is what the record file's gaps are measured against. None when fewer than `min_books` books have it."""
+    rows = (view or {}).get("all") or []
+    vals = [_f(r.get(key)) for r in rows]
+    vals = [v for v in vals if v is not None]
+    return (_median(vals), len(vals)) if len(vals) >= min_books else (None, len(vals))
+
+
 def _view_row(view):
     """(row, who): Fanatics' row when it has one, else the first other book clearly labelled as not Fanatics."""
     if not view:
@@ -172,7 +186,6 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
             d = (win - bp) * 100
             gap_vals["win_points"] = round(abs(d), 1)
             gaps.append("Win chance: we have %s %.1f points %s than the book." % (home, abs(d), "higher" if d >= 0 else "lower"))
-            spots.append({"market": "moneyline", "phase": "pregame", "side": "favorite" if (win >= 0.5) == (bp >= 0.5) else "underdog", "gap": abs(d)})
     row, who = _view_row(lines.get("spread"))
     if row and _f(row.get("home_line")) is not None:
         hl = _f(row["home_line"])
@@ -182,9 +195,14 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
         gap_vals["margin_points"] = round(abs(mg + hl), 1)
         if abs(mg + hl) >= BIG_GAP:
             gaps.append(BIG_GAP_LINE)
-        ours_home = (mg + hl) > 0                                  # our margin for the home team is bigger than the book's: we are on the home side
-        home_is_fav = hl <= 0
-        spots.append({"market": "spread", "phase": "pregame", "side": "favorite" if ours_home == home_is_fav else "underdog", "gap": abs(mg + hl)})
+        chl, nch = _consensus(lines.get("spread"), "home_line")
+        if chl is not None:        # the record is measured against the consensus line (the middle of the books), not one book's: the spot uses it, and the card says so
+            cgap = (-mg) - chl                                  # our home line minus the consensus home line
+            ours_home = cgap < 0                                 # our home margin is bigger than the consensus: the side we would bet is home
+            role_home_fav = chl < 0                              # a pick'em (0) counts as underdog, as in the record file
+            side = ("favorite" if role_home_fav else "underdog") if ours_home else ("favorite" if (chl > 0) else "underdog")
+            spots.append({"market": "spread", "phase": "pregame", "side": side, "gap": abs(cgap)})
+            gaps.append("Our record below is measured against the consensus spread, %s %s (the middle of %d books)." % (home, _sgn(chl), nch))
     row, who = _view_row(lines.get("total"))
     if row and _f(row.get("line")) is not None:
         tl = _f(row["line"])
@@ -192,7 +210,11 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
         d = tot - tl
         gap_vals["total_points"] = round(abs(d), 1)
         gaps.append("Total: we are %.1f points %s than the book." % (abs(d), "higher" if d >= 0 else "lower") if abs(d) >= 0.05 else "Total: we match the book.")
-        spots.append({"market": "total", "phase": "pregame", "side": "over" if d >= 0 else "under", "gap": abs(d)})
+        ctl, nct = _consensus(lines.get("total"), "line")
+        if ctl is not None:
+            cd = tot - ctl
+            spots.append({"market": "total", "phase": "pregame", "side": "over" if cd >= 0 else "under", "gap": abs(cd)})
+            gaps.append("Our record below is measured against the consensus total, %.1f (the middle of %d books)." % (ctl, nct))
     if books:
         secs.append({"h": "The books' number", "lines": books})
         secs.append({"h": "The gap", "lines": gaps + ["A gap is where we and the book differ. It is not a reason to bet: see how this number has measured."]})
