@@ -29,3 +29,6 @@ Market-miss test (every game 2017-2026, closing line, listed price or -110 where
 - Test set: games from 2027-01-05 on only (the 12-22..01-04 board dates stay closed, as for every men's spread test).
 - Pass mark: at least 100 games, return at least +5%, 90% lower bound above 0. Anything else: dropped.
 - Counts as one more look at the seen games; a sequential drop rule is owed before first real use.
+
+## Note 2027-01-01 (guard): stamp is not enough
+A prediction stamped before kickoff can still be leaked if it was rebuilt later from ratings that include that game (NHL day files: raw Brier 0.2313 -> 0.2343 when rebuilt through the day before). Every rebuilt set (NHL day files, NFL Monday as-of files, rebuilt football weeks) needs a ratings cutoff before that game/week, else it is graded as "rebuilt after the game", never as our record. NHL uses only the stamped cheat-sheet number.

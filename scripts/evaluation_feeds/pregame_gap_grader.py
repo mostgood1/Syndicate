@@ -56,7 +56,11 @@ def guard(frames, view="pub", min_n=100):
     """Two checks every grade runs (2027-01-01, after the NHL day-file leak). Returns (kept_frames, dropped_count, flags).
     1. Refuse any prediction written at or after the start (gen_at >= kick): it may have seen the game.
     2. Flag a sport whose number beats the line by an implausible margin: mean absolute miss lower than the line's by 0.5 points
-       (margin or total), or a win-probability Brier lower than the no-vig price's by 0.01, on at least min_n games."""
+       (margin or total), or a win-probability Brier lower than the no-vig price's by 0.01, on at least min_n games.
+    NOTE (2027-01-01, NHL owner): a pregame stamp is NOT enough when a number was rebuilt later. The inputs need a date cutoff too:
+    NHL day-file raw numbers include that day's own game in the team ratings (459 games, rebuilt through the day before: raw Brier
+    0.2313 -> 0.2343). Treat any rebuilt/as-of number (NFL Monday files, rebuilt football weeks) as flattering unless its ratings
+    are cut off before that game's week; grade only stamped numbers as our record, and label the rest 'rebuilt after the game'."""
     kept = [f for f in frames if f.get("gen_at") is None or f.get("kick") is None or f["gen_at"] < f["kick"]]
     flags = []
     for mk, a, b, sg in (("margin", "model_margin", "margin", "spread"), ("total", "model_total", "total", "total")):
