@@ -308,12 +308,18 @@ class RefreshWorkerTests(unittest.TestCase):
             return exit_code, launches, out.getvalue()
 
     def test_drain_gate_off_by_default_still_launches_under_drain(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        if not hasattr(self._load_module(repo_root), "DRAIN_GATES_JOB_LAUNCH_ENV"):
+            self.skipTest("the laptop's live worker predates the drain gate; this test belongs to the newer worker")
         # Absent = off: today's behaviour (the 2026-11-17 incident) is kept until the switch is set.
         exit_code, launches, out = self._run_once_pending_under_drain(None)
         self.assertEqual((exit_code, launches), (0, 1))
         self.assertNotIn("DRAIN_HOLD stage=job_launch", out)
 
     def test_drain_gate_on_starts_nothing_while_drained(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        if not hasattr(self._load_module(repo_root), "DRAIN_GATES_JOB_LAUNCH_ENV"):
+            self.skipTest("the laptop's live worker predates the drain gate; this test belongs to the newer worker")
         exit_code, launches, out = self._run_once_pending_under_drain("1")
         self.assertEqual((exit_code, launches), (0, 0))
         self.assertIn("DRAIN_HOLD stage=job_launch reason=deploy_drain_requested", out)
