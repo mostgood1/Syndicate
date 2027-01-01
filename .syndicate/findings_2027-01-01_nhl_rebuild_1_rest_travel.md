@@ -21,3 +21,19 @@ home_b2b, away_b2b (played the previous calendar night); home_3in4, away_3in4 (t
 **PASS (proposes a load, switched off):** Stage A has the rest-differential or b2b coefficient with CI95 excluding 0 AND Stage C has d vs raw < 0 with CI95 upper bound < 0. "Adds something once you know the line": additionally the gap Brier(p_new) - Brier(close) is closer to 0 than Brier(raw) - Brier(close) with a CI95 that excludes the old gap, else reported as "helps our number, not beyond the market".
 **Power warning, stated before the run:** a 2-point b2b effect needs thousands of games to see in one season (1,312 games give about a 0.14 logit standard error on a feature present in about 15% of games). A "cannot tell" is the expected outcome; that is a result, not a failure of the test. Goal margin is reported as a second, more powerful outcome (mean goal difference vs rest state).
 **Switched off, no bet effect:** nothing here changes a served number. A pass would be proposed as a default-off input to the game-line projection.
+
+## Stage A result `[2027-01-01; FIT 2025-26 only, 2026-27 not read]`
+Scripts `scripts/nhl_rest_travel_features.py`, `scripts/nhl_rest_travel_stage_a.py`. Deviation from the plan, stated: strength is season-to-date goal difference per game shrunk n/(n+20) toward 0 (not toward last season's final: 2024-25 games are not in hand), and a game needs both clubs at >= 10 games played, so 1,145 of 1,312 games are used. Home win rate 52.05%. Prevalence: home b2b 12.7%, away b2b 20.8%, home 3-in-4 20.9%, away 23.8%.
+
+| term | logit | CI95 | goal margin | CI95 |
+|---|---|---|---|---|
+| strength diff (per goal/game) | +0.486 | 0.246 .. 0.740 | +0.878 | 0.563 .. 1.189 |
+| home back-to-back | +0.232 | -0.227 .. 0.712 | +0.046 | -0.534 .. 0.640 |
+| away back-to-back | +0.091 | -0.329 .. 0.512 | +0.165 | -0.374 .. 0.704 |
+| home 3-in-4 | +0.033 | -0.288 .. 0.348 | +0.009 | -0.394 .. 0.386 |
+| away 3-in-4 | +0.077 | -0.257 .. 0.419 | +0.101 | -0.335 .. 0.582 |
+| rest diff (away rested more, days) | -0.142 | -0.333 .. +0.054 | -0.070 | -0.309 .. +0.173 |
+| travel diff (1000 mi) | +0.084 | -0.208 .. 0.384 | +0.097 | -0.262 .. 0.467 |
+| time-zone diff | -0.106 | -0.336 .. 0.123 | -0.053 | -0.343 .. +0.203 |
+
+**Stage A does not pass**: no rest, back-to-back or travel term has a CI95 excluding 0, and both back-to-back terms have the WRONG sign (a tired home or away club does no worse). Only the rest-difference sign is the expected one. The CIs are wide (about +-0.45 logit, +-11 points of win probability on a back-to-back term): **a season of games cannot see a 2-3 point effect, so this is "cannot tell", not "no effect"**. Stages B and C were NOT run: the plan freezes Stage A's coefficients into Stage C, and a set of noise coefficients would only add noise to our number. Nothing was changed or proposed. What would decide it: 3-4 more seasons of schedule (the public feed allows pulling 2021-22..2024-25 for Stage A in minutes; strength from each season's own start), which is the cheap next step if it is wanted.
