@@ -2,6 +2,16 @@ import json
 from pathlib import Path
 
 from syndicate.features.shared import chip_display_start as M
+from syndicate.features.shared import game_chip_scoreboard as _scoreboard
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _pin_today(monkeypatch):
+    """The fixtures are the 2026-12-31 slate. `_scheduled_status_token` tags the date on any game that is not on the Central calendar day
+    of the real clock ("Thu Dec 31 \u00b7 12:00P CT"), so without this the tests pass only on 12-31 (they failed from midnight Central on 01-01)."""
+    monkeypatch.setattr(_scoreboard, "central_today_iso", lambda: "2026-12-31")
 
 
 def _write(root: Path, name: str, doc: dict) -> None:
