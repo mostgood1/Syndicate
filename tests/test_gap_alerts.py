@@ -390,3 +390,17 @@ def test_a_mens_alert_is_shown_but_not_pushed_unless_the_gap_comes_from_the_game
     assert b["phone"] is True and b["gap_b"] == b["gap"] and "The gap comes from this game" in b["text"]
     log = [json.loads(x) for x in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
     assert [e for e in log if e["event"] == "alert" and e.get("league") == "ncaamb" and e.get("gap_b") is not None]
+
+
+def test_mens_full_game_leads_with_the_better_of_draftkings_and_fanduel_then_betmgm_fanatics_after():
+    r = lambda b, line, under=-110, over=-110, seen=10: {"book": b, "line": line, "over": over, "under": under, "age_s": seen + 5, "seen_age_s": seen, "gone": False}
+    men = lambda rows, ours=136.0: {**_item(ours=ours, rows=rows, sport="ncaab", per=2, left=600), "league": "ncaamb"}
+    rows = [r("fanatics", 142.5), r("draftkings", 143.5), r("fanduel", 144.5, under=-115), r("betmgm", 145.5)]
+    a = GA.alert_for(men(rows), 1.0)                                                       # under: best number is the highest line, FanDuel 144.5
+    assert a["primary"] == "FanDuel" and a["line"] == 144.5 and "Fanatics 142.5 (under -110) is about break-even here on this rule" in a["text"] and "about break-even" in a["detail"]
+    a = GA.alert_for(men([r("fanatics", 142.5), r("draftkings", 144.5, under=-125), r("fanduel", 144.5, under=-105)]), 1.0)
+    assert a["primary"] == "FanDuel"                                                       # same number: the better price
+    assert GA.alert_for(men([r("fanatics", 142.5), r("betmgm", 144.5), r("draftkings", 143.5, seen=200)]), 1.0)["primary"] == "BetMGM"     # the DraftKings line is stale
+    assert GA.alert_for(men([r("fanatics", 142.5)]), 1.0)["primary"] == "Fanatics"
+    w = GA.alert_for(_item(ours=136.0, rows=[r("fanatics", 142.5), r("draftkings", 144.5)]), 1.0)
+    assert w["primary"] == "Fanatics"                                                      # women's and NBA unchanged

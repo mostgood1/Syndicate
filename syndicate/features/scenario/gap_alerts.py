@@ -338,9 +338,15 @@ def alert_for(item: dict, now: float) -> dict | None:
     if not pick:
         return None
     row, tier = pick
+    mens = item.get("league") == "ncaamb" and seg == "g"
+    fan_row = None
+    if mens:          # this alert type leads with the better of DraftKings and FanDuel, then BetMGM; Fanatics is shown after them as about break-even on this rule
+        fan_row = next((r for k, r in _fresh_rows(item["rows"]) if "fanatics" in k), None)
+        mens_pick = mens_book_pick(item["rows"], float(item["ours"]) - float(row["line"]))
+        if mens_pick:
+            row, tier = mens_pick, "mens_best"
     gap = float(item["ours"]) - float(row["line"])
     thr = float(item.get("threshold") or GAP_MIN)
-    mens = item.get("league") == "ncaamb" and seg == "g"
     dec = start_decision(gap, item.get("start"), item.get("minutes_left"), thr) if mens else None
     if abs(gap) < thr and not (dec and dec["tag"] == "created"):
         return None
@@ -358,9 +364,13 @@ def alert_for(item: dict, now: float) -> dict | None:
     fa = float(item.get("foul_add") or 0)
     rec = item.get("record") or NO_RECORD
     ours_s, line_s = f"{float(item['ours']):.1f}", f"{float(row['line']):g}"
+    fan_txt = ""
+    if tier == "mens_best":
+        fp = fan_row.get(direction) if fan_row else None
+        fan_txt = "For this rule the better of DraftKings and FanDuel comes first; " + (f"Fanatics {float(fan_row['line']):g}{(' (' + direction + ' ' + format(int(fp), '+d') + ')') if fp is not None else ''} is about break-even here on this rule. " if fan_row else "Fanatics has no fresh line, and is about break-even here on this rule. ")
     lead = f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours {ours_s} vs Market {book} {line_s}"
     text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the line (it leans {direction}). {score}, {item['clock']}. "
-            f"{'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
+            f"{fan_txt if tier == 'mens_best' else 'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
             f"{rec}{(' ' + EARLY_NOTE) if early_men(item) else ''} Worth a look, at Watch level: a gap can mean the market knows something we do not (an injury, a lineup).{(f' Our number includes +{fa:g} for late fouling (measured table).') if fa else _foul_note(item, direction)} Not a bet call. Display only.")
     parts = [{"t": f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours ", "b": False}, {"t": ours_s, "b": True}, {"t": f" vs Market {book} ", "b": False}, {"t": line_s, "b": True}, {"t": f" ({direction}{price_txt.replace(', ' + direction, '')}), {item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}, {item['clock']}", "b": False}]
     extra = {}
@@ -378,6 +388,8 @@ def alert_for(item: dict, now: float) -> dict | None:
         detail_add = {None: " Gap comes from this game.", "no_start": " Look, don't bet: no start reading.", "start_gap": " Look, don't bet: mostly our pregame number.", "created": " Paper only."}[dec["tag"]]
     else:
         detail_add = ""
+    if tier == "mens_best":
+        detail_add += (f" Fanatics {float(fan_row['line']):g}: about break-even here on this rule." if fan_row else " Fanatics: no fresh line; about break-even here on this rule.")
     return {**extra, "rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
             "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
             "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1),
@@ -572,6 +584,29 @@ US_BOOKS = ("fanatics", "draftkings", "fanduel", "betmgm", "betrivers", "bovada"
 NAMED_ORDER = ("draftkings", "fanduel", "betmgm", "betrivers")
 NAMED = {"draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers"}
 PAPER = "Paper test: plan on about +10% (0 to +20%), 140 games this season, found looking back"
+
+
+def _fresh_rows(rows):
+    out = []
+    for r in rows or []:
+        key = str(r.get("book") or "").lower().replace(" ", "").replace("_", "")
+        if any(x in key for x in EXCLUDED) or r.get("line") is None or r.get("gone"):
+            continue
+        a = _line_age(r)
+        if a is not None and a <= FRESH_S:
+            out.append((key, r))
+    return out
+
+
+def mens_book_pick(rows, gap0: float):
+    """Men's full-game gap alert: the better of DraftKings and FanDuel (fresh line, best number for the side, then best price), otherwise BetMGM; None if none is fresh."""
+    side = "over" if gap0 > 0 else "under"
+    fresh = _fresh_rows(rows)
+    for names in (("draftkings", "fanduel"), ("betmgm",)):
+        c = [r for k, r in fresh if any(n in k for n in names)]
+        if c:
+            return min(c, key=lambda r: ((float(r["line"]) if side == "over" else -float(r["line"])), -(_dec(r.get(side)) or 0)))
+    return None
 
 
 def _dec(a):
