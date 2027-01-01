@@ -1,0 +1,245 @@
+
+== game 401922052 2026-12-19 P=21:47:23Z left 349s lead 25 trigger line 160.5 under -120; +45 line 162.5 px -120.0; same False; won at trigger True; final 158.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 21:41:49 (-334s)  bua 21:41:34 (-350s)  over  160.5 +100
+    cap 21:41:49 (-334s)  bua 21:41:34 (-350s)  under 160.5 -135
+    cap 21:45:10 (-133s)  bua 21:44:40 (-164s)  over  161.5 +100
+    cap 21:45:10 (-133s)  bua 21:44:40 (-164s)  under 161.5 -135
+    cap 21:46:23 (-60s)  bua 21:46:12 (-72s)  over  161.5 +110
+    cap 21:46:23 (-60s)  bua 21:46:12 (-72s)  under 161.5 -150
+    cap 21:47:23 (+0s)  bua 21:46:59 (-25s)  over  160.5 -110
+    cap 21:47:23 (+0s)  bua 21:46:59 (-25s)  under 160.5 -120
+    cap 21:48:38 (+74s)  bua 21:47:48 (+24s)  over  162.5 -110
+    cap 21:48:38 (+74s)  bua 21:47:48 (+24s)  under 162.5 -120
+    cap 21:49:42 (+139s)  bua 21:49:20 (+116s)  over  161.5 +180
+    cap 21:49:42 (+139s)  bua 21:49:20 (+116s)  under 161.5 -265
+  recorder polls (offset, Fanatics listed?): -60Y -16N +0Y +74Y +139Y
+  -> on board, moved within 90 s: update 25s before P; line changed to 162.5 after 74s; missing from 0/1 following polls
+
+== game 401909734 2026-12-15 P=03:47:19Z left 232s lead 37 trigger line 155.5 under -115; +45 line 154.5 px -120.0; same False; won at trigger False; final 157.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 03:41:09 (-370s)  bua 03:40:48 (-391s)  over  155.5 -125
+    cap 03:41:09 (-370s)  bua 03:40:48 (-391s)  under 155.5 -105
+    cap 03:41:56 (-323s)  bua 03:41:44 (-335s)  over  156.5 +110
+    cap 03:41:56 (-323s)  bua 03:41:44 (-335s)  under 156.5 -150
+    cap 03:43:24 (-235s)  bua 03:42:34 (-285s)  over  157.5 -110
+    cap 03:43:24 (-235s)  bua 03:42:34 (-285s)  under 157.5 -120
+    cap 03:43:35 (-223s)  bua 03:43:29 (-230s)  over  158.5 -135
+    cap 03:43:35 (-223s)  bua 03:43:29 (-230s)  under 158.5 +100
+    cap 03:46:16 (-63s)  bua 03:46:07 (-72s)  over  154.5 +100
+    cap 03:46:16 (-63s)  bua 03:46:07 (-72s)  under 154.5 -135
+    cap 03:47:19 (+0s)  bua 03:46:58 (-21s)  over  155.5 -115
+    cap 03:47:19 (+0s)  bua 03:46:58 (-21s)  under 155.5 -115
+    cap 03:48:19 (+60s)  bua 03:47:41 (+22s)  over  154.5 -110
+    cap 03:48:19 (+60s)  bua 03:47:41 (+22s)  under 154.5 -120
+    cap 03:49:20 (+121s)  bua 03:48:36 (+77s)  over  155.5 -110
+    cap 03:49:20 (+121s)  bua 03:48:36 (+77s)  under 155.5 -120
+    cap 03:50:21 (+182s)  bua 03:50:09 (+170s)  over  155.5 -125
+    cap 03:50:21 (+182s)  bua 03:50:09 (+170s)  under 155.5 -105
+  recorder polls (offset, Fanatics listed?): -63Y +0Y +60Y +78Y +121Y
+  -> on board, moved within 90 s: update 21s before P; line changed to 154.5 after 60s; missing from 0/2 following polls
+
+== game 401926217 2026-11-21 P=02:23:50Z left 233s lead 27 trigger line 161.5 under +135; +45 line 161.5 px 135.0; same True; won at trigger False; final 166.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 02:23:50 (+0s)  bua 02:23:38 (-13s)  over  161.5 -185
+    cap 02:23:50 (+0s)  bua 02:23:38 (-13s)  under 161.5 +135
+  recorder polls (offset, Fanatics listed?): -64Y +0Y +62Y +124Y +131Y
+  -> on board, held: update 13s before P; no line change in 90 s; missing from 0/1 following polls
+
+== game 401918056 2026-11-19 P=04:44:12Z left 261s lead 30 trigger line 142.5 under -105; +45 line 142.5 px -105.0; same True; won at trigger True; final 140.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 04:40:07 (-245s)  bua 04:39:47 (-265s)  over  142.5 -120
+    cap 04:40:07 (-245s)  bua 04:39:47 (-265s)  under 142.5 -110
+    cap 04:43:10 (-62s)  bua 04:42:51 (-81s)  over  143.5 -105
+    cap 04:43:10 (-62s)  bua 04:42:51 (-81s)  under 143.5 -125
+    cap 04:44:12 (+0s)  bua 04:43:35 (-37s)  over  142.5 -125
+    cap 04:44:12 (+0s)  bua 04:43:35 (-37s)  under 142.5 -105
+  recorder polls (offset, Fanatics listed?): -116Y -99N -62Y -50N +0Y +62Y +125Y +132Y +134N
+  -> on board, held: update 37s before P; no line change in 90 s; missing from 0/1 following polls
+
+== game 401917908 2026-12-12 P=20:38:57Z left 349s lead 43 trigger line 166.5 under -105; +45 line 168.5 px -115.0; same False; won at trigger False; final 168.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 20:33:21 (-336s)  bua 20:33:05 (-353s)  over  166.5 -105
+    cap 20:33:21 (-336s)  bua 20:33:05 (-353s)  under 166.5 -125
+    cap 20:34:33 (-264s)  bua 20:33:54 (-304s)  over  167.5 -115
+    cap 20:34:33 (-264s)  bua 20:33:54 (-304s)  under 167.5 -115
+    cap 20:38:57 (+0s)  bua 20:38:16 (-42s)  over  166.5 -125
+    cap 20:38:57 (+0s)  bua 20:38:16 (-42s)  under 166.5 -105
+    cap 20:39:58 (+61s)  bua 20:39:51 (+53s)  over  168.5 -115
+    cap 20:39:58 (+61s)  bua 20:39:51 (+53s)  under 168.5 -115
+    cap 20:41:03 (+126s)  bua 20:40:42 (+104s)  over  168.5 +110
+    cap 20:41:03 (+126s)  bua 20:40:42 (+104s)  under 168.5 -150
+    cap 20:42:04 (+187s)  bua 20:41:27 (+149s)  over  168.5 -135
+    cap 20:42:04 (+187s)  bua 20:41:27 (+149s)  under 168.5 +100
+  recorder polls (offset, Fanatics listed?): -90N -81Y +0Y +36N +61Y +126Y
+  -> on board, moved within 90 s: update 42s before P; line changed to 168.5 after 61s; missing from 1/2 following polls
+
+== game 401920078 2026-12-02 P=01:35:28Z left 354s lead 22 trigger line 135.5 under -125; +45 line 135.5 px -125.0; same True; won at trigger True; final 121.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 01:29:00 (-388s)  bua 01:28:42 (-407s)  over  137.5 -120
+    cap 01:29:00 (-388s)  bua 01:28:42 (-407s)  under 137.5 -110
+    cap 01:30:20 (-308s)  bua 01:30:15 (-314s)  over  136.5 -105
+    cap 01:30:20 (-308s)  bua 01:30:15 (-314s)  under 136.5 -125
+    cap 01:33:11 (-138s)  bua 01:32:33 (-176s)  over  136.5 -115
+    cap 01:33:11 (-138s)  bua 01:32:33 (-176s)  under 136.5 -115
+    cap 01:33:25 (-123s)  bua 01:33:16 (-133s)  over  136.5 -105
+    cap 01:33:25 (-123s)  bua 01:33:16 (-133s)  under 136.5 -125
+    cap 01:34:27 (-61s)  bua 01:34:07 (-82s)  over  134.5 -115
+    cap 01:34:27 (-61s)  bua 01:34:07 (-82s)  under 134.5 -115
+    cap 01:35:28 (+0s)  bua 01:35:05 (-24s)  over  135.5 -105
+    cap 01:35:28 (+0s)  bua 01:35:05 (-24s)  under 135.5 -125
+    cap 01:36:48 (+79s)  bua 01:35:55 (+26s)  over  133.5 -115
+    cap 01:36:48 (+79s)  bua 01:35:55 (+26s)  under 133.5 -115
+    cap 01:37:33 (+125s)  bua 01:37:23 (+114s)  over  132.5 +105
+    cap 01:37:33 (+125s)  bua 01:37:23 (+114s)  under 132.5 -140
+    cap 01:38:37 (+189s)  bua 01:38:18 (+169s)  over  131.5 -135
+    cap 01:38:37 (+189s)  bua 01:38:18 (+169s)  under 131.5 +100
+  recorder polls (offset, Fanatics listed?): -61Y +0Y +61Y +79Y +125Y +125N
+  -> on board, moved within 90 s: update 24s before P; line changed to 133.5 after 79s; missing from 0/2 following polls
+
+== game 401929146 2026-11-18 P=04:50:05Z left 290s lead 48 trigger line 153.5 under -110; +45 line 151.5 px -140.0; same False; won at trigger True; final 148.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 04:47:00 (-185s)  bua 04:46:00 (-246s)  over  150.5 +100
+    cap 04:47:00 (-185s)  bua 04:46:00 (-246s)  under 150.5 -135
+    cap 04:50:05 (+0s)  bua 04:49:44 (-22s)  over  153.5 -120
+    cap 04:50:05 (+0s)  bua 04:49:44 (-22s)  under 153.5 -110
+    cap 04:50:34 (+29s)  bua 04:50:28 (+22s)  over  151.5 +105
+    cap 04:50:34 (+29s)  bua 04:50:28 (+22s)  under 151.5 -140
+    cap 04:52:08 (+123s)  bua 04:51:14 (+68s)  over  152.5 +100
+    cap 04:52:08 (+123s)  bua 04:51:14 (+68s)  under 152.5 -135
+    cap 04:53:10 (+184s)  bua 04:52:45 (+159s)  over  150.5 -135
+    cap 04:53:10 (+184s)  bua 04:52:45 (+159s)  under 150.5 +100
+  recorder polls (offset, Fanatics listed?): -63Y -56Y -26N +0Y +29Y +61Y +123Y
+  -> on board, moved within 90 s: update 22s before P; line changed to 151.5 after 29s; missing from 0/2 following polls
+
+== game 401918459 2026-12-10 P=01:36:57Z left 345s lead 20 trigger line 159.5 under -125; +45 line 159.5 px -125.0; same True; won at trigger True; final 153.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 01:30:33 (-384s)  bua 01:29:43 (-434s)  over  162.5 -125
+    cap 01:30:33 (-384s)  bua 01:29:43 (-434s)  under 162.5 -105
+    cap 01:31:37 (-320s)  bua 01:31:31 (-326s)  over  159.5 +120
+    cap 01:31:37 (-320s)  bua 01:31:31 (-326s)  under 159.5 -165
+    cap 01:32:41 (-256s)  bua 01:32:17 (-280s)  over  156.5 -150
+    cap 01:32:41 (-256s)  bua 01:32:17 (-280s)  under 156.5 +110
+    cap 01:33:49 (-188s)  bua 01:33:03 (-234s)  over  158.5 -140
+    cap 01:33:49 (-188s)  bua 01:33:03 (-234s)  under 158.5 +105
+    cap 01:34:49 (-127s)  bua 01:34:36 (-141s)  over  160.5 -120
+    cap 01:34:49 (-127s)  bua 01:34:36 (-141s)  under 160.5 -110
+    cap 01:35:53 (-64s)  bua 01:35:21 (-96s)  over  158.5 -170
+    cap 01:35:53 (-64s)  bua 01:35:21 (-96s)  under 158.5 +125
+    cap 01:36:57 (+0s)  bua 01:36:50 (-7s)  over  159.5 -105
+    cap 01:36:57 (+0s)  bua 01:36:50 (-7s)  under 159.5 -125
+    cap 01:39:14 (+137s)  bua 01:39:11 (+134s)  over  158.5 -115
+    cap 01:39:14 (+137s)  bua 01:39:11 (+134s)  under 158.5 -115
+  recorder polls (offset, Fanatics listed?): -64Y -46N -6Y +0Y +75Y +137Y
+  -> on board, held: update 7s before P; no line change in 90 s; missing from 0/1 following polls
+
+== game 401909779 2026-12-13 P=00:44:59Z left 317s lead 47 trigger line 135.5 under +100; +45 line 135.5 px 100.0; same True; won at trigger True; final 135.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 00:38:30 (-389s)  bua 00:37:55 (-425s)  over  134.5 -120
+    cap 00:38:30 (-389s)  bua 00:37:55 (-425s)  under 134.5 -110
+    cap 00:39:51 (-308s)  bua 00:39:39 (-321s)  over  134.5 -135
+    cap 00:39:51 (-308s)  bua 00:39:39 (-321s)  under 134.5 +100
+    cap 00:40:51 (-248s)  bua 00:40:30 (-270s)  over  133.5 -110
+    cap 00:40:51 (-248s)  bua 00:40:30 (-270s)  under 133.5 -120
+    cap 00:41:37 (-203s)  bua 00:41:18 (-222s)  over  137.5 +100
+    cap 00:41:37 (-203s)  bua 00:41:18 (-222s)  under 137.5 -135
+    cap 00:42:49 (-130s)  bua 00:42:12 (-168s)  over  136.5 -115
+    cap 00:42:49 (-130s)  bua 00:42:12 (-168s)  under 136.5 -115
+    cap 00:44:27 (-32s)  bua 00:44:00 (-60s)  over  135.5 -135
+    cap 00:44:27 (-32s)  bua 00:44:00 (-60s)  under 135.5 +100
+    cap 00:48:06 (+186s)  bua 00:47:51 (+171s)  over  130.5 -230
+    cap 00:48:06 (+186s)  bua 00:47:51 (+171s)  under 130.5 +160
+  recorder polls (offset, Fanatics listed?): -61Y -32Y +0Y +24N +46Y +64Y +111N +126Y
+  -> on board, held: update 60s before P; no line change in 90 s; missing from 1/3 following polls
+
+== game 401924877 2026-11-24 P=00:44:14Z left 235s lead 29 trigger line 185.5 under -125; +45 line 185.5 px -125.0; same True; won at trigger True; final 179.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 00:40:09 (-245s)  bua 00:39:32 (-282s)  over  185.5 -125
+    cap 00:40:09 (-245s)  bua 00:39:32 (-282s)  under 185.5 -105
+    cap 00:40:41 (-213s)  bua 00:40:18 (-236s)  over  185.5 +110
+    cap 00:40:41 (-213s)  bua 00:40:18 (-236s)  under 185.5 -150
+    cap 00:44:14 (+0s)  bua 00:43:38 (-36s)  over  185.5 -105
+    cap 00:44:14 (+0s)  bua 00:43:38 (-36s)  under 185.5 -125
+  recorder polls (offset, Fanatics listed?): -78N -68Y -53Y +0Y +57Y +118Y +128N +137Y
+  -> on board, held: update 36s before P; no line change in 90 s; missing from 0/1 following polls
+
+== game 401909549 2026-12-12 P=00:50:27Z left 335s lead 23 trigger line 157.5 under +105; +45 line 158.5 px 135.0; same False; won at trigger False; final 165.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 00:44:19 (-368s)  bua 00:44:17 (-371s)  over  150.5 -105
+    cap 00:44:19 (-368s)  bua 00:44:17 (-371s)  under 150.5 -125
+    cap 00:46:49 (-218s)  bua 00:46:05 (-263s)  over  150.5 -115
+    cap 00:46:49 (-218s)  bua 00:46:05 (-263s)  under 150.5 -115
+    cap 00:47:51 (-156s)  bua 00:47:48 (-160s)  over  149.5 -125
+    cap 00:47:51 (-156s)  bua 00:47:48 (-160s)  under 149.5 -105
+    cap 00:48:52 (-95s)  bua 00:48:43 (-105s)  over  154.5 +105
+    cap 00:48:52 (-95s)  bua 00:48:43 (-105s)  under 154.5 -140
+    cap 00:50:27 (+0s)  bua 00:49:36 (-52s)  over  157.5 -140
+    cap 00:50:27 (+0s)  bua 00:49:36 (-52s)  under 157.5 +105
+    cap 00:51:23 (+56s)  bua 00:51:11 (+43s)  over  158.5 -185
+    cap 00:51:23 (+56s)  bua 00:51:11 (+43s)  under 158.5 +135
+    cap 00:52:25 (+118s)  bua 00:52:00 (+92s)  over  158.5 -120
+    cap 00:52:25 (+118s)  bua 00:52:00 (+92s)  under 158.5 -110
+  recorder polls (offset, Fanatics listed?): -95Y -71Y -40N +0Y +56Y +95Y +118Y
+  -> on board, moved within 90 s: update 52s before P; line changed to 158.5 after 56s; missing from 0/1 following polls
+
+== game 401926183 2026-11-23 P=04:11:06Z left 332s lead 27 trigger line 140.5 under -125; +45 line 140.5 px -125.0; same True; won at trigger False; final 151.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 04:10:50 (-16s)  bua 04:10:19 (-48s)  over  140.5 -105
+    cap 04:10:50 (-16s)  bua 04:10:19 (-48s)  under 140.5 -125
+  recorder polls (offset, Fanatics listed?): -78Y -16Y +0Y +46Y +110Y +113N
+  -> on board, held: update 48s before P; no line change in 90 s; missing from 0/1 following polls
+
+== game 401922254 2026-11-29 P=21:49:50Z left 305s lead 22 trigger line 161.5 under -115; +45 line 161.5 px -115.0; same True; won at trigger False; final 165.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 21:48:46 (-64s)  bua 21:48:08 (-103s)  over  159.5 -205
+    cap 21:48:46 (-64s)  bua 21:48:08 (-103s)  under 159.5 +145
+    cap 21:49:50 (+0s)  bua 21:49:06 (-45s)  over  161.5 -115
+    cap 21:49:50 (+0s)  bua 21:49:06 (-45s)  under 161.5 -115
+    cap 21:51:52 (+122s)  bua 21:51:16 (+85s)  over  164.5 -125
+    cap 21:51:52 (+122s)  bua 21:51:16 (+85s)  under 164.5 -105
+  recorder polls (offset, Fanatics listed?): -94N -64Y -47N +0Y +59Y +89N +122Y
+  -> on board, held: update 45s before P; no line change in 90 s; missing from 1/2 following polls
+
+== game 401906871 2026-12-08 P=02:52:21Z left 360s lead 38 trigger line 132.5 under -110; +45 line 132.5 px -210.0; same True; won at trigger True; final 124.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 02:45:51 (-390s)  bua 02:45:22 (-420s)  over  135.5 -105
+    cap 02:45:51 (-390s)  bua 02:45:22 (-420s)  under 135.5 -125
+    cap 02:46:13 (-368s)  bua 02:46:10 (-372s)  over  132.5 -125
+    cap 02:46:13 (-368s)  bua 02:46:10 (-372s)  under 132.5 -105
+    cap 02:47:10 (-311s)  bua 02:46:58 (-324s)  over  132.5 -140
+    cap 02:47:10 (-311s)  bua 02:46:58 (-324s)  under 132.5 +105
+    cap 02:49:18 (-183s)  bua 02:49:16 (-186s)  over  134.5 -105
+    cap 02:49:18 (-183s)  bua 02:49:16 (-186s)  under 134.5 -125
+    cap 02:50:15 (-126s)  bua 02:50:03 (-139s)  over  131.5 -235
+    cap 02:50:15 (-126s)  bua 02:50:03 (-139s)  under 131.5 +165
+    cap 02:51:24 (-57s)  bua 02:50:48 (-94s)  over  134.5 -115
+    cap 02:51:24 (-57s)  bua 02:50:48 (-94s)  under 134.5 -115
+    cap 02:52:21 (+0s)  bua 02:52:19 (-3s)  over  132.5 -120
+    cap 02:52:21 (+0s)  bua 02:52:19 (-3s)  under 132.5 -110
+    cap 02:53:24 (+63s)  bua 02:53:08 (+46s)  over  132.5 +150
+    cap 02:53:24 (+63s)  bua 02:53:08 (+46s)  under 132.5 -210
+    cap 02:54:19 (+118s)  bua 02:53:59 (+97s)  over  130.5 -120
+    cap 02:54:19 (+118s)  bua 02:53:59 (+97s)  under 130.5 -110
+    cap 02:55:31 (+190s)  bua 02:54:49 (+147s)  over  129.5 -105
+    cap 02:55:31 (+190s)  bua 02:54:49 (+147s)  under 129.5 -125
+  recorder polls (offset, Fanatics listed?): -57Y -45Y -16N +0Y +8N +36Y +63Y +118Y +125Y
+  -> on board, held: update 3s before P; no line change in 90 s; missing from 1/3 following polls
+
+== game 401920779 2026-12-20 P=18:33:24Z left 313s lead 21 trigger line 174.5 under -105; +45 line 174.5 px -105.0; same True; won at trigger False; final 184.0
+  Fanatics log records (captured / book_updated / sel line price) -- age at P by book time shown as P-bua:
+    cap 18:27:47 (-336s)  bua 18:27:28 (-356s)  over  180.5 -125
+    cap 18:27:47 (-336s)  bua 18:27:28 (-356s)  under 180.5 -105
+    cap 18:31:18 (-126s)  bua 18:31:16 (-128s)  over  176.5 -125
+    cap 18:31:18 (-126s)  bua 18:31:16 (-128s)  under 176.5 -105
+    cap 18:32:22 (-62s)  bua 18:32:00 (-84s)  over  176.5 -105
+    cap 18:32:22 (-62s)  bua 18:32:00 (-84s)  under 176.5 -125
+    cap 18:33:24 (+0s)  bua 18:32:47 (-37s)  over  174.5 -125
+    cap 18:33:24 (+0s)  bua 18:32:47 (-37s)  under 174.5 -105
+    cap 18:36:09 (+165s)  bua 18:35:49 (+145s)  over  178.5 -125
+    cap 18:36:09 (+165s)  bua 18:35:49 (+145s)  under 178.5 -105
+  recorder polls (offset, Fanatics listed?): -62Y +0Y +6N +94Y
+  -> pulled: Fanatics listed in 0 of 1 polls in the next 90 s
+
+Return at the executable entry by class: {'pulled': (1, -1.0), 'on board, moved within 90 s': (6, 0.2), 'on board, held': (8, 0.13)}
+
+Counts: {'pulled': 1, 'on board, moved within 90 s': 6, 'on board, held': 8}

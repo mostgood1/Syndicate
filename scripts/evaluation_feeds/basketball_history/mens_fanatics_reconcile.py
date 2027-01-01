@@ -83,6 +83,7 @@ for g in only_p:
     if not ok:
         reasons[g] = "E: every window reading is lagging/carried/stale (filtered)"; continue
     reasons[g] = "F: readings pass; dropped by the Fanatics quote test (fresh line, 4.2/min need, -125 or better)"
+json.dump(reasons, open(os.path.expanduser("~/w6work/mn/reconcile_reasons.json"), "w"))
 cnt = Counter(reasons.values())
 for k in sorted(cnt):
     sub = [poll[g] for g in only_p if reasons[g] == k]
