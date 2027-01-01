@@ -74,18 +74,25 @@ def rules_main(argv=None) -> int:
     return 0
 
 
+def default_day(now: datetime) -> str:
+    """The board day the lists job counts when `--date` is not given. Population files are named by the CENTRAL board day, and UTC runs a day ahead
+    from 6 PM CT (5:59 PM CT on 12-31 is 23:59Z on 12-31, but 6:01 PM CT is already 00:01Z on 01-01 and its files hold tomorrow's board)."""
+    from syndicate.features.shared.game_time import slate_today
+    return slate_today(now).isoformat()
+
+
 def lists_main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-root", required=True)
     ap.add_argument("--reports-root", default=None)
-    ap.add_argument("--date", default=None, help="UTC day to count (default today)")
+    ap.add_argument("--date", default=None, help="board day to count, Central (default: today in America/Chicago)")
     a = ap.parse_args(argv)
     root = Path(a.data_root).expanduser()
     if not _switch(root, "job_switch.json", "SYNDICATE_SIGNAL_SCORE_JOB"):
         print("signal_score_job: switch off, nothing written", flush=True)
         return 0
     now = datetime.now(timezone.utc)
-    date = a.date or now.strftime("%Y-%m-%d")
+    date = a.date or default_day(now)
     os.environ["SYNDICATE_SIGNAL_SCORE_WRITE"] = "on"       # this process only
     os.environ["SYNDICATE_SIGNAL_SCORE_LISTS"] = "on"
     from syndicate.features.shared import live_college_chance as lcc
