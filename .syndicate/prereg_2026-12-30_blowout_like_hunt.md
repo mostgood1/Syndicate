@@ -149,3 +149,8 @@ Pass mark: a cell is a WATCH if train has 40+ games, its 90% range is above 0, a
 
 ## Addendum M (2027-01-01): NFL live situations vs the market total, same list as addendum L, written before the NFL run
 Cells: 24 score-state x slot + 2 fast/slow start, each over and under = 52 (no rank or conference groups). Same entry, pass mark and rules. Running total about 285 cells read. Later games opened only for cells with train 40+ games and a range above 0.
+
+## Addendum N (2027-01-01): favourite-trailing live spreads, college football and NFL, registered before the run
+Favourite = the team with the negative line in the median of US books at the first live spread quotes within 10 min of kickoff (stand-in for the closing line; the log holds only live rows). Trailing = behind on the scoreboard at the poll. Entry = late45p on the live spread quotes; one bet per game per cell; bet = the favourite at the live spread, and the underdog side as the mirror (each cell counted twice); median-line US book, 4+ books; Fanatics own separately.
+Cells per sport: N1 favourite trailing at the first poll of Q3 (halftime); N2 same with a spread of 7+; N3 favourite trailing by 8 or less at the first Q4 poll; N4 favourite trailing by any amount at the first Q4 poll; N5 favourite trailing in the last 5 min of Q4. 5 cells x 2 sides x 2 sports = 20 (running total about 305). Moneylines not run (not extracted). Same pass marks as addendum L.
+NFL result of addendum M, for the record: train range above 0 only for lead 17+ at Q4 (under +34.9% [+13.8, +54.8], 43 games, Fanatics +26.9%) and the last 5 min of Q4 (under +40.8% [+19.2, +63.1], 31 games); the later NFL games have fewer than 8 per cell, so too few. 52 cells read.
