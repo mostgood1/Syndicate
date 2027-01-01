@@ -49,9 +49,10 @@
     .spark i{display:block;width:100%;border-radius:1px}
     ul.facts{margin:8px 0 10px;padding-left:18px;font-size:14px;line-height:1.5}
     .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{background:#0a1322;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile .th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}.tile .tb{font-size:22px;font-weight:800;margin:4px 0}.tile .ts{font-size:12px;color:var(--muted)}.tile .ts.fan{color:var(--gold)}
+    .phone-only{display:none}.warn{border:1px solid var(--gold);background:#2a2210;color:var(--gold);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px;font-weight:600}.warn b{text-transform:uppercase;letter-spacing:.08em;margin-right:4px}
     .note{font-size:12px;color:var(--muted);padding:6px 0 10px}
     @media (min-width:761px){.sd+.sd::before{content:' / '}}
-    @media (max-width:760px){.tiles{grid-template-columns:1fr}.sd{display:block}.cols{grid-template-columns:1fr}.hero{flex-direction:column;align-items:stretch}.team,.team.home{flex-direction:row;text-align:left;font-size:19px}.at{display:none}table{font-size:13px}}
+    @media (max-width:760px){.phone-only{display:block}.desk-only{display:none}.tiles{grid-template-columns:1fr}.sd{display:block}.cols{grid-template-columns:1fr}.hero{flex-direction:column;align-items:stretch}.team,.team.home{flex-direction:row;text-align:left;font-size:19px}.at{display:none}table{font-size:13px}}
   </style>
 </head>
 <body>
@@ -66,13 +67,13 @@
       </div>
       {% else %}<h2>Our number</h2><div class="card">{% for l in (c.card.sections[0].lines if c.card.sections else []) %}<div class="row"><div>{{ l }}</div></div>{% endfor %}</div>{% endif %}
       {% endif %}{% if part == 'top' %}
-      {% if c.books %}<h2>The gap{% if c.card.big_gap %} <span class="tag">BIG GAP: CHECK BEFORE TRUSTING</span>{% endif %}</h2>
-      <div class="card">{% for l in c.books %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ l }}</span></div></div>{% endfor %}</div>{% endif %}
-      {% endif %}{% if part == 'rest' %}
+      {% if c.card.big_gap and c.big_line %}<div class="warn"><b>Big gap.</b> {{ c.big_line }}</div>{% endif %}
+      {% endif %}{% if part == 'out' %}
       <h2>Who is out <small>{{ c.out.text }}</small></h2>
       <div class="card">{% if c.out.read %}{% for tm in c.out.teams %}<div class="row"><div><b>{{ tm.team }}</b>{% for p in tm.players %}<span class="sub">{{ p.name }}, {{ p.pos }} · {{ p.status }}</span>{% endfor %}</div></div>{% endfor %}{% else %}<div class="note">{{ c.out.text }}</div>{% endif %}</div>
       {% if c.record or c.measured %}<h2>How we have done</h2>
       <div class="card">{% for l in c.record %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ l }}</span></div></div>{% endfor %}{% for l in c.measured %}<div class="row"><div><span class="sub">{{ l }}</span></div></div>{% endfor %}</div>{% endif %}
+      {% endif %}{% if part == 'why' %}
       {% if c.why %}<h2>Why our number is what it is</h2>
       <div class="card">{% for l in c.why %}<div class="row"><div><span class="sub">{{ l }}</span></div></div>{% endfor %}</div>{% endif %}
   {% endif %}{% endif %}{% endmacro %}
@@ -128,7 +129,7 @@
 
 
       {% endif %}
-      {% if g.status != 'pre' %}{{ college_block(g, 'top') }}{% endif %}{{ college_block(g, 'rest') }}
+      {% if g.status != 'pre' %}{{ college_block(g, 'top') }}{% endif %}<div class="phone-only">{{ college_block(g, 'out') }}</div>{{ college_block(g, 'why') }}
       {% if g.status != 'pre' %}
       <h2>Momentum <small>{{ g.momentum.label or 'Describes the game so far; not a prediction' }}</small></h2>
       <div class="card">{% if g.momentum.available and g.momentum.margins %}
@@ -148,6 +149,7 @@
       {% endif %}
     </div>
     <aside>
+      <div class="desk-only">{{ college_block(g, 'out') }}</div>
       {% if g.teams.away.top or g.teams.home.top %}
       <h2>Players <small>by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list{% else %}, from our sim file{% endif %}</small></h2>
       <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>

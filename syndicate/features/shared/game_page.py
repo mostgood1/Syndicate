@@ -98,6 +98,9 @@ _SPORT: ContextVar[str] = ContextVar("game_page_sport", default="")
 COLLEGE = ("ncaaf", "ncaab", "wncaab")
 
 
+_MASCOT_MODIFIERS = {"fighting", "fightin", "golden", "blue", "red", "green", "mean", "yellow", "scarlet", "crimson", "purple", "black", "wild", "sun", "tar", "nittany", "thundering", "ragin", "runnin", "horned", "demon", "rainbow", "lady", "orange", "mountain", "flying", "running", "screaming", "delta"}
+
+
 def _abbr(team: str, sport: str | None = None) -> str:
     """Short name inside one game: the nickname for pro teams (Spurs, Bengals), the school for college ("Nebraska", "Michigan State": the last word is the mascot). The league
     code arrives with the shared identity helper."""
@@ -105,7 +108,12 @@ def _abbr(team: str, sport: str | None = None) -> str:
     if not words:
         return ""
     college = (sport or _SPORT.get()) in COLLEGE
-    return " ".join(words[:-1]) if college and len(words) > 1 else words[-1]
+    if not (college and len(words) > 1):
+        return words[-1]
+    words = words[:-1]      # the mascot; a one-word school stays whole, a modifier left behind ("Fighting", "Golden", "Blue") goes too
+    while len(words) > 1 and words[-1].strip("'\u2019").lower() in _MASCOT_MODIFIERS:
+        words = words[:-1]
+    return " ".join(words)
 
 
 def _price_text(p: Any) -> str:
@@ -845,7 +853,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         from syndicate.features.shared import game_page_college as GC
         cc = GC.football_card(sport, root, card["game"], now)
         sec = {x.get("h"): x.get("lines") or [] for x in ((cc or {}).get("sections") or [])}
-        college = {"card": cc, "hero": GC.tiles(cc), "measured": sec.get("How this number has measured") or [], "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
+        college = {"card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
                    "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
     shown = [r for r in table if r["fanatics"] or r["other"] or ours.get(r["market"])]
     return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "lines_shown": shown, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),

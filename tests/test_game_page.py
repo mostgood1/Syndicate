@@ -363,3 +363,20 @@ def test_college_basketball_next_possessions_use_halves_and_college_pace(tmp_pat
     assert "17 possessions left" in text and "68 per 40" in text and "Pace so far: 2.50" in text   # 10 minutes = 17 possessions; 75 points in 30 minutes played
     assert page["next_title"] == "Next possessions"
     assert gp.period_label("ncaab", 1) == "H1" and gp.period_label("ncaab", 3) == "OT"
+
+
+def test_college_short_names_drop_the_mascot_and_its_modifier():
+    for full, short in (("Notre Dame Fighting Irish", "Notre Dame"), ("Southern Miss Golden Eagles", "Southern Miss"), ("Duke Blue Devils", "Duke"), ("Michigan State Spartans", "Michigan State"), ("Iowa Hawkeyes", "Iowa")):
+        assert gp._abbr(full, "ncaaf") == short
+    assert gp._abbr("San Antonio Spurs", "nba") == "Spurs"
+
+
+def test_college_injury_list_puts_quarterbacks_backs_and_receivers_first(tmp_path):
+    from syndicate.features.shared import game_page_college as GC
+
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "cfb_availability_typed_2027-01-01.csv").write_text(
+        "game,team,player,position,status,report_time_utc,source_url\nA-B,Iowa,Lineman,OL,out,2027-01-01T15:30:00Z,u\nA-B,Iowa,Back,RB,out,2027-01-01T15:30:00Z,u\nA-B,Iowa,Passer,QB,out,2027-01-01T15:30:00Z,u\n", encoding="utf-8")
+    r = GC.out_list(tmp_path, "Notre Dame", "Iowa")
+    assert [p["pos"] for p in r["teams"][0]["players"]] == ["QB", "RB", "OL"] and r["text"] == "Official report, 9:30 AM CT."
+    assert GC.out_list(tmp_path, "Texas", "Wake Forest")["read"] is False

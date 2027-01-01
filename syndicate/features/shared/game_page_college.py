@@ -44,6 +44,16 @@ def _hit(team: str, names: list[str]) -> bool:
     return bool(t) and any(t == _key(n) or t in _key(n).split(" | ") or _key(n).startswith(t + " ") or t.startswith(_key(n) + " ") for n in names if n)
 
 
+def summary(root, sport: str) -> list[str]:
+    """The plain season summary from the evaluation owner's one record file (`sports.<sport>.summary`); nothing when the file or the text is missing (its `notes` field is never read)."""
+    try:
+        from syndicate.features.scenario import record_cells as rc
+        t = str((((rc._file(root).get("sports") or {}).get(sport)) or {}).get("summary") or "").strip()
+    except Exception:  # noqa: BLE001
+        return []
+    return [t] if t and "registered rule" not in t and "cells" not in t else []
+
+
 def football_card(sport: str, root, g: dict, now: float) -> dict | None:
     """The football card's own sections (our number, the books' number, the gap, why, how it has measured), so this page and the board card read one source."""
     try:
@@ -67,6 +77,9 @@ def _when(ts: str) -> str:
         return ""
 
 
+_ORDER = {p: i for i, ps in enumerate(("QB", "RB FB HB", "WR TE", "OL OT OG C G T", "DL DE DT NT", "LB OLB ILB", "DB CB S FS SS", "K P LS")) for p in ps.split()}
+
+
 def out_list(root, home: str, away: str) -> dict:
     rows = _rows(_latest(root, "scenario", "cfb_availability_typed*.csv"))
     if not rows:
@@ -76,7 +89,7 @@ def out_list(root, home: str, away: str) -> dict:
         return {"read": False, "text": "The official availability report has not been read yet for this game.", "teams": []}
     teams = []
     for name in (away, home):
-        ps = [r for r in mine if _hit(r.get("team"), [name])]
+        ps = sorted((r for r in mine if _hit(r.get("team"), [name])), key=lambda r: _ORDER.get(str(r.get("position") or "").upper(), 9))
         if ps:
             teams.append({"team": name, "players": [{"name": r.get("player"), "pos": r.get("position"), "status": "Out" if str(r.get("status")).lower() == "out" else str(r.get("status") or "").capitalize()} for r in ps]})
     at = _when(max((r.get("report_time_utc") or "" for r in mine), default=""))
