@@ -8,7 +8,7 @@ set -eu
 MODE="${1:-plan}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY="$HERE/nfl_past_buy.py"
-PIN_PY="48287f27a1750b04825dafb91a9a481bd9a748749adf32805b2384a5b7fdd134"
+PIN_PY="5cc69f48dcc4a891c070bc32cc204b7e6c58833a36b2c8113f83f438d48d2843"
 declare -A PIN=( [2024]=756e4daa76c1e543c6e13488d861f15564bf6b7fc45fa5ef0489cea81aef694f [2023]=dfb7030077a211fdbcf623ba1b14fe9e937e9349cd03bfc83f1cd4673848aedb [2022]=fdf0ed8f902d303cf9fd83a14d05744bdbe397d50ee78ac63f03b44303ca35c8 [2021]=9a0e5057646f4d64f6d03d5e3a10ac95d2e320820931da0251b452d763ec0848 )
 SEASONS="${SEASONS:-2024 2023 2022 2021}"
 [ "$(sha256sum "$PY" | cut -d' ' -f1)" = "$PIN_PY" ] || { echo "HASH MISMATCH on nfl_past_buy.py. Not running."; exit 1; }

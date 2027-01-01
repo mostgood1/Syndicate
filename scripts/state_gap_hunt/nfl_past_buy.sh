@@ -7,7 +7,7 @@ set -eu
 MODE="${1:-plan}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY="$HERE/nfl_past_buy.py"; TR="$HERE/nfl_triggers_2025.json"
-PIN_PY="48287f27a1750b04825dafb91a9a481bd9a748749adf32805b2384a5b7fdd134"; PIN_TR="5e5fc04cbf4bd5904200f26d16d1562612e5e36bdf16d7bfcfbfb5b7f13d3578"
+PIN_PY="5cc69f48dcc4a891c070bc32cc204b7e6c58833a36b2c8113f83f438d48d2843"; PIN_TR="5e5fc04cbf4bd5904200f26d16d1562612e5e36bdf16d7bfcfbfb5b7f13d3578"
 [ "$(sha256sum "$PY" | cut -d' ' -f1)" = "$PIN_PY" ] || { echo "HASH MISMATCH on nfl_past_buy.py. Not running."; exit 1; }
 [ "$(sha256sum "$TR" | cut -d' ' -f1)" = "$PIN_TR" ] || { echo "HASH MISMATCH on nfl_triggers_2025.json. Not running."; exit 1; }
 echo "Hashes OK."

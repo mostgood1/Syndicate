@@ -28,8 +28,41 @@ def call(D):
     q = urllib.parse.urlencode({'apiKey': KEY, 'regions': 'us', 'markets': 'totals', 'oddsFormat': 'american', 'date': iso(D)})
     r = urllib.request.urlopen(f'{BASE}/v4/historical/sports/americanfootball_nfl/odds?{q}', timeout=90)
     return json.load(r), dict(r.headers)
+def probe_dates():
+    """About 5 planned snapshots spread evenly across the season (always the same ones)."""
+    k = min(5, len(dates))
+    return [dates[round(i * (len(dates) - 1) / max(k - 1, 1))] for i in range(k)] if k else []
+D_OF = lambda T: __import__('math').ceil((T + 45) / 300) * 300 + 300
+def probe_ok():
+    """Reads the SAVED probe snapshots. A triggered game counts as covered when the snapshot was taken after its kickoff and still lists it with a totals quote (a pregame-only history drops started games). Needs at least 5 triggered games checked and 60% covered."""
+    chk = cov = 0
+    for D in probe_dates():
+        p = f'{OUT}/snap_{D}.json.gz'
+        if not os.path.exists(p): continue
+        snap = json.load(gzip.open(p, 'rt')); ts = dt.datetime.fromisoformat(snap['timestamp'].replace('Z', '+00:00')).timestamp()
+        ev = snap.get('data') or []
+        for g in TRIG['games']:
+            if not any(g.get(k) and D_OF(g[k]['T']) == D for k in ('Q4', 'E4', 'C')): continue
+            st = dt.datetime.fromisoformat(g['start'].replace('Z', '+00:00')).timestamp(); chk += 1
+            if ts <= st: continue
+            hw = g['home'].split()[-1].lower()
+            for e in ev:
+                et = dt.datetime.fromisoformat(e['commence_time'].replace('Z', '+00:00')).timestamp()
+                if abs(et - st) < 900 and e.get('home_team', '').split()[-1].lower() == hw and any(m.get('key') == 'totals' for b in e.get('bookmakers', []) for m in b.get('markets', [])):
+                    cov += 1; break
+    return chk, cov
+PROBE = os.environ.get('PROBE', '1') != '0'
+PD = set(probe_dates()) if PROBE else set()
+todo = [d for d in todo if d in PD] + [d for d in todo if d not in PD]   # probe snapshots first
+skipped = False; checked = False
 n = 0
 for D in todo:
+    if PROBE and D not in PD and not checked and PD:
+        checked = True; chk, cov = probe_ok()
+        if chk < 5 or cov < 0.6 * chk:
+            print(f'SEASON {SEASON} SKIPPED: probe found {cov} of {chk} triggered games listed after kickoff with totals (need 60% of at least 5); no in-play totals in this season, so the remaining snapshots are NOT bought'); skipped = True
+        else: print(f'season {SEASON} probe OK: {cov} of {chk} triggered games have in-play totals')
+    if skipped: break
     if spent + PER > CAP: print(f'CAP reached at {spent:,} credits: stopping (resume later with a higher cap)'); break
     try: body, h = call(D)
     except urllib.error.HTTPError as e:
