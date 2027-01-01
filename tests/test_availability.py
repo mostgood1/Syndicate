@@ -51,8 +51,32 @@ def test_official_football_report_counts_as_confirmed_and_says_when_the_final_is
     r = AV.for_game(tmp_path, "ncaaf", {"home": "Georgia Bulldogs", "away": "BYU Cougars"}, NOW)
     p = r["teams"]["away"]["players"][0]
     assert r["available"] and p["confirmed"] and p["source"] == "official report" and p["status"] == "Out"
-    assert r["teams"]["away"]["note"] == "Final report still to come." and r["teams"]["home"]["none_listed"]
+    assert r["teams"]["away"]["note"] == "Report of Thu Dec 31, 7:10 PM CT. Final report still to come." and r["teams"]["home"]["none_listed"]
     r2 = AV.for_game(tmp_path, "ncaaf", {"home": "Notre Dame Fighting Irish", "away": "Iowa Hawkeyes"}, NOW)
-    assert r2["teams"]["away"]["note"] is None
+    assert r2["teams"]["away"]["note"] == "Report of Thu Dec 31, 7:10 PM CT."
     miss = AV.for_game(tmp_path, "ncaaf", {"home": "Wake Forest", "away": "Texas"}, NOW)
     assert miss["available"] is False and "not been read yet" in miss["reason"]
+
+
+def test_a_card_says_how_old_the_report_is_and_a_dead_copy_is_not_shown_as_current(tmp_path):
+    (tmp_path / "scenario").mkdir()
+    f = tmp_path / "scenario" / "cfb_availability_latest.csv"
+    f.write_text("game,team,player,position,status,report_time_utc,source_url,note,source,entered_at\nBYU @ Georgia,BYU,P One,DE,out,2027-01-01T01:10:00Z,,Final report,official_report,\n", encoding="utf-8")
+    _touch(f, age_s=90 * 60)
+    r = AV.for_game(tmp_path, "ncaaf", {"home": "Georgia", "away": "BYU"}, NOW)
+    t = "\n".join(AV.lines(r))
+    assert "Read 90 minutes ago." in t and "may be out of date" in t
+    _touch(f, age_s=7 * 3600)
+    r = AV.for_game(tmp_path, "ncaaf", {"home": "Georgia", "away": "BYU"}, NOW)
+    assert r["available"] is False and AV.lines(r) == []
+
+
+def test_nfl_reads_the_status_file_by_abbreviation_from_the_boards_full_names_and_adds_weather(tmp_path):
+    (tmp_path / "scenario").mkdir()
+    f = tmp_path / "scenario" / "nfl_status.json"
+    built = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(NOW - 600))
+    f.write_text(json.dumps({"built": built, "abbr_map": {"WSH": "WAS"}, "games": {"WSH @ JAX": {"weather": {"status": "unavailable"}, "teams": {
+        "WSH": {"injuries": [{"name": "A B", "pos": "S", "status": "Out", "confirmed": True, "injury": "Hamstring", "inactive": False, "as_of": built, "nflverse": "Out", "espn": "Out"}]}, "JAX": {"injuries": []}}}}}), encoding="utf-8")
+    r = AV.for_game(tmp_path, "nfl", {"home": "Jacksonville Jaguars", "away": "Washington Commanders"}, NOW)
+    assert r["available"] and r["teams"]["away"]["players"][0]["confirmed"] is True and r["teams"]["home"]["none_listed"]
+    assert "Washington Commanders: A B (S) out, Hamstring, confirmed by two sources" in "\n".join(AV.lines(r))

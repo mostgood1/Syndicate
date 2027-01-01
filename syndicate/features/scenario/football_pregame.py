@@ -153,7 +153,13 @@ def _caution(root):
 
 def _weather(root, gid, now):
     """The kickoff forecast for the game from `scenario/cfb_weather_latest.csv` (copied from the weather collector), or None. Says nothing about a roof: a venue is called indoor only when the file says so."""
-    rows = _small(Path(root) / "scenario" / "cfb_weather_latest.csv", lambda p: list(csv.DictReader(open(p, encoding="utf-8", newline=""))))
+    wp = Path(root) / "scenario" / "cfb_weather_latest.csv"
+    try:
+        if now - wp.stat().st_mtime > 6 * 3600:      # the copy has stopped: an old forecast is not shown as current
+            return None
+    except OSError:
+        return None
+    rows = _small(wp, lambda p: list(csv.DictReader(open(p, encoding="utf-8", newline=""))))
     mine = [r for r in rows or [] if str(r.get("event_id")) == str(gid)]
     if not mine:
         return None

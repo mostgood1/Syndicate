@@ -13,8 +13,10 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 MAX_AGE_S = 3 * 3600
+CENTRAL = ZoneInfo("America/Chicago")
 FOOTER = "Only players on the report are listed. Anyone else may still be hurt."
 _CACHE: dict = {}
 NEWS_SPORTS = {"nba": "nba_injuries.json", "nhl": "nhl_injuries.json"}
@@ -30,6 +32,12 @@ def _ts(v):
     except (TypeError, ValueError):
         return None
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def ago(minutes):
+    if minutes is None:
+        return "age unknown"
+    return "%d minutes ago" % minutes if minutes < 120 else "%d hours ago" % (minutes // 60)
 
 
 def _age_min(t, now):
@@ -102,15 +110,19 @@ def _official(root, game, now):
             note = str(r.get("note") or "")
             if "final report still to come" in note.lower():
                 notes.add("Final report still to come.")
+            if t:
+                notes.add("Report of %s CT." % t.astimezone(CENTRAL).strftime("%a %b %-d, %-I:%M %p"))
             pl.append({"name": r.get("player"), "pos": r.get("position"), "status": str(r.get("status") or "").title(), "detail": None, "source": "official report", "as_of": t.isoformat() if t else None,
                        "age_minutes": _age_min(t, now), "confirmed": True, "confirmation": "official report", "return_date": None})
-        teams[side] = {"name": want, "players": pl, "none_listed": not pl, "note": " ".join(sorted(notes)) or None}
+        teams[side] = {"name": want, "players": pl, "none_listed": not pl, "note": " ".join(sorted(notes, key=lambda x: (not x.startswith("Report of"), x))) or None}
     return {"available": True, "reason": None, "read_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"), "read_age_minutes": int(age // 60), "teams": teams, "footer": FOOTER}
 
 
 def _nfl(root, game, now):
     from syndicate.features.scenario import game_status as GS
     doc = GS.load(root, now=datetime.fromtimestamp(now, timezone.utc))
+    from syndicate.features.scenario.ticket_sources import ABBR      # the board's games carry full names; the status file is keyed by abbreviation
+    game = {**game, "home_abbr": game.get("home_abbr") or ABBR.get(game.get("home")), "away_abbr": game.get("away_abbr") or ABBR.get(game.get("away"))}
     e = GS.entry(doc, game) if doc and game.get("away_abbr") and game.get("home_abbr") else None
     if not doc or not e:
         return _no("no NFL status file or the game is not in it")
@@ -126,7 +138,7 @@ def _nfl(root, game, now):
             pl.append({"name": x.get("name"), "pos": x.get("pos"), "status": x.get("status"), "detail": x.get("injury"), "source": GS._sources(x), "as_of": at.isoformat() if at else None,
                        "age_minutes": _age_min(at, now), "confirmed": conf, "confirmation": "confirmed by two sources" if conf else "one source, not confirmed", "return_date": None})
         teams[side] = {"name": game.get(side), "players": pl, "none_listed": not pl, "note": None}
-    return {"available": True, "reason": None, "read_at": built.isoformat() if built else None, "read_age_minutes": _age_min(built, now), "teams": teams, "footer": FOOTER}
+    return {"available": True, "reason": None, "read_at": built.isoformat() if built else None, "read_age_minutes": _age_min(built, now), "teams": teams, "footer": FOOTER, "weather": GS.weather_text(e) or None}
 
 
 def for_game(root, sport, game, now=None):
@@ -159,5 +171,8 @@ def lines(av, limit=6):
         out.append("%s: %s%s." % (t.get("name"), "; ".join(bits), " (+%d more)" % (len(ps) - limit) if len(ps) > limit else ""))
         if t.get("note"):
             out.append("%s %s" % (t.get("name"), t["note"]))
+    if av.get("weather"):
+        out.append("Weather: %s" % av["weather"])
+    out.append("Read %s." % ago(av.get("read_age_minutes")) + (" The feed has not been refreshed for over an hour, so this may be out of date." if (av.get("read_age_minutes") or 0) >= 60 else ""))
     out.append(av["footer"])
     return out
