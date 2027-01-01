@@ -928,7 +928,8 @@ def _slate_date(start: Any) -> str:
         from zoneinfo import ZoneInfo
         return datetime.fromisoformat(str(start).replace("Z", "+00:00")).astimezone(ZoneInfo("America/Chicago")).date().isoformat()
     except Exception:  # noqa: BLE001
-        return datetime.now().date().isoformat()
+        from syndicate.features.shared import game_time as _gt
+        return _gt.slate_today().isoformat()
 
 
 def _num(x: Any) -> float | None:

@@ -1,9 +1,15 @@
-"""The live grid for ONE game, server side, for the single game page (display only). Its own module so the rail's `live_rail_rows.py` is not touched: it reads that module's row filter only."""
+"""The live grid for ONE game, server side, for the single game page (display only). Its own module so the rail's `live_rail_rows.py` is not touched and is not imported here."""
 from __future__ import annotations
 
 from typing import Any, Mapping
 
-from syndicate.features.shared.live_rail_rows import _is_live_game_row
+
+
+def _is_live_game_row(card: Mapping[str, Any]) -> bool:
+    """The rail's own row filter, restated here so no worker-reachable file imports the rail module (a rail load changes that module's names)."""
+    if str(card.get("kind") or card.get("candidate_type") or "").strip().lower() != "game":
+        return False
+    return str(card.get("market_state") or "").strip().lower() == "live" or card.get("is_live") is True
 
 
 def live_grid_rows(rows: list[Mapping[str, Any]], chip: Mapping[str, Any]) -> list[dict[str, Any]]:
