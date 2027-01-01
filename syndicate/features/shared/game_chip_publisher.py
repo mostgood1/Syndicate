@@ -88,6 +88,61 @@ def enabled() -> bool:
     return raw in {"1", "true", "yes", "on"}
 
 
+# HOST OVERRIDE (2027-01-01). On the fleet the declared ceiling (SYNDICATE_LOCAL_MEMORY_LIMIT_MB, 8,960 MB for the
+# refresh-worker) is a number nothing enforces: there is no cgroup, and an OOM kill acts on the VM's MemAvailable. By
+# 10 AM CT on 2027-01-01 the worker had climbed to its declared ceiling, and this gate skipped 92 of 101 ticks (gaps of 5 to
+# 25 minutes between writes) while the host had 16 GB free. A snapshot the declared ceiling refuses is re-judged against the
+# HOST: it passes only when MemAvailable covers this gate's own floor PLUS a reserve. An unreadable MemAvailable refuses.
+# Display data only: the chips carry scores, clocks and the live re-sim; nothing here picks, prices or stakes a bet.
+# `SYNDICATE_GAME_CHIP_HOST_RESERVE_MB`: default 2048; 0 (or "off") turns the override off and restores the declared-only gate.
+_HOST_RESERVE_DEFAULT_MB = 2048
+
+
+def host_reserve_mb() -> int:
+    raw = str(os.environ.get("SYNDICATE_GAME_CHIP_HOST_RESERVE_MB") or "").strip().lower()
+    if not raw:
+        return _HOST_RESERVE_DEFAULT_MB
+    if raw in {"off", "no", "false"}:
+        return 0
+    try:
+        return max(0, int(float(raw)))
+    except (TypeError, ValueError):
+        return _HOST_RESERVE_DEFAULT_MB
+
+
+def _host_override(snapshot: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A refused snapshot, re-judged against the host. Sufficient snapshots (and None) come back as they were."""
+    if not snapshot or snapshot.get("sufficient", False):
+        return snapshot
+    reserve_mb = host_reserve_mb()
+    if reserve_mb <= 0:
+        return snapshot
+    try:
+        from syndicate.features.shared import memory_observability as _mo
+
+        if not _mo._local_memory_limit_active():
+            return snapshot            # a real cgroup ceiling is in force: that number IS the limit, keep it
+        available = _mo.host_mem_available_bytes()
+    except Exception:
+        return snapshot
+    needed = reserve_mb * 1024 * 1024 + _MIN_HEADROOM_BYTES
+    granted = available is not None and available >= needed
+    judged = dict(snapshot)
+    judged["declared_sufficient"] = False
+    judged["host_override"] = granted
+    judged["host_available_mb"] = None if available is None else round(available / 1024 / 1024, 1)
+    judged["host_needed_mb"] = round(needed / 1024 / 1024, 1)
+    if granted:
+        judged["sufficient"] = True
+        print(
+            "[game_chip_publisher] CHIP_PUBLISH_HOST_OVERRIDE "
+            f"declared_headroom_mb={snapshot.get('headroom_mb')} host_available_mb={judged['host_available_mb']} "
+            f"host_needed_mb={judged['host_needed_mb']}",
+            flush=True,
+        )
+    return judged
+
+
 def _note_skip(reason: str) -> None:
     _state["skips"][reason] = int(_state["skips"].get(reason, 0)) + 1
 
@@ -163,7 +218,7 @@ def maybe_publish_game_chips(
             )
 
             headroom = memory_headroom_snapshot
-        snapshot = headroom(_MIN_HEADROOM_BYTES)
+        snapshot = _host_override(headroom(_MIN_HEADROOM_BYTES))
         # None means headroom COULD NOT BE MEASURED. That counts as insufficient.
         if not snapshot or not snapshot.get("sufficient", False):
             _note_skip("headroom")
