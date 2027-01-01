@@ -2788,3 +2788,7 @@ table.board-blotter tbody tr:last-child td {
 #board-game-cards .game-mini-card__books-h, #board-game-cards .game-mini-card__books-bet { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 #board-game-cards .game-mini-card__books-px { overflow-wrap: break-word; word-break: normal; min-width: 0; }
 #board-game-cards .game-mini-card__books--none { display: block; font-size: 10px; color: var(--cards-text-dim); font-style: italic; }
+
+/* A price cell breaks only between sides (at the slash); each side stays on one line. */
+#board-game-cards .game-mini-card__books-px { overflow-wrap: normal; }
+#board-game-cards .game-mini-card__side { white-space: nowrap; }

@@ -97,3 +97,9 @@ console.log(JSON.stringify(out));
     r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == '["","Second half","SA on a 9-4 run"]'
+
+
+def test_a_price_cell_breaks_only_between_sides():
+    assert 'split(" / ").map((t) => `<span class="game-mini-card__side">' in HTML
+    assert "sideSpans(sidesCell(m," in HTML and "escapeHtml(sidesCell(m," not in HTML
+    assert re.search(r"\.game-mini-card__side \{ white-space: nowrap; \}", CSS)

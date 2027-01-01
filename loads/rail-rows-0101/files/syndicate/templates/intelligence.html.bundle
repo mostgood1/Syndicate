@@ -4946,6 +4946,8 @@
     const sidesCell = (m, key) => (m.sides
       ? (m.sides.every((x) => x[key] === null) ? "no line" : m.sides.map((x) => `${x.lab} ${x[key] === null ? "–" : priceCell(x[key])}`).join(" / "))
       : priceCell(key === "fan" ? m.fanatics : m.draftkings));
+    // Each side stays whole ("BOS -7.5 -110"); a cell that is too narrow breaks only at the slash between sides.
+    const sideSpans = (text) => String(text).split(" / ").map((t) => `<span class="game-mini-card__side">${escapeHtml(t)}</span>`).join(" / ");
     const sidesNone = (m, key) => (m.sides ? m.sides.every((x) => x[key] === null) : (key === "fan" ? m.fanatics : m.draftkings) === null);
     const noLineAtAll = (m) => sidesNone(m, "fan") && (m.sides ? m.sides.every((x) => x.dk === null || x.dk === undefined) : m.draftkings === null || m.draftkings === undefined);
     const shownBookRows = summary.markets.filter(fanMarketOk);
@@ -4958,8 +4960,8 @@
         + summary.markets.filter(fanMarketOk).map((m, i) => {
           if (noLineAtAll(m)) return "";        // neither Fanatics nor DraftKings has a line on this row: leave the row out (its words stay in the tooltip)
           return `<span class="game-mini-card__books-bet">${escapeHtml(rowLabel(m))}</span>`
-            + `<span class="game-mini-card__books-px${sidesNone(m, "fan") ? " is-none" : ""}">${escapeHtml(sidesCell(m, "fan"))}</span>`
-            + `<span class="game-mini-card__books-px${sidesNone(m, "dk") ? " is-none" : ""}">${escapeHtml(sidesCell(m, "dk"))}</span>`
+            + `<span class="game-mini-card__books-px${sidesNone(m, "fan") ? " is-none" : ""}">${sideSpans(sidesCell(m, "fan"))}</span>`
+            + `<span class="game-mini-card__books-px${sidesNone(m, "dk") ? " is-none" : ""}">${sideSpans(sidesCell(m, "dk"))}</span>`
             + (fanNotes[i] ? `<span class="game-mini-card__books-note">${escapeHtml(fanNotes[i])}</span>` : "");
         }).join("")
         + `</div>`
