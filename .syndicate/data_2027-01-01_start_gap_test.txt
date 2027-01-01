@@ -1,0 +1,58 @@
+
+########## ncaab: 1589 games with a start reading; fit dates<= 2026-12-05, check after
+start gap g0 (our starting number minus the line at tip): mean +1.10 SD 4.99 mean|g0| 4.02; corr(g0, final - line at tip) = -0.013 (n=1589)
+-- (1) final - line_t = a + c0*g0 + c1*g1 ; g0 = start gap, g1 = everything since tip (our move minus the line's move). fit set, games cluster bootstrap
+>30 min left   fit: c0 (start gap) +0.10 [-0.07,+0.30]  c1 (since tip) +0.41 [+0.11,+0.72] | check: c0 -0.38 c1 +0.14 | share of start gap still in our number k=0.81 (clock share left 0.86)  readings 6764 games 1004
+20-30          fit: c0 (start gap) +0.17 [-0.01,+0.36]  c1 (since tip) +0.28 [+0.05,+0.50] | check: c0 -0.37 c1 -0.10 | share of start gap still in our number k=0.56 (clock share left 0.61)  readings 8629 games 995
+10-20          fit: c0 (start gap) +0.31 [+0.14,+0.51]  c1 (since tip) +0.35 [+0.13,+0.58] | check: c0 -0.03 c1 +0.09 | share of start gap still in our number k=0.34 (clock share left 0.36)  readings 7057 games 950
+5-10           fit: c0 (start gap) +0.38 [+0.13,+0.60]  c1 (since tip) +0.35 [+0.12,+0.59] | check: c0 +0.06 c1 +0.17 | share of start gap still in our number k=0.17 (clock share left 0.19)  readings 4084 games 903
+<5             fit: c0 (start gap) +0.78 [+0.60,+0.97]  c1 (since tip) +0.74 [+0.56,+0.94] | check: c0 +0.51 c1 +0.57 | share of start gap still in our number k=0.08 (clock share left 0.06)  readings 4465 games 909
+-- (2) rebuild (b): number_b = ours - k(x)*g0 (start from the line; k fitted per clock bucket on the fit set). Error to final on CHECK set
+>30 min left   CHECK RMSE to final: (a) today's 16.78  (b) from the line 16.04  line 15.93   (readings 3732, games 585; |gap|>=5: (a) 768 (b) 97)
+20-30          CHECK RMSE to final: (a) today's 14.04  (b) from the line 13.57  line 13.32   (readings 4827, games 577; |gap|>=5: (a) 615 (b) 141)
+10-20          CHECK RMSE to final: (a) today's 11.58  (b) from the line 11.43  line 11.20   (readings 3982, games 570; |gap|>=5: (a) 206 (b) 81)
+5-10           CHECK RMSE to final: (a) today's 9.42  (b) from the line 9.36  line 9.10   (readings 2203, games 524; |gap|>=5: (a) 46 (b) 20)
+<5             CHECK RMSE to final: (a) today's 8.02  (b) from the line 8.02  line 7.93   (readings 2405, games 529; |gap|>=5: (a) 62 (b) 59)
+-- (2b) alert return, full game, first trigger per game per direction, entry age<=120 s, reading age <=90 s, check set and fit set, middle book; ONLY rows where (b)'s direction equals the priced direction
+CHECK (a) today      games  355 bets  366 hit 0.481 return  -10.2% [-20.0,-0.7]
+CHECK (b) from line  games  165 bets  169 hit 0.550 return   +2.9% [-11.3,+16.8]
+FIT (a) today      games  686 bets  710 hit 0.545 return   +1.6% [-5.3,+8.3]
+FIT (b) from line  games  339 bets  354 hit 0.599 return  +11.5% [+2.3,+20.9]
+
+########## wncaab: 198 games with a start reading; fit dates<= 2026-12-05, check after
+start gap g0 (our starting number minus the line at tip): mean -0.62 SD 3.80 mean|g0| 2.90; corr(g0, final - line at tip) = 0.141 (n=198)
+-- (1) final - line_t = a + c0*g0 + c1*g1 ; g0 = start gap, g1 = everything since tip (our move minus the line's move). fit set, games cluster bootstrap
+>30 min left   fit: c0 (start gap) +0.64 [-0.23,+1.52]  c1 (since tip) +0.14 [-0.65,+1.12] | check: c0 +0.73 c1 -0.15 | share of start gap still in our number k=0.69 (clock share left 0.85)  readings 794 games 108
+20-30          fit: c0 (start gap) +0.73 [-0.09,+1.48]  c1 (since tip) +0.62 [+0.05,+1.16] | check: c0 +1.36 c1 +1.29 | share of start gap still in our number k=0.49 (clock share left 0.61)  readings 851 games 104
+10-20          fit: c0 (start gap) +0.78 [+0.02,+1.51]  c1 (since tip) +0.78 [+0.25,+1.35] | check: c0 +1.42 c1 +1.45 | share of start gap still in our number k=0.24 (clock share left 0.35)  readings 879 games 104
+5-10           fit: c0 (start gap) +0.58 [-0.60,+1.49]  c1 (since tip) +0.56 [-0.77,+1.53] | check: c0 +1.25 c1 +1.29 | share of start gap still in our number k=0.12 (clock share left 0.18)  readings 394 games 100
+<5             fit: c0 (start gap) +0.94 [+0.38,+1.40]  c1 (since tip) +0.88 [+0.43,+1.26] | check: c0 +1.12 c1 +1.05 | share of start gap still in our number k=0.08 (clock share left 0.09)  readings 287 games 101
+-- (2) rebuild (b): number_b = ours - k(x)*g0 (start from the line; k fitted per clock bucket on the fit set). Error to final on CHECK set
+>30 min left   CHECK RMSE to final: (a) today's 14.78  (b) from the line 15.00  line 14.62   (readings 558, games 90; |gap|>=5: (a) 106 (b) 41)
+20-30          CHECK RMSE to final: (a) today's 12.94  (b) from the line 13.13  line 13.29   (readings 561, games 86; |gap|>=5: (a) 165 (b) 133)
+10-20          CHECK RMSE to final: (a) today's 10.24  (b) from the line 10.27  line 10.41   (readings 586, games 84; |gap|>=5: (a) 94 (b) 81)
+5-10           CHECK RMSE to final: (a) today's 8.34  (b) from the line 8.32  line 8.45   (readings 239, games 76; |gap|>=5: (a) 7 (b) 7)
+<5             CHECK RMSE to final: (a) today's 6.91  (b) from the line 6.91  line 6.99   (readings 195, games 78; |gap|>=5: (a) 6 (b) 6)
+-- (2b) alert return, full game, first trigger per game per direction, entry age<=120 s, reading age <=90 s, check set and fit set, middle book; ONLY rows where (b)'s direction equals the priced direction
+CHECK (a) today      games   63 bets   64 hit 0.547 return   +2.1% [-20.1,+23.3]
+CHECK (b) from line  games   54 bets   56 hit 0.500 return   -7.2% [-30.3,+16.0]
+FIT (a) today      games   81 bets   86 hit 0.640 return  +18.2% [+0.2,+36.9]
+FIT (b) from line  games   74 bets   80 hit 0.550 return   +2.4% [-17.4,+22.2]
+
+########## nba: 213 games with a start reading; fit dates<= 2026-12-05, check after
+start gap g0 (our starting number minus the line at tip): mean +0.57 SD 3.52 mean|g0| 2.79; corr(g0, final - line at tip) = 0.001 (n=213)
+-- (1) final - line_t = a + c0*g0 + c1*g1 ; g0 = start gap, g1 = everything since tip (our move minus the line's move). fit set, games cluster bootstrap
+>36 min left   fit: c0 (start gap) -0.26 [-1.00,+0.34]  c1 (since tip) -0.27 [-0.88,+0.42] | check: c0 +0.04 c1 +0.47 | share of start gap still in our number k=0.66 (clock share left 0.85)  readings 662 games 89
+24-36          fit: c0 (start gap) -0.41 [-1.12,+0.38]  c1 (since tip) -0.03 [-0.60,+0.52] | check: c0 +0.34 c1 +0.93 | share of start gap still in our number k=0.48 (clock share left 0.61)  readings 698 games 86
+12-24          fit: c0 (start gap) -0.12 [-0.70,+0.36]  c1 (since tip) +0.09 [-0.41,+0.48] | check: c0 -0.30 c1 +0.41 | share of start gap still in our number k=0.32 (clock share left 0.35)  readings 669 games 84
+<12            fit: c0 (start gap) +0.53 [+0.09,+0.89]  c1 (since tip) +0.41 [+0.17,+0.68] | check: c0 +0.05 c1 +0.47 | share of start gap still in our number k=0.12 (clock share left 0.11)  readings 726 games 85
+-- (2) rebuild (b): number_b = ours - k(x)*g0 (start from the line; k fitted per clock bucket on the fit set). Error to final on CHECK set
+>36 min left   CHECK RMSE to final: (a) today's 15.42  (b) from the line 15.33  line 15.32   (readings 1024, games 124; |gap|>=5: (a) 82 (b) 86)
+24-36          CHECK RMSE to final: (a) today's 12.39  (b) from the line 12.28  line 12.63   (readings 1047, games 122; |gap|>=5: (a) 133 (b) 124)
+12-24          CHECK RMSE to final: (a) today's 10.24  (b) from the line 10.09  line 9.98   (readings 1034, games 116; |gap|>=5: (a) 112 (b) 109)
+<12            CHECK RMSE to final: (a) today's 6.66  (b) from the line 6.60  line 6.62   (readings 977, games 108; |gap|>=5: (a) 15 (b) 11)
+-- (2b) alert return, full game, first trigger per game per direction, entry age<=120 s, reading age <=90 s, check set and fit set, middle book; ONLY rows where (b)'s direction equals the priced direction
+CHECK (a) today      games   94 bets  100 hit 0.520 return   -3.1% [-22.0,+14.7]
+CHECK (b) from line  games   91 bets   96 hit 0.531 return   -0.6% [-19.3,+17.2]
+FIT (a) today      games   76 bets   84 hit 0.500 return   -6.6% [-25.6,+14.0]
+FIT (b) from line  games   66 bets   73 hit 0.479 return  -10.0% [-33.0,+10.8]
