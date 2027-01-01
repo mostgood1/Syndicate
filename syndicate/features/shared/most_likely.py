@@ -324,7 +324,28 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
                 "book_quotes": _book_quotes(row, side, both_quotes),
             })
     _attach_fanatics_current_line(out)
+    if sport == "nfl":
+        _apply_rest_gate(out)
     return out
+
+
+def _apply_rest_gate(cands: list[dict[str, Any]]) -> None:
+    """DISPLAY ONLY, DEFAULT OFF (`SYNDICATE_NFL_REST_GATE`): label a game whose usual starters are resting or out, and withhold the model cross-check for it.
+    Never raises and never touches a chance, price, rank or whether a candidate exists. Off or missing data: no change."""
+    try:
+        from syndicate.features.nfl import rest_gate as rg
+
+        if not rg.enabled():
+            return
+        from syndicate.features.scenario import game_status as gs
+
+        def away_home(c: Mapping[str, Any]):
+            parts = str(c.get("matchup") or "").split(" @ ")
+            return (parts[0].strip(), parts[1].strip()) if len(parts) == 2 and all(p.strip().isalpha() and len(p.strip()) <= 3 for p in parts) else None
+
+        rg.apply_to_candidates(cands, status_doc=gs.load(), ctx=rg.load_context(), away_home_of=away_home)
+    except Exception:  # noqa: BLE001  a display label must never stop the candidate file being written
+        return
 
 
 def _attach_fanatics_current_line(cands: list[dict[str, Any]]) -> None:
