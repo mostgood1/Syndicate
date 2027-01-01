@@ -456,8 +456,10 @@ def test_the_phone_message_carries_the_record_line_and_the_wording_points_the_ri
     sent = []
     monkeypatch.setattr(webpush, "broadcast", lambda root, p: sent.append(p) or {"sent": 1})
     r = lambda b, l: {"book": b, "line": l, "over": -110, "under": -110, "age_s": 15, "seen_age_s": 10, "gone": False}
-    rec = GA.record_line({"rows": [{"league": "NCAAB_M", "segment": "full", "book": "middle", "lead_band": "under20", "games": 1020, "return_pct": -3.2, "lo95_pct": -9.0, "hi95_pct": 2.0}]}, "ncaamb", "g")
-    it = {**_item(ours=150.0, rows=[r("draftkings", 143.5)], sport="ncaab", per=2, left=550), "league": "ncaamb", "record": rec, "mid": 143.5, "nbooks": 3, "minutes_left": 9.2, "start": {"g0": 0.5}}
+    import pathlib
+    tab = json.loads((pathlib.Path(__file__).parent / "desk_fixtures" / "alert_records_v1.json").read_text())
+    rec = GA.rule_record_line(tab, "DraftKings")
+    it = {**_item(ours=150.0, rows=[r("draftkings", 143.5)], sport="ncaab", per=2, left=550), "league": "ncaamb", "record": GA.record_line(tab, "ncaamb", "g"), "rtab": tab, "mid": 143.5, "nbooks": 3, "minutes_left": 9.2, "start": {"g0": 0.5}}
     a = GA.alert_for(it, 1.0)
     assert len(a["text"]) > 300 and rec not in a["text"][:300]                                 # the long text alone would cut the record off
     assert "own line is 6.5 points below our number" in a["text"]      # our number is ABOVE the line, so the line is below ours
@@ -467,3 +469,22 @@ def test_the_phone_message_carries_the_record_line_and_the_wording_points_the_ri
     _on(tmp_path, "gap_total")
     BA.update(tmp_path, now)
     assert sent and all(len(x["body"]) <= 300 for x in sent) and "Record: not graded yet." in sent[0]["body"]
+
+
+def test_a_mens_alert_that_passes_the_start_gap_rule_shows_that_rules_record_for_its_book_never_the_old_one():
+    import pathlib
+    t = json.loads((pathlib.Path(__file__).parent / "desk_fixtures" / "alert_records_v1.json").read_text())      # the evaluation owner's confirmed file (sha256 71cabd62...)
+    assert GA.rule_record_line(t, "DraftKings").startswith("Not proven: under this game-driven rule DraftKings made 9.6% over 278 games (range -1% to +21%")
+    assert GA.rule_record_line(t, "Fanatics").startswith("Not proven: under this game-driven rule Fanatics made 6.6% over 229 games")
+    assert GA.rule_record_line(t, "BetMGM") == "Not proven: the game-driven rule has no record yet for BetMGM." and "DraftKings" not in GA.rule_record_line(t, "BetMGM")
+    assert GA.rule_record_line({}, "FanDuel") == "Not proven: the game-driven rule has no record yet for FanDuel."
+    r = lambda b, line: {"book": b, "line": line, "over": -110, "under": -110, "age_s": 15, "seen_age_s": 10, "gone": False}
+    rows = [r("fanatics", 142.5), r("draftkings", 143.5), r("fanduel", 144.5)]
+    base = {**_item(ours=136.0, rows=rows, sport="ncaab", per=2, left=550), "league": "ncaamb", "mid": 141.0, "nbooks": 3, "minutes_left": 9.2, "rtab": t}
+    base["record"] = GA.record_line(t, "ncaamb", "g")
+    passed = GA.alert_for({**base, "start": {"g0": 0.0}}, 1.0)                    # both gaps 5+: the new rule's record for FanDuel (the best number for an under)
+    assert passed["phone"] is True and passed["record"].startswith("Not proven: under this game-driven rule FanDuel") and "Look, don't bet" not in passed["text"]
+    held = GA.alert_for({**base, "start": {"g0": -9.0}}, 1.0)                     # the start gap explains it: held, and the page keeps the OLD all-gaps record
+    assert held["phone"] is False and held["record"] == GA.record_line(t, "ncaamb", "g") and "Look, don't bet" in held["record"]
+    nostart = GA.alert_for(base, 1.0)
+    assert nostart["phone"] is False and nostart["record"] == GA.record_line(t, "ncaamb", "g")
