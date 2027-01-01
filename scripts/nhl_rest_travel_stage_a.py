@@ -16,8 +16,8 @@ COLS = ["str_diff", "h_b2b", "a_b2b", "h_3in4", "a_3in4", "rest_diff", "miles_di
 MIN_N, SHRINK = 10, 20.0
 
 
-def frame(games_json: str) -> pd.DataFrame:
-    df = pd.DataFrame(build(games_json))
+def frame(*games_json: str) -> pd.DataFrame:
+    df = pd.DataFrame(build(*games_json))
     df = df[df.usable == 1].copy()
     df = df[(df.h_n >= MIN_N) & (df.a_n >= MIN_N)]
     df["str_diff"] = df.h_gd * df.h_n / (df.h_n + SHRINK) - df.a_gd * df.a_n / (df.a_n + SHRINK)
@@ -38,11 +38,12 @@ def logit_fit(X, y, ridge=1e-3):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--games", required=True)
+    ap.add_argument("--games", required=True, nargs="+")
+    ap.add_argument("--seasons", nargs="+", type=int, default=[2025], help="start years to FIT on (2025 = 2025-26)")
     ap.add_argument("--out")
     a = ap.parse_args()
-    df = frame(a.games)
-    fit = df[df.season == 2025]
+    df = frame(*a.games)
+    fit = df[df.season.isin(a.seasons)]
     X = np.column_stack([np.ones(len(fit))] + [fit[c].values for c in COLS])
     y = fit.home_win.values
     b = logit_fit(X, y)
