@@ -40,3 +40,26 @@ Scripts `scripts/nhl_rest_travel_features.py`, `scripts/nhl_rest_travel_stage_a.
 
 ## Stage A-extended (pre-registered before running, 2027-01-01): more seasons for power
 Same specification, frozen as above, fit on regular seasons 2021-22 through 2025-26 (each season's strength restarts at 0 with the same n/(n+20) shrink and >= 10 games; the league feed's `gameType == 2`; 2020-21 skipped). Pass mark unchanged: a rest-difference or back-to-back coefficient with CI95 excluding 0 AND the expected sign (a tired club does worse). Anything else = "cannot tell / no detectable effect at this size". 2026-27 stays unread until a PASS, then Stages B and C run as written.
+
+## Stage A-extended result `[2027-01-01; FIT 2021-22..2025-26, 5,720 games; 2026-27 not read for this step]`
+Scripts as above (ARI added to the arena table; rest and strength restart each season). Home win 53.6%. Prevalence: home b2b 10.8%, away b2b 21.2%.
+
+| term | logit | CI95 | goal margin | CI95 |
+|---|---|---|---|---|
+| strength diff | +0.696 | 0.611 .. 0.783 | +1.014 | 0.904 .. 1.115 |
+| home back-to-back | -0.162 | -0.363 .. +0.042 | **-0.322** | **-0.607 .. -0.062** |
+| away back-to-back | **+0.267** | **0.068 .. 0.442** | **+0.326** | **0.106 .. 0.546** |
+| home 3-in-4 | -0.149 | -0.314 .. -0.001 | -0.156 | -0.354 .. +0.053 |
+| away 3-in-4 | -0.032 | -0.176 .. +0.116 | +0.014 | -0.176 .. +0.210 |
+| rest diff (days, away more rested) | -0.063 | -0.142 .. +0.008 | -0.039 | -0.134 .. +0.053 |
+| travel diff (1000 mi) | +0.121 | -0.018 .. 0.258 | +0.076 | -0.097 .. 0.246 |
+| time-zone diff | -0.081 | -0.185 .. +0.027 | -0.058 | -0.187 .. +0.077 |
+
+**Stage A-extended PASSES its pre-registered mark**: the away back-to-back logit CI95 excludes 0 with the expected sign (a tired visitor does worse), and both back-to-back goal-margin terms exclude 0 with the expected sign (about a third of a goal). A tired home club is the weaker of the two (logit CI includes 0). Travel and time zone: nothing detectable. Coefficients frozen (`frozen_b`, saved with the run) and not refit.
+
+## Stages B and C `[CHECK 2026-10-07..2026-12-13, 459 of 478 games with both our raw number and the close]`
+Script `scripts/nhl_rest_travel_stage_bc.py`. Raw = `p_home_ml_raw` from the day's last `predictions_<date>.csv` write; close = the last pre-puck-drop no-vig h2h, Fanatics and DraftKings averaged. Brier: raw 0.2314, with-rest 0.2317, close 0.2281.
+- **Stage B (does our raw differ from the close in the direction of rest?):** yes, strongly. logit(raw) - logit(close) on home b2b = **+0.253 [+0.182, +0.323]** (we rate a tired home club too high), on away b2b = **-0.171 [-0.227, -0.108]** (we do not credit a tired visitor), 3-in-4 away -0.059 [-0.110, -0.011], time-zone +0.039 [+0.009, +0.069]. The SIGNS match the 5-season outcome fit, and the sizes are similar to it (0.16 and 0.27). The market prices rest; our raw number does not.
+- **Stage C (frozen rest terms added to raw):** Brier d vs raw **+0.0003 [-0.0031, +0.0038]**; vs close +0.0036 [-0.0007, +0.0079]; raw vs close +0.0033 [-0.0009, +0.0073]. The shift is sizeable (SD 3.9 points of win probability) but 459 games cannot resolve a Brier change this small (the paired CI half-width is +-0.0035).
+
+**Decision under the pre-registered rule: Stage C does NOT pass** (needs a CI95 upper bound below 0), so nothing is proposed as a load. Reading: the outcome evidence for a rest effect is real over five seasons, and the market already prices it where we do not, but one season-to-date slice cannot confirm the Brier gain. Not pre-registered, offered as the next step: use the market as the teacher (fit the rest terms on logit(raw)-logit(close) over many more games as they accrue) and re-test forward on the 12-14+ games.
