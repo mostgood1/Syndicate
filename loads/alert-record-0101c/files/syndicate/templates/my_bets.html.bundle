@@ -1,0 +1,229 @@
+{% extends "shared/base.html" %}
+
+{% block title %}My bets — Syndicate{% endblock %}
+
+{#
+  My bets [2026-12-31, Amyn "yes do it"; mockups ux/mockups/my_bets_v2_*.png]. Display only: reads the saved-bets list (Ask's ledger) through
+  syndicate.features.scenario.my_bets. Open holds only unfinished games; results are one line per bet, grouped by game; the all-time tile says
+  "Saved bets since <date>" because earlier bets were never saved. The automated Kalshi/Polymarket book is on /portfolio, linked from its own tab.
+#}
+{% macro logo(url, name, big=false) -%}
+  <span class="mb-logo{% if big %} mb-logo--big{% endif %}" title="{{ name }}">{% if url %}<img src="{{ url }}" alt="" loading="lazy" width="{{ 40 if big else 22 }}" height="{{ 40 if big else 22 }}">{% else %}<span class="mb-logo__ph">{{ (name or '?')[:1] }}</span>{% endif %}</span>
+{%- endmacro %}
+
+{% macro tile(label, t, note=None) -%}
+  <div class="mb-tile mb-tile--{{ t.tone }}">
+    <div class="mb-tile__label">{{ label }}</div>
+    <div class="mb-tile__value">{{ t.profit_text if t.bets else '\u2014' }}</div>
+    <div class="mb-tile__sub">{% if t.bets %}{{ t.record }} &middot; {{ t.staked_text }} staked{% else %}No settled bets{% endif %}</div>
+    {% if note %}<div class="mb-tile__note">{{ note }}</div>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% block extra_head %}
+<style>
+  /* the shared "I placed a bet" form's rules (copied from scenario.css, which restyles the whole page, so it is not loaded here) */
+  .sy-pl { margin: .5rem 0; }
+  .sy-pl__open, .sy-pl__save, .sy-pl__choice, .sy-pl__mark { background: #1f3b4d; color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: .55rem .9rem; font-size: 1rem; cursor: pointer; margin: .25rem .35rem .25rem 0; min-height: 44px; }
+  .sy-pl__open { font-weight: 600; }
+  .sy-pl__swap { background: none; border: 0; color: var(--muted,#9db3c4); text-decoration: underline; cursor: pointer; font-size: .9rem; min-height: 44px; }
+  .sy-pl__body { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; align-items: flex-end; }
+  .sy-pl__f { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+  .sy-pl__f input, .sy-pl__f select, .sy-pl__f textarea { font-size: 1rem; padding: .45rem; min-width: 5.5rem; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; }
+  .sy-pl__wide { flex: 1 1 100%; }
+  .sy-pl__chk { font-size: .95rem; }
+  .sy-pl__row { flex: 1 1 100%; }
+  .sy-pl__msg { margin-top: .4rem; font-size: .95rem; }
+  .sy-pl__msg--saved { color: #7ed99b; }
+  .sy-pl__msg--error, .sy-pl__msg--more { color: #f0b36a; }
+  .sy-pl__marks { margin-top: .3rem; }
+  .sy-pl__mark { padding: .35rem .8rem; }
+  /* phones: the form's fields fill the card (same rules as scenario.css, which this page does not load) */
+  .sy-pl__body, .sy-pl__f { max-width: 100%; box-sizing: border-box; }
+  .sy-pl__wide input, .sy-pl__wide textarea, .sy-pl__row input { width: 100%; box-sizing: border-box; }
+  .sy-pl__f input, .sy-pl__f select, .sy-pl__f textarea { max-width: 100%; box-sizing: border-box; }
+  @media (max-width: 480px) { .sy-pl__f { flex: 1 1 100%; } .sy-pl__f input, .sy-pl__f select { width: 100%; } }
+  .mb-log .sy-pl__open { display: none; }
+  .mb { max-width: 980px; margin: 0 auto; }
+  .mb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+  .mb-head h1 { margin: 0; }
+  .mb-btn { display: inline-block; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--cards-line-strong); background: var(--cards-surface-strong); color: var(--cards-text); text-decoration: none; font-weight: 600; }
+  .mb-btn:hover { border-color: var(--cards-accent); }
+  .mb-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+  .mb-tile { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--cards-line); background: var(--cards-surface); }
+  .mb-tile__label { color: var(--cards-text-dim); font-size: .82rem; }
+  .mb-tile__value { font-size: 1.5rem; font-weight: 700; margin: 2px 0; }
+  .mb-tile--pos .mb-tile__value { color: #6ee7a0; } .mb-tile--neg .mb-tile__value { color: #ff8a8a; }
+  .mb-tile__sub, .mb-tile__note { color: var(--cards-text-soft); font-size: .84rem; }
+  .mb-tabs { display: flex; gap: 6px; margin: 0 0 14px; border-bottom: 1px solid var(--cards-line); overflow-x: auto; }
+  .mb-tab { padding: 9px 14px; color: var(--cards-text-soft); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .mb-tab[aria-selected="true"] { color: var(--cards-text); border-bottom-color: var(--cards-accent); font-weight: 600; }
+  .mb-panel[hidden] { display: none; }
+  .mb-card { border: 1px solid var(--cards-line); background: var(--cards-surface); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
+  .mb-game { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+  .mb-game__score { color: var(--cards-text-soft); font-weight: 400; margin-left: auto; }
+  .mb-logo { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #e8eef4; flex: none; }
+  .mb-logo img { width: 22px; height: 22px; object-fit: contain; }
+  .mb-logo--big { width: 56px; height: 56px; } .mb-logo--big img { width: 40px; height: 40px; }
+  .mb-btn--go { background: linear-gradient(135deg, var(--cards-accent), var(--cards-accent-strong)); color: #04202a; border-color: transparent; font-size: 1rem; cursor: pointer; }
+  .mb-btn--go:hover { filter: brightness(1.06); border-color: transparent; }
+  .mb-open { padding: 16px; }
+  .mb-open__top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .mb-badge { background: #d93a3a; color: #fff; font-weight: 700; font-size: .75rem; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
+  .mb-open__clock { color: var(--cards-text-soft); }
+  .mb-open__teams { display: grid; gap: 8px; }
+  .mb-team { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
+  .mb-team__name { flex: 1; min-width: 0; }
+  .mb-score { font-size: 2rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+  .mb-open__bet { margin: 12px 0 10px; font-size: 1.05rem; }
+  .mb-open__bet b { font-size: 1.15rem; }
+  .mb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .mb-stat { padding: 9px 11px; border-radius: 10px; background: var(--cards-surface-soft); border: 1px solid var(--cards-line); }
+  .mb-stat__k { color: var(--cards-text-dim); font-size: .78rem; } .mb-stat__v { font-size: 1.25rem; font-weight: 700; } .mb-stat__s { color: var(--cards-text-soft); font-size: .8rem; }
+  .mb-log { display: none; margin: 0 0 16px; } .mb-log[data-open="true"] { display: block; }
+  .mb-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .mb-form label { display: flex; flex-direction: column; gap: 4px; color: var(--cards-text-soft); font-size: .85rem; }
+  .mb-form .w6 { grid-column: span 6; } .mb-form .w3 { grid-column: span 3; } .mb-form .w2 { grid-column: span 2; }
+  .mb-form select, .mb-form input[type=number], .mb-form input[type=text] { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--cards-line-strong); background: var(--cards-surface-strong); color: var(--cards-text); font: inherit; }
+  .mb-form__check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+  .mb-form__msg { grid-column: span 6; min-height: 1.3em; color: var(--cards-text-soft); } .mb-form__msg[data-bad="true"] { color: #ffb3b3; } .mb-form__msg[data-ok="true"] { color: #6ee7a0; }
+  .mb-logo__ph { color: #234; font-weight: 700; font-size: .8rem; }
+  .mb-bet { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 7px 0 0; margin-top: 7px; border-top: 1px solid var(--cards-line); }
+  .mb-bet__pick { font-weight: 600; } .mb-bet__meta { color: var(--cards-text-dim); font-size: .88rem; }
+  .mb-bet__res { margin-left: auto; font-weight: 700; }
+  .mb-won { color: #6ee7a0; } .mb-lost { color: #ff8a8a; } .mb-push { color: var(--cards-text-soft); }
+  .mb-live { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--cards-surface-soft); font-size: .9rem; }
+  .mb-day { margin: 16px 0 8px; color: var(--cards-text-soft); font-size: .92rem; text-transform: uppercase; letter-spacing: .04em; }
+  .mb-empty { color: var(--cards-text-soft); padding: 12px 2px; }
+  .mb-foot { color: var(--cards-text-dim); font-size: .85rem; margin-top: 18px; }
+  @media (max-width: 640px) {
+    .mb--has-open { display: flex; flex-direction: column; }
+    .mb--has-open .mb-head { order: 0; } .mb--has-open .mb-log { order: 1; } .mb--has-open #panel-open { order: 2; } .mb--has-open .mb-tiles { order: 3; }
+    .mb--has-open .mb-tabs { order: 4; } .mb--has-open #panel-results, .mb--has-open #panel-automated { order: 5; } .mb--has-open .mb-foot { order: 6; }
+    .mb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .mb-tiles .mb-tile:last-child { grid-column: span 2; } .mb-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mb-form .w3, .mb-form .w2 { grid-column: span 6; } .mb-game__score { margin-left: 0; width: 100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set t = m.tiles %}
+<div class="mb{% if m.open %} mb--has-open{% endif %}" data-my-bets>
+  <div class="mb-head">
+    <h1>My bets</h1>
+    <button type="button" class="mb-btn mb-btn--go" data-log-toggle aria-expanded="false">Log a bet</button>
+  </div>
+
+  <section class="mb-card mb-log" data-log-form>
+    <div class="mb-game">Log a bet you placed</div>
+    <p class="mb-bet__meta">This only records a bet you already placed so it shows up here and gets graded. It does not place anything. The same form is on the Syndicate page, so a bet logged on either shows on both.</p>
+    {% if not saving %}<p class="mb-bet__meta">Saving is off right now, so a save will be refused.</p>{% endif %}
+    <div data-placed-mount></div>
+  </section>
+
+  <div class="mb-tiles" data-mb-tiles>
+    {{ tile("Today", t.today) }}
+    {{ tile("Yesterday", t.yesterday) }}
+    {{ tile("Saved bets since " ~ t.since if t.since else "Saved bets", t.all, "Bets never saved here are not counted.") }}
+  </div>
+
+  <div class="mb-tabs" role="tablist">
+    <a class="mb-tab" role="tab" href="#open" data-tab="open">Open ({{ m.open_count }})</a>
+    <a class="mb-tab" role="tab" href="#results" data-tab="results">Results</a>
+    <a class="mb-tab" role="tab" href="#automated" data-tab="automated">Automated book</a>
+  </div>
+
+  <section class="mb-panel" id="panel-open" data-panel="open">
+    {% if not m.open %}
+      <p class="mb-empty">No open bets.{% if m.waiting_count %} {{ m.waiting_count }} saved bet{{ 's' if m.waiting_count != 1 }} waiting for a final score, shown under Results.{% endif %}</p>
+    {% else %}
+      <p class="mb-empty">{{ m.open_count }} open &middot; {{ m.at_risk_text }} at risk, on games not yet finished.</p>
+      {% for g in m.open %}
+      {% set first = g.bets[0] %}
+      <div class="mb-card mb-open">
+        {% if first.live %}
+        <div class="mb-open__top"><span class="mb-badge">LIVE</span><span class="mb-open__clock">{{ first.live.period_label }} &middot; {{ first.live.clock }} left</span></div>
+        {% else %}
+        <div class="mb-open__top"><span class="mb-open__clock">Not started, or no live score yet</span></div>
+        {% endif %}
+        <div class="mb-open__teams">
+          <div class="mb-team">{{ logo(g.away_logo, first.away, true) }}<span class="mb-team__name">{{ first.away }}</span><span class="mb-score">{% if first.live %}{{ first.live.away_pts }}{% endif %}</span></div>
+          <div class="mb-team">{{ logo(g.home_logo, first.home, true) }}<span class="mb-team__name">{{ first.home }}</span><span class="mb-score">{% if first.live %}{{ first.live.home_pts }}{% endif %}</span></div>
+        </div>
+        {% for b in g.bets %}
+        <div class="mb-open__bet"><b>{{ b.pick }}</b> <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book_label }}{% endif %}{% if b.boosted %} &middot; Boosted{% endif %}</span></div>
+        {% if b.live and b.live.total_now is defined %}
+        {% set o = b.live.ours %}
+        <div class="mb-stats">
+          <div class="mb-stat"><div class="mb-stat__k">Total now</div><div class="mb-stat__v">{{ b.live.total_now }}</div><div class="mb-stat__s">{{ b.live.period_label }} {{ b.live.clock }}</div></div>
+          <div class="mb-stat"><div class="mb-stat__k">Line vs our number</div><div class="mb-stat__v">{{ '%g' % b.live.line }} vs {% if o %}{{ '%g' % o.total }}{% else %}&mdash;{% endif %}</div><div class="mb-stat__s">{% if o %}our projected final{% if o.age_s is not none %}, {{ o.age_s }} s old{% endif %}{% else %}no live number from us yet{% endif %}</div></div>
+          <div class="mb-stat"><div class="mb-stat__k">Room left</div><div class="mb-stat__v">{{ '%g' % b.live.room }}</div><div class="mb-stat__s">points before the line, {{ b.live.minutes_left }} min left</div></div>
+          <div class="mb-stat"><div class="mb-stat__k">Pace needed</div><div class="mb-stat__v">{% if b.live.pace_needed %}{{ b.live.pace_needed }}{% else %}&mdash;{% endif %}</div><div class="mb-stat__s">a minute{% if b.live.pace_so_far %} vs {{ b.live.pace_so_far }} so far{% endif %}</div></div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    {% endif %}
+  </section>
+
+  <section class="mb-panel" id="panel-results" data-panel="results" hidden>
+    {% set shown = namespace(any=false) %}
+    {% for day in m.results %}
+      {% if day.groups %}
+        {% set shown.any = true %}
+        <div class="mb-day">{{ day.label }}{% if day.date %} &middot; {{ day.date }}{% endif %}</div>
+        {% for g in day.groups %}
+        <div class="mb-card">
+          <div class="mb-game">{{ logo(g.away_logo, g.bets[0].away) }}{{ g.bets[0].away }} <span>@</span> {{ logo(g.home_logo, g.bets[0].home) }}{{ g.bets[0].home }}{% if g.final_score %}<span class="mb-game__score">Final: {{ g.final_score }}</span>{% endif %}</div>
+          {% for b in g.bets %}
+          <div class="mb-bet">
+            <span class="mb-bet__pick">{{ b.pick }}</span>
+            <span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }}{% if b.book %} &middot; {{ b.book_label }}{% endif %}{% if b.boosted %} &middot; Boosted{% endif %}{% if b.graded_total is not none %} &middot; total {{ '%g' % b.graded_total }}{% endif %}</span>
+            <span class="mb-bet__res mb-{{ b.result }}">{{ b.result|capitalize }}{% if b.profit_text %} {{ b.profit_text }}{% endif %}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+    {% if m.waiting %}
+      <div class="mb-day">Not graded yet</div>
+      {% for b in m.waiting %}
+      <div class="mb-card"><div class="mb-game">{{ logo(b.away_logo, b.away) }}{{ b.away }} <span>@</span> {{ logo(b.home_logo, b.home) }}{{ b.home }}</div>
+        <div class="mb-bet"><span class="mb-bet__pick">{{ b.pick }}</span><span class="mb-bet__meta">{{ b.price_text }} &middot; {{ b.stake_text }} &middot; {{ "we do not grade this sport yet, so it is not counted" if b.result == "not graded yet" else "no matching final yet, not counted" }}</span></div></div>
+      {% endfor %}
+    {% endif %}
+    {% if not shown.any and not m.waiting %}<p class="mb-empty">No saved bets have settled yet.</p>{% endif %}
+  </section>
+
+  <section class="mb-panel" id="panel-automated" data-panel="automated" hidden>
+    <div class="mb-card">
+      <div class="mb-game">Automated Kalshi and Polymarket book</div>
+      <p class="mb-bet__meta">These bets are placed by the system, not logged by you, so they are kept apart from the saved bets above and never added to those totals.</p>
+      <a class="mb-btn" href="/portfolio{{ '?date=' ~ nav_date if nav_date else '' }}">Open the automated book</a>
+    </div>
+  </section>
+
+  <p class="mb-foot">Showing {{ m.total_saved }} saved bet{{ 's' if m.total_saved != 1 }}. {% if saving %}Saving from Ask is on.{% else %}Saving from Ask is off, so new bets will not appear until it is turned on.{% endif %} Nothing on this page places, changes or cancels a bet.</p>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/desk/placed_form.js"></script>
+<script>
+  (function () {
+    var tabs = document.querySelectorAll('[data-tab]'), panels = document.querySelectorAll('[data-panel]');
+    function show(name) {
+      if (!document.querySelector('[data-panel="' + name + '"]')) name = 'open';
+      tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-tab') === name ? 'true' : 'false'); });
+      panels.forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
+    }
+    var box = document.querySelector('[data-log-form]'), tog = document.querySelector('[data-log-toggle]');
+    tog.addEventListener('click', function () { var o = box.getAttribute('data-open') !== 'true'; box.setAttribute('data-open', o ? 'true' : 'false'); tog.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    // The shared "I placed a bet" form (desk/placed_form.js, posts to /api/ask/placed); its own open button is hidden because the green button above opens it.
+    if (window.SyPlaced) window.SyPlaced.mount(document.querySelector('[data-placed-mount]'), 'mybets', { open: true });
+    document.addEventListener('sy-bet-saved', function () { setTimeout(function () { location.reload(); }, 1200); });
+    window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+    show(location.hash.slice(1));
+  })();
+</script>
+{% endblock %}
