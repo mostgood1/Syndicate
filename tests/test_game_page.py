@@ -393,3 +393,21 @@ def test_hero_tiles_pregame_use_ours_beside_fanatics_and_round_ties_to_a_decimal
     assert close["final"]["away"] == 21.4 and close["final"]["home"] == 20.9 and close["spread"]["short"] == "Florida"
     live_page = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=None)
     assert live_page["hero"] is None
+
+
+def test_injury_box_uses_the_shared_reader_and_hides_without_it(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    F.write_board(tmp_path, "nba", [F.nba_game("pre")])
+    assert gp.build("nba", "401000001", tmp_path, now=F.NOW)["avail"] is None            # no reader in this build: no box
+    mod = types.ModuleType("syndicate.features.scenario.availability")
+    mod.for_game = lambda root, sport, game, now=None: {"available": True, "reason": None, "read_at": "x", "read_age_minutes": 12, "footer": "ESPN news feed, read 12 min ago.",
+        "teams": {"home": {"name": "Hornets", "players": [{"name": "A B", "pos": "G", "status": "Out", "detail": "knee", "confirmation": "one source, not confirmed", "age_minutes": 12, "source": "ESPN (news feed)"}], "none_listed": False, "note": None},
+                  "away": {"name": "Spurs", "players": [], "none_listed": True, "note": None}}}
+    monkeypatch.setitem(sys.modules, "syndicate.features.scenario.availability", mod)
+    monkeypatch.setattr("syndicate.features.scenario.availability", mod, raising=False)
+    a = gp.build("nba", "401000001", tmp_path, now=F.NOW)["avail"]
+    assert a["teams"][1]["players"][0]["confirmation"] == "one source, not confirmed" and a["teams"][0]["none_listed"] is True
+    mod.for_game = lambda *a, **k: {"available": False, "reason": "stale"}
+    assert gp.build("nba", "401000001", tmp_path, now=F.NOW)["avail"] is None

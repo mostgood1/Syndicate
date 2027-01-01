@@ -139,3 +139,22 @@ def tiles(card: dict | None) -> dict | None:
     tl.append({"h": "Win chance", "big": ("%s%%" % win.group(1)) if win else None, "sub": home, "book": ("Book: %s%%" % bw.group(1)) if bw else None,
                "gap": ("%s points %s" % (gw.group(1), gw.group(2))) if gw else None})
     return {"score": "%s %d, %s %d" % (home, round(float(hs)), away, round(float(as_)))}| {"tiles": [t for t in tl if t["big"]], "rest": (lines.get("Our number") or [])[1:]}
+
+
+def availability(root, sport: str, game: dict, now: float) -> dict | None:
+    """Who is out, from the one shared reader (`scenario.availability.for_game`) when this build has it; the page shows its `confirmation` text as it comes and never works out confirmed itself.
+    None when the module is missing, the feed is missing or older than its limit (the box is then hidden)."""
+    try:
+        from syndicate.features.scenario import availability as av
+        r = av.for_game(root, sport, game, now=now)
+    except Exception:  # noqa: BLE001 - the reader may not be on this tree yet
+        return None
+    if not isinstance(r, dict) or not r.get("available"):
+        return None
+    teams = []
+    for side in ("away", "home"):
+        t = (r.get("teams") or {}).get(side) or {}
+        ps = [{"name": p.get("name"), "pos": p.get("pos"), "status": p.get("status"), "detail": p.get("detail"), "confirmation": p.get("confirmation"),
+               "age": p.get("age_minutes"), "source": p.get("source")} for p in (t.get("players") or []) if isinstance(p, dict)]
+        teams.append({"team": t.get("name"), "players": ps, "none_listed": bool(t.get("none_listed")), "note": t.get("note")})
+    return {"teams": teams, "footer": r.get("footer"), "age": r.get("read_age_minutes")}
