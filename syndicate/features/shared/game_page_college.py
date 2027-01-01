@@ -54,7 +54,8 @@ def football_card(sport: str, root, g: dict, now: float) -> dict | None:
 
 
 def record_lines(sport: str, root, g: dict, now: float) -> list[str]:
-    return [str(x) for x in ((football_card(sport, root, g, now) or {}).get("record_lines") or []) if str(x).strip()]
+    """Only the short, matched cell sentence: the season summary (long, our own jargon) is not shown until evaluation writes a plain short one."""
+    return [str(x) for x in ((football_card(sport, root, g, now) or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x)]
 
 
 def _when(ts: str) -> str:
@@ -96,3 +97,32 @@ def weather(root, eid: str) -> dict | None:
                 return None
             return {"venue": r.get("venue"), "text": ", ".join(bits), "short": r.get("short_forecast"), "at": _when(r.get("collected_at") or "")}
     return None
+
+
+def tiles(card: dict | None) -> dict | None:
+    """The hero and three tiles, read from the football card's own sentences (one source, so the page cannot disagree with the board card). None when a sentence is not in the expected shape:
+    the sections still show, the hero does not."""
+    if not card:
+        return None
+    lines = {s.get("h"): [str(x) for x in s.get("lines") or []] for s in card.get("sections") or []}
+    ours = " ".join(lines.get("Our number") or [])
+    m = re.search(r"Our projected score: (.+?) (\d+(?:\.\d+)?), (.+?) (\d+(?:\.\d+)?)\. (.+?) by (\d+(?:\.\d+)?), total (\d+(?:\.\d+)?)\.", ours)
+    if not m:
+        return None
+    home, hs, away, as_, fav, mg, tot = m.groups()
+    win = re.search(r"\((\d+(?:\.\d+)?)%\)", ours)
+    books = " ".join(lines.get("The books' number") or [])
+    gap = " ".join(lines.get("The gap") or [])
+    bm = re.search(r"the book has (.+?) by (\d+(?:\.\d+)?)", gap)
+    bt = re.search(r"total: (\d+(?:\.\d+)?)", books)
+    bw = re.search(r"that is (\d+(?:\.\d+)?)% for", books)
+    gt = re.search(r"Total: we are (\d+(?:\.\d+)?) points (higher|lower)", gap)
+    gm = re.search(r"Margin: we have .+? by (\d+(?:\.\d+)?); the book has .+? by (\d+(?:\.\d+)?)", gap)
+    gw = re.search(r"Win chance: we have .+? (\d+(?:\.\d+)?) points (higher|lower)", gap)
+    tl = []
+    tl.append({"h": "Margin", "big": "%s by %s" % (fav, mg), "book": ("Book: %s by %s" % (bm.group(1), bm.group(2))) if bm else None,
+               "gap": ("%.1f points apart" % ((float(gm.group(1)) + float(gm.group(2))) if bm.group(1) != fav else abs(float(gm.group(1)) - float(gm.group(2))))) if gm and bm else None})
+    tl.append({"h": "Total", "big": tot, "book": ("Book: %s" % bt.group(1)) if bt else None, "gap": ("%s points %s" % (gt.group(1), gt.group(2))) if gt else None})
+    tl.append({"h": "Win chance", "big": ("%s%%" % win.group(1)) if win else None, "sub": home, "book": ("Book: %s%%" % bw.group(1)) if bw else None,
+               "gap": ("%s points %s" % (gw.group(1), gw.group(2))) if gw else None})
+    return {"score": "%s %d, %s %d" % (home, round(float(hs)), away, round(float(as_)))}| {"tiles": [t for t in tl if t["big"]], "rest": (lines.get("Our number") or [])[1:]}
