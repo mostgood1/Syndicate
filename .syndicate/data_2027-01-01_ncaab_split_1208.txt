@@ -1,0 +1,13 @@
+Split at 2026-12-08T08:39:00Z by the version's generated_at. Lead with the AFTER part.
+
+===== AFTER: 274 games, 2026-12-08..2026-12-21 =====
+  margin: 170 games; ours miss 9.01 line 8.62; ours minus line +0.40 [+0.02,+0.76]; signed (number-final) ours +0.99 line +0.72; slope -0.07
+  total: 247 games; ours miss 14.14 line 13.77; ours minus line +0.38 [-0.05,+0.80]; signed (number-final) ours -0.21 line -1.34; slope -0.07
+  fanatics price when we published, spread: 164 games, 78 wins, return -9.5% [-22.2,+2.1]
+  fanatics price when we published, total: 244 games, 124 wins, return -3.0% [-13.1,+7.3]
+
+===== BEFORE: 892 games, 2026-11-03..2026-12-07 =====
+  margin: 625 games; ours miss 10.45 line 9.44; ours minus line +1.01 [+0.75,+1.26]; signed (number-final) ours +0.56 line +0.29; slope -0.25
+  total: 856 games; ours miss 13.92 line 13.02; ours minus line +0.90 [+0.60,+1.17]; signed (number-final) ours +1.59 line +0.15; slope -0.14
+  fanatics price when we published, spread: 614 games, 288 wins, return -10.4% [-16.7,-4.2]
+  fanatics price when we published, total: 848 games, 414 wins, return -6.8% [-12.0,-1.3]

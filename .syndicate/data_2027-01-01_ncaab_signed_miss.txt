@@ -1,25 +1,25 @@
 Signed miss = number minus final; + means the number ran HIGH (margin: home minus away). Price/line = consensus when we published.
 
 == total, by month ==
-  2026-11                            457g  ours-final  +1.89  line-final  +0.53  |ours| err 14.05 line 12.96  ours worse by +1.08
-  2026-12                            305g  ours-final  +0.52  line-final  -0.88  |ours| err 14.21 line 13.72  ours worse by +0.48
-  all                                762g  ours-final  +1.34  line-final  -0.03  |ours| err 14.11 line 13.27  ours worse by +0.84
+  2026-11                            664g  ours-final  +1.77  line-final  +0.28  |ours| err 14.13 line 13.14  ours worse by +0.99
+  2026-12                            439g  ours-final  +0.32  line-final  -0.89  |ours| err 13.73 line 13.27  ours worse by +0.46
+  all                                1103g  ours-final  +1.19  line-final  -0.18  |ours| err 13.97 line 13.19  ours worse by +0.78
 
 == margin, by month ==
-  2026-11                            349g  ours-final  +0.30  line-final  -0.06  |ours| err 10.74 line  9.53  ours worse by +1.20
-  2026-12                            194g  ours-final  +1.58  line-final  +1.26  |ours| err  9.47 line  8.91  ours worse by +0.56
-  all                                543g  ours-final  +0.76  line-final  +0.41  |ours| err 10.29 line  9.31  ours worse by +0.97
+  2026-11                            507g  ours-final  +0.50  line-final  +0.19  |ours| err 10.59 line  9.46  ours worse by +1.13
+  2026-12                            288g  ours-final  +0.93  line-final  +0.71  |ours| err  9.35 line  8.92  ours worse by +0.43
+  all                                795g  ours-final  +0.65  line-final  +0.38  |ours| err 10.14 line  9.26  ours worse by +0.88
 
 == home and road: who the line has as favorite (margin and total) ==
-  margin: home favorite              443g  ours-final  +0.33  line-final  +0.34  |ours| err 10.32 line  9.42  ours worse by +0.90
-  margin: road favorite               99g  ours-final  +2.61  line-final  +0.69  |ours| err 10.21 line  8.89  ours worse by +1.31
-  total: home favorite               626g  ours-final  +1.75  line-final  +0.36  |ours| err 14.52 line 13.56  ours worse by +0.97
-  total: road favorite               134g  ours-final  -0.49  line-final  -1.82  |ours| err 12.04 line 11.78  ours worse by +0.26
+  margin: home favorite              652g  ours-final  +0.24  line-final  +0.31  |ours| err 10.20 line  9.32  ours worse by +0.88
+  margin: road favorite              140g  ours-final  +2.53  line-final  +0.68  |ours| err  9.98 line  9.15  ours worse by +0.83
+  total: home favorite               912g  ours-final  +1.27  line-final  -0.11  |ours| err 14.26 line 13.40  ours worse by +0.85
+  total: road favorite               187g  ours-final  +0.68  line-final  -0.67  |ours| err 12.44 line 12.03  ours worse by +0.40
 
 == where we lean against the line ==
-  margin: we lean home               295g  ours-final  +4.59  line-final  +1.35  |ours| err 10.01 line  8.96  ours worse by +1.05
-  margin: we lean road               246g  ours-final  -3.83  line-final  -0.71  |ours| err 10.59 line  9.70  ours worse by +0.89
-  total: we are above the line       484g  ours-final  +4.45  line-final  +0.16  |ours| err 13.95 line 13.14  ours worse by +0.81
-  total: we are below the line       278g  ours-final  -4.05  line-final  -0.36  |ours| err 14.39 line 13.49  ours worse by +0.90
+  margin: we lean home               425g  ours-final  +4.08  line-final  +0.87  |ours| err  9.88 line  9.03  ours worse by +0.85
+  margin: we lean road               368g  ours-final  -3.30  line-final  -0.18  |ours| err 10.42 line  9.51  ours worse by +0.91
+  total: we are above the line       694g  ours-final  +4.09  line-final  -0.17  |ours| err 14.00 line 13.21  ours worse by +0.79
+  total: we are below the line       409g  ours-final  -3.74  line-final  -0.21  |ours| err 13.93 line 13.16  ours worse by +0.77
 
 (splits read here: months, 2 favorite sides x2 markets, 2 leans x2 markets; count them all as looked at)
