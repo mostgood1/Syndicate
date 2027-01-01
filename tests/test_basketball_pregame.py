@@ -49,7 +49,7 @@ def test_our_number_leads_even_when_no_sportsbook_has_a_line(tmp_path):
 def test_a_line_gives_the_gap_and_names_a_book_that_is_not_fanatics(tmp_path):
     q = {"fanatics": False, "book": "draftkings", "line": 150.5, "stale": False}
     t = _text(BP.for_game("ncaamb", _root(tmp_path), {**ROW, "quote": q}, NOW))
-    assert "draftkings (not Fanatics) total: 150.5." in t and "Total: we are 4.0 points higher than the book." in t
+    assert "DraftKings (not Fanatics) total: 150.5." in t and "Total: we are 4.0 points higher than the book." in t
     q = {"fanatics": True, "line": 150.5, "stale": True}          # an old line is not shown as a number to compare with
     t = _text(BP.for_game("ncaamb", _root(tmp_path / "x"), {**ROW, "quote": q}, NOW))
     assert BP.NO_LINE in t and "Total: we are" not in t
@@ -89,3 +89,18 @@ def test_slate_rows_carry_our_number_and_the_card_opens(tmp_path):
     c = SL.pregame_card("ncaamb", root, EID, NOW)
     assert c["available"] and c["our_number"]["sections"][0]["h"] == "Our number" and c["away"] == "Missouri"
     assert SL.pregame_card("ncaamb", root, "nope", NOW)["available"] is False
+
+
+def test_about_even_wording_and_the_older_check_is_shown_only_without_a_record_box(tmp_path):
+    root = _root(tmp_path)
+    (root / "college_even").mkdir()
+    d = root / "ncaab_source" / "data" / "pregame_sim" / "pregame_sim_2027-01-01.json"
+    doc = json.loads(d.read_text(encoding="utf-8")); doc["games"][EID]["home_win_prob"] = 0.495; doc["games"][EID]["home_margin_mean"] = 0.9; d.write_text(json.dumps(doc), encoding="utf-8")
+    r = BP.for_game("ncaamb", root, ROW, NOW)
+    t = _text(r)
+    assert "Win chance: about even, Home U won 99 of 200" in t and "How this number has measured" in [s["h"] for s in r["sections"]]      # no record file: the older check stays
+    rec = {"version": 1, "sports": {"ncaab": {"summary": "Since Dec 8 our spread side went 78-86.", "cells": []}}}
+    (root / "scenario").mkdir(exist_ok=True)
+    (root / "scenario" / "season_record_cards.json").write_text(json.dumps(rec), encoding="utf-8")
+    r2 = BP.for_game("ncaamb", root, ROW, NOW)
+    assert "How this number has measured" not in [s["h"] for s in r2["sections"]] and r2["record"]["lines"]
