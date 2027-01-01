@@ -6,7 +6,7 @@ def F(kind, stance, value="v", label=None):
 
 
 def row(side="under", market="player_assists", **ck):
-    base = {"p_posterior": 0.60, "price": -130, "book": "draftkings", "reasons": []}
+    base = {"p_model": 0.62, "p_posterior": 0.60, "price": -130, "book": "draftkings", "reasons": []}
     base.update(ck)
     return {"side": side, "market": market, "check": base, "book_prices": {"draftkings": -130}}
 
@@ -51,3 +51,10 @@ def test_default_off_touches_nothing(monkeypatch):
     assert fg.stamp_rows(rows, "nba", lambda r: []) == {} and "funnel_stage" not in rows[0]
     monkeypatch.setenv(fg.ENV_SWITCH, "on")
     assert fg.stamp_rows(rows, "nba", lambda r: [F("line_history", "for")], lambda r: True)["opportunity"] == 1 and rows[0]["funnel_stage"] == "opportunity"
+
+
+def test_watch_without_our_number_is_noted_and_never_opportunity():
+    r = row(p_model=None)
+    out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True)
+    assert out["funnel_stage"] == "watch" and out["funnel_blocked"] == "no number from us yet" and out["funnel_number_note"] == "No number from us yet"
+    assert "funnel_number_note" not in fg.stage_for(row(), "nba", [F("line_history", "for")], steady=True)

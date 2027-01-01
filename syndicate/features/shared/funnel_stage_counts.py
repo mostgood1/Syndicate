@@ -4,8 +4,8 @@ DEFAULT OFF (switch file `<data root>/scenario/funnel_gate.json` {"on": true}, t
 Writes `<data root>/signal_score/funnel.json` atomically. It reads files only: `cheatsheets/<sport>/<date>.json` (rows stamped by
 `funnel_gate_wiring.stamp_sheet`) and `signal_score/rules.json` (the live blowout unders). It never recomputes a reason.
 
-Stages shown, in order: looked_at (bets looked at), has_number (our sim chance is on it), has_reason (one measured fact argues for the side),
-watch, opportunity, place. "eligible" is not a stage here. A bet is one (game, player, market, side): the books sit inside the row, and a row that
+Stages shown, in order: looked_at (bets looked at), has_reason (one measured fact argues for the side), watch, opportunity, place.
+"Has our number" is NOT a stage: it is `with_number` beside each stage (how many of those bets carry our sim chance). A Watch bet may lack it; Opportunity requires it. "eligible" is not a stage here. A bet is one (game, player, market, side): the books sit inside the row, and a row that
 is the same bet at another line (`funnel_same_bet_of`) is not counted again. Sports or markets with no reasons built yet are counted apart, by sport:
 a row with no `funnel_stage` (the gate is off for it or the sport has no reasons yet) lands in `no_reasons_built`, never in a stage."""
 from __future__ import annotations
@@ -22,7 +22,7 @@ from . import funnel_gate as fg
 SCHEMA = 1
 FILENAME = "funnel.json"
 SUBDIR = "signal_score"
-STAGES = ("looked_at", "has_number", "has_reason", "watch", "opportunity", "place")
+STAGES = ("looked_at", "has_reason", "watch", "opportunity", "place")
 RANK = {"all": 0, "watch": 1, "opportunity": 2, "place": 3}
 
 
@@ -34,25 +34,25 @@ def _read(path: Path) -> Any:
 
 
 def _empty() -> dict[str, Any]:
-    """`at` = how many bets are AT each stage now (storage). `reached` = how many got that far in the chain, so it only ever shrinks:
-    a bet reaches a stage only if it met every earlier one. `watch_plus_off_chain` = bets at Watch or above that lack a number or a reason
-    (for example a Watch on a reason with no sim chance), so no bet vanishes from the page."""
-    return {"at": {s: 0 for s in STAGES}, "reached": {s: 0 for s in STAGES}, "off_chain": 0}
+    """`at` = how many bets are AT each stage now (storage). `reached` = how many got that far in the chain, so it only ever shrinks.
+    `with_number` = of the bets that reached each stage, how many carry our sim chance (shown beside the stage, not a stage).
+    `off_chain` = bets at Watch or above with no reason, or at Opportunity or above with no number: should be 0, and the file warns if not."""
+    return {"at": {s: 0 for s in STAGES}, "reached": {s: 0 for s in STAGES}, "with_number": {s: 0 for s in STAGES}, "off_chain": 0}
 
 
 def _add(bucket: dict[str, Any], *, number: bool, reason: bool, stage: str) -> None:
-    at, reached = bucket["at"], bucket["reached"]
+    at, reached, wn = bucket["at"], bucket["reached"], bucket["with_number"]
     at["looked_at"] += 1
-    at["has_number"] += int(number)
     at["has_reason"] += int(reason)
     r = RANK.get(stage, 0)
     for name, need in (("watch", 1), ("opportunity", 2), ("place", 3)):
         at[name] += int(r == need)              # the stage a bet is AT, not a running total
     chain = True
-    for name, ok in (("looked_at", True), ("has_number", number), ("has_reason", reason), ("watch", r >= 1), ("opportunity", r >= 2), ("place", r >= 3)):
+    for name, ok in (("looked_at", True), ("has_reason", reason), ("watch", r >= 1), ("opportunity", r >= 2), ("place", r >= 3)):
         chain = chain and ok
         reached[name] += int(chain)
-    if r >= 1 and not (number and reason):
+        wn[name] += int(chain and number)
+    if (r >= 1 and not reason) or (r >= 2 and not number):
         bucket["off_chain"] += 1
 
 
@@ -104,10 +104,11 @@ def build(root: str | os.PathLike[str], date: str, now: datetime | None = None) 
         for s in STAGES:
             total["at"][s] += b["at"][s]
             total["reached"][s] += b["reached"][s]
+            total["with_number"][s] += b["with_number"][s]
         total["off_chain"] += b["off_chain"]
     now = now or datetime.now(timezone.utc)
     return {"schema": SCHEMA, "date": date, "updated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "stages": list(STAGES), "sports": sports, "totals": total,
-            "no_reasons_built": no_reasons, "note": "A bet is counted once. `reached` is the page's row (looked at, has a number, has a reason, Watch, Opportunity, Place; each needs the ones before it, so it only shrinks). `at` is the stage each bet is at now. Place stays 0 until a forward test passes."}
+            "no_reasons_built": no_reasons, "warnings": (["%d bet(s) at Watch or above without a reason, or at Opportunity without our number" % total["off_chain"]] if total["off_chain"] else []), "note": "A bet is counted once. `reached` is the page's row (looked at, has a number, has a reason, Watch, Opportunity, Place; each needs the ones before it, so it only shrinks). `at` is the stage each bet is at now. Place stays 0 until a forward test passes."}
 
 
 def write(root: str | os.PathLike[str], doc: Mapping[str, Any]) -> Path:

@@ -136,10 +136,14 @@ def stage_for(row: Mapping[str, Any], sport: str, facts: Sequence[Mapping[str, A
                             "early_lead": bool(r.get("early_lead")), "forward_test": r.get("forward_test")}
     pc = price_clear(row)
     res["funnel_price_check"] = pc
+    if (ck or {}).get("p_model") is None:
+        res["funnel_number_note"] = "No number from us yet"
     if r.get("stage_cap") == "watch":
         res["funnel_blocked"] = "early lead: capped at Watch until it is confirmed"
     elif graded_worse(ck):
         res["funnel_blocked"] = "our number has graded worse than the books in this market"
+    elif (ck or {}).get("p_model") is None:
+        res["funnel_blocked"] = "no number from us yet"                 # Opportunity needs our sim chance; a Watch does not
     elif pc["clears"] is None:
         res["funnel_blocked"] = "no shrunk chance or price to compare"
     elif not pc["clears"]:
