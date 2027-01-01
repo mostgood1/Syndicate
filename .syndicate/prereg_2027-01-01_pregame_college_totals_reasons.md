@@ -52,3 +52,22 @@ Bet the side the reason points to when the standardized feature is beyond +/- 1 
 8 step-1 tests per sex (Holm). Step 2 tries are counted one per reason that reaches it. Any feature, window, threshold, price rule or split changed after this file is a new try in a new file. Discovered leads are leads until the clean holdout reads.
 ## Data hygiene
 Model inputs must be computed as of the game's own morning (no look-ahead, no final-score leakage, injuries excluded because history isn't stored as-of). Home/away swap on neutral sites is handled by team-name matching with swap allowed; records of matched and unmatched games are reported per set. Time zone: game date = the ESPN scheduled date (Eastern).
+
+## AMENDMENT 1 (2027-01-01 ~01:05Z, before any feature is built or any miss computed): step 1 becomes one pooled estimate
+Agreed with the coordinator's point: step 1 has nothing to tune (one pre-named slope and sign per reason), so splitting it into three separate significance tests throws power away. **This supersedes the "Step 1 rule" and the power bullets above.**
+- **Main step-1 test, per reason and per sex:** ONE pooled regression over all games in fit + confirm + test (men's about 4,700: roughly 2,100 + 950 from 2025-26, about 1,650 from our log), miss on the one standardized feature plus a **season fixed effect** (2025-26 vs 2026-27). Standardization uses the fit set only, fixed now. No feature, window or threshold is ever tuned on any of the pooled games.
+- **Significance:** one-sided in the pre-named direction, Holm across the 8 tests in each sex, at 5%. Standard errors: HC3; a second run clustered by home team is also computed and the **larger** standard error is used. The two closing-price definitions (snapshot within 1 h in 2025-26; standing quote at tip in 2026-27) differ, so the season fixed effect absorbs the level shift and the same-sign check below guards the rest.
+- **Consistency check, not a significance test:** the slope must have the expected sign in each of the three sets (fit, confirm, test) separately. A reason that is significant pooled but has the wrong sign in any one set reads CAN'T TELL, not PASS.
+- **PASS step 1** = Holm-significant pooled AND expected sign in all three sets. Then the clean holdout (games from 2027-01-05, read once, untouched) must keep the sign with one-sided p < 0.10.
+- **FAIL step 1** = pooled 95% interval excludes +0.5 points per SD in the expected direction. Otherwise CAN'T TELL.
+- The confirm set is therefore no longer a separate "one use" test; it is pooled, and the clean holdout is the only untouched set.
+- Step 2 is unchanged except that it runs on the pooled games' bets for reasons that pass step 1 (min 400 bets still; the bets come from all three sets), with the same-sign-per-set requirement on return as well as the clean holdout.
+
+### Recomputed power (miss SD 16.5 men's / 15 women's, assumed until measured on the fit set; slope per 1 SD of the feature)
+| Set | Games | Standard error | Smallest visible slope, Holm over 8, one-sided, 80% power | Same, a single uncorrected test |
+|---|---|---|---|---|
+| Men's, pooled | about 4,700 | 0.24 | **about 0.80 points** | about 0.60 |
+| Men's, fit alone | about 2,100 | 0.36 | about 1.2 | about 0.9 |
+| Men's, clean holdout at 1,000 games | 1,000 | 0.52 | about 1.7 | about 1.3 |
+| Women's, pooled (if the pull gives about 2,000 qualifying 2025-26 games plus about 600 logged) | about 2,600 | 0.29 | about 0.95 | about 0.72 |
+Reading the table: a real slope of 0.5 points per SD (about 2% return) is still invisible (step 2 still cannot see anything under about +8%); a slope of 1 point per SD (about +4-5% return) is visible in men's if it is real. The "fail" claim needs the pooled interval's upper limit below 0.5, which needs the estimate close to zero with a standard error near 0.24.
