@@ -1,0 +1,17 @@
+
+##### 2026 as published (generated before kickoff): 0 games graded (0 projections skipped because the file was written after kickoff)
+
+##### 2025 rebuilt on 2026-08-01 (NOT as published): 176 games graded
+  accuracy margin games 176 ours 9.26 line 9.05 diff +0.20 [90% -0.20, +0.63]
+  accuracy total  games 176 ours 11.57 line 10.19 diff +1.38 [90% +0.76, +1.98]
+  moneyline all      174g  67w   -2.9% [-19.8,+14.6] (standard listed prices)
+  spread    2-4       57g  30w   +1.8% [-18.7,+22.2] (standard listed prices)
+  spread    4-7       30g  15w   -5.5% [-36.4,+20.2] (standard listed prices)
+  spread    7+         7g   4w  +12.7% [-44.2,+69.7] (standard listed prices)
+  spread    all      172g  84w   -6.5% [-18.6, +4.7] (standard listed prices)
+  spread    under 2   78g  35w  -14.7% [-33.7, +2.5] (standard listed prices)
+  total     2-4       54g  27w   -3.9% [-25.2,+17.6] (standard listed prices)
+  total     4-7       38g  15w  -24.7% [-49.7, +0.5] (standard listed prices)
+  total     7+        32g  13w  -22.1% [-51.7, +7.3] (standard listed prices)
+  total     all      176g  81w  -11.9% [-23.4, +0.1] (standard listed prices)
+  total     under 2   52g  26w   -4.5% [-26.4,+17.1] (standard listed prices)
