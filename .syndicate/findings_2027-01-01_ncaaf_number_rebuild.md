@@ -84,4 +84,30 @@ picked after looking at 2026.
 
 ## RESULTS
 
-(none yet)
+### R1 (2027-01-01 ~18:00Z): what production uses; first walk-forward read; 2026 same-games table
+
+**Production (read from `generate_smartsim2_ncaaf_projections.py` and the week-16 blend artifact).** Not points per game.
+A prior-centred ridge: prior = last season's SP+, observations = CFBD per-game PPA (garbage time excluded) x beta 44.5,
+k=2.0 games. Week 16 is built from games through week 15, about 87% current season. The per-game PPA values are fetched
+live and are NOT saved on disk, so production cannot be replayed for 2024/2025. Week-16 ranks (blend / 2025 SP+ / Elo):
+Wake Forest 4/48/5, Texas 18/20/6, Louisiana Tech 46/78/68, Memphis 62/45/37. Final-2026 SP+ has seen every game and is
+description only, never evidence.
+
+**Walk-forward 2024+2025 (FBS v FBS, weeks 4+, n=1,229 common games), margin MAE:**
+Elo 12.86 / 12.42 (2024 / 2025); points ridge 12.94 / 12.71; drive-based target 12.96 / 12.92 (totals worse: 13.4 v 12.5,
+target drops garbage-time points that still count in the final total, to be fixed in step 3); ridge + Elo-fed fading prior
++ conference term 12.84 / 12.50 (points) and 12.78 / 12.52 (points/drive mix).
+- Step 1 (drive target vs points): no gain on margin, worse on total. FAIL on the written mark.
+- Step 2 (prior + conference) vs plain points ridge: -0.18 [-0.32,-0.03], winning-big slice -0.38 [-0.71,-0.05];
+  both-top-25 and power-vs-power slices not separated from 0. Passes the 0.10 bar on the pooled set. NOT yet cross-season
+  checked (tuned on the same two years).
+- Step 2 v Elo: +0.01 [-0.20,+0.21], a tie. 50/50 average of the two v Elo: -0.09 [-0.19,+0.02].
+
+**2026 same-games table (DK close, n=560 FBS v FBS, weeks 5-15; Elo uses only games before each week; the tuned model is NOT read on 2026):**
+MAE margin: close 11.82, Elo 12.36, production sim 12.66.
+- sim - close: all +0.84 [+0.43,+1.24]; both top 25 (Elo proxy, n=41) +1.45 [+0.15,+2.76]; power v power (296) +0.90
+  [+0.37,+1.44]; winning big (132) +0.97 [+0.21,+1.78]; neither power (250) +0.68 [+0.08,+1.33].
+- Elo - close: all +0.53 [+0.14,+0.94]; both top 25 +0.52 [-0.62,+1.74]; power v power +0.81 [+0.28,+1.32];
+  winning big +0.32 [-0.48,+1.12]; neither power +0.09 [-0.52,+0.68].
+- sim - Elo: +0.31 [-0.17,+0.77] (not separated). w* against the close: sim +0.08, Elo +0.10 (CIs not computed for Elo).
+- Top-25 slice uses CFBD Elo rank as a proxy; polls not yet loaded.
