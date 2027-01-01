@@ -380,3 +380,16 @@ def test_college_injury_list_puts_quarterbacks_backs_and_receivers_first(tmp_pat
     r = GC.out_list(tmp_path, "Notre Dame", "Iowa")
     assert [p["pos"] for p in r["teams"][0]["players"]] == ["QB", "RB", "OL"] and r["text"] == "Official report, 9:30 AM CT."
     assert GC.out_list(tmp_path, "Texas", "Wake Forest")["read"] is False
+
+
+def test_hero_tiles_pregame_use_ours_beside_fanatics_and_round_ties_to_a_decimal(tmp_path):
+    F.write_board(tmp_path, "nba", [F.nba_game("pre")])
+    page = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=F.PROJ["nba"])
+    h = page["hero"]
+    assert h["score"] == "Spurs 108, Hornets 101" and [t["h"] for t in h["tiles"]] == ["Margin", "Total", "Win chance"]
+    assert h["tiles"][0]["big"] == "Spurs by 7.1" and h["tiles"][0]["gap"] == "we are 1.9 points higher on Hornets" and h["tiles"][1]["gap"] == "we are 2.6 points higher"
+    gp._SPORT.set("ncaaf")
+    close = gp.our_numbers({"home": "Nebraska Cornhuskers", "away": "Florida Gators"}, {"spreads": {"projected": -0.5}, "totals": {"projected": 42.3}})
+    assert close["final"]["away"] == 21.4 and close["final"]["home"] == 20.9 and close["spread"]["short"] == "Florida"
+    live_page = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=None)
+    assert live_page["hero"] is None

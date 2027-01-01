@@ -259,20 +259,53 @@ def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, 
     if sp and sp.get("projected") is not None:
         m = float(sp["projected"])
         fav, dog = (home, away) if m > 0 else (away, home)
-        out["spread"] = {"team": fav if m else "Pick'em", "margin": round(abs(m), 1), "text": f"{_abbr(fav)} -{abs(m):.1f}" if m else "Pick'em"}
+        out["spread"] = {"team": fav if m else "Pick'em", "short": _abbr(fav) if m else "Pick'em", "home_margin": m, "margin": round(abs(m), 1), "text": f"{_abbr(fav)} -{abs(m):.1f}" if m else "Pick'em"}
     ml = p.get("h2h")
     if ml and ml.get("model_prob_over") is not None:
         ph = float(ml["model_prob_over"])
         win = (home, ph) if ph >= 0.5 else (away, 1 - ph)
-        out["ml"] = {"team": win[0], "prob": round(win[1], 3), "text": f"{_abbr(win[0])} {round(win[1] * 100)}%"}
+        out["ml"] = {"team": win[0], "short": _abbr(win[0]), "prob": round(win[1], 3), "text": f"{_abbr(win[0])} {round(win[1] * 100)}%"}
     tot = p.get("totals")
     if tot and tot.get("projected") is not None:
         out["total"] = {"value": round(float(tot["projected"]), 1), "text": f"{float(tot['projected']):.1f}"}
     if out.get("spread") and out.get("total"):
         m = float(sp["projected"])            # home margin; the same two numbers as the tiles, so the score below cannot disagree with them
         t = float(tot["projected"])
-        out["final"] = {"home": round((t + m) / 2), "away": round((t - m) / 2), "home_name": _abbr(home), "away_name": _abbr(away)}
+        h_, a_ = (t + m) / 2, (t - m) / 2
+        one = round(h_) == round(a_)         # a tie once rounded would sit beside "by 0.5": show one decimal so the two agree
+        out["final"] = {"home": round(h_, 1) if one else round(h_), "away": round(a_, 1) if one else round(a_), "home_name": _abbr(home), "away_name": _abbr(away)}
     return out
+
+
+def hero_tiles(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Our number as the page's hero for a game before it starts: the projected final, then margin / total / win chance, each beside Fanatics' line and the gap when there is one.
+    Built from the same `ours` the lines table uses, so the two cannot disagree. None when we have no number (the page then shows nothing in its place)."""
+    if game.get("status") != "pre" or not ours.get("available") or not (ours.get("spread") or ours.get("total") or ours.get("ml")):
+        return None
+    fan = {r["market"]: r["fanatics"] for r in table}
+    home = _abbr(game.get("home") or "")
+    tiles: list[dict[str, Any]] = []
+    sp = ours.get("spread")
+    if sp:
+        q = fan.get("spread")
+        gap = None
+        if q and q.get("line") is not None:
+            d = float(sp["home_margin"]) + float(q["line"])
+            gap = None if abs(d) < 0.05 else f"we are {abs(d):.1f} points {'higher' if d > 0 else 'lower'} on {home}"
+        tiles.append({"h": "Margin", "big": f"{sp['short']} by {sp['margin']:.1f}" if sp.get("margin") else "Even", "book": q["text"] if q else None, "age": q["age"] if q else None, "stale": bool(q and q["stale"]), "gap": gap})
+    tt = ours.get("total")
+    if tt:
+        q = fan.get("total")
+        gap = None
+        if q and q.get("line") is not None:
+            d = float(tt["value"]) - float(q["line"])
+            gap = "we match the book" if abs(d) < 0.05 else f"we are {abs(d):.1f} points {'higher' if d > 0 else 'lower'}"
+        tiles.append({"h": "Total", "big": tt["text"], "book": q["text"] if q else None, "age": q["age"] if q else None, "stale": bool(q and q["stale"]), "gap": gap})
+    ml = ours.get("ml")
+    if ml:
+        tiles.append({"h": "Win chance", "big": f"{round(ml['prob'] * 100)}%", "sub": ml["short"], "book": None, "age": None, "stale": False, "gap": None})
+    f = ours.get("final")
+    return {"score": f"{f['away_name']} {f['away']:g}, {f['home_name']} {f['home']:g}" if f else None, "tiles": tiles, "label": ours.get("sim_ran_label")}
 
 
 def read_cards(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -865,7 +898,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         college = {"card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
                    "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x) and str(x) not in GC.summary(root, sport)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
     shown = [r for r in table if r["fanatics"] or r["other"] or ours.get(r["market"])]
-    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "lines_shown": shown, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "lines_shown": shown, "hero": hero_tiles({**g, "status": g["status"]}, ours, table), "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "next_title": {"nba": "Next possessions", "ncaab": "Next possessions", "wnba": "Next possessions", "nhl": "Next few minutes"}.get(sport, "Next drive"), "momentum": mom,
