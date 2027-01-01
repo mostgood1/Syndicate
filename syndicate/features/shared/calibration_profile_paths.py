@@ -55,4 +55,19 @@ def calibration_profile_path(engine: str) -> Path:
     explicit = str(os.environ.get(_ENGINE_ENV_TEMPLATE.format(engine=slug.upper())) or "").strip()
     if explicit:
         return Path(explicit)
-    return calibration_profile_dir() / f"{slug}_profile.json"
+    primary = calibration_profile_dir() / f"{slug}_profile.json"
+    if primary.exists() or str(os.environ.get(_DIR_ENV) or "").strip():
+        return primary
+    # The checkout's data/ folder is not guaranteed to exist on a host (the laptop
+    # fleet loads code without data/, and two fitted profiles went missing that way
+    # on 2026-12-22 without any error). The data root is where the fleet keeps its
+    # files, so a profile placed there is found too. The checkout copy still wins,
+    # and with no file in either place the answer is the same non-existent path as
+    # before, so placing nothing changes nothing.
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        fallback = Path(data_root()) / "calibration" / f"{slug}_profile.json"
+    except Exception:
+        return primary
+    return fallback if fallback.exists() else primary
