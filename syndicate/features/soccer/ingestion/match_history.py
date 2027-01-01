@@ -73,6 +73,10 @@ def _safe_float(value: Any) -> float | None:
 def normalize_match_history(csv_text: str, *, league: str, season: int) -> list[dict[str, Any]]:
     """Normalize a football-data.co.uk season CSV into SoccerSim history rows."""
     frame = pd.read_csv(io.StringIO(csv_text))
+    # football-data.co.uk (https://www.football-data.co.uk) publishes per-match expected goals (`HxG`/`AxG`) in its
+    # 2026-27 big-five files. Carried only when the file HAS the columns, so every other file keeps its exact
+    # shape (no new keys, no new CSV columns).
+    has_xg = "HxG" in frame.columns and "AxG" in frame.columns
     rows: list[dict[str, Any]] = []
     for index, raw in frame.iterrows():
         home_team = str(raw.get("HomeTeam") or "").strip()
@@ -82,8 +86,10 @@ def normalize_match_history(csv_text: str, *, league: str, season: int) -> list[
         if not home_team or not away_team or home_goals is None or away_goals is None:
             continue
         date = str(raw.get("Date") or "").strip()
+        xg_fields: dict[str, Any] = {"home_xg": _safe_float(raw.get("HxG")), "away_xg": _safe_float(raw.get("AxG"))} if has_xg else {}
         rows.append(
             {
+                **xg_fields,
                 "league": league,
                 "season": season,
                 "match_id": f"{league}_{season}_{index}_{home_team}_{away_team}".replace(" ", "_").lower(),
