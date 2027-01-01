@@ -1,0 +1,85 @@
+
+=== men's 1H totals (quotes <=120 s old; first trigger at gap >=3)
+[fanatics] ALL                               none
+   gap 3-5                                      none
+   gap 5-7                                      none
+   gap 7+                                       none
+   >66% of segment left                         none
+   33-66% left                                  none
+   <=33% left                                   none
+[median_other] ALL                           games  929 ROI   -4.1% [  -9.5,  +1.5] hit 52%
+   gap 3-5                                      games  750 ROI   -3.8% [ -10.1,  +2.3] hit 52%
+   gap 5-7                                      games  158 ROI   -3.6% [ -17.7, +11.3] hit 52%
+   gap 7+                                       games   42 ROI  -11.8% [ -41.0, +15.7] hit 48%
+   >66% of segment left                         games  604 ROI   -8.7% [ -16.4,  -1.6] hit 49%
+   33-66% left                                  games  295 ROI   -0.1% [ -10.7, +10.4] hit 54%
+   <=33% left                                   games  102 ROI  +11.5% [  -6.3, +29.1] hit 61%
+[best_other] ALL                             games  829 ROI   +8.4% [  +2.6, +13.8] hit 60%
+
+=== men's 2H totals (quotes <=120 s old; first trigger at gap >=3)
+[fanatics] ALL                               none
+   gap 3-5                                      none
+   gap 5-7                                      none
+   gap 7+                                       none
+   >66% of segment left                         none
+   33-66% left                                  none
+   <=33% left                                   none
+[median_other] ALL                           games  276 ROI   -9.3% [ -19.5,  +1.4] hit 48%
+   gap 3-5                                      games  201 ROI  -11.0% [ -22.0,  +0.8] hit 47%
+   gap 5-7                                      games   58 ROI   -2.6% [ -25.8, +21.0] hit 52%
+   gap 7+                                       games   21 ROI  -10.8% [ -47.6, +26.2] hit 48% (thin)
+   >66% of segment left                         games  196 ROI  -10.8% [ -23.6,  +2.1] hit 47%
+   33-66% left                                  games   79 ROI  -12.2% [ -31.2,  +7.0] hit 47%
+   <=33% left                                   games   17 ROI  +21.4% [ -23.2, +64.9] hit 65% (thin)
+[best_other] ALL                             games  251 ROI   -4.8% [ -15.4,  +6.0] hit 51%
+
+=== NBA 1H totals (quotes <=120 s old; first trigger at gap >=3)
+[fanatics] ALL                               none
+   gap 3-5                                      none
+   gap 5-7                                      none
+   gap 7+                                       none
+   >66% of segment left                         none
+   33-66% left                                  none
+   <=33% left                                   none
+[median_other] ALL                           games   95 ROI   +3.7% [ -12.1, +20.1] hit 55%
+   gap 3-5                                      games   63 ROI   +0.8% [ -20.4, +22.1] hit 53%
+   gap 5-7                                      games   27 ROI   +7.1% [ -23.2, +38.1] hit 59% (thin)
+   gap 7+                                       games    8 ROI  +16.8% [ -53.8, +67.8] hit 62% (thin)
+   >66% of segment left                         games   65 ROI  -10.6% [ -31.2, +10.0] hit 48%
+   33-66% left                                  games   26 ROI  +15.0% [ -13.9, +43.9] hit 62% (thin)
+   <=33% left                                   games   12 ROI  +58.5% [  +9.0,+107.9] hit 83% (thin)
+[best_other] ALL                             games   87 ROI  +12.9% [  -1.5, +27.7] hit 68%
+
+=== NBA 2H totals (quotes <=120 s old; first trigger at gap >=3)
+[fanatics] ALL                               none
+   gap 3-5                                      none
+   gap 5-7                                      none
+   gap 7+                                       none
+   >66% of segment left                         none
+   33-66% left                                  none
+   <=33% left                                   none
+[median_other] ALL                           games   83 ROI   -6.7% [ -23.5, +10.5] hit 51%
+   gap 3-5                                      games   62 ROI  -17.7% [ -38.3,  +3.7] hit 45%
+   gap 5-7                                      games   23 ROI  +10.5% [ -28.0, +44.8] hit 61% (thin)
+   gap 7+                                       games    4 ROI  +89.2% [ +85.9, +91.8] hit 100% (thin)
+   >66% of segment left                         games   65 ROI   -8.7% [ -27.5, +10.9] hit 49%
+   33-66% left                                  games    6 ROI  +25.0% [ -39.2, +88.8] hit 67% (thin)
+   <=33% left                                   games   21 ROI   -9.0% [ -45.2, +28.6] hit 52% (thin)
+[best_other] ALL                             games   87 ROI   +3.3% [ -12.8, +18.9] hit 60%
+
+=== NBA quarters totals (quotes <=120 s old; first trigger at gap >=3)
+[fanatics] ALL                               none
+   gap 3-5                                      none
+   gap 5-7                                      none
+   gap 7+                                       none
+   >66% of segment left                         none
+   33-66% left                                  none
+   <=33% left                                   none
+[median_other] ALL                           games  135 ROI   +4.9% [  -3.6, +13.7] hit 56%
+   gap 3-5                                      games  127 ROI   +1.5% [  -7.9, +11.1] hit 55%
+   gap 5-7                                      games   32 ROI  +11.2% [ -14.4, +37.0] hit 61%
+   gap 7+                                       games   14 ROI  +47.7% [  +5.6, +85.7] hit 79% (thin)
+   >66% of segment left                         games  117 ROI   -8.1% [ -21.2,  +4.5] hit 49%
+   33-66% left                                  games   49 ROI  +10.2% [ -10.1, +30.7] hit 60%
+   <=33% left                                   games   45 ROI  +40.1% [ +19.7, +59.5] hit 75%
+[best_other] ALL                             games  128 ROI   +8.7% [  -0.8, +18.2] hit 62%

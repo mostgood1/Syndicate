@@ -98,3 +98,20 @@ def verdicts(rows, min_train=30, train_ret=.05, check_ret=.03):
         if ck["ret"] < 0: out[key] = "loses in the check"; continue
         out[key] = "HOLDS" if ck["ret"] >= check_ret and ck["lo"] is not None and ck["lo"] > 0 else "not proven (check %+.1f%%, lower %+.1f)" % (100 * ck["ret"], 100 * (ck["lo"] or 0))
     return out
+
+EXC_BANDS = {"under 2": (0, 2), "2-4": (2, 4), "4-7": (4, 7), "7-10 (exclusive)": (7, 10), "10+ (side)": (10, None)}
+def card_cells(res, ver, view, book, group, seasons, source, book_label=None):
+    """Non-overlapping record cells for season_record_cards.json (spread: favorite/underdog, total: over/under). Verdicts are only 'holds up' or 'can't tell'."""
+    out = []
+    for r in res["rows"]:
+        if r["period"] != "all" or r["market"] == "moneyline" or r["side"] == "both" or r["band"] not in EXC_BANDS: continue
+        if (r["view"], r["book"], r["group"]) != (view, book, group): continue
+        lo, hi = EXC_BANDS[r["band"]]; n, w, pu = r["games"], r["wins"], r.get("pushes", 0)
+        verdict = "holds up" if ver.get((r["view"], r["book"], r["group"], r["market"], r["side"], r["band"])) == "HOLDS" else "can't tell"
+        rng = f"{lo:g} or more points" if hi is None else (f"under {hi:g} points" if lo == 0 else f"{lo:g} to under {hi:g} points")
+        what = f"our {r['side']} side of the {r['market']}"; push_txt = f" ({pu} push{'es' if pu != 1 else ''} not counted)" if pu else ""
+        sent = (f"When we were {rng} from the line, {what} went {w}-{n-w} over {n} games{push_txt}, a return of {100*r['ret']:+.0f}% per unit staked. Too few games to judge." if n < 30 else
+                f"When we were {rng} from the line, {what} went {w}-{n-w} over {n} games{push_txt}, a return of {100*r['ret']:+.1f}% per unit staked (90% range {100*r['lo']:+.0f}% to {100*r['hi']:+.0f}%). " + ("It holds up under our test." if verdict == "holds up" else "We can't tell it apart from luck."))
+        out.append(dict(market=r["market"], phase="pregame", side=r["side"], gap_min=lo, gap_max=hi, games=n, wins=w, losses=n - w, pushes=pu, roi=round(r["ret"], 4), roi_lo=round(r["lo"], 4) if r["lo"] is not None else None, roi_hi=round(r["hi"], 4) if r["hi"] is not None else None,
+                        book=book_label or book, group=group, price_basis=("price when we published" if view == "pub" else "closing price (last quote before kickoff)") + f", {book_label or book}'s own line, flat 1 unit, pushes void (not counted in games)", seasons=seasons, source=source, verdict=verdict, too_few_games=(n < 30), line=sent))
+    return out
