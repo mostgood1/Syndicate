@@ -2028,6 +2028,14 @@ def write_paper_all_time(
         "rows": len(rows),
         "summary": settlement_summary(None, orders=rows),
     }
+    try:
+        # Additive and reporting only: the same record split before-start / live / mixed per sport.
+        # Quote a sport's paper result by class, never the pooled `summary`, where started orders are mixed in.
+        from syndicate.features.shared.order_timing import split_summary
+
+        doc["by_timing"] = split_summary(rows)
+    except Exception:  # noqa: BLE001 -- the split never costs the record
+        pass
     write_json_file(path, doc)
     return doc
 

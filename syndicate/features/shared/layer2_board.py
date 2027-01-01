@@ -1094,6 +1094,24 @@ def _has_usable_game_state(row: Mapping[str, Any]) -> bool:
     return state in _STARTED_GAME_STATES
 
 
+# NCAAF only. While the team-identity snapshots were unreadable on the fleet (PR 520), no NCAAF row ever carried a
+# live game state, so the stale-kickoff cut below applied to every NCAAF row more than 2h past kickoff. Once the
+# state is stamped, `_has_usable_game_state` exempts them, and a row whose model view is still the PREGAME sim
+# (not `live_*`) would start surviving into the last hour of the game. This keeps the cut for exactly those rows,
+# so the display fix adds no candidate. Default ON; `SYNDICATE_SHORTLIST_STALE_KICKOFF_NCAAF_PREGAME_VIEW=off`
+# restores the exemption.
+_STALE_KICKOFF_PREGAME_VIEW_SPORTS = frozenset({"ncaaf"})
+
+
+def _stale_kickoff_applies_despite_state(row: Mapping[str, Any]) -> bool:
+    if str(os.environ.get("SYNDICATE_SHORTLIST_STALE_KICKOFF_NCAAF_PREGAME_VIEW") or "").strip().lower() == "off":
+        return False
+    if str(row.get("sport") or "").strip().lower() not in _STALE_KICKOFF_PREGAME_VIEW_SPORTS:
+        return False
+    view = str(row.get("sim_view") or "").strip().lower()
+    return bool(view) and view not in ("unpriced", "none") and not view.startswith("live_")
+
+
 def _seconds_since_commence(row: Mapping[str, Any], now: datetime) -> float | None:
     raw = str(row.get("commence_time") or "").strip()
     if not raw:
@@ -6405,7 +6423,9 @@ def select_shortlist(
         # A market cannot be pregame after its own start time. Only fires when
         # `game.state` is unusable, so a working state is always left to
         # `opportunity_gate` rather than second-guessed here.
-        if stale_kickoff_ceiling > 0 and not _has_usable_game_state(row):
+        if stale_kickoff_ceiling > 0 and (
+            not _has_usable_game_state(row) or _stale_kickoff_applies_despite_state(row)
+        ):
             since_commence = _seconds_since_commence(row, reference_now)
             if since_commence is not None and since_commence > stale_kickoff_ceiling:
                 stale_kickoff += 1

@@ -247,6 +247,18 @@ def knobs() -> dict[str, float]:
     return {name: knob(name) for name in _KNOBS}
 
 
+# Paper-twin hygiene. Default OFF (absent = off = today): a paper-twin order placed AFTER the game's own start on a
+# pregame model view (`order_timing` class `mixed`) is not evidence for a LIVE cell, and counting it let a cell earn
+# live approval on a pregame view judged against a live price. ON drops those orders from the twin record only (the
+# live record, trips and every pregame cell are untouched). BETTING CHANGE: it can keep a cell tripped that would have
+# re-armed, so it loads only in a window with Amyn's own yes.
+TWIN_LIVE_ONLY_ENV = "SYNDICATE_LIVE_CELL_GATE_TWIN_LIVE_ONLY"
+
+
+def twin_live_only() -> bool:
+    return str(os.environ.get(TWIN_LIVE_ONLY_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def start_tripped() -> bool:
     return str(os.environ.get(START_ENV) or "").strip().lower() == START_TRIPPED
 
@@ -480,6 +492,11 @@ def evaluate(orders: Iterable[Mapping[str, Any]], state: Mapping[str, Any] | Non
             if bet["key"] in seen_twin:
                 continue
             seen_twin.add(bet["key"])
+            if twin_live_only() and phase_of(order) == "in_game":
+                from syndicate.features.shared.order_timing import MIXED, timing_class
+
+                if timing_class(order) == MIXED:
+                    continue
             twin[bet["cell"]].append(bet)
     events: list[dict[str, Any]] = []
     universe = set(live) | set(cells)

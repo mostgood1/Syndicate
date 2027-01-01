@@ -144,6 +144,7 @@ def _switch_defaults(monkeypatch):
     naming ON, cooldown OFF)."""
     monkeypatch.delenv(UNDERSTAT_OUTAGE_GUARD_ENV, raising=False)
     monkeypatch.delenv(UNDERSTAT_OUTAGE_COOLDOWN_ENV, raising=False)
+    monkeypatch.delenv("SYNDICATE_UNDERSTAT_DOWN_IS_STALE", raising=False)
 
 
 @pytest.fixture
@@ -507,3 +508,37 @@ def test_both_producer_steps_share_ONE_marker_in_the_soccer_data_root(orchestrat
             out_dir = Path(argv[argv.index("--out-dir") + 1])
             paths.add(fetcher.understat_status_path(out_dir))
     assert paths == {(soccer_root / "_understat_status.json").resolve()}
+
+
+# ---------------------------------------------------------------------------
+# SYNDICATE_UNDERSTAT_DOWN_IS_STALE (lane soccer-owner, 2027-01-01): an outage-only failure reads "finished, stale since".
+
+
+@pytest.mark.parametrize("kind", ["teams", "players"])
+def test_DOWN_IS_STALE_off_still_fails_and_on_finishes_with_the_stale_date(
+    fetcher, understat, monkeypatch, tmp_path, capsys, kind
+):
+    soccer_root = tmp_path / "soccer_source"
+    with pytest.raises(SystemExit):  # off (absent) = today: rc 1
+        _run_main(fetcher, monkeypatch, _argv(soccer_root, "epl", kind))
+    monkeypatch.setenv("SYNDICATE_UNDERSTAT_DOWN_IS_STALE", "on")
+    capsys.readouterr()
+    assert _run_main(fetcher, monkeypatch, _argv(soccer_root, "epl", kind)) == 0  # on: finished
+    err = capsys.readouterr().err
+    assert err.count("UNDERSTAT_STALE") == 1
+    since = _marker(soccer_root)["down_since"]
+    assert f"down_since={since}" in err and f"stale since {since[:10]}" in err
+    sub = {"teams": "team_history", "players": "players"}[kind]
+    assert not list((soccer_root / "epl" / sub).glob("*_2026.csv")), "nothing is written from an outage"
+
+
+def test_DOWN_IS_STALE_on_keeps_an_existing_file_and_a_real_failure_still_fails(fetcher, understat, monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNDICATE_UNDERSTAT_DOWN_IS_STALE", "1")
+    out_dir = tmp_path / "soccer_source" / "epl" / "players"
+    out_dir.mkdir(parents=True)
+    (out_dir / "players_2026.csv").write_text("player_id,player_name\nunderstat_1,A\n", encoding="utf-8")
+    assert _run_main(fetcher, monkeypatch, _argv(tmp_path / "soccer_source", "epl", "players")) == 0
+    assert (out_dir / "players_2026.csv").read_text(encoding="utf-8").startswith("player_id,player_name")
+    # an unknown league is not an Understat outage: still a failure with the switch on
+    with pytest.raises(SystemExit):
+        _run_main(fetcher, monkeypatch, _argv(tmp_path / "soccer_source", "nowhere", "teams"))

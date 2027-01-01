@@ -60,6 +60,23 @@ def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
     quote = card.get("quote")
     if isinstance(quote, Mapping):
         row["quote"] = {key: quote[key] for key in QUOTE_FIELDS if key in quote}
+        # DISPLAY ONLY (Amyn 2026-12-29, "Fanatics is my PRIMARY book"): Fanatics's price at THIS row's line, lifted out of `book_prices`
+        # before the wire drops it. `None` = book_prices present and Fanatics not in it ("no Fanatics line at this number"); the key is
+        # absent when the card carries no `book_prices` at all, so the page says nothing rather than something false.
+        prices = quote.get("book_prices")
+        if isinstance(prices, Mapping):
+            row["quote"]["fanatics_price"] = prices.get("fanatics")
+            # Same rule for DraftKings, second after Fanatics (display only): None = no DraftKings line at this number.
+            row["quote"]["draftkings_price"] = prices.get("draftkings")
+    # DISPLAY ONLY (Amyn 2026-12-30, Creighton-Seton Hall: "ours 69%" came from a sim run on 28-25 when the game was 28-33): the score,
+    # period, clock and time of the RE-SIM RUN this row's number came from, so the page can say "the score has moved since" instead of
+    # showing an old run as current. Absent when the row carries no run state (every non-college-basketball row today).
+    lg = card.get("live_gameline")
+    if isinstance(lg, Mapping):
+        run = {"as_of": lg.get("as_of"), "home": lg.get("state_home_score"), "away": lg.get("state_away_score"),
+               "period": lg.get("state_period"), "clock_s": lg.get("state_clock_seconds")}
+        if any(v is not None for v in run.values()):
+            row["live_run"] = run
     return row
 
 
@@ -102,6 +119,179 @@ def board_cards_from_overlay(date_str: str) -> tuple[list[dict[str, Any]], dict[
     return [dict(item) for item in promoted.get("top_opportunities") or [] if isinstance(item, Mapping)], report
 
 
+# BOOK LINES (display only, Amyn 2026-12-30: "Fanatics now shows 157.5 -135"). The rail row carries one price per book at the row's OWN number,
+# so it cannot say which number a book is showing now or how recently we saw it. The grid has that per book (`cells[book][side]`: line, price,
+# `seen_age_seconds`, `stale`). WEB-SIDE and bounded: only sports that have a live overlay card, only live full-game totals and spreads, only
+# Fanatics and DraftKings, only cells that are not stale and were seen within 10 minutes of the grid's build; one small index per sport, rebuilt
+# only when the grid file changes AND the last build is older than BOOK_LINES_MIN_REBUILD_SECONDS. Off: SYNDICATE_LIVE_RAIL_BOOK_LINES=off.
+BOOK_LINES_BOOKS = ("fanatics", "draftkings")
+BOOK_LINES_MIN_REBUILD_SECONDS = 20.0
+BOOK_LINES_MAX_SEEN_SECONDS = 600.0
+_BOOK_LINES_CACHE: dict[str, tuple[Any, float, dict[str, Any], str | None]] = {}
+
+
+def book_lines_enabled(env: Mapping[str, str] | None = None) -> bool:
+    source = os.environ if env is None else env
+    return str(source.get("SYNDICATE_LIVE_RAIL_BOOK_LINES") or "").strip().lower() not in {"off", "0", "false", "no", "disabled"}
+
+
+def compact_book_lines(grid: Mapping[str, Any]) -> dict[str, Any]:
+    """{event_id: {market: {book: [{"line": grid row line, "sides": {side: {"p": price, "l": that side's line, "s": seen seconds at build}}}]}}}"""
+    out: dict[str, Any] = {}
+    for row in grid.get("rows") or []:
+        if not isinstance(row, Mapping) or row.get("segment") != "full" or row.get("market") not in ("totals", "spreads"):
+            continue
+        if str(((row.get("game") or {}).get("state")) or "").strip().lower() != "live":
+            continue
+        event_id = str(row.get("event_id") or "")
+        cells = row.get("cells") or {}
+        if not event_id or not isinstance(cells, Mapping):
+            continue
+        for book in BOOK_LINES_BOOKS:
+            sides: dict[str, Any] = {}
+            for side, cell in (cells.get(book) or {}).items():
+                if not isinstance(cell, Mapping) or cell.get("stale") or cell.get("price") is None:
+                    continue
+                try:
+                    seen = float(cell.get("seen_age_seconds"))
+                    price = int(round(float(cell["price"])))
+                except (TypeError, ValueError):
+                    continue
+                if seen > BOOK_LINES_MAX_SEEN_SECONDS:
+                    continue
+                sides[str(side)] = {"p": price, "l": cell.get("line"), "s": round(seen, 1)}
+            if sides:
+                out.setdefault(event_id, {}).setdefault(str(row["market"]), {}).setdefault(book, []).append({"line": row.get("line"), "sides": sides})
+    return out
+
+
+def _book_lines_for_sport(sport: str, date_str: str) -> tuple[dict[str, Any], str | None]:
+    from syndicate.features.shared.book_grid_artifact import book_grid_artifact_path, read_book_grid_artifact
+
+    path = book_grid_artifact_path(sport, date_str)
+    try:
+        stat = path.stat()
+    except OSError:
+        return {}, None
+    key = f"{sport}|{date_str}"
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    cached = _BOOK_LINES_CACHE.get(key)
+    now = time.monotonic()
+    if cached and (cached[0] == stamp or now - cached[1] < BOOK_LINES_MIN_REBUILD_SECONDS):
+        return cached[2], cached[3]
+    grid = read_book_grid_artifact(sport, date_str)
+    if not grid:
+        return (cached[2], cached[3]) if cached else ({}, None)
+    index = compact_book_lines(grid)
+    generated = grid.get("generated_at")
+    _BOOK_LINES_CACHE[key] = (stamp, now, index, str(generated) if generated else None)
+    return index, (str(generated) if generated else None)
+
+
+def book_lines_for_rows(rows: list[Mapping[str, Any]], date_str: str, *, now: datetime | None = None) -> dict[str, Any]:
+    """`{"book_lines": {event_id: ...}, "book_lines_read_at": ...}` for the sports these rows are in; seen seconds are moved to `now`."""
+    now = now or datetime.now(timezone.utc)
+    sports = sorted({str(r.get("sport_slug") or r.get("sport") or "").strip().lower() for r in rows} - {""})
+    wanted = {str(r.get("event_id") or "") for r in rows} - {""}
+    merged: dict[str, Any] = {}
+    for sport in sports:
+        index, generated = _book_lines_for_sport(sport, date_str)
+        try:
+            lag = max(0.0, (now - datetime.fromisoformat(str(generated).replace("Z", "+00:00"))).total_seconds()) if generated else 0.0
+        except ValueError:
+            lag = 0.0
+        for event_id, markets in index.items():
+            if event_id not in wanted:
+                continue
+            moved: dict[str, Any] = {}
+            for market, books in markets.items():
+                moved[market] = {
+                    book: [{"line": e["line"], "sides": {sd: {**c, "s": round(c["s"] + lag, 1)} for sd, c in e["sides"].items()}} for e in entries]
+                    for book, entries in books.items()
+                }
+            merged[event_id] = moved
+    return merged
+
+
+LEDGER_TAIL_BYTES = 1_500_000
+_LEDGER_CACHE: dict[str, tuple[tuple[int, int], dict[str, dict[str, Any]]]] = {}
+
+
+def _latest_runs_for_sport(sport: str, date_str: str) -> dict[str, dict[str, Any]]:
+    """`{event_id: run}` from the tail of today's live-gameline ledger: the newest re-sim run of each game, with the score, period,
+    clock and time of the state it was simulated from. Cached per file by (mtime, size). Never raises."""
+    import json
+
+    from syndicate.features.shared.live_gameline_ledger import ledger_path
+
+    try:
+        path = ledger_path(sport, date_str)
+        stat = path.stat()
+    except Exception:  # noqa: BLE001 -- no ledger for this sport/date: no runs
+        return {}
+    signature = (int(stat.st_mtime_ns), int(stat.st_size))
+    cached = _LEDGER_CACHE.get(str(path))
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    runs: dict[str, dict[str, Any]] = {}
+    try:
+        with path.open("rb") as handle:
+            start = max(0, stat.st_size - LEDGER_TAIL_BYTES)
+            handle.seek(start)
+            raw = handle.read()
+        lines = raw.split(b"\n")
+        if start:
+            lines = lines[1:]  # the first line of a tail read is cut
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or rec.get("state_home_score") is None or rec.get("state_away_score") is None:
+                continue
+            key = str(rec.get("event_id") or rec.get("game_pk") or "").strip()
+            if not key:
+                continue
+            runs[key] = {
+                "as_of": rec.get("live_state_as_of") or rec.get("recorded_at"),
+                "home": rec.get("state_home_score"), "away": rec.get("state_away_score"),
+                "period": rec.get("state_period"), "clock_s": rec.get("state_clock_seconds"),
+                "total_mean": rec.get("model_total_mean"), "home_win_prob": rec.get("model_home_win_prob"),
+                "from": "ledger",
+            }
+    except Exception:  # noqa: BLE001
+        return {}
+    _LEDGER_CACHE[str(path)] = (signature, runs)
+    return runs
+
+
+def fill_live_runs(rows: list[dict[str, Any]], date_str: str) -> int:
+    """DISPLAY ONLY (Amyn 2026-12-30). The in-play overlay cards carry no `live_gameline`, so the 15-second rows had no `live_run` and the
+    page could never say "the score has moved since the run" after its first poll (measured 2026-12-30 23:17Z: 0 of 295 rows). Give each
+    row lacking one the newest run of its own game from the ledger. Returns how many rows got one. Never raises."""
+    filled = 0
+    try:
+        by_sport: dict[str, dict[str, dict[str, Any]]] = {}
+        for row in rows:
+            if row.get("live_run"):
+                continue
+            sport = str(row.get("sport_slug") or row.get("sport") or "").strip().lower()
+            key = str(row.get("event_id") or row.get("game_id") or row.get("gamePk") or "").strip()
+            if not sport or not key:
+                continue
+            if sport not in by_sport:
+                by_sport[sport] = _latest_runs_for_sport(sport, date_str)
+            run = by_sport[sport].get(key)
+            if run:
+                row["live_run"] = dict(run)
+                filled += 1
+    except Exception:  # noqa: BLE001
+        return filled
+    return filled
+
+
 def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The endpoint's body. Never raises."""
     started = time.perf_counter()
@@ -117,12 +307,18 @@ def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) ->
     try:
         cards, report = board_cards_from_overlay(date_str)
         body["rows"] = [trim_row(card) for card in cards if _is_live_game_row(card)]
+        fill_live_runs(body["rows"], date_str)
         # Lane live-state-freshness-guard (LOAN from ncaab-total-overprojection): stamp `live_stale_hold` on every row
         # of a game whose re-sim state is stale against the line now (display only; `live_stale_hold.py`). The page
         # draws no green box on a held row. Off: SYNDICATE_LIVE_RAIL_STALE_HOLD=off.
         from syndicate.features.shared.live_stale_hold import apply_holds
 
         body["stale_hold"] = apply_holds(body["rows"])
+        if book_lines_enabled(env):
+            try:
+                body["book_lines"] = book_lines_for_rows(body["rows"], date_str)
+            except Exception:  # noqa: BLE001 -- display only: the card falls back to the consensus main
+                body["book_lines"] = None
         body["newest_written_at"] = report.get("newest_written_at")
         body["sports"] = report.get("sports")
     except Exception as exc:  # noqa: BLE001 -- the rail keeps the board's rows

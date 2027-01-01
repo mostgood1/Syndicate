@@ -920,6 +920,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - STATUS 2026-12-16 board-memory-owner (ledger hygiene, no code): #880 loaded 2026-12-06 (07:11Z). The prediction's (a)-(c) readings (memo hits vs misses, stall dumps in _decompress_oversized_values / glibc_mallinfo2, NFL Sunday stalls vs 11-29's 65 and kills <= 1) are NOT yet recorded here. NEXT: board-memory-owner reads them with host memory pressure beside them, writes the verdict, and closes the lane in the same entry.
 
 ### owner-watch-dashboard — OPEN — opened 2026-12-02 — session 02c4cd9f-2d8b-4711-88be-dbb73934d2b4
+- LOAN 2026-12-27 (ledger-owner as Platform; this lane's session is gone): `syndicate/blueprints/ops_dashboards.py` (tab labels only) and `tests/test_ops_dashboards_route.py` (one label test) are loaned to lane `scenario-engine` for the retire-label change (Amyn 12-26 19:04Z "yes retire"). Everything else in this lane's Files stays here.
 - Area: fleet-ops
 - Goal: Owner Watch: a hub tab with one panel per owner area (owners.md) so each owner lane sees its feeds' freshness, live edge context per sport (state, shape, pace, model-vs-line gaps, flags, withheld reasons), nightly live accuracy and the edge-accuracy cells; version the hub builder in the repo. Read-only, local Windows hub only, nothing loads into the fleet; betting change no.
 - Files: scripts/owner_watch/*; scripts/dashboards/*; tests/test_owner_watch.py, syndicate/blueprints/ops_dashboards.py, tests/test_ops_dashboards_route.py
@@ -1275,6 +1276,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 
 ### scenario-engine — OPEN — opened 2026-12-25 — session bdb7ab2d-d719-55d5-9792-aa418aa42f35
+- Files (LOAN 2026-12-27 from lane `owner-watch-dashboard`, approved by Platform via coordinator; user Amyn 12-26 19:04Z "yes retire"): syndicate/blueprints/ops_dashboards.py (the Engine Watch and Owner Watch tab labels only: "(retired, last updated 12-22)"), tests/test_ops_dashboards_route.py (one test for those labels). Display-only; ends when the PR merges.
 - Area: intelligence
 - Goal: Live game question engine: ask a scenario in plain words (e.g. PHI HOU live, over/under 14.5) and get the game script so far, the projected script, and a lean from live data, the sim, advanced stats and similar game shapes. Read-only; no bet placed.
 - Files: syndicate/features/scenario/ (NEW: parse, state, similar, answer, log), syndicate/templates/scenario.html (NEW), syndicate/static/scenario/ (NEW), syndicate/blueprints/scenario.py (NEW), tests/test_scenario_*.py (NEW), syndicate/blueprints/ask_the_syndicate_router.py (LOAN 2026-12-25: one small hook ONLY; no open PR touches it), syndicate/blueprints/ask_the_syndicate.py (LOAN 2026-12-25, for the /ask merge: one hook of about 10 lines in the query route ONLY, not the build_syndicate_query_response call nor _AskStages, which lane surface-consistency-oversight holds), syndicate/static/shared/ask_bar.js (LOAN 2026-12-25: showing the engine's answer + the /ask link ONLY, not ROUTABLE_SPORTS nor buyerChip/renderPickRow), syndicate/templates/intelligence.html + syndicate/templates/layer1_board.html (LOAN 2026-12-25: the bar's entry markup ONLY, and only if needed; other lanes hold narrow regions of intelligence.html, none this one), syndicate/features/scenario/front_router.py (NEW) + syndicate/templates/ask.html (NEW) + tests/test_scenario_front_router.py (NEW), syndicate/app.py (the scenario blueprint import + register lines ONLY), syndicate/features/shared/factor_lines.py (NEW, PR 441; shared with lane most-likely-page's parlay page) + scripts/backtest_scenario_*.py + scripts/build_scenario_nba_index.py + scripts/fit_scenario_matchup_angles.py + scripts/grade_scenario_views.py + scripts/run_scenario_remote_logger_nba.py + scripts/test_prop_angles_vs_market.py + syndicate/static/scenario/scenario.js + .syndicate/findings_2026-12-25_scenario_*.md (all NEW, PR 441)
@@ -1286,7 +1288,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### live-game-reader — OPEN — opened 2026-12-25 — session 0d750a2c-2847-5202-8f88-7defefac1127
 - Area: live-rail
 - Goal: NFL/NBA live game reader: next-drive forecast, line impact, act-now logic (default off); module handed to scenario-engine, not edited into it
-- Files: syndicate/features/live_reader/**,scripts/build_nfl_drive_model.py,scripts/nfl_drive_study/**,tests/test_live_reader.py,scripts/live_line_alerts_study.py,scripts/live_line_alerts_results*.txt,tests/test_live_line_alerts.py,scripts/nba_forward_inputs_refresh.py
+- Files: syndicate/features/live_reader/**,scripts/build_nfl_drive_model.py,scripts/nfl_drive_study/**,tests/test_live_reader.py,scripts/live_line_alerts_study.py,scripts/live_line_alerts_results*.txt,tests/test_live_line_alerts.py,scripts/nba_forward_inputs_refresh.py,syndicate/features/live_feed/**,scripts/run_live_feed_writer.py,tests/test_live_feed.py
 - Hypothesis: How teams are playing tonight predicts the next drive beyond pregame numbers
 - Falsification test: Held-out 2025-26 log loss no better with in-game form features
 - Verification: scripts/nfl_drive_study/model.py
@@ -1299,6 +1301,33 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: off != on: with the switch off the quote file is byte-identical; with it on only a game-clock field is added; betting change no
 - Blocked by: none
+
+### public-web-login — OPEN — opened 2026-12-30 — session aa497ca8-8f14-59a6-865d-4752bdd2b4a9
+- Area: surfaces
+- Goal: Public web access: site login (owner+guest), route audit, tunnel load script; default-off
+- Files: syndicate/features/shared/site_auth.py,syndicate/blueprints/site_auth.py,scripts/route_exposure_audit.py,tests/test_site_auth.py,loads/public-web-1230,docs/ai_context/public_web_access.md
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
+
+
+### ask-fanatics-both — OPEN — opened 2026-12-30 — football owner (coordinator ask 16:53Z: "take the fix now")
+- Area: scenario (LOAN from lanes scenario-engine and syndicate-decision-engine; no edit to the Ask list files the question-engine thread holds: slate.py, scenario.py, ask.js)
+- Goal: an Ask ticket priced at Fanatics. Candidate records carry BOTH books' own price at the pick's line (`book_quotes`) plus Fanatics's current other line when its cell at this line is stale; the ticket leads with Fanatics, a leg it does not offer says so and shows DraftKings; chat fixes ("over 32.5 pass attempts" no stray total, "what are the odds" answers). Display and Ask only; betting change: no.
+- Files: syndicate/features/shared/most_likely.py (build_candidates tail, two new helpers; `dk_fanatics` unchanged), syndicate/features/scenario/ticket_sources.py (offers_for), syndicate/features/scenario/ticket_talk.py (with_offer, leg_row, parse_legs, intent_of, opening_legs sort), scripts/ask_day_check.py (two columns), tests/test_ask_fanatics_prices.py (NEW)
+- Hypothesis: n/a (display fix). Verification: scripts/ask_day_check.py on the week-17 saved grids; off != on is the candidate field absent (old files still price as before).
+- Blocked by: none
+
+### syndicate-live-desk — OPEN — opened 2026-12-30 — session 486598c8-f020-5564-bee5-14be2bcba5ba
+- Area: surfaces
+- Goal: The Syndicate live desk (layout B, Amyn 12-30): one list of every live game across sports beside ask.js's own game card (in place on a phone). New files only, display only, OFF unless /ask?desk=on. Betting change: no.
+- Files: syndicate/static/desk/live_desk.js, syndicate/static/desk/live_desk.css, tests/test_live_desk_js.py, scripts/sport_reasons.py, tests/test_sport_reasons.py
+- Also (coordinator ask 2026-12-30 20:14Z, Amyn's plan): scripts/sport_reasons.py writes one plain-words sport reason per suggested bet to its own file, default off, reads stored facts only, changes no bet, rank or stake. Betting change: no.
+- Hypothesis: n/a (a display)
+- Falsification test: n/a
+- Verification: node-run test of the ordering and row text; a headless render at 1280 and 390 px when a browser exists; then a web-only load bundle with the question engine thread
+- Blocked by: question engine thread holds ask.js, ask.html, scenario.css (PR 584 in CI): the two small hooks are theirs
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1409,4 +1438,5 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `window-1208-batch` — CLOSED 2026-12-08 (GOAL MET) — opened 2026-11-27 — session f6c01c37-e38b-4696-be15-2b1ed2d0e8d9
 - STATUS 2026-12-09 ~5:30 PM CST: built default-off SYNDICATE_NCAAF_POSTSEASON (off|display|on). Schedule hook in load_games_season (bowls at virtual week = last regular week + 1, so 2026 wk16), week_state counts them, generator reads them for that week and refreshes a latched games_<season>_postseason.json.gz, board NCAAF branch withholds every postseason row's edge in display. 11 new tests pass; NCAAF suites 134 pass, 20 fail in test_ncaaf_game_projections.py on the worktree's absent data/ (team registry snapshot), not this change. Board-enrichment block is a section claim (board-memory-owner told). Live re-sim is NOT touched: it reads ESPN + SP ratings, so live bowl pricing is today's behaviour either way. Betting change no.
 - RESULT 2026-12-09 ~6:15 PM CST (findings_2026-12-09_ncaaf_bowls.md): 44 2025 FBS bowls simmed at virtual wk16. Off arm: margin MAE gap to the close +1.13 [-0.58,+2.79] vs regular +0.92; bowls minus regular +0.22 [-1.53,+1.95] (no extra bowl penalty; falsification MET at n=44). m2 (12-22 anchors): +0.17 vs +0.04. No edge over the close on bowls in either arm. RECOMMEND display (PR #261 merge + SYNDICATE_NCAAF_POSTSEASON=display on refresh-worker and web at the 12-11 up; display-only, betting change no); `on` NOT recommended. Asked Amyn. Betting change no.
+
 

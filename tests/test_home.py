@@ -63,8 +63,16 @@ class HomePageCommandCenterTests(unittest.TestCase):
         response = self.client.get("/market-board")
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
-        for slug in ("mlb", "nba", "wnba"):
+        for slug in ("mlb", "nba", "wnba", "nhl", "ncaab", "wncaab"):
             self.assertIn(f"/{slug}/market-board", html)
+
+    def test_market_board_hub_puts_sports_in_season_first(self) -> None:
+        # Mid-winter: NBA/NHL/college basketball play; MLB and WNBA are listed, under "Not in season".
+        html = self.client.get("/market-board?date=2026-12-31").get_data(as_text=True)
+        self.assertIn("Not in season right now", html)
+        self.assertLess(html.index("/nba/market-board"), html.index("Not in season right now"))
+        self.assertGreater(html.index("/mlb/market-board"), html.index("Not in season right now"))
+        self.assertNotIn("once the season resumes", html)
 
     def test_market_board_hub_carries_date_query_param_into_tile_links(self) -> None:
         response = self.client.get("/market-board?date=2026-07-23")

@@ -21,7 +21,7 @@
     var tabs = el("div", "chips");
     [["nfl", "NFL"], ["nba", "NBA"]].forEach(function (sp) { var a = el("a", null, sp[1]); a.href = "/scenario?sport=" + sp[0]; a.style.fontWeight = sp[0] === SPORT ? "700" : "400"; a.style.marginRight = "16px"; tabs.appendChild(a); });
     view.appendChild(tabs);
-    if (!r.ok) { banner(r.missing); return; }
+    if (!r.ok) { if ($("aqForm")) { $("scTitle").parentNode.hidden = true; $("scTitle").parentNode.style.display = "none"; view.textContent = ""; banner(""); return; } banner(r.missing); return; }   // on Ask: no snapshot means no Games block at all
     $("scAge").textContent = "Updated " + ago(r.age_seconds) + (r.source === "replay" ? " - REPLAY of recorded data" : "");
     banner(r.stale ? "This snapshot is " + ageText(r.age_seconds) + ", older than 3 minutes. Live numbers may be behind; check your book." : (r.source === "replay" ? "Replay mode: recorded prices and scores, not live." : ""));
     var groups = [["live", "Live now"], ["soon", "Starting soon"], ["final", "Final"]];
@@ -39,7 +39,7 @@
         if (x.down_distance || x.possession) a.appendChild(el("div", "muted", [x.possession, x.down_distance].filter(Boolean).join(" | ")));
         if (x.missing) a.appendChild(el("div", "muted", x.missing[0]));
         else if (x.top) a.appendChild(el("div", null, x.top));
-        if (x.markets) { var meta = el("div", "muted", x.markets + " markets read" + (x.leans ? " | " + x.leans + " lean" + (x.leans > 1 ? "s" : "") : " | no leans")); a.appendChild(meta); }
+        if (x.markets) { var meta = el("div", "muted", x.markets + (x.markets === 1 ? " market read" : " markets read") + (x.leans ? " | " + x.leans + " lean" + (x.leans > 1 ? "s" : "") : " | no leans")); a.appendChild(meta); }
         view.appendChild(a);
       });
     });

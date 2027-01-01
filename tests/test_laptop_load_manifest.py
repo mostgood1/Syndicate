@@ -322,3 +322,30 @@ def test_a_measured_extra_live_version_is_accepted_and_any_other_is_still_refuse
     assert "neither the expected live version" in llm.plan(repo, commit, manifest, live)["problems"][0]
     bad = {**manifest, "files": [{**entry, "also_live_sha256": ["nothex"]}]}
     assert any("also_live_sha256" in e for e in llm.validate(bad))
+
+
+def test_page_check_sends_the_token_and_fails_a_redirect_to_sign_in(tmp_path, monkeypatch):
+    """With the whole-site sign-in on, a redirect to /site/login ends in 200: it must not count as a good page."""
+    env = tmp_path / "syndicate-prod"
+    env.mkdir()
+    (env / "local_production.env").write_text("OTHER=1\nADMIN_TOKEN='tok-xyz'\n")
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    monkeypatch.delenv("SYNDICATE_ADMIN_TOKEN", raising=False)
+    assert llm._admin_token(tmp_path) == "tok-xyz"
+    sent = []
+
+    class Resp:
+        status = 200
+        def __init__(self, url): self._url = url
+        def geturl(self): return self._url
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def fake(req, timeout=0):
+        sent.append(req.get_header("X-admin-token"))
+        return Resp("http://x/site/login?next=/ask" if req.full_url.endswith("/ask") else req.full_url)
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fake)
+    failures = llm.real_health(tmp_path, "http://x")()
+    assert failures == ["/ask redirected to sign-in (no token?)"]
+    assert set(sent) == {"tok-xyz"}

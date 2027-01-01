@@ -123,12 +123,21 @@ def test_a_freshly_booted_host_reads_the_overlay_and_may_pull(tmp_path, monkeypa
     assert set(so.active_table({})) == {LOSS_ID}
     assert so.status()["source"] == "overlay"
 
-    started = []
     monkeypatch.setenv("ADMIN_TOKEN", "t")
     from syndicate.features.shared import artifact_publisher as ap
 
     monkeypatch.setattr(ap, "_export_url", lambda **_: "https://web.example/export")
-    monkeypatch.setattr(so.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: started.append(1)})())
+    # `so.threading` IS the process-wide `threading` module, so patching `Thread` also
+    # catches any OTHER thread another part of the process starts inside this window
+    # (CI 2026-12-26, run 52005169997: `[1, 1]` on a runner with leftover background
+    # code). Count only the pull's own thread, by the name `_pull_in_background` gives it.
+    names = []
+    monkeypatch.setattr(
+        so.threading,
+        "Thread",
+        lambda *a, **k: type("T", (), {"start": lambda self, n=k.get("name"): names.append(n)})(),
+    )
     so.reset_cache()
     so.active_table({}, path=tmp_path / "missing.json")
-    assert started == [1], "a missing overlay on a fresh host must be allowed to start its pull"
+    started = [n for n in names if n == "skill-overlay-pull"]
+    assert started == ["skill-overlay-pull"], "a missing overlay on a fresh host must be allowed to start its pull"

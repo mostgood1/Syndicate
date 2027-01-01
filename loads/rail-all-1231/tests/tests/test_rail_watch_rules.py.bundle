@@ -1,0 +1,101 @@
+"""College greens shown as yellow "Watch" until they earn it at prices you can bet (display only; Amyn 2026-12-31 "Yes, make them yellow").
+
+Runs the page's own rail code (extracted from the template) on rows that meet each rule. Nothing here touches picks, stakes, the Bet slip,
+orders or logging: the rules are still found; only the colour and words on the rail change.
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import shutil
+import subprocess
+
+import pytest
+
+_ROOT = pathlib.Path(__file__).resolve().parents[1]
+_TPL = (_ROOT / "syndicate/templates/intelligence.html").read_text(encoding="utf-8")
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+
+_HARNESS = """
+const window={}; const document={querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>null};
+const LIVE_PRICE_STALE_AFTER_SECONDS=300;const escapeHtml=(v)=>String(v??"");function formatAge(s){return s==null?"":Math.round(s)+"s";}
+const RAIL_EDGE_TIERS_ON=true;const RAIL_EDGE_REASONS_ON=true;const RAIL_HELD_RULES_INITIAL=[];const RAIL_GREEN_FRESH_QUOTE_ON=false;
+"""
+
+
+def _run(body: str):
+    a = _TPL.index("const CLUB_AFFIXES")
+    b = _TPL.index("// `layer2-board-chip-race`. The FIRST call to `renderGameCards`", a)
+    t = _TPL.index("  function trimClubAffixes(name)")
+    t2 = _TPL.index("\n  }\n", t) + 5
+    c = _TPL.index("// ===== LIVE RAIL LINES -- BEGIN")
+    d = _TPL.index("// ===== LIVE RAIL LINES -- END")
+    js = (_HARNESS + _TPL[a:b] + _TPL[t:t2] + _TPL[c:d] + """
+const NOW='2026-12-31T01:00:00Z';
+const row=(over)=>({kind:'game',market_state:'live',market:'totals',segment:'full',line:150.5,side:'over',odds:-110,live_aware:true,live_model_probability:0.70,
+  book_age_seconds:5,price_grid_generated_at:NOW,home_key:'duke',away_key:'unc',home_team:'Duke Blue Devils',away_team:'North Carolina Tar Heels',team:'Duke Blue Devils',
+  sport:'ncaab',sport_slug:'ncaab',event_id:'e1',matchup:'North Carolina Tar Heels @ Duke Blue Devils',game_date:'2026-12-30',source:'layer2_inplay_overlay',
+  quote:{fair_probability:0.55,fair_consensus_prob:0.55,books_quoting:8,book_age_seconds:5,quote_seen_age_seconds:5},...over});
+const chip=(sport)=>({sport,state:'live',home:{abbr:'DUKE',key:'duke'},away:{abbr:'UNC',key:'unc'},intervals:null});
+const sum=(rows,sport)=>liveRailSummary(rows,chip(sport),{read_at:NOW},Date.parse(NOW));
+const brief=(s)=>({tier:s.tier,watch:Boolean(s.watch),reason:(s.markets.find((m)=>m.edge)||{edge:{}}).edge.reason||null,badge:liveRailEdgeBadge(s)});
+""" + body)
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-800:]
+    return json.loads(out.stdout)
+
+
+def test_each_college_rule_is_yellow_watch_with_the_plain_words_and_green_when_switched_off():
+    out = _run("""
+const r = {};
+r.ncaab_totals = brief(sum([row({})], 'ncaab'));
+r.ncaaf_totals = brief(sum([row({sport:'ncaaf',sport_slug:'ncaaf',event_id:'f1'})], 'ncaaf'));
+r.wncaab_first = brief(sum([row({sport:'wncaab',sport_slug:'wncaab',event_id:'w1',live_model_probability:0.70})], 'wncaab'));
+r.wncaab_later = brief(sum([row({sport:'wncaab',sport_slug:'wncaab',event_id:'w1',live_model_probability:0.70,price_grid_generated_at:'2026-12-31T01:00:20Z'})], 'wncaab'));
+r.s2_spreads = brief(sum([row({market:'spreads',line:-4.5,side:'home',event_id:'s2'})], 'ncaab'));
+setLiveRailSimRules({ok:true,enabled:true,rules:[{id:'L_ncaab_totals_first',sport:'ncaab',market:'totals',minGap:10,maxQuoteAge:30,sighting:'first',record:'x'}]});
+r.betslip_name = brief(sum([row({event_id:'b1'})], 'ncaab'));
+setLiveRailWatch(false);
+r.off = brief(sum([row({event_id:'o1'})], 'ncaab'));
+console.log(JSON.stringify(r));
+""")
+    for key in ("ncaab_totals", "s2_spreads", "ncaaf_totals", "wncaab_first", "wncaab_later", "betslip_name"):
+        assert out[key]["tier"] == "yellow" and out[key]["watch"] is True, key
+        assert out[key]["reason"].startswith("Watch: not proven at prices you can bet."), key
+        assert ">WATCH<" in out[key]["badge"], key
+    assert out["off"]["tier"] == "green" and out["off"]["watch"] is False      # reachable: off differs from on
+
+
+def test_the_womens_rule_and_its_probation_twin_give_one_colour_and_one_text():
+    out = _run("""
+const first = brief(sum([row({sport:'wncaab',sport_slug:'wncaab',event_id:'w2'})], 'wncaab'));
+const later = brief(sum([row({sport:'wncaab',sport_slug:'wncaab',event_id:'w2',price_grid_generated_at:'2026-12-31T01:00:30Z'})], 'wncaab'));
+console.log(JSON.stringify({first, later}));
+""")
+    assert out["first"]["tier"] == out["later"]["tier"] == "yellow"
+    assert out["first"]["reason"].split(" Our model")[0] == out["later"]["reason"].split(" Our model")[0]
+
+
+def test_the_yellow_words_quote_only_real_price_records_and_other_probation_rules_are_untouched():
+    for old in ("points over fair", "+9.48", "+14.4", "-0.041", "Brier"):
+        start = _TPL.index("const LIVE_RAIL_WATCH_RECORDS")
+        block = _TPL[start:_TPL.index("function liveRailWatchRule", start)]
+        assert old not in block, old
+    assert "-12.8% on 85 bets (42 games)" in _TPL and "+4.8% on 323 games" in _TPL and "+7.6% on 84 games" in _TPL
+    assert "no record at real prices yet" in _TPL
+    out = _run("""
+const nhl = brief(sum([row({sport:'nhl',sport_slug:'nhl',event_id:'n1',market:'h2h',line:null,side:'home',live_model_probability:0.75,quote:{fair_probability:0.60,fair_consensus_prob:0.60,books_quoting:8,book_age_seconds:5,quote_seen_age_seconds:5}})], 'nhl'));
+console.log(JSON.stringify({nhl}));
+""")
+    assert out["nhl"]["watch"] is False            # the NHL probation yellow keeps its own wording
+
+
+def test_the_run_check_still_wins_over_the_watch_yellow():
+    out = _run("""
+const c = {sport:'ncaab',state:'live',home:{abbr:'DUKE',key:'duke',score:60},away:{abbr:'UNC',key:'unc',score:50},intervals:null};
+const none = liveRailSummary([row({event_id:'r1'})], c, {read_at:NOW}, Date.parse(NOW));
+const level = liveRailSummary([row({event_id:'r2', live_run:{as_of:NOW,home:60,away:50,period:1,clock_s:600}})], c, {read_at:NOW}, Date.parse(NOW));
+console.log(JSON.stringify({none: none.markets.map((m)=>({wait:m.wait,kind:m.waitKind,edge:Boolean(m.edge)})), level: brief(level)}));
+""")
+    assert out["none"][0]["wait"] and out["none"][0]["kind"] == "unconfirmed" and not out["none"][0]["edge"]
+    assert out["level"]["tier"] == "yellow" and out["level"]["watch"] is True

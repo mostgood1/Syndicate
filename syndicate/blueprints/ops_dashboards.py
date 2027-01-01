@@ -37,10 +37,10 @@ HUB_PATH = "/ops/dashboards"
 
 # key -> (tab label, folder under reports/, when its builder writes it)
 DASHBOARDS: dict[str, tuple[str, str, str]] = {
-    "engine": ("Engine Watch", "engine_watch", "every hour at :15 by the SyndicateEngineWatch task"),
+    "engine": ("Engine Watch (retired, last updated 12-22)", "engine_watch", "every hour at :15 by the SyndicateEngineWatch task, until it was retired 2026-12-22"),
     "portfolio": ("Portfolio Watch", "portfolio_watch", "at :04 and :34 by the SyndicatePortfolioWatch task"),
     "rail": ("Rail Watch", "rail_watch", "every 20 minutes, 10 AM to 2 AM CST, by the SyndicateRailWatch task"),
-    "owners": ("Owner Watch", "owner_watch", "every 5 minutes by the SyndicateDashboardHub task"),
+    "owners": ("Owner Watch (retired, last updated 12-22)", "owner_watch", "every 5 minutes by the SyndicateDashboardHub task, until it was retired 2026-12-22"),
     "status": ("Fleet Status", "ops_status", "every 5 minutes by the Syndicate ops status collect task"),
 }
 
@@ -65,6 +65,10 @@ def _sign_in_refusal() -> Any:
     if auth.auth_mode() == "off":
         return None
     if auth.request_has_admin_token(request, current_app.config):
+        return None
+    from flask import g
+
+    if getattr(g, "site_role", None) == "owner":  # `public-web-login`: whole-site gate proved the owner
         return None
     if not auth.credentials().configured:
         return _no_store(Response(

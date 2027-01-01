@@ -54,7 +54,7 @@ ALLOWED_PREFIX = "syndicate/"
 FULL_JOBS = ("full-baseline", "pytest-baseline")
 TREE_JOB = "load-tree"
 WORKER_ENTRIES = ("scripts/run_refresh_worker.py", "scripts/run_live_odds_refresh_worker.py")
-PAGES = ("/healthz", "/", "/intelligence", "/cheatsheets", "/nba/props", "/nfl/props")
+PAGES = ("/healthz", "/", "/intelligence", "/cheatsheets", "/nba/props", "/nfl/props", "/ask", "/syndicate")   # urlopen follows the /syndicate -> /ask redirect, so both must end 200
 ABSENT = "absent"
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -535,6 +535,21 @@ def real_reload(home: Path) -> None:
     subprocess.run([str(home / "venv/bin/python"), str(home / "Syndicate/scripts/local_production.py"), "reload-web"], check=True, timeout=300)
 
 
+def _admin_token(home: Path) -> str:
+    """The ops token, for the page check when the whole-site sign-in is on. Env first, then the fleet's env file.
+    NEVER printed or logged. Empty when not found (the check then sends no token, as before)."""
+    for key in ("ADMIN_TOKEN", "SYNDICATE_ADMIN_TOKEN"):
+        if os.environ.get(key, "").strip():
+            return os.environ[key].strip()
+    try:
+        for line in (home / "syndicate-prod/local_production.env").read_text(errors="replace").splitlines():
+            if line.startswith(("ADMIN_TOKEN=", "SYNDICATE_ADMIN_TOKEN=")):
+                return line.split("=", 1)[1].strip().strip("'\"")
+    except OSError:
+        pass
+    return ""
+
+
 def real_health(home: Path, base: str = "http://127.0.0.1:10000") -> Callable[[], list[str]]:
     log = home / "syndicate-prod/logs/web.log"
 
@@ -548,11 +563,16 @@ def real_health(home: Path, base: str = "http://127.0.0.1:10000") -> Callable[[]
 
     def check() -> list[str]:
         failures: list[str] = []
+        token = _admin_token(home)
         for page in PAGES:
             try:
-                with urllib.request.urlopen(base + page, timeout=60) as response:   # nosec: loopback
+                req = urllib.request.Request(base + page, headers={"X-Admin-Token": token} if token else {})
+                with urllib.request.urlopen(req, timeout=60) as response:   # nosec: loopback
                     if response.status != 200:
                         failures.append(f"{page} {response.status}")
+                    elif "/site/login" in str(response.geturl()) and page != "/site/login":
+                        # With the sign-in on, a redirect to it ends in 200 too: a broken page would pass.
+                        failures.append(f"{page} redirected to sign-in (no token?)")
             except Exception as exc:
                 failures.append(f"{page} {type(exc).__name__}")
         if tracebacks() > before:

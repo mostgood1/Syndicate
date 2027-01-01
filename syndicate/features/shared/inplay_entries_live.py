@@ -307,6 +307,13 @@ class LiveEntryPlacer:
             exit_verdict = {"verdict": "unknown", "why": f"{type(exc).__name__}: {exc}"[:160]}
         # EVERY guard's verdict, evaluated independently so the record holds all of them; the order of the
         # refusals below is unchanged (the first failing guard is the reason), with the key-player hold first.
+        # LIVE MAKER-ONLY PAUSE (user 2026-12-08 "Pause now, then earn it"). This path is a taker entry (IOC): with
+        # SYNDICATE_LIVE_MAKER_ONLY=on it is refused by name, the same word the pregame executor uses. Exits are a
+        # different path and are untouched; the paper entry loop still records the entry. Off = byte-identical (the decision record's guard set is
+        # pinned by a test, so the refusal is carried by the result `reason`, not a new guard key).
+        from syndicate.features.shared import live_maker_only
+
+        taker_paused = live_maker_only.enabled()
         guards: dict[str, dict[str, Any]] = {
             "player_exit": exit_verdict,
             "band": {"verdict": "off"} if band is None else {
@@ -321,7 +328,9 @@ class LiveEntryPlacer:
             "day_budget": {"verdict": "fail" if spend["dollars"] + stake > cap + 1e-9 else "pass",
                            "spend": spend["dollars"], "stake": stake, "cap": cap},
         }
-        if exit_verdict.get("verdict") == "fail":
+        if taker_paused:
+            result = {"placed": False, "reason": live_maker_only.REFUSAL}
+        elif exit_verdict.get("verdict") == "fail":
             result = {"placed": False, "reason": str(exit_verdict.get("reason") or "key_player_out"),
                       "players": exit_verdict.get("players")}
         elif guards["band"]["verdict"] == "fail":

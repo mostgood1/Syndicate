@@ -112,4 +112,16 @@ def world_for(event: dict, grid: dict | None = None, state: dict | None = None, 
             q["actual"]["pr"] = q["actual"].get("pts", 0.0) + q["actual"].get("reb", 0.0)
             q["actual"]["pa"] = q["actual"].get("pts", 0.0) + q["actual"].get("ast", 0.0)
             q["actual"]["ra"] = q["actual"].get("reb", 0.0) + q["actual"].get("ast", 0.0)
-    return {"event": event, "state": state or {}, "players": players, "has_box": bool(bg), "box_age": box_age, "now": now}
+    note = None
+    if state and state.get("home_pts") is not None and state.get("period") is not None:
+        try:
+            from syndicate.features.scenario import live_feed_read as LF
+            g0 = {"event_id": event.get("event_id"), "home": event.get("home"), "away": event.get("away"), "final": state.get("final"), "period": state.get("period"),
+                  "clock_seconds": state.get("clock_seconds"), "home_pts": state.get("home_pts"), "away_pts": state.get("away_pts")}
+            g1 = LF.overlay(g0, "nba", _root(), now)
+            if g1 is not g0:
+                state = {**state, **{k: g1[k] for k in ("period", "clock_seconds", "home_pts", "away_pts") if k in g1}}
+                note = g1.get("feed_note")
+        except Exception:  # noqa: BLE001 -- the fast feed is optional: any trouble means the ESPN numbers stand
+            note = None
+    return {"event": event, "state": state or {}, "players": players, "has_box": bool(bg), "box_age": box_age, "now": now, "feed_note": note}

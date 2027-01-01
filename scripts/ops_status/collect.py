@@ -340,12 +340,24 @@ def read_tasks(cache_path: Path, *, now: float | None = None,
     return {"rows": rows, "queried_at": queried_at, "stale": False}
 
 
+def _token_header(base_url: str) -> dict[str, str]:
+    """The site sign-in (2026-12-30) answers 401 to a request with no session. The ops token is the way in for local scripts."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from _base_url import admin_token
+        token = admin_token(base_url)
+    except Exception:  # noqa: BLE001 -- no token is the same as before: the read fails visibly, the section reports it
+        token = ""
+    return {"X-Admin-Token": token} if token else {}
+
+
 _SIMS_CACHE: dict[str, Any] = {}
 
 
 def read_missing_sims(base_url: str, cache_path: Path) -> dict[str, Any]:
     """Non-final games on today's board with no simulated final line. Recomputed only when published_at changes."""
-    with urllib.request.urlopen(f"{base_url}/api/board/game-chips", timeout=30) as response:
+    request = urllib.request.Request(f"{base_url}/api/board/game-chips", headers=_token_header(base_url))
+    with urllib.request.urlopen(request, timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
     published = payload.get("published_at")
     try:

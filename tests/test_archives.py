@@ -5307,7 +5307,7 @@ class HomeBoardTests(unittest.TestCase):
         # other hub-style page. Since the 2026-07-24 nav/IA change the
         # "Betting Board" pill targets the /market-board hub rather than
         # /intelligence (which still works directly, just isn't in nav).
-        self.assertIn('href="/syndicate', html)
+        self.assertIn('href="/ask', html)
         self.assertIn('href="/market-board', html)
 
     def test_wnba_props_page_empty_state_renders_in_standalone_shell(self) -> None:

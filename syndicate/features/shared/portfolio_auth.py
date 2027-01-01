@@ -363,7 +363,11 @@ def gate(request: Any, config: Mapping[str, Any] | None = None) -> Any:
     if request_has_admin_token(request, config):
         return None
 
-    from flask import jsonify, redirect, render_template
+    from flask import g, jsonify, redirect, render_template
+
+    # `public-web-login`: the whole-site gate already proved this is the owner.
+    if getattr(g, "site_role", None) == "owner":
+        return None
 
     is_api = request.path.startswith("/api/")
     if not credentials().configured:

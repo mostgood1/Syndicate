@@ -88,6 +88,31 @@
       });
     return parts.length ? `<div class="take">Exchanges, same bet, before fees: ${parts.join(" · ")}</div>` : "";
   };
+  // FANATICS FIRST (Amyn 2026-12-29: "Fanatics is my PRIMARY book"). Display only: the line, price and quote age at each book, Fanatics
+  // first, DraftKings as the comparison. The headline below (best price, take-at, stake, grading) is unchanged. Picks logged before this
+  // field existed carry only `other_book`, so Fanatics's price is read from there and its line and age are not known.
+  const BOOK_NAMES = { fanatics: "Fanatics", draftkings: "DraftKings", betmgm: "BetMGM" };
+  const quoteFor = (p, book) => {
+    const q = (p.quotes || []).find((x) => x.book === book);
+    if (q) return { price: q.price, line: q.line, age: q.seen_age_seconds, same: q.same_line !== false };
+    if (p.book === book) return { price: p.price, line: p.line, age: p.book_seen_age_seconds };
+    if (p.other_book && p.other_book.book === book) return { price: p.other_book.price, line: null, age: null };
+    return null;
+  };
+  const booksHtml = (p) => {
+    const fmtAge = (s) => s === null || s === undefined ? "" : ` · seen ${s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`} before this pick`;
+    const lineTxt = (q) => (p.market === "totals" || p.market === "spreads" || p.kind === "prop") && q.line !== null && q.line !== undefined ? `${q.line > 0 && p.market === "spreads" ? "+" : ""}${q.line} ` : "";
+    const row = (book) => {
+      const q = quoteFor(p, book);
+      if (q && q.same === false) {
+        // A DIFFERENT number from the pick's: shown so you can see it, never as if our chance or record applied at that line.
+        return `<div class="take"><b>${BOOK_NAMES[book]}</b> has ${esc(lineTxt(q).trim())} at ${am(q.price)}${esc(fmtAge(q.age))} &mdash; a different number from the pick's ${esc(lineTxt({ line: p.line }).trim())}. The pick's chance and record do not apply at that line.</div>`;
+      }
+      return q ? `<div class="take"><b>${BOOK_NAMES[book]}</b>: ${esc(lineTxt(q))}${am(q.price)}${esc(fmtAge(q.age))}</div>`
+               : (book === "fanatics" ? `<div class="take"><b>Fanatics</b>: no Fanatics line (not quoted, or its quote is too old)</div>` : "");
+    };
+    return row("fanatics") + (p.book !== "fanatics" || quoteFor(p, "draftkings") ? row("draftkings") : "");
+  };
   const sideText = (p) => {
     const s = String(p.side || "");
     if (p.market === "totals" || p.kind === "prop") {
@@ -178,6 +203,7 @@
             ${p.period ? `<span>period ${esc(p.period)}</span>` : ""}
             ${exp !== null ? `<span>${exp > 0 ? `good for about ${exp} s` : "expired"}</span>` : ""}
             ${ageText(p)}</div>
+          ${booksHtml(p)}
           <div class="action">${esc(p.book_label)}: ${esc(sideText(p))} at ${am(p.price)}</div>
           <div class="take">Take it at ${am(p.take_at)} or better · stake ${p.stake_units} unit ($${esc(p.stake_dollars)})${other}</div>
           ${exchangeHtml(p)}
@@ -219,5 +245,6 @@
 })();
 </script>
 {% endif %}
+<script defer src="/static/shared/alerts.js"></script>
 </body>
 </html>

@@ -1,0 +1,25 @@
+{
+  "name": "sheets-gate-1230",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/shared/cheat_sheets.py",
+      "new_sha256": "1929bdf31a45cecfb610b1e8d29acfbe231ce3f0bc67f412e8122b8c0b6862bc",
+      "live_sha256": "235eab74dbbf9d45f31db3a9074aee3f32ad6ce0d4c2a026ae468d44c327b4bc",
+      "after_bundles": [
+        "warnings-1225b"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Imported directly by scheduled scripts outside the web app (build_cheat_sheets, reconcile_cheat_sheets, render_cheat_sheets and others). The diff ONLY ADDS three names (SUGGESTION_GATE_ENV, suggestion_gate_reason, _gate_suggestion) and one call to _gate_suggestion inside page_payload's per-row read loop, which runs only when the page or scripts/render_cheat_sheets.py renders. No builder, pick, stake, EV, grade or order code calls them, so sheets the builders write are byte-identical. Rolling back leaves nothing behind: no built file holds the gate's output.",
+      "worker_test": "tests/test_cheatsheet_suggestion_gate_worker_safety.py::test_no_worker_code_outside_cheat_sheets_mentions_a_changed_name"
+    }
+  ]
+}

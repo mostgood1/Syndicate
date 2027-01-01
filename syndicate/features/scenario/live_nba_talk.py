@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from syndicate.features.scenario.live_nba_sources import nk
+from syndicate.features.scenario import ask_log_nfl as ALN
 from syndicate.features.scenario import ask_phrases as AP
 from syndicate.features.scenario import hedge as HG
 
@@ -614,6 +615,16 @@ def feed_note(w: dict) -> str | None:
     return "The app's feed has no minutes or fouls yet, so I can't see who is in foul trouble or on the bench."
 
 
+def _rotation_facts(legs: list[dict]) -> list[dict]:
+    """Usual minutes, rest pattern and with/without-teammate splits for the players on a ticket, from past games (facts, not a forecast)."""
+    try:
+        from syndicate.features.scenario import nba_rotation_facts as RF
+        blk = RF.block_for([str(l.get("player") or "") for l in legs if l.get("player")])
+        return [blk] if blk else []
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def legs_blocks(legs: list[dict], w: dict, state: dict, why: bool = True) -> list[dict]:
     tn = ticket_numbers(legs, w, state)
     lines = []
@@ -668,11 +679,11 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
 
     def ticket_reply(legs, intro: str, extra_lines: list[str] | None = None):
         bl, tn = legs_blocks(legs, w, st)
-        out = [{"type": "text", "text": head + (" " + note if note else "")}, {"type": "text", "text": intro}] + bl
+        out = [{"type": "text", "text": head + (" " + note if note else "")}, {"type": "text", "text": intro}] + bl + _rotation_facts(legs)
         tail = []
         if tn["joint"] is not None:
             tail.append(f"All {len(legs)} together: about {pct(tn['joint'])} (players' points are almost unrelated: measured about 0 between teammates and opponents). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else "."))
-        tail.append("These are rate-based and untested; I log each one so it can be graded afterwards.")
+        tail.append("These are rate-based and untested. " + ALN.graded_clause())
         out.append({"type": "text", "text": " ".join(tail + (extra_lines or []))})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out, tn
@@ -961,7 +972,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
     price = pr.get("price")
     if price is None:
         bl, _ = legs_blocks(legs, w, st)
-        return [{"type": "text", "text": "Logged these legs."}, {"type": "text", "text": head}] + bl + [{"type": "text", "text": "What price did you get, and was it with the boost?"}], st, True
+        return [{"type": "text", "text": "Noted these legs."}, {"type": "text", "text": head}] + bl + [{"type": "text", "text": "What price did you get, and was it with the boost?"}], st, True
     boosted = bool(pr.get("with_boost")) or st.get("price_boosted") is True and pr.get("with_boost") is None
     seen_dec = dec_of(price)
     plain_dec = 1 + (seen_dec - 1) / (1 + boost) if boosted else seen_dec
@@ -979,7 +990,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
         if k in prior:
             st["placed"][k] = prior[k]
     be = 1.0 / seen_dec
-    lines = [f"Logged: {', '.join(leg_text(l) for l in legs)} at {fmt_price(price)}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."]
+    lines = [f"Noted: {', '.join(leg_text(l) for l in legs)} at {fmt_price(price)}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."]
     if j is not None:
         edge = j * seen_dec - 1.0
         verdict = "slightly ahead" if 0.0 <= edge < 0.08 else "ahead" if edge >= 0.08 else "behind" if edge < -0.05 else "about fair"
@@ -991,8 +1002,8 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
         fair = j * stake * seen_dec
         plan.append(f"Exit plan on ${stake:g} at {fmt_price(price)}: I'll say when a leg is made or lost" + (f"; the leg to watch is {leg_text(live[0][1])} ({pct(live[0][0])})" if live else "")
                     + f"; with one leg left I lead with the fair cash-out (about ${fair:,.0f} now) and the exact hedge on the same line; an offer under the fair number is a bad sell.")
-    out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl + [{"type": "text", "text": " ".join(lines)}] + [{"type": "text", "text": x} for x in plan] + [
-           {"type": "text", "text": "I'll keep following it here. Rate-based and untested; logged to be graded."}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
+    out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl + (_rotation_facts(legs) if new else []) + [{"type": "text", "text": " ".join(lines)}] + [{"type": "text", "text": x} for x in plan] + [
+           {"type": "text", "text": "I'll keep following it here. Rate-based and untested. " + ALN.saved_line()}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
     return out, st, True
 
 

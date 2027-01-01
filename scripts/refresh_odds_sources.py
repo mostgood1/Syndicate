@@ -735,7 +735,9 @@ def _infer_nfl_context(source_root: Path | None, artifact_root: Path, season: in
             payload = json.loads(current_week_path.read_text(encoding="utf-8"))
         except Exception:
             payload = {}
-    resolved_season = int(season if season is not None else payload.get("season") or datetime.now().year)
+    from syndicate.features.shared.football_season import football_season
+
+    resolved_season = int(season if season is not None else payload.get("season") or football_season())
     if week is not None:
         resolved_week = int(week)
     else:
@@ -1439,7 +1441,9 @@ def _infer_ncaaf_context(season: int | None, week: int | None) -> tuple[int, int
     inside a sweep that must not be taken down by a props-side lookup, and an
     over-eager week 1 capture is a wasted call, not a wrong number.
     """
-    resolved_season = int(season) if season else datetime.now(timezone.utc).year
+    from syndicate.features.shared.football_season import football_season
+
+    resolved_season = int(season) if season else football_season()
     if week:
         return resolved_season, int(week)
     try:
@@ -2334,6 +2338,63 @@ def _soccer_current_history_step(league: str, soccer_root: Path, python_exe: str
     )
 
 
+_SOCCER_FD_XG_ENV = "SYNDICATE_SOCCER_FD_XG_HISTORY"
+_SOCCER_FD_XG_LEAGUES = ("epl", "la_liga", "bundesliga", "serie_a", "ligue_1")
+
+
+def _soccer_fd_xg_step(league: str, soccer_root: Path, python_exe: str) -> RefreshStep | None:
+    """Fetch football-data.co.uk's current-season file (with per-match xG, shots and closing prices) for a big-five league.
+
+    WHY. Understat, the source of the big five's xG ratings, has served a maintenance page since 2026-11-03, so
+    `team_history/teams_<season>.csv` is frozen (lane soccer-owner; `.syndicate/findings_2027-01-01_soccer_shot_quality_replacement.md`).
+    football-data.co.uk publishes per-match `HxG`/`AxG` for the big five (r 0.93-0.95 with Understat's on the
+    Aug-Oct 2026 overlap). Source: https://www.football-data.co.uk (free CSV downloads; their disclaimer page restricts
+    nothing beyond liability and gambling notices).
+
+    STEP A ONLY. This fetches into `<league>/fd_xg/matches_<season>.csv`, a directory NOTHING reads yet: the ratings,
+    the splice and the sims are unchanged. Wiring it into ratings is a betting change (soccer prices) and waits for its
+    own test, a window and a LOAD YES.
+
+    OFF BY DEFAULT (`SYNDICATE_SOCCER_FD_XG_HISTORY`; absent = OFF = no step). One polite request per league per day.
+    """
+    if str(os.environ.get(_SOCCER_FD_XG_ENV) or "").strip().lower() not in {"1", "true", "on", "yes"}:
+        return None
+    if league not in _SOCCER_FD_XG_LEAGUES:
+        return None
+    try:
+        season = int(soccer_default_season(league))
+        season_start, _season_end = soccer_season_date_range(league, season)
+        if (central_today() - season_start).days < _SOCCER_CURRENT_HISTORY_MIN_SEASON_DAYS:
+            return None
+    except Exception:
+        return None
+    target_dir = soccer_root / league / "fd_xg"
+    target = target_dir / f"matches_{season}.csv"
+    try:
+        age_days = (time.time() - target.stat().st_mtime) / 86400.0
+    except FileNotFoundError:
+        age_days = None
+    except Exception:
+        return None
+    if age_days is not None and age_days < _SOCCER_CURRENT_HISTORY_REFRESH_DAYS:
+        return None
+    return RefreshStep(
+        name=f"soccer_{league}_fd_xg",
+        phases=("pregame", "live"),
+        modes=("full",),
+        cwd=REPO_ROOT,
+        command=(
+            python_exe,
+            "scripts/fetch_soccer_history_local.py",
+            "--league", league,
+            "--kind", "matches",
+            "--seasons", str(season),
+            "--out-dir", str(target_dir),
+        ),
+        description=f"Fetch {league}'s football-data.co.uk current-season file (xG, shots, closes). Read by nothing yet.",
+    )
+
+
 def _soccer_live_scope(date_str: str) -> dict[str, list[str]]:
     """{league: [espn_event_id, ...]} for matches ACTUALLY IN PLAY right now.
 
@@ -2554,6 +2615,9 @@ def _build_soccer_steps(args: argparse.Namespace) -> list[RefreshStep]:
         current_history_step = _soccer_current_history_step(league, soccer_root, python_exe)
         if current_history_step is not None:
             steps.append(current_history_step)
+        fd_xg_step = _soccer_fd_xg_step(league, soccer_root, python_exe)
+        if fd_xg_step is not None:
+            steps.append(fd_xg_step)
     # BEFORE the schedule/sim steps below, because those READ the roster this
     # writes. A refetch that lands after the sim has already run is a refetch
     # that takes a day to matter.

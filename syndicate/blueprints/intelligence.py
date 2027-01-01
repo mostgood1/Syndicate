@@ -3246,6 +3246,7 @@ def intelligence_home():
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             board_honest_edge=_board_honest_edge(),
+            top_plays_stage=_top_plays_stage(),
             rail_held_rules=_rail_held_rules(),
             board_row_window=_board_row_window(),
             board_render_coalesce=_board_render_coalesce(),
@@ -3297,6 +3298,7 @@ def intelligence_home():
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
         board_honest_edge=_board_honest_edge(),
+        top_plays_stage=_top_plays_stage(),
         rail_held_rules=_rail_held_rules(),
         board_row_window=_board_row_window(),
         board_render_coalesce=_board_render_coalesce(),
@@ -4445,6 +4447,13 @@ def _board_honest_edge() -> dict[str, float] | None:
     return {"a": honest_edge.SHIFT_A, "b": honest_edge.SHIFT_B} if honest_edge.stamp_enabled() else None
 
 
+def _top_plays_stage() -> dict | None:
+    """Top plays by stage (SYNDICATE_TOP_PLAYS_STAGE; absent = None = the rail is unchanged). Display only: stage words come from the registry."""
+    from syndicate.features.shared import top_plays_stage
+
+    return top_plays_stage.config()
+
+
 def _rail_green_fresh_quote_mode() -> str:
     """`live_green_fresh_quote.mode()` for the rail page (lane product-optimization-program, Amyn 12-08 "yes to both"):
     "on" = a line whose price is older than the sim's game state is never green. Absent = off. Display only."""
@@ -4800,6 +4809,21 @@ def board_game_chips_api():
             else:
                 chips = []
                 source = "unavailable"
+    # PREGAME LINE: Fanatics' newest saved line (else the next bettable book in config order, named), with when it was checked; "no current line" past two hours.
+    # Replaces the footer's old `game_cards` average, which was hours behind (2026-12-31). Display only; same files The Syndicate page reads.
+    try:
+        from pathlib import Path as _Path
+
+        from syndicate.features.shared.chip_current_line import attach_current_lines
+        from syndicate.features.shared.refresh_state_store import data_root as _data_root
+
+        chips = [dict(c) if isinstance(c, dict) else c for c in chips]
+        attach_current_lines(chips, _Path(_data_root()))
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_CURRENT_LINE_FAILURE")
+        for _c in chips:  # a failure must never leave the old average on screen
+            if isinstance(_c, dict) and _c.get("state") == "pregame" and str(_c.get("sport") or "") in {"nba", "nhl", "ncaaf", "nfl", "ncaab", "wncaab"}:
+                _c["footer"] = "no current line"
     # The Games rail's Today tab after midnight CT: the prior date's still-live games (see
     # `_prior_date_live_chips`). Opt-in, so every other consumer of this endpoint is unchanged.
     prior_date_live = None
@@ -4807,6 +4831,25 @@ def board_game_chips_api():
         carried, prior_date_live = _prior_date_live_chips(selected_date, sports, chips)
         if carried:
             chips = list(chips) + carried
+    try:  # display label only (ESPN's abbreviation); `abbr` stays the matching key. Never fails a response.
+        from syndicate.features.shared.chip_display_abbr import attach_display_abbr
+
+        chips = [dict(c) if isinstance(c, dict) else c for c in chips]
+        for c in chips:
+            if isinstance(c, dict):
+                for side in ("away", "home"):
+                    if isinstance(c.get(side), dict):
+                        c[side] = dict(c[side])
+        attach_display_abbr(chips)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_ABBR_FAILURE")
+    try:  # ESPN's start time for display (the books' commence time runs ten minutes late on NBA); `start_time_utc` and `status_token` stay as they were
+        from syndicate.features.shared.chip_display_start import attach_display_start
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        attach_display_start(chips, data_root())
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("BOARD_GAME_CHIPS_DISPLAY_START_FAILURE")
     return _no_cache_response(
         jsonify(
             {
@@ -5563,6 +5606,11 @@ def board_layer2_shortlist_api():
     live_state_ceiling = _layer2_live_state_max_build_age_seconds()
     build_age_seconds = _layer2_build_age_seconds(shortlist.get("written_at"))
     rows, rows_live_state_stale = _label_stale_live_rows(rows, build_age_seconds, live_state_ceiling)
+    # DISPLAY ONLY, default off (SYNDICATE_SURFACE_SHEET_VERDICT): the cheat sheet's "Not a bet" / "Not proven yet" words,
+    # read from the sheet's own label functions, so one bet carries one verdict on every surface.
+    from syndicate.features.shared import surface_verdict
+
+    rows = list(surface_verdict.stamp_rows(rows))
 
     return _no_cache_response(
         jsonify(

@@ -1,55 +1,202 @@
-:root { color-scheme: dark light; --line: color-mix(in srgb, CanvasText 16%, transparent); --soft: color-mix(in srgb, CanvasText 6%, Canvas); }
+/* Ask the Syndicate: the site's own look (the --cards-* tokens of shared/standalone_shell.css and app.css, the same navy panels, teal/gold accents and
+   pill buttons as home and the old The Syndicate page). Display only: no class name changed, so ask.js / scenario.js are untouched by it. */
+:root {
+  --bg: #08131f; --panel: linear-gradient(180deg, rgba(13, 27, 43, 0.92), rgba(8, 18, 30, 0.98)); --soft: rgba(10, 24, 38, 0.72);
+  --line: var(--cards-line, rgba(132, 166, 196, 0.16)); --line2: var(--cards-line-strong, rgba(132, 166, 196, 0.3));
+  --text: var(--cards-text, #edf4fb); --text2: var(--cards-text-soft, #bfd0df); --dim: #93a9bc;
+  --accent: var(--cards-accent, #4ecdc4); --accent2: var(--cards-accent-strong, #9af3de); --gold: #ffbf69;
+  color-scheme: dark;
+}
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: Canvas; color: CanvasText; }
-.sc { max-width: 720px; margin: 0 auto; padding: 12px 12px 70px; }
+html { background: #06111b; }
+body { margin: 0; font: 15px/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+  background: radial-gradient(circle at top left, rgba(78, 205, 196, 0.14), transparent 28%), radial-gradient(circle at top right, rgba(255, 191, 105, 0.12), transparent 22%), linear-gradient(180deg, #06111b 0%, #08131f 45%, #07101a 100%); }
+.sc { max-width: 760px; margin: 0 auto; padding: 12px 14px 80px; }
 .top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-h1 { font-size: 1.35rem; margin: 4px 0; }
-h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: GrayText; margin: 18px 0 6px; }
-.back { color: LinkText; text-decoration: none; font-weight: 600; }
-.muted { color: GrayText; font-size: .85rem; }
-.ask { display: flex; gap: 8px; margin: 8px 0; }
-.ask input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: Canvas; color: CanvasText; }
-button { font: inherit; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: CanvasText; padding: 10px 14px; min-height: 44px; cursor: pointer; }
-.ask button { background: AccentColor; color: AccentColorText; border: 0; font-weight: 600; }
-.card { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 10px 0; background: var(--soft); }
+h1 { font-size: 1.5rem; margin: 2px 0 6px; letter-spacing: -0.03em; }
+h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); margin: 20px 0 8px; }
+.back { color: var(--accent2); text-decoration: none; font-weight: 700; }
+a { color: var(--accent2); }
+.muted { color: var(--dim); font-size: .85rem; }
+.hero { border: 1px solid var(--line); background: var(--panel); box-shadow: var(--cards-shadow, 0 20px 55px rgba(0, 0, 0, 0.36)); border-radius: 22px; padding: 18px 20px; margin: 4px 0 14px; }
+.kicker { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent2); margin-bottom: 6px; }
+.hero h1 { margin: 0; }
+.hero .sub { margin: 8px 0 0; color: var(--text2); font-size: 14px; line-height: 1.6; max-width: 62ch; }
+.ask { display: flex; gap: 10px; margin: 14px 0 0; }
+.ask input { flex: 1; min-width: 0; min-height: 48px; font: inherit; font-size: 15px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(7, 19, 29, 0.9); color: var(--text); outline: none; }
+.ask input::placeholder { color: var(--dim); }
+.ask input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(78, 205, 196, 0.16); }
+button { font: inherit; border-radius: 12px; border: 1px solid var(--line2); background: var(--soft); color: var(--text2); padding: 10px 14px; min-height: 44px; cursor: pointer; }
+button:hover { border-color: rgba(154, 243, 222, 0.5); background: rgba(78, 205, 196, 0.08); }
+.ask button { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; border: 1px solid rgba(154, 243, 222, 0.44); font-weight: 700; font-size: 13px; letter-spacing: .03em; text-transform: uppercase; padding: 0 20px; }
+.card { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 10px 0; background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
 a.card { display: block; color: inherit; text-decoration: none; }
+a.card:hover { border-color: rgba(154, 243, 222, 0.5); }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .teams { font-weight: 700; }
 .score { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.15rem; }
-.pill { font-size: .72rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
-.pill.live { background: color-mix(in srgb, Mark 55%, Canvas); }
-.pill.lean { background: color-mix(in srgb, AccentColor 30%, Canvas); font-weight: 700; }
-.pill.warn { background: color-mix(in srgb, Mark 45%, Canvas); }
-.banner { border-left: 4px solid color-mix(in srgb, Mark 80%, CanvasText); background: color-mix(in srgb, Mark 25%, Canvas); padding: 8px 10px; border-radius: 8px; margin: 8px 0; font-size: .92rem; }
+.pill { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); color: var(--text2); white-space: nowrap; }
+.pill.live { background: rgba(255, 191, 105, 0.18); border-color: rgba(255, 191, 105, 0.5); color: var(--gold); }
+.pill.lean { background: rgba(78, 205, 196, 0.18); border-color: rgba(154, 243, 222, 0.5); color: var(--accent2); }
+.pill.warn { background: rgba(255, 191, 105, 0.14); border-color: rgba(255, 191, 105, 0.4); color: var(--gold); }
+.banner { border: 1px solid rgba(255, 191, 105, 0.35); border-left: 4px solid var(--gold); background: rgba(255, 191, 105, 0.1); color: var(--text); padding: 10px 12px; border-radius: 12px; margin: 10px 0; font-size: .92rem; }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 6px; }
-.bar > i { display: block; height: 100%; background: AccentColor; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
 .mk { cursor: pointer; }
 .mk .head { font-weight: 600; }
-.detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .92rem; }
+.detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .92rem; color: var(--text2); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0; }
-td, th { padding: 5px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+td, th { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+th { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
 td:first-child, th:first-child { text-align: left; }
-tr.hit td { font-weight: 700; }
+tr.hit td { font-weight: 700; color: var(--accent2); }
 ul { padding-left: 18px; margin: 6px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chips button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; border-color: transparent; }
+.chips button.done { border-color: var(--accent); }
+.placedform { margin: 8px 0; padding: 12px; border: 1px solid var(--line2); border-radius: 14px; background: rgba(10, 24, 38, 0.85); display: grid; gap: 10px; }
+.placedform .pf-h { font-weight: 700; }
+.placedform .pf-r { display: grid; gap: 4px; font-size: 13px; color: var(--text2); }
+.placedform input[type=text], .placedform input[type=number] { padding: 10px 12px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(5, 14, 24, 0.9); color: var(--text); font-size: 16px; }
+.placedform .pf-c { font-size: 14px; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.placedform .pf-m { color: #ffb86b; font-size: 13px; }
+.placedform button { padding: 10px 16px; min-height: 44px; border-radius: 999px; border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; font-weight: 700; font-size: 15px; }
+.chips button { padding: 8px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text); font-size: 14px; font-weight: 600; }
 details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.grid label { font-size: .8rem; color: GrayText; } .grid input { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: Canvas; color: CanvasText; }
+.grid label { font-size: .8rem; color: var(--dim); } .grid input { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(7, 19, 29, 0.9); color: var(--text); }
 
-.chat { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
-.bub { max-width: 92%; padding: 8px 12px; border-radius: 16px; line-height: 1.35; background: var(--soft); border: 1px solid var(--line); }
-.bub.me { align-self: flex-end; background: Highlight; color: HighlightText; border-color: transparent; }
-.bub.bot { align-self: flex-start; }
+.chat { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.bub { max-width: 94%; padding: 10px 14px; border-radius: 18px; line-height: 1.45; background: rgba(10, 24, 38, 0.85); border: 1px solid var(--line); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bub.me { align-self: flex-end; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; border-color: transparent; font-weight: 600; }
+.bub.bot { align-self: flex-start; border-top-left-radius: 6px; }
+.bub.muted { color: var(--dim); }
 .bub button { margin-top: 6px; }
+.ask button.alt { background: rgba(10, 24, 38, 0.85); color: var(--accent2); border: 1px solid var(--line2); font-weight: 700; }
+.bub details summary { cursor: pointer; color: var(--accent2); }
 
 /* funnel at the front of Ask */
 .funnel { margin: 8px 0 14px; }
-.fbar { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 4px 0; padding: 12px 14px; border: 1px solid #c9ced6; border-radius: 10px; background: #f4f6f9; text-align: left; font-size: 15px; overflow: hidden; }
-.fbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #d9e6f7; z-index: 0; }
-.fbar .fl, .fbar .fn { position: relative; z-index: 1; font-weight: 600; }
-.fbar.on { border-color: #2f6fd0; }
+.fbar { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 5px 0; padding: 12px 14px; border: 1px solid var(--line2); border-radius: 14px; background: rgba(10, 24, 38, 0.85); color: var(--text); text-align: left; font-size: 15px; overflow: hidden; }
+.fbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(78, 205, 196, 0.34), rgba(154, 243, 222, 0.14)); z-index: 0; }
+.fbar .fl, .fbar .fn { position: relative; z-index: 1; font-weight: 700; }
+.fbar.on { border-color: var(--accent2); }
 .ffilt .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-.ffilt .chips button { padding: 6px 10px; border-radius: 14px; border: 1px solid #c9ced6; background: #fff; font-size: 13px; }
-.ffilt .chips button.on { background: #2f6fd0; color: #fff; border-color: #2f6fd0; }
-.fbet { display: block; width: 100%; margin: 4px 0; padding: 10px 12px; border: 1px solid #dde1e7; border-radius: 10px; background: #fff; text-align: left; }
-.fbet .fb1 { display: block; font-weight: 600; font-size: 14px; }
-.fbet .fb2 { display: block; font-size: 12px; color: #5a6270; margin-top: 2px; }
+.ffilt .chips button { padding: 6px 14px; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); color: var(--text2); font-size: 13px; }
+.ffilt .chips button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; border-color: transparent; font-weight: 700; }
+.fbet { display: block; width: 100%; margin: 5px 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(10, 24, 38, 0.72); color: var(--text); text-align: left; }
+.fbet .fb1 { display: block; font-weight: 700; font-size: 14px; }
+.fbet .fb2 { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+@media (max-width: 560px) {
+  .sc { padding: 8px 10px 80px; }
+  .hero { padding: 14px 14px; border-radius: 18px; }
+  .hero .sub { display: none; }          /* the question box is the point: keep it on the first screen */
+  .ask { flex-wrap: wrap; }
+  .ask input { flex: 1 1 100%; }
+  .ask button { flex: 1 1 40%; min-height: 48px; padding: 0 12px; }
+  .grid { grid-template-columns: 1fr; }
+}
+
+/* the ticket first: header line, one card per leg, then the game reasons as short labelled lines */
+.tk { align-self: stretch; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(154, 243, 222, 0.5); background: linear-gradient(135deg, rgba(78, 205, 196, 0.2), rgba(154, 243, 222, 0.07)); color: var(--text); font-weight: 700; font-size: 16px; }
+.legc { align-self: stretch; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--line2); background: var(--panel); }
+.legc.chk { border-color: rgba(255, 191, 105, 0.55); }
+.legtop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.legname { font-weight: 700; font-size: 16px; }
+.legp { font-size: 26px; font-weight: 700; color: var(--accent2); line-height: 1; font-variant-numeric: tabular-nums; }
+.legmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; color: var(--text2); font-size: 13px; }
+.legprice { color: var(--text); font-weight: 600; }
+.legchk { color: var(--gold); font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; align-self: center; }
+.legwhy { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--text2); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; }
+.story { align-self: stretch; padding: 10px 16px; border-radius: 16px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); display: grid; gap: 8px; }
+.stline { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--text2); }
+.stl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--accent2); padding-top: 2px; }
+@media (max-width: 560px) { .stline { grid-template-columns: 1fr; gap: 2px; } .legname { font-size: 15px; } .tk { font-size: 15px; } }
+.chat .legs{display:grid;gap:10px}
+.chat .bub.score{font-weight:500;border-color:var(--teal,#4ecdc4)}
+.legc.lost{border-color:#ff7a7a}.legc.lost .legp{color:#ff9a9a;font-size:20px}
+.legc.made{border-color:var(--teal,#4ecdc4)}.legc.made .legp{font-size:20px}
+.legp.bk{font-size:18px;color:var(--gold,#ffbf69)}
+.legalert{margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid #ff9a9a;color:#ffb4b4;font-size:14px;line-height:1.35}
+
+/* Live college totals panel (Ask): list -> one game card -> bet buttons -> bet answer; books table small and collapsed */
+.cp { border: 1px solid var(--line2); border-radius: 20px; padding: 14px 16px; margin: 14px 0 18px; background: linear-gradient(180deg, rgba(14, 36, 52, 0.9), rgba(8, 20, 32, 0.9)); }
+.cp[hidden] { display: none; }
+.cp-head { margin: 0 0 10px; font-size: 1.15rem; color: var(--accent2); letter-spacing: 0.02em; }
+.cp-empty { padding: 8px 0; color: var(--muted, #9db3c4); }
+.cp-game { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin: 8px 0; background: rgba(10, 24, 38, 0.7); }
+.cp button.cp-open { display: block; width: 100%; text-align: left; font-weight: 700; font-size: 1.02rem; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text, #e8f1f7); }
+.cp-score { font-size: 1.3rem; font-weight: 800; margin: 6px 2px 2px; }
+.cp-sub { color: var(--muted, #9db3c4); font-size: 0.9rem; margin: 2px 2px; }
+.cp-name { font-weight: 600; }
+.cp-pre { margin-top: 10px; }
+.cp-pre summary, .cp-books summary { cursor: pointer; color: var(--accent2); padding: 8px 0; }
+.cp-pregame { padding: 8px 2px; border-top: 1px solid var(--line); }
+.cp button.cp-back { background: none; border: none; color: var(--accent2); padding: 6px 0; min-height: 40px; font-weight: 700; }
+.cp-title { font-size: 1.1rem; font-weight: 700; margin-top: 4px; }
+.cp-bigscore { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin: 2px 0; }
+.cp-tabs { margin-top: 10px; }
+.cp-fan { border: 1px solid var(--accent); border-radius: 16px; padding: 12px 14px; margin: 10px 0; background: rgba(16, 56, 52, 0.35); }
+.cp-fanlabel { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent2); }
+.cp-fanline { font-size: 2.6rem; font-weight: 800; line-height: 1.1; }
+.cp-fanprices { font-size: 1.15rem; font-weight: 700; white-space: pre; }
+.cp-nofan { font-size: 1.05rem; font-weight: 700; padding: 6px 0; }
+.cp-read, .cp-bet, .cp-ans { margin: 12px 0; }
+.cp-h { font-weight: 800; margin-bottom: 4px; }
+.cp-read p, .cp-ans p { margin: 6px 0; line-height: 1.4; }
+.cp-ans { border: 1px solid var(--line2); border-radius: 14px; padding: 10px 12px; background: rgba(10, 24, 38, 0.7); }
+.cp-ans p.cp-first { font-weight: 700; }
+.cp-form { display: grid; gap: 8px; margin: 8px 0; }
+.cp-form input, .cp-form select { padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text, #e8f1f7); font-size: 1rem; }
+.cp-books table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.cp-books th, .cp-books td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.cp-books tr.fan td { color: var(--accent2); font-weight: 700; }
+.cp-more summary { cursor: pointer; color: var(--accent2); padding: 6px 0; }
+.cp-rows { margin: 6px 0; }
+.cp-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cp-rl { font-weight: 800; color: var(--accent2); }
+.cp-rt { line-height: 1.35; }
+.cp button.cp-save { margin-top: 8px; width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; font-weight: 800; }
+.cp button.cp-save.off { opacity: 0.45; }
+.cp-mybet { border-top: 1px solid var(--line); padding: 8px 0; }
+.cp-flag { margin: 8px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); }
+.cp-flag p { margin: 4px 0; line-height: 1.35; }
+.cp-flag-t { font-weight: 800; }
+.cp-flag-qualifies { border-color: var(--accent); background: rgba(80, 220, 190, 0.12); }
+.cp-flag-qualifies .cp-flag-t { color: var(--accent2); }
+.cp-flag-fails_fanatics { border-color: #c9a24a; background: rgba(201, 162, 74, 0.1); }
+.cp-flag-alt { border-color: #7aa7d9; background: rgba(122, 167, 217, 0.1); margin-top: 4px; }
+.cp-flag-alt .cp-flag-t { color: #9cc3ee; }
+.cp-flag-outlier { border-style: dashed; }
+.cp-flag-close { opacity: 0.85; border-style: dashed; }
+.cp-flag-weaker { border-color: var(--accent); background: rgba(80, 220, 190, 0.05); border-style: dashed; }
+.cp-bad { color: #f5b942; font-weight: 600; }
+.cp-headline { font-size: 1.25rem; line-height: 1.35; margin: 8px 2px 2px; font-weight: 400; }
+.cp-headline strong { font-weight: 800; }
+.cp-headnote { margin: 0 2px 8px; }
+.cp-read .cp-muted { color: var(--muted, #9db3c4); font-size: 0.85rem; }
+.cp-read strong { font-weight: 800; }
+
+/* "I placed a bet" form (desk/placed_form.js): one small form on every game card and at the top of My live bets */
+.sy-pl { margin: .5rem 0; }
+.sy-pl__open, .sy-pl__save, .sy-pl__choice, .sy-pl__mark { background: #1f3b4d; color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: .55rem .9rem; font-size: 1rem; cursor: pointer; margin: .25rem .35rem .25rem 0; min-height: 44px; }
+.sy-pl__open { font-weight: 600; }
+.sy-pl__swap { background: none; border: 0; color: var(--muted,#9db3c4); text-decoration: underline; cursor: pointer; font-size: .9rem; min-height: 44px; }
+.sy-pl__body { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; align-items: flex-end; }
+.sy-pl__f { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+.sy-pl__f input, .sy-pl__f select, .sy-pl__f textarea { font-size: 1rem; padding: .45rem; min-width: 5.5rem; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; }
+.sy-pl__wide { flex: 1 1 100%; }
+.sy-pl__chk { font-size: .95rem; }
+.sy-pl__row { flex: 1 1 100%; }
+.sy-pl__msg { margin-top: .4rem; font-size: .95rem; }
+.sy-pl__msg--saved { color: #7ed99b; }
+.sy-pl__msg--error, .sy-pl__msg--more { color: #f0b36a; }
+.sy-pl__marks { margin-top: .3rem; }
+.sy-pl__mark { padding: .35rem .8rem; }
+/* phones: the placed-bet form's wide fields fill the card instead of running off its right edge (display only) */
+.sy-pl__body, .sy-pl__f { max-width: 100%; box-sizing: border-box; }
+.sy-pl__wide input, .sy-pl__wide textarea, .sy-pl__row input { width: 100%; box-sizing: border-box; }
+.sy-pl__f input, .sy-pl__f select, .sy-pl__f textarea { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .sy-pl__f { flex: 1 1 100%; } .sy-pl__f input, .sy-pl__f select { width: 100%; } }
+/* the headline's numbers: larger as well as bold */
+.cp-headline strong { font-size: 1.45rem; }

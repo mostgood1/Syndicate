@@ -295,7 +295,7 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
             p_market = fair.get(side)
             if p_market is None:
                 continue
-            quote, _ = best_book(row, side, line=row.get("line"), max_seen_age=PREGAME_BOOK_MAX_SEEN_AGE_SECONDS)
+            quote, both_quotes = best_book(row, side, line=row.get("line"), max_seen_age=PREGAME_BOOK_MAX_SEEN_AGE_SECONDS)
             anywhere = (row.get("best") or {}).get(side) if isinstance(row.get("best"), Mapping) else None
             sim = _sim_prob(row, side)
             weight = BLEND_WEIGHT.get(f"{sport}|{family}", 0.0)
@@ -304,7 +304,8 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
                 "our_p": None, "our_status": "not enough proof yet",
                 "sport": sport, "family": family, "market": row.get("market"), "player": row.get("player_name"),
                 "team": row.get("team") or row.get("team_abbr"),
-                "pick": _pick_label(row, side), "side": side, "line": row.get("line"),
+                "pick": _pick_label(row, side), "side": side,
+                "line": _side_line(row, side) if "spread" in str(row.get("market") or "").lower() and not row.get("player_name") else row.get("line"),
                 "event_id": row.get("event_id"), "matchup": game.get("matchup") or
                 f"{row.get('away_team')} @ {row.get('home_team')}", "commence_time": commence,
                 "p": round(p, 4), "p_market": round(p_market, 4), "books": n_books,
@@ -317,7 +318,40 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
                                  "age_seconds": quote.get("seen_age_seconds")} if quote else None),
                 "best_any": ({"book": anywhere.get("bookmaker"), "price": anywhere.get("price")}
                              if isinstance(anywhere, Mapping) and anywhere.get("price") is not None else None),
+                # DISPLAY AND ASK ONLY (2026-12-30): BOTH books' own price at this exact line, because `dk_fanatics` keeps only the better of the two
+                # (DraftKings on 86 of 108 NFL candidates for BAL @ CIN), so a ticket priced "at Fanatics" had no Fanatics price to show.
+                # `fanatics_other_line` (added by `_attach_fanatics_current_line`) is Fanatics's own current number when its cell at this line is stale (marked, never priced as this bet).
+                "book_quotes": _book_quotes(row, side, both_quotes),
             })
+    _attach_fanatics_current_line(out)
+    return out
+
+
+def _attach_fanatics_current_line(cands: list[dict[str, Any]]) -> None:
+    """DISPLAY ONLY: a pick Fanatics no longer quotes at its line (its cell is stale: the grid's own note says "no longer quoted") carries Fanatics's CURRENT number for the
+    same market and side, taken from the sibling candidate that has a fresh Fanatics price (BAL @ CIN total: DraftKings 51.5, Fanatics 52.0). Marked as another line; never priced as this bet."""
+    live: dict[tuple, list[tuple[float, dict]]] = {}
+    for c in cands:
+        f = (c.get("book_quotes") or {}).get("fanatics")
+        if f and f.get("line") is not None:
+            live.setdefault((c.get("event_id"), str(c.get("market") or "").lower(), c.get("player"), c.get("side")), []).append((float(f["line"]), f))
+    for c in cands:
+        bq = c.get("book_quotes")
+        if not isinstance(bq, dict) or "fanatics" in bq or c.get("line") is None:
+            continue
+        sib = live.get((c.get("event_id"), str(c.get("market") or "").lower(), c.get("player"), c.get("side")))
+        if not sib:
+            continue
+        line, f = min(sib, key=lambda x: abs(x[0] - float(c["line"])))
+        if abs(line - float(c["line"])) > 1e-6:
+            bq["fanatics_other_line"] = {"book": "fanatics", "label": "Fanatics", "price": f["price"], "line": line, "age_seconds": f.get("age_seconds")}
+
+
+def _book_quotes(row: Mapping[str, Any], side: str, quotes: list[dict[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for q in quotes or []:
+        out[q["book"]] = {"book": q["book"], "label": BOOK_LABELS.get(q["book"], q["book"]), "price": q["price"], "line": q.get("line"),
+                          "break_even": round(1 / q["decimal"], 4), "age_seconds": q.get("seen_age_seconds")}
     return out
 
 

@@ -202,6 +202,38 @@ def test_soccer_player_signals_from_current_players_file(data_root):
     assert xg["display"] == "0.81" and xg["rank"] == 1
 
 
+def _soccer_players_file(data_root, league="epl"):
+    _write(
+        data_root / "soccer_source" / league / "players" / "players_2026.csv",
+        "league,season,player_id,player_name,team,position,minutes,games,shots_per90,xg_per90,xa_per90,goals_per90\n"
+        f"{league},2026,1,Erling Haaland,Manchester City,F,450,5,3.57,0.81,0.13,0.81\n",
+    )
+
+
+def test_soccer_signals_say_the_shot_quality_data_is_stale_when_understat_is_down(data_root):
+    _soccer_players_file(data_root)
+    _write(data_root / "soccer_source" / "_understat_status.json",
+           '{"state": "down", "down_since": "2026-11-18T19:22:04Z"}')
+    signals = se.candidate_season_signals({"sport_slug": "soccer", "player_name": "Erling Haaland", "league": "epl"}, TODAY)
+    assert signals and all("Understat down since 2026-11-18" in s["stale_note"] for s in signals)
+    assert "shot-quality data ends" in se.season_evidence_text(signals)
+    assert "Understat down since 2026-11-18" in se.season_evidence_text(signals)
+
+
+def test_soccer_signals_carry_no_stale_note_when_understat_is_up_unknown_or_the_league_is_not_understat(data_root):
+    _soccer_players_file(data_root)
+    cand = {"sport_slug": "soccer", "player_name": "Erling Haaland", "league": "epl"}
+    assert not any("stale_note" in s for s in se.candidate_season_signals(cand, TODAY))          # no marker
+    _write(data_root / "soccer_source" / "_understat_status.json", "not json")
+    assert not any("stale_note" in s for s in se.candidate_season_signals(cand, TODAY))          # unreadable
+    _write(data_root / "soccer_source" / "_understat_status.json", '{"state": "up"}')
+    assert not any("stale_note" in s for s in se.candidate_season_signals(cand, TODAY))          # up
+    _write(data_root / "soccer_source" / "_understat_status.json", '{"state": "down", "down_since": "2026-11-18T00:00:00Z"}')
+    _soccer_players_file(data_root, "eredivisie")
+    other = se.candidate_season_signals({"sport_slug": "soccer", "player_name": "Erling Haaland", "league": "eredivisie"}, TODAY)
+    assert other and not any("stale_note" in s for s in other)                                    # unaffected league
+
+
 def test_signals_never_raise_on_garbage(data_root):
     _write(data_root / "nba_source" / "data" / "processed" / "team_advanced_stats_2026_asof_20260530.csv", "not,a\ncsv")
     assert se.candidate_season_signals({"sport_slug": "nba", "matchup": "MIN @ IND"}, TODAY) == []

@@ -508,6 +508,8 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # Converter-SHAPED names that are not scalar prob<->odds converters. Each needs
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
+    # ADDED 2027-01-01 (bet scoring owner): display of the worst price still worth taking.
+    "syndicate/features/shared/sport_reason.py:_american": "decimal price in, American price out for the display of the worst price still worth taking on a reason row; no probability is derived from it",
     # ADDED 2026-12-25 (lane scenario-engine): ticket conversation, display and a stateless what-if only.
     "syndicate/features/scenario/hedge.py:american_of_dec": "decimal price in, American price out, for the hedge and cash-out arithmetic shown in the Ask conversation; no probability is derived from it",
     "syndicate/features/scenario/live_nba_talk.py:american_of": "decimal price in, American price out for display text in the live NBA ticket conversation; no probability is derived from it",
@@ -682,6 +684,7 @@ NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     # ADDED 2026-12-07 (lane `bet-slip`).
     "syndicate/features/shared/bet_slip.py:decimal_to_american": "quotes a take-at BAR, rounded toward the WORSE price on purpose (floor both branches); decimal in, a display price out, never a probability",
     "syndicate/features/shared/bet_slip.py:take_at_decimal": "(probability, min EV %) -> the decimal price that clears the bar; two args, a threshold not a conversion",
+    "scripts/write_live_total_lines_ncaab.py:american": "a BOOK decimal price (probe recordings) in, the American price out, rounded to nearest, so the written line matches what the book showed; decimal in, a display price out, never a probability. Not `bet_slip.decimal_to_american`, which floors toward the worse side on purpose for a take-at bar",
     "syndicate/features/ncaab/source_cards.py:_implied_points": "(total, home spread) -> (away, home) implied team POINTS; takes a Mapping, returns a tuple, no price or probability",
 }
 

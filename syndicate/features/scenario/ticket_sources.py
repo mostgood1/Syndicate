@@ -9,7 +9,8 @@ from typing import Any
 from syndicate.features.scenario import ticket_talk as T
 
 MARKET_KEYS = [("reception_yds", "rec_yds"), ("receiving_yds", "rec_yds"), ("receptions", "rec"), ("rush_attempts", "car"), ("rushing_attempts", "car"),
-               ("rush_yds", "rush_yds"), ("rushing_yds", "rush_yds"), ("pass_attempts", "att"), ("pass_yds", "pass_yds"), ("passing_yds", "pass_yds"), ("pass_tds", "pass_td")]
+               ("rush_yds", "rush_yds"), ("rushing_yds", "rush_yds"), ("pass_attempts", "att"), ("pass_yds", "pass_yds"), ("passing_yds", "pass_yds"), ("pass_tds", "pass_td"),
+               ("passing_tds", "pass_td"), ("passing_attempts", "att"), ("passing_yards", "pass_yds"), ("receiving_yards", "rec_yds"), ("rushing_yards", "rush_yds")]
 ABBR = {"Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL", "Buffalo Bills": "BUF", "Carolina Panthers": "CAR", "Chicago Bears": "CHI",
         "Cincinnati Bengals": "CIN", "Cleveland Browns": "CLE", "Dallas Cowboys": "DAL", "Denver Broncos": "DEN", "Detroit Lions": "DET", "Green Bay Packers": "GB",
         "Houston Texans": "HOU", "Indianapolis Colts": "IND", "Jacksonville Jaguars": "JAX", "Kansas City Chiefs": "KC", "Las Vegas Raiders": "LV", "Los Angeles Chargers": "LAC",
@@ -66,11 +67,33 @@ def merge_games(*lists: list[dict]) -> list[dict]:
 
 
 def _stat_of(market: str | None) -> str | None:
-    m = str(market or "").lower()
+    m = re.sub(r"[^a-z]+", "_", str(market or "").lower()).strip("_")      # "Passing TDs" and "player_pass_tds" are the same market
     for key, stat in MARKET_KEYS:
         if key in m:
             return stat
     return None
+
+
+def _own_spread_line(c: dict) -> float | None:
+    """The spread this pick carries, read from the sign in its own label ('Colts +9.5'). Candidate files written before 2026-12-26 put the AWAY
+    side's number in `line` for both sides, so the label is the one source that is right in old and new files; `line` is the fallback."""
+    m = re.search(r"([+-]\d+(?:\.\d+)?)\s*$", str(c.get("pick") or ""))
+    if m:
+        return float(m.group(1))
+    try:
+        return None if c.get("line") is None else float(c["line"])
+    except (TypeError, ValueError):
+        return None
+
+
+def _before_kickoff(commence: str | None) -> bool:
+    from datetime import datetime, timezone
+
+    try:
+        d = datetime.fromisoformat(str(commence).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc)
 
 
 def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
@@ -94,20 +117,44 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
         elif "total" in mk and side in ("over", "under") and not c.get("player"):
             key = ("total", side, c.get("line"))
             o = merged.setdefault(key, {"kind": "total", "side": side, "line": c.get("line"), "p_market": c.get("p_market"), "prices": {}})
-        elif "spread" in mk and not c.get("player") and side in ("home", "away") and c.get("line") is not None:
-            key = ("spread", side, c.get("line"))
-            o = merged.setdefault(key, {"kind": "spread", "side": side, "line": c.get("line"), "p_market": c.get("p_market"), "prices": {}})
+        elif "spread" in mk and not c.get("player") and side in ("home", "away") and _own_spread_line(c) is not None:
+            own = _own_spread_line(c)
+            key = ("spread", side, own)
+            o = merged.setdefault(key, {"kind": "spread", "side": side, "line": own, "p_market": c.get("p_market"), "prices": {}})
         elif mk in ("h2h", "moneyline") and not c.get("player"):
             team = game["home_abbr"] if side == "home" else game["away_abbr"] if side == "away" else None
             if not team:
                 continue
             key = ("side", team)
             o = merged.setdefault(key, {"kind": "side", "side": "win", "team": team, "line": None, "p_market": c.get("p_market"), "prices": {}})
+        elif "anytime" in mk and c.get("player") and side == "yes":
+            pl = T.form()["players"].get(T.nk(c["player"]))
+            if not pl:
+                continue
+            key = ("td", T.nk(c["player"]))
+            o = merged.setdefault(key, {"kind": "td", "player": pl["name"], "team": pl["team"], "pos": pl["pos"], "stat": "td", "side": "yes", "line": None, "p_market": None, "prices": {}})
         else:
             continue
+        o["books"] = max(int(o.get("books") or 0), int(c.get("books") or 0))      # how many books quote this line: the game's MAIN line has the most
         q = c.get("dk_fanatics")
         if isinstance(q, dict) and q.get("price") is not None:
+            if q.get("source") == "saved pull" and not _before_kickoff(c.get("commence_time")):
+                continue      # a saved pregame price is never shown once the game has started
             o["prices"][q.get("book")] = q["price"]
+            if q.get("captured_at"):
+                o.setdefault("asof", {})[q.get("book")] = q["captured_at"]
+        # BOTH books' own price at this line (candidate field `book_quotes`, 2026-12-30): `dk_fanatics` holds only the better of the two.
+        bq = c.get("book_quotes")
+        if isinstance(bq, dict):
+            for bk in ("fanatics", "draftkings"):
+                v = bq.get(bk)
+                if isinstance(v, dict) and v.get("price") is not None and o["prices"].get(bk) is None:
+                    o["prices"][bk] = v["price"]
+                    if v.get("age_seconds") is not None:
+                        o.setdefault("age", {})[bk] = v["age_seconds"]
+            fo = bq.get("fanatics_other_line")
+            if isinstance(fo, dict) and fo.get("price") is not None:
+                o["fanatics_other_line"] = {"line": fo.get("line"), "price": fo["price"]}
     return list(merged.values())
 
 

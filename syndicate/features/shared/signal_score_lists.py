@@ -37,7 +37,7 @@ TOP_N = 10
 PER_GAME_TOP = 3
 GAME_CAP = 100  # contract allows 200; 100 keeps a full Saturday's files under ~25 MB (measured, see the PR)
 RANK_CAP_P = 0.90
-_KEEP = ("k", "sport", "kind", "gs", "mp", "fp", "bq", "vc", "ba", "px", "bk", "t", "ct", "ht", "at", "n2")
+_KEEP = ("k", "sport", "kind", "gs", "mp", "fp", "bq", "vc", "ba", "px", "bk", "t", "ct", "ht", "at", "n2", "sim_info")
 _ON = frozenset({"1", "true", "on", "yes"})
 
 _FAMILY = (("rebound", "rebounding"), ("assist", "assists"), ("point", "scoring"), ("total", "total"), ("spread", "spread"),
@@ -62,10 +62,30 @@ def _need(name: str, status: str, **detail: Any) -> dict[str, Any]:
     return {"need": name, "status": status, **detail}
 
 
-def needs_for(rec: Mapping[str, Any], phase: str, *, proven: bool = False) -> dict[str, Any]:
+EXTREME_PRICE = -1000  # a favourite this short is not a choice; it stays in the game file but never leads a top list
+
+
+def _ts(value: Any) -> float | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def age_now(rec: Mapping[str, Any], now: float | None) -> float | None:
+    """The quote's age NOW: the age at first sighting (`ba`) plus the time since that sighting (`t`). Records are first sightings, so judged
+    against the sighting alone a week-old quote looks fresh (the 2026-12-26 sample led with such rows). `now=None` keeps the sighting-time age."""
+    age = rec.get("ba")
+    if now is None or age is None:
+        return age
+    seen = _ts(rec.get("t"))
+    return age if seen is None else age + max(0.0, now - seen)
+
+
+def needs_for(rec: Mapping[str, Any], phase: str, *, proven: bool = False, now: float | None = None, current_state: Any = None) -> dict[str, Any]:
     """The rules between this line and the next two stages. `unknown` is never counted as met."""
     bq = rec.get("bq")
-    age = rec.get("ba")
+    age = age_now(rec, now)
     limit = ssc.STALE_AFTER_S.get(phase, 1800)
     opp = [
         _need("has_sim", "met" if rec.get("mp") is not None else "unmet", sim_p=rec.get("mp")),
@@ -74,6 +94,12 @@ def needs_for(rec: Mapping[str, Any], phase: str, *, proven: bool = False) -> di
         _need("fresh_quote", "unknown" if age is None else ("met" if age <= limit else "unmet"), age_s=age, limit_s=limit),
         _need("proven_signal", "met" if proven else "unmet", detail="no signal has beaten the market's own chance on unseen games"),
     ]
+    info = rec.get("sim_info")
+    if info:      # a chance borrowed from the live ledger must be current: its game state recent and the score unmoved since
+        from syndicate.features.shared import live_college_chance as lcc
+
+        status, detail = lcc.sim_current(info, now, current_state)
+        opp.insert(1, _need("sim_current", status, **detail))
     place = [
         _need("opportunity", "unmet"),
         _need("three_independent_families", "unmet"),
@@ -84,7 +110,7 @@ def needs_for(rec: Mapping[str, Any], phase: str, *, proven: bool = False) -> di
     return {"opportunity": opp, "place": place, "unmet_for_opportunity": sum(1 for n in opp if n["status"] == "unmet")}
 
 
-def line_object(rec: Mapping[str, Any], date: str, idmap: Mapping[str, Mapping[str, str]] | None = None, *, proven: bool = False) -> dict[str, Any] | None:
+def line_object(rec: Mapping[str, Any], date: str, idmap: Mapping[str, Mapping[str, str]] | None = None, *, proven: bool = False, now: float | None = None, current_state: Any = None) -> dict[str, Any] | None:
     from syndicate.features.shared.opportunity_population_ledger import parse_population_key
 
     kp = parse_population_key(str(rec.get("k") or ""))
@@ -98,7 +124,8 @@ def line_object(rec: Mapping[str, Any], date: str, idmap: Mapping[str, Mapping[s
     player = kp.get("player_name") or None
     side_team = rec.get("ht") if kp["side"] == "home" else (rec.get("at") if kp["side"] == "away" else None)
     label = " ".join(str(x) for x in (player or side_team, kp["market"], kp["side"], "" if kp["line"] is None else f"{kp['line']:g}") if x)
-    needs = needs_for(rec, phase, proven=proven)
+    needs = needs_for(rec, phase, proven=proven, now=now, current_state=current_state)
+    info = rec.get("sim_info")
     return {
         "key": rec["k"], "event_id": kp["event_id"], "game_key": game_key, "box_game_id": row.get("espn_id") or None,
         "kalshi_milestone_id": row.get("kalshi_milestone_id") or None, "sport": rec.get("sport"), "phase": phase, "type": ssc._kind(rec),
@@ -114,16 +141,27 @@ def line_object(rec: Mapping[str, Any], date: str, idmap: Mapping[str, Mapping[s
         "signals": [], "needs": needs, "unmet_for_opportunity": needs["unmet_for_opportunity"],
         "missing": [{"what": n["need"], "effect": "blocks Opportunity"} for n in needs["opportunity"] if n["status"] == "unmet"],
         "drop_if": [{"condition": "quote_older_than_s", "value": ssc.STALE_AFTER_S.get(phase, 1800)}], "disqualifiers": [],
-        "live": None if phase != "live" else {"score_home": None, "score_away": None, "period": None, "clock": None, "possession": None, "as_of": None, "age_s": None, "source": "none"},
+        "live": None if phase != "live" else ({"score_home": info["state"]["home"], "score_away": info["state"]["away"], "period": info["state"]["period"], "clock": info["state"]["clock_s"],
+                                               "possession": None, "as_of": info["sim_at"], "age_s": None, "source": info["source"]} if info else
+                                              {"score_home": None, "score_away": None, "period": None, "clock": None, "possession": None, "as_of": None, "age_s": None, "source": "none"}),
+        "sim_at": info["sim_at"] if info else None, "quote_at": (info or {}).get("quote_at") or _quote_at(rec), "sim_source": info["source"] if info else None,
         "exit": {"even_out_price": None, "trigger": None},
         "prev_stage": None, "stage_changed_at": rec.get("t"),
         "correlation_group": f"{game_key}:{_family(kp['market'])}",
     }
 
 
-def rank_key(rec: Mapping[str, Any], phase: str) -> tuple:
+def _quote_at(rec: Mapping[str, Any]) -> str | None:
+    """When the quote last moved: the sighting time minus the quote's age at that sighting."""
+    seen, age = _ts(rec.get("t")), rec.get("ba")
+    if seen is None or age is None:
+        return None
+    return datetime.fromtimestamp(seen - float(age), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def rank_key(rec: Mapping[str, Any], phase: str, now: float | None = None) -> tuple:
     """Smaller sorts first. Display rank only (see the module docstring)."""
-    n = needs_for(rec, phase)["unmet_for_opportunity"]
+    n = needs_for(rec, phase, now=now)["unmet_for_opportunity"]
     p = rec.get("fp") if (rec.get("bq") or 0) >= 2 else None
     return (n, -(rec.get("bq") or 0), -(min(p, RANK_CAP_P) if p is not None else -1.0))
 
@@ -131,8 +169,12 @@ def rank_key(rec: Mapping[str, Any], phase: str) -> tuple:
 class ListsBuilder:
     """One streaming pass: feed every record, then `.files()`."""
 
-    def __init__(self, date: str, *, idmap: Mapping[str, Mapping[str, str]] | None = None, proven: bool = False):
-        self.date, self.idmap, self.proven = date, idmap or {}, proven
+    def __init__(self, date: str, *, idmap: Mapping[str, Mapping[str, str]] | None = None, proven: bool = False, now: float | None = None,
+                 live_chance: Any = None, current_state: Any = None):
+        """`now` (epoch seconds) judges every quote's freshness against the present and keeps stale or -1000-or-shorter lines out of the top lists
+        (game files keep them, flagged). `now=None` is the old behaviour: age as it was at the first sighting."""
+        self.date, self.idmap, self.proven, self.now = date, idmap or {}, proven, now
+        self.live_chance, self.current_state = live_chance, current_state  # live_college_chance.lookup_from / (event_id) -> {home, away}
         self._seen: set[tuple[str, str, str]] = set()
         self._n = itertools.count()
         self._cell: dict[tuple[str, str, str], list] = defaultdict(list)
@@ -149,10 +191,14 @@ class ListsBuilder:
             return
         self._seen.add(ident)
         self.lines += 1
-        rk = rank_key(rec, phase)
+        if self.live_chance is not None and phase == "live" and rec.get("mp") is None:
+            hit = self.live_chance(rec)
+            if hit:
+                rec = {**rec, "mp": hit["p"], "sim_info": hit}
+        rk = rank_key(rec, phase, self.now)
         in_game_file = (rec.get("bq") or 0) >= 2
         item = (tuple(-x for x in rk), next(self._n), phase, {f: rec.get(f) for f in _KEEP})  # max-heap on the negated rank: the worst is popped
-        targets = [(self._cell[(sport, phase, ssc._kind(rec))], TOP_N)]
+        targets = [] if self._not_top(rec, phase) else [(self._cell[(sport, phase, ssc._kind(rec))], TOP_N)]
         if in_game_file:
             targets.append((self._game[self._gk(rec, sport)], GAME_CAP))
         for heap, cap in targets:
@@ -161,13 +207,31 @@ class ListsBuilder:
             elif item[0] > heap[0][0]:
                 heapq.heapreplace(heap, item)
 
+    def _not_top(self, rec: Mapping[str, Any], phase: str) -> bool:
+        """Only with `now`: a quote already older than its phase's limit, or a price of -1000 or shorter, never leads a top list."""
+        if self.now is None:
+            return False
+        age = age_now(rec, self.now)
+        px = rec.get("px")
+        return (age is not None and age > ssc.STALE_AFTER_S.get(phase, 1800)) or (px is not None and px <= EXTREME_PRICE)
+
+    def _state_for(self, rec: Mapping[str, Any]) -> Any:
+        if self.current_state is None or not rec.get("sim_info"):
+            return None
+        from syndicate.features.shared.opportunity_population_ledger import parse_population_key
+
+        try:
+            return self.current_state(parse_population_key(str(rec.get("k") or "")).get("event_id"))
+        except Exception:
+            return None
+
     def _gk(self, rec: Mapping[str, Any], sport: str) -> str:
         return f"{sport}|{str(rec.get('ct') or '')[:10] or self.date}|{_slug(rec.get('at'))}@{_slug(rec.get('ht'))}"
 
     def _objs(self, heap: list, cap: int) -> list[dict[str, Any]]:
         out = []
         for item in sorted(heap, key=lambda it: it[0], reverse=True)[:cap]:
-            o = line_object(item[3], self.date, self.idmap, proven=self.proven)
+            o = line_object(item[3], self.date, self.idmap, proven=self.proven, now=self.now, current_state=self._state_for(item[3]))
             if o:
                 out.append(o)
         return out
