@@ -129,3 +129,21 @@ def test_the_alerts_answer_carries_the_push_state_and_a_push_message_has_no_stak
     assert len(msgs) == 1
     for bad in ("$", "stake", "balance", "bankroll", "account", "plan size"):
         assert bad not in json.dumps(msgs[0]).lower()
+
+
+def test_a_new_sign_up_from_the_same_phone_replaces_the_older_one(tmp_path):
+    import json
+    from syndicate.features.scenario import webpush as W
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "push_alerts.json").write_text('{"on": true}')
+    k = W.b64u(b"\x04" + b"a" * 64) if hasattr(W, "b64u") else None
+    if k is None:
+        import base64
+        k = base64.urlsafe_b64encode(b"\x04" + b"a" * 64).decode().rstrip("=")
+    import base64
+    auth = base64.urlsafe_b64encode(b"b" * 16).decode().rstrip("=")
+    sub = lambda n: {"endpoint": f"https://fcm.googleapis.com/fcm/send/{n}", "keys": {"p256dh": k, "auth": auth}}
+    assert W.subscribe(tmp_path, sub("one"), "Android Chrome A")["count"] == 1
+    assert W.subscribe(tmp_path, sub("two"), "Android Chrome A")["count"] == 1              # same phone: replaced
+    assert W.subscribe(tmp_path, sub("three"), "Other phone")["count"] == 2                 # another phone stays
+    assert W.subscribe(tmp_path, sub("four"))["count"] == 3                                  # no identity: nothing replaced

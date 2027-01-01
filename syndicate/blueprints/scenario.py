@@ -789,7 +789,7 @@ def ask_push_subscribe():
         from syndicate.features.scenario import webpush
         from syndicate.features.shared.refresh_state_store import data_root
         body = request.get_json(silent=True) or {}
-        return jsonify(webpush.subscribe(data_root(), body if isinstance(body, dict) else {}))
+        return jsonify(webpush.subscribe(data_root(), body if isinstance(body, dict) else {}, request.headers.get("User-Agent", "")))
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_PUSH_SUBSCRIBE_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": False, "why": "error"})
