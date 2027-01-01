@@ -256,7 +256,12 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     while True:
         try:
+            if time.time() - state.get("hb", 0) > 600:
+                state["hb"] = time.time()
+                print("ALIVE", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "women" if WOMEN else "men", flush=True)
             run_once(state)
+            with open(os.path.join(OUT, f"blowout_fwd_{TAG}heartbeat.txt"), "w") as hbf:
+                hbf.write(str(time.time()))
         except Exception as ex:
             print("watcher error", repr(ex), flush=True)
         time.sleep(20)
