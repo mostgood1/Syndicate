@@ -415,3 +415,16 @@ def test_mens_decision_is_on_the_middle_line_and_the_chosen_books_own_line_is_sh
     a = GA.alert_for(it2, 1.0)
     assert a["gap"] == 5.2 and a["primary"] == "DraftKings" and a["gap_book"] == 0.2 and "wait for 141.2 or lower" in a["text"] and "middle of the US books (141)" in a["text"]
     assert GA.alert_for({**it, "ours": 145.0}, 1.0) is None                    # middle gap 4.0: no alert
+
+
+def test_worked_examples_2_and_4_with_the_8_minute_hold_amendment_2():
+    r = lambda line: [{"book": "draftkings", "line": line, "over": -118, "under": -110, "age_s": 15, "seen_age_s": 10, "gone": False}]
+    def men(ours, line, ml, g0):
+        per, left = (1, (ml - 20) * 60) if ml > 20 else (2, ml * 60)
+        it = {**_item(ours=ours, rows=r(line), sport="ncaab", per=per, left=left), "league": "ncaamb", "mid": line, "nbooks": 3,
+              "minutes_left": ml, "start": {"g0": g0, "o0": 0, "m0": 0, "at": 0}}
+        return GA.alert_for(it, 1.0)
+    assert men(151.60, 146.5, 33.72, 0.03) is None                                        # 2: inside the hold (6.3 minutes played)
+    a = men(143.93, 137.5, 20.0, 0.03)                                                    # 2: the first 32.0-or-fewer reading with both gaps 5+
+    assert a and a["phone"] is True and a["direction"] == "over" and abs(a["gap"] - 6.43) < 0.05 and abs(a["gap_b"] - 6.41) < 0.02
+    assert men(152.72, 155.5, 38.35, 2.35) is None                                        # 4: the only 5+ discounted reading is inside the hold: no alert, not even paper
