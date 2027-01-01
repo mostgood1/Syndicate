@@ -3716,7 +3716,7 @@
     }
    },
    "cells": [],
-   "notes": "NBA pregame, cheat-sheet stamped number (sim_total_dist/full mean; matches the anchored number on average since 12-08 per the NBA owner), games 2026-12-08..12-31. Accuracy vs consensus line at publish price: margin ours 12.51 vs 12.48 (+0.04 [-0.39,+0.47], 63 games); total 12.23 vs 12.61 (-0.38 [-1.01,+0.25], 76 games). Signed miss (number minus final): margin ours -1.06 line -1.05; total ours +2.65 line +1.01, so totals still run about 1.6 above the line (likely the daily correction). Before the load (10-20..12-07, 223 games): margin +0.38 [+0.00,+0.78], total +1.41 [+0.72,+2.11] worse than the line; Fanatics spread -6.2%, total -12.4%. Gap-size cells not printed (too few games). 35 splits read across the NBA work counted as looked at. Source: .syndicate/data_2027-01-01_nba_split_1208.txt",
+   "notes": "NBA pregame, cheat-sheet stamped number (sim_total_dist/full mean; matches the anchored number on average since 12-08 per the NBA owner), games 2026-12-08..12-31. Accuracy vs consensus line at publish price: margin ours 12.51 vs 12.48 (+0.04 [-0.39,+0.47], 63 games); total 12.23 vs 12.61 (-0.38 [-1.01,+0.25], 76 games). Signed miss (number minus final): margin ours -1.06 line -1.05; total ours +2.65 line +1.01, so totals still run about 1.6 above the line (likely the daily correction). Before the load (10-20..12-07, 223 games): margin +0.38 [+0.00,+0.78], total +1.41 [+0.72,+2.11] worse than the line; Fanatics spread -6.2%, total -12.4%. Gap-size cells not printed (too few games). Up to 30 splits were read across the NBA work and count as looked at. Source: .syndicate/data_2027-01-01_nba_split_1208.txt",
    "cells_read": null
   }
  }
