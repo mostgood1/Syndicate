@@ -233,3 +233,12 @@ Round 5 tally: F1, F2, F3, F4, F5, F6 run (6 of the 8 registered in addendum F);
 | H5 control: home top scorer points under | 263 | -7.6% [-17.5, +2.5] | -22.9% (39) |
 All five at or below zero on the earlier set, so the later games (12-08 to 12-24, 45 games) were NOT opened. Verdict: dead. The game-reason (blowout cuts minutes) is already in the prop line: the under on a favourite's star is no better than the control.
 Scripts: `extract_pre_props.py`, `box_fetch.py`, `props_common.py`, `props_counts.py`, `analyze8.py`.
+
+## Part 13 (2027-01-01): NBA live foul trouble, addendum I (`analyze9.py`, `foulplay_fetch.py`, `foul_counts.py`); book's own time, one bet per game, bootstrap over games
+| rule | earlier (before 12-08) | later (12-08 to 12-24) | verdict |
+|---|---|---|---|
+| J1 starter's 3rd foul in Q1-2 or 4th in Q3, points under | +18.6% [+6.6, +30.0], 158 games; Fanatics own -8.9% (57) | -2.9% [-19.9, +13.9], 80 games; Fanatics -16.2% (51) | did not hold |
+| J2 3rd foul in the first half | +19.3% [+5.6, +33.5], 122 | -9.2% [-28.6, +12.0], 62 | did not hold |
+| J3 4th foul in Q3 | +16.2% [-8.6, +41.2], 36 | +19.0% [-14.6, +52.2], 18 | too few |
+| control: healthy starter (0-1 fouls), same moment, under | -18.0% [-30.2, -5.3], 158 | -6.9% [-23.9, +10.3], 80 | |
+Reading: the earlier set looked like a lead (range above 0 on 158 games), but the unseen 80 games returned about zero. The control also moved from -18% to -7%, so part of the earlier gap was a weak stretch for unders in general. Counts as one try family of three cells (running total about 128). Expected by chance across this round: about 6 early-looking winners; this is one of them.
