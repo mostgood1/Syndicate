@@ -432,9 +432,7 @@ def test_worked_examples_2_and_4_with_the_8_minute_hold_amendment_2():
 
 def test_the_real_late_foul_table_negative_values_rows_to_420_s_and_text_only_when_above_zero():
     import pathlib
-    t = json.loads(pathlib.Path("/home/syndicate-dev/.claude/projects/-home-syndicate-dev-repo--claude-worktrees-bridge-cse-016tfqQRgzkGowQTf35k8rga/ffb15a54-6b25-50db-9f60-98b917998cfb/tool-results/mcp-hearthbot-blob-1798767108575-h92pjk.json").read_text()) if pathlib.Path("/home/syndicate-dev/.claude/projects/-home-syndicate-dev-repo--claude-worktrees-bridge-cse-016tfqQRgzkGowQTf35k8rga/ffb15a54-6b25-50db-9f60-98b917998cfb/tool-results/mcp-hearthbot-blob-1798767108575-h92pjk.json").exists() else None
-    if t is None:
-        t = {"ncaamb": [{"max_left_s": 90, "max_margin": 3, "add": -2.0}, {"max_left_s": 420, "max_margin": 999, "add": -0.5}], "ncaaw": [{"max_left_s": 90, "max_margin": 3, "add": 0.5}, {"max_left_s": 420, "max_margin": 999, "add": 0.0}]}
+    t = json.loads((pathlib.Path(__file__).parent / "desk_fixtures" / "late_foul_adjust.json").read_text())      # the games owner's table, as delivered (sha256 e819cc17...)
     st = lambda left: {"period": 2, "clockSeconds": left}
     assert GA.foul_add(t, "ncaamb", st(60), 70, 69, "g") < 0                                # close men's game: subtracts
     want = next((r["add"] for r in t["ncaamb"] if 400 <= r["max_left_s"] and 10 <= r["max_margin"]), 0.0)
