@@ -223,6 +223,9 @@ def _predictions_and_markets(
     weight = _effective_anchor_weight(anchor, anchor_weight)
     _ensure_confirmed_goalies(date, root)
     games = _apply_goalie_gsax(_apply_scoreadj_xg(build_slate_features(date, root=root), date, root), date, root)
+    from syndicate.features.nhl.package_switches import apply_rest_terms  # default OFF; betting change when on
+
+    games = apply_rest_terms(games, date, _processed_dir(root))
     lines = load_market_lines(date, root=root)
     predictions: List[HockeyGamePrediction] = []
     markets: Dict[str, HockeyMarketLines] = {}
