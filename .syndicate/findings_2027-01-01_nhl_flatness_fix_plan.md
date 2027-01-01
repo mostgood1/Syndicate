@@ -17,3 +17,7 @@ Built as the fifth switch `SYNDICATE_NHL_STRENGTH_STRETCH` (default off; game li
 
 ### Registration for the 01-04 holdout (before 12-14 on is opened)
 The holdout is read in four cells, all on ratings rebuilt through the day before: off, package (three switches), stretch alone, package + stretch. Stretch mark: Brier lower than without (point estimate) and the totals no worse (over/under log loss within +0.002, mean-total bias not larger in size by more than 0.05), reported separately from the package mark. Package mark unchanged.
+
+### Choosing the one main version (rule written before "both" is run, 18:50Z)
+"Both" (package + stretch) is run on the TEST games 11-16..12-13 only. The version with the lower raw Brier on those games, stretch alone or both, is the ONE version that could load; a tie within 0.0003 goes to stretch alone (fewer moving parts). Off and package alone are reported as information only. The holdout mark applies to the chosen version only.
+**Decision rule for that version (same style as the package):** it is STOPPED only on clear harm. Clear harm = the lower end of the 95% paired-bootstrap interval for (chosen minus off) raw Brier is above 0, OR its over/under log loss is worse than off by more than 0.004, OR its mean-total bias is larger in size than off by more than 0.10 goals. Anything else goes to Amyn as it stands, with the interval and the fact that the holdout is too small to confirm a gain.
