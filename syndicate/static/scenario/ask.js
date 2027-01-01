@@ -601,6 +601,11 @@
     if (!g.has_lines) box.appendChild(el("div", "cp-sub", "No lines saved for this game yet."));
     var BC = window.SyBoardCard, an = BC && BC.ageNote(g.lines);
     if (c.pregame_read) { var pr = el("div", "cp-card"); pr.appendChild(el("div", "cp-flag-t", "Our read")); pr.appendChild(el("div", "cp-sub", String(c.pregame_read))); box.appendChild(pr); }   // shows only when the server sends one
+    [c.our_live, c.our_number].forEach(function (blk) {      // our number first, then the books' number and the gap, then why and how it has measured (the server sends these only when it has our number)
+      if (!blk || !blk.sections) return;
+      blk.sections.forEach(function (sec) { var oc = el("div", "cp-card"); oc.appendChild(el("div", "cp-flag-t", sec.h)); (sec.lines || []).forEach(function (t) { oc.appendChild(el("div", "cp-sub", t)); }); box.appendChild(oc); });
+    });
+    if (c.season_record && c.season_record.lines) { var sr = el("div", "cp-card"); sr.appendChild(el("div", "cp-flag-t", c.season_record.title || "Our season record")); c.season_record.lines.forEach(function (t) { sr.appendChild(el("div", "cp-sub", t)); }); box.appendChild(sr); }      // hidden until the evaluation file exists
     if (an) box.appendChild(el("div", "cp-sub" + (an.old ? " cp-bad" : ""), an.text));
     ["ml", "spread", "total"].forEach(function (k) {
       var v = g.lines[k]; if (!v.all || !v.all.length) return;
@@ -620,7 +625,7 @@
       });
       box.appendChild(d);
     });
-    box.appendChild(el("div", "cp-sub", c.no_rule));
+    if (!c.season_record) { var nr = el("div", "cp-sub", c.no_rule); nr.style.fontSize = "0.8em"; nr.style.opacity = "0.7"; box.appendChild(nr); }      // small, and gone wherever a record is shown
   }
   function bdLoadCard() {
     return fetch("/api/ask/board_card?league=" + CP.league + "&id=" + encodeURIComponent(CP.sel)).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep */ });
