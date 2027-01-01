@@ -546,7 +546,27 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
     g = next((x for x in d.get("games") or [] if str(x.get("id")) == str(eid)), None)
     if not g:
         return {"available": False, "why": "That game is not on the board right now."}
-    return {"available": True, "league": sport, "title": BOARDS[sport], "game": _board_game(g, now, full=True, sport_hint=sport), "no_rule": NO_RULE, "updated": d.get("updated")}
+    game = _board_game(g, now, full=True, sport_hint=sport)
+    out = {"available": True, "league": sport, "title": BOARDS[sport], "game": game, "no_rule": NO_RULE, "updated": d.get("updated")}
+    if sport == "ncaaf":      # our own number beside the books' (display only; any failure leaves the card as it was)
+        from syndicate.features.scenario import football_pregame as FP
+        try:
+            ours = FP.for_game(sport, root, game, now)
+            live = FP.live_for_game(root, game, now)
+        except Exception:  # noqa: BLE001  the card never breaks for this
+            ours = live = None
+        if ours:
+            out["our_number"] = ours
+        if live:
+            out["our_live"] = live
+    if sport == "ncaaf" and out.get("our_number") and out["our_number"].get("record_lines"):      # the evaluation owner's record for a spot like this one (scenario/season_record_cards.json); hidden until it has text for this game
+        out["season_record"] = {"title": "Our record in spots like this", "lines": out["our_number"]["record_lines"]}
+    elif sport != "ncaaf":
+        from syndicate.features.scenario import record_cells as RC
+        rl = RC.lines(root, sport, [])
+        if rl:
+            out["season_record"] = {"title": "Our record so far", "lines": rl}
+    return out
 
 
 def board_tabs(root, now: float | None = None) -> dict:
