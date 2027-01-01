@@ -14,7 +14,7 @@ while d <= end:
             try: r = json.loads(l)
             except ValueError: continue
             isp = r.get('kind') == 'prop' and r.get('market') in MK and r.get('segment') == 'full'
-            iss = r.get('kind') == 'game' and r.get('market') == 'spreads' and r.get('segment') == 'full'
+            iss = r.get('kind') == 'game' and r.get('market') == os.environ.get('GAMEMKT', 'spreads') and r.get('segment') == 'full'
             if not (isp or iss): continue
             c, cm = T(r['captured_at']), T(r['commence_time'])
             if not c or not cm or not (float(cm) - float(os.environ.get('WIN', 5400)) <= float(c) < float(cm)): continue
