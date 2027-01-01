@@ -72,10 +72,16 @@ for band, lo, hi in (("20-29", 20, 30), ("30+", 30, 999)):
 for band, lo, hi in (("20-29", 20, 30), ("30+", 30, 999)):
     add("women's college", "other books (highest line)", band, parts["women"]["other"], lo, hi, "Women's uses the 3.8 points per minute rule and the 2:00 to 6:00 window in the fourth quarter; the men's rule is 4.2 and 3:00 to 6:00 in the second half. In-sample: the women's rule was chosen on this same season. The recorder's 8 forward women's games with follow-ups went 1-7 at the delayed entry (too few to grade), so the women's page advice stays paused.")
 for band in ("20-29", "30+"):
-    out.append(dict(sport="women's college", book="Fanatics", lead_band=band, season="2026-27", games=None, status="cannot be graded: Fanatics posts no full-game totals for women's games in our quotes", plan_size=None))
+    out.append(dict(sport="women's college", book="Fanatics", lead_band=band, season="2026-27", games=None, status="cannot be graded: Fanatics' women's totals aren't in our data", plan_size=None))
 for sport in ("men's college", "women's college"):
     out.append(dict(sport=sport, book="all", lead_band="all", season="2025-26", games=None, status="not graded: no recorder quotes exist for last season" + ("; the frozen history pull is not in yet" if sport.startswith("w") else ""), plan_size=None))
 doc = dict(schema="blowout_records_v1", built=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), lag_seconds=int(LAG), basis="Poll-based rebuild on the recorder's own polls: a line counts only if the book updated it within 60 s before the poll; first qualifying poll per game; flat 1 unit; push void; ESPN finals including overtime; 90% range from a game-by-game bootstrap of 2,000 draws.",
            status_words={"holds up": "return >= 5% and 90% range above 0", "positive but small": "range above 0, return under 5%", "about break-even": "return within 3 points of 0 and range includes 0", "not proven": "return positive, range includes 0", "losing": "whole range below 0"},
            old_figures_not_used=True, rows=out)
 json.dump(doc, open(OUT, "w"), indent=1); print(json.dumps(out, indent=1))
+# post-build wording override (2027-01-01, coordinator check): women's 30+ can not read "holds up" while the alert is paused
+doc = json.load(open(OUT))
+for r in doc["rows"]:
+    if r["sport"] == "women's college" and r["book"].startswith("other") and r["lead_band"] == "30+":
+        r["status"] = "good on the games the rule was built on, losing so far since (the 3 forward games with a 30+ lead all lost at the 45-second line); paused"
+json.dump(doc, open(OUT, "w"), indent=1)

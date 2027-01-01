@@ -123,7 +123,7 @@
    ],
    "window": "2026-11-02 to 2026-12-28",
    "entries_missed": 0,
-   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "status": "good on the games the rule was built on, losing so far since (the 3 forward games with a 30+ lead all lost at the 45-second line); paused",
    "note": "Women's uses the 3.8 points per minute rule and the 2:00 to 6:00 window in the fourth quarter; the men's rule is 4.2 and 3:00 to 6:00 in the second half. In-sample: the women's rule was chosen on this same season. The recorder's 8 forward women's games with follow-ups went 1-7 at the delayed entry (too few to grade), so the women's page advice stays paused."
   },
   {
@@ -132,7 +132,7 @@
    "lead_band": "20-29",
    "season": "2026-27",
    "games": null,
-   "status": "cannot be graded: Fanatics posts no full-game totals for women's games in our quotes",
+   "status": "cannot be graded: Fanatics' women's totals aren't in our data",
    "plan_size": null
   },
   {
@@ -141,7 +141,7 @@
    "lead_band": "30+",
    "season": "2026-27",
    "games": null,
-   "status": "cannot be graded: Fanatics posts no full-game totals for women's games in our quotes",
+   "status": "cannot be graded: Fanatics' women's totals aren't in our data",
    "plan_size": null
   },
   {
