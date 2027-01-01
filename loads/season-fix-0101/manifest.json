@@ -1,0 +1,19 @@
+{
+  "name": "season-fix-0101",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/shared/football_season.py",
+      "new_sha256": "0df957aff7f867c935b04089f0883f8a230a234b4a6ced9e3eb01fb7fde6ce34",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "new pure function; only scripts/ callers import it, no price, pick, stake or order changes",
+      "worker_test": "tests/test_football_season_helper.py"
+    }
+  ]
+}
