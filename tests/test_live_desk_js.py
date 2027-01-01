@@ -711,6 +711,7 @@ def test_next_to_start_row_text_names_both_teams_with_and_without_logos_and_wome
             mk(logos)(fx)
             now = _dt.datetime.now(_dt.timezone.utc)
             fx["/api/ask/slate?league=ncaaw"]["games"][0]["tip"] = (now + _dt.timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            fx["/api/ask/slate?league=ncaaw"]["games"][0]["day"] = "today"      # the server's own day label: without it a tip 30 minutes out is "tomorrow" between 11:30 PM and midnight Central
         out = _page(tmp_path, mut)
         t = out["text"]
         nx = t[t.index("Next to start today"):]
