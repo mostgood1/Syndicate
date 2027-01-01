@@ -53,8 +53,15 @@ def test_default_off_touches_nothing(monkeypatch):
     assert fg.stamp_rows(rows, "nba", lambda r: [F("line_history", "for")], lambda r: True)["opportunity"] == 1 and rows[0]["funnel_stage"] == "opportunity"
 
 
-def test_watch_without_our_number_is_noted_and_never_opportunity():
-    r = row(p_model=None)
+def test_watch_without_our_number_never_reaches_opportunity_and_says_why():
+    # a projection exists (mean next to the line) but no probability: the projection has not beaten the book
+    r = row(p_model=None); r["projected"] = 35.7; r["line"] = 39.5
     out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True)
-    assert out["funnel_stage"] == "watch" and out["funnel_blocked"] == "no number from us yet" and out["funnel_number_note"] == "No number from us yet"
-    assert "funnel_number_note" not in fg.stage_for(row(), "nba", [F("line_history", "for")], steady=True)
+    assert out["funnel_stage"] == "watch" and out["funnel_projection"] == {"value": 35.7, "line": 39.5}
+    assert out["funnel_number_note"] == "Our projection here hasn't beaten the book, so it doesn't count toward the pick" and out["funnel_blocked"] == out["funnel_number_note"]
+    # no projection at all
+    out = fg.stage_for(row(p_model=None), "nba", [F("line_history", "for")], steady=True)
+    assert out["funnel_stage"] == "watch" and out["funnel_number_note"] == "No number from us yet" and "funnel_projection" not in out
+    # with our number and a clearing price: Opportunity, no note
+    ok = fg.stage_for(row(), "nba", [F("line_history", "for")], steady=True)
+    assert ok["funnel_stage"] == "opportunity" and "funnel_number_note" not in ok
