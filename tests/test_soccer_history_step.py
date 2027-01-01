@@ -217,3 +217,40 @@ def test_current_history_runs_in_the_live_phase_before_the_sim(monkeypatch, tmp_
     names = [s.name for s in module._filter_steps(module._build_soccer_steps(args), "live")]
     assert "soccer_la_liga_history_current" in names
     assert names.index("soccer_la_liga_history_current") < names.index("soccer_la_liga_artifacts")
+
+
+def test_fd_xg_fetch_is_off_by_default_and_only_for_the_big_five(monkeypatch, tmp_path):
+    """Step A of the shot-quality replacement: absent = no step; on = one fetch per big-five league into
+    `<league>/fd_xg/`, a directory nothing reads; no step for any other league."""
+    module = _load_orchestrator()
+    root = tmp_path / "soccer_source"
+    monkeypatch.delenv("SYNDICATE_SOCCER_FD_XG_HISTORY", raising=False)
+    _season_window(module, monkeypatch, 30)
+    for league in ALL_LEAGUES:
+        assert module._soccer_fd_xg_step(league, root, "py") is None
+    monkeypatch.setenv("SYNDICATE_SOCCER_FD_XG_HISTORY", "1")
+    for league in ALL_LEAGUES:
+        step = module._soccer_fd_xg_step(league, root, "py")
+        if league not in ("epl", "la_liga", "bundesliga", "serie_a", "ligue_1"):
+            assert step is None, league
+            continue
+        assert step is not None, league
+        command = list(step.command)
+        assert command[command.index("--kind") + 1] == "matches"
+        assert command[command.index("--out-dir") + 1] == str(root / league / "fd_xg")
+        assert command[command.index("--seasons") + 1] == str(int(module.soccer_default_season(league)))
+    # a fresh file is not refetched
+    target = root / "epl" / "fd_xg"
+    target.mkdir(parents=True)
+    (target / f"matches_{int(module.soccer_default_season('epl'))}.csv").write_text("x\n")
+    assert module._soccer_fd_xg_step("epl", root, "py") is None
+
+
+def test_normalize_match_history_carries_xg_only_when_the_file_has_it():
+    from syndicate.features.soccer.ingestion.match_history import normalize_match_history
+    with_xg = "Date,HomeTeam,AwayTeam,FTHG,FTAG,HxG,AxG\n21/08/2026,Arsenal,Coventry,3,0,1.88,0.2\n"
+    without = "Date,HomeTeam,AwayTeam,FTHG,FTAG\n21/08/2026,Arsenal,Coventry,3,0\n"
+    a = normalize_match_history(with_xg, league="epl", season=2026)[0]
+    b = normalize_match_history(without, league="epl", season=2025)[0]
+    assert (a["home_xg"], a["away_xg"]) == (1.88, 0.2)
+    assert "home_xg" not in b and "away_xg" not in b

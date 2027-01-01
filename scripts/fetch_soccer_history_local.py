@@ -50,6 +50,7 @@ from syndicate.features.soccer.ingestion.player_history import fetch_understat_p
 from syndicate.features.soccer.ingestion.player_history import normalize_asa_players
 from syndicate.features.soccer.ingestion.player_history import normalize_understat_players
 from syndicate.features.soccer.ingestion.player_history import normalize_understat_team_history
+from syndicate.features.soccer.ingestion.player_history import read_understat_status
 
 
 def _write_csv(rows: list[dict], out_path: Path) -> None:
@@ -111,9 +112,39 @@ def understat_status_path(out_dir: Path) -> Path:
     return Path(out_dir).resolve().parent.parent / UNDERSTAT_STATUS_FILENAME
 
 
-def _exit_understat_unavailable(league: str, kind: str, season: int, exc: UnderstatUnavailable) -> None:
+#: `SYNDICATE_UNDERSTAT_DOWN_IS_STALE` (absent = off = today). Understat has been down since 2026-11-18 (the host-wide
+#: status file's `down_since`), so every big-five refresh step exited 1 although ESPN live state and the sim artifacts in
+#: the same run succeeded: the refresh worker logged `SOCCER_RUN_FAILED` about 80 times an hour for an outage that is
+#: already recorded. With the switch on, a step whose ONLY problem is `UnderstatUnavailable` finishes rc 0 and says
+#: `UNDERSTAT_STALE ... shot-quality data stale since <date>` once, on stderr. The stale date stays visible (in that line
+#: and in the status file). Any other failure is still a failure. Status only: no price, pick or artifact changes.
+UNDERSTAT_DOWN_IS_STALE_ENV = "SYNDICATE_UNDERSTAT_DOWN_IS_STALE"
+
+
+def understat_down_is_stale() -> bool:
+    import os
+
+    return str(os.environ.get(UNDERSTAT_DOWN_IS_STALE_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
+def _exit_understat_unavailable(
+    league: str, kind: str, season: int, exc: UnderstatUnavailable, *, out_dir: Path | None = None
+) -> None:
     """A step that could not fetch says so: rc 1, and the last stderr line (what
-    the refresh manifest keeps as `stderr_tail`) names the outage."""
+    the refresh manifest keeps as `stderr_tail`) names the outage.
+
+    With `SYNDICATE_UNDERSTAT_DOWN_IS_STALE` on it RETURNS instead (the caller then returns without writing):
+    rc 0, one `UNDERSTAT_STALE` line that carries the date the outage began."""
+    if understat_down_is_stale():
+        status = read_understat_status(understat_status_path(out_dir)) if out_dir is not None else None
+        since = str((status or {}).get("down_since") or "unknown")
+        print(
+            f"UNDERSTAT_STALE league={league} kind={kind} season={season} down_since={since} "
+            f"{exc.summary()} (finished; shot-quality data stale since {since[:10]}; the previous file is KEPT)",
+            file=sys.stderr,
+            flush=True,
+        )
+        return
     raise SystemExit(
         f"UNDERSTAT_UNAVAILABLE league={league} kind={kind} season={season} {exc.summary()} "
         "(nothing written; the previous file is KEPT and is now stale)"
@@ -157,7 +188,8 @@ def fetch_players(league: str, seasons: list[int], out_dir: Path, *, espn_date_w
             try:
                 raw = fetch_understat_players(league, season, status_path=understat_status_path(out_dir))
             except UnderstatUnavailable as exc:
-                _exit_understat_unavailable(league, "players", season, exc)
+                _exit_understat_unavailable(league, "players", season, exc, out_dir=out_dir)
+                continue  # switch on: stale, nothing written for this season
             rows = normalize_understat_players(raw, league=league, season=season)
         elif espn_date_windows:
             rows = aggregate_season_player_stats(league, date_windows=espn_date_windows)
@@ -195,7 +227,8 @@ def fetch_teams(league: str, seasons: list[int], out_dir: Path) -> None:
         try:
             league_data = fetch_understat_league_data(league, season, status_path=understat_status_path(out_dir))
         except UnderstatUnavailable as exc:
-            _exit_understat_unavailable(league, "teams", season, exc)
+            _exit_understat_unavailable(league, "teams", season, exc, out_dir=out_dir)
+            continue  # switch on: stale, nothing written for this season
         rows = normalize_understat_team_history(league_data, league=league, season=season)
         _write_csv(rows, out_dir / f"teams_{season}.csv")
 

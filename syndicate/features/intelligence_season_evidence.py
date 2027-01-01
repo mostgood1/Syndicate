@@ -444,6 +444,29 @@ def _ncaaf_tables(today: _dt.date) -> list[Table]:
     return [table]
 
 
+_UNDERSTAT_LEAGUES = frozenset({"epl", "la_liga", "bundesliga", "serie_a", "ligue_1"})
+
+
+def understat_down_since() -> str | None:
+    """The `down_since` day (YYYY-MM-DD) from the Understat outage marker, or None when the source is up or unknown.
+
+    Display only: read from the marker the fetch steps already write (`soccer_source/_understat_status.json`).
+    Unknown or unreadable is None (no label), never a guess."""
+    bases = [data_root() / "soccer_source"]
+    override = str(os.environ.get("SYNDICATE_SOCCER_SOURCE_ROOT") or "").strip()
+    if override:
+        bases.insert(0, Path(override))
+    for base in bases:
+        try:
+            payload = json.loads((base / "_understat_status.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(payload, dict) and payload.get("state") == "down":
+            since = str(payload.get("down_since") or "")[:10]
+            return since or "unknown"
+    return None
+
+
 def _soccer_player_tables() -> list[Table]:
     """Current-season per-player rates, one table per league (``<league>/players/players_<season>.csv``)."""
     base_dirs = [data_root() / "soccer_source"]
@@ -1023,6 +1046,12 @@ def soccer_player_signals(candidate: dict[str, Any], today: _dt.date) -> list[di
         if row is None:
             continue
         status = season_status("soccer", table.as_of, today)
+        # Understat (xG/xA/shots) has been unreachable: the rates end at the file's date but read "current".
+        stale_since = understat_down_since() if table.family.split(":", 1)[-1] in _UNDERSTAT_LEAGUES else None
+        stale_note = (
+            f"shot-quality data ends {table.as_of.isoformat() if table.as_of else 'on an unknown date'}"
+            f" (Understat down since {stale_since})"
+        ) if stale_since else None
         qualified = [r for r in table.rows.values() if (_num(r.get("minutes")) or 0.0) >= 270.0]
         signals = []
         for spec in _SOCCER_PLAYER_METRICS:
@@ -1053,6 +1082,7 @@ def soccer_player_signals(candidate: dict[str, Any], today: _dt.date) -> list[di
                     "season_status": status,
                     "as_of": table.as_of.isoformat() if table.as_of else None,
                     "source": table.path.name if table.path else None,
+                    **({"stale_note": stale_note} if stale_note else {}),
                 }
             )
         return signals
@@ -1146,6 +1176,9 @@ def season_evidence_text(signals: list[dict[str, Any]], *, limit_metrics: int = 
     if pitches and not sample:
         sample = f", {pitches[0]:,} pitches"
     caveat = "" if mixed else "; ".join(_STATUS_NOTE[s] for s in sorted(statuses) if s in _STATUS_NOTE)
+    stale_notes = sorted({str(s["stale_note"]) for s in shown if s.get("stale_note")})
+    if stale_notes:
+        caveat = "; ".join(x for x in (caveat, *stale_notes) if x)
     head = f"Season metrics{sample}"
     if caveat:
         head += f" ({caveat})"
