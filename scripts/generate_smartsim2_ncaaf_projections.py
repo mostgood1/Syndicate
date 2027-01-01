@@ -554,6 +554,7 @@ from syndicate.features.ncaaf.total_anchor import apply_margin_shift as _apply_m
 from syndicate.features.ncaaf.total_anchor import margin_anchor_alpha as _margin_anchor_alpha  # noqa: E402
 from syndicate.features.ncaaf.total_anchor import solve_margin_shift as _solve_margin_anchor  # noqa: E402
 from syndicate.features.ncaaf import total_target as _total_target  # noqa: E402
+from syndicate.features.shared.football_shape_output import ShapeAccumulator, shape_enabled  # noqa: E402
 from syndicate.features.ncaaf.total_level import (  # noqa: E402
     NCAAF_TOTAL_LEVEL_SHRINK,
     shrink_rating_level,
@@ -1453,6 +1454,7 @@ class _SwappedOutput:
         self.seed = getattr(output, "seed", None)
         self.input_state = getattr(output, "input_state", None)
         self.final_score = {"home": output.final_score["away"], "away": output.final_score["home"]}
+        self.drive_log = getattr(output, "drive_log", None)
         self.quarter_log = tuple(
             {**entry, "home_points": entry.get("away_points"), "away_points": entry.get("home_points")}
             for entry in (getattr(output, "quarter_log", None) or ())
@@ -1513,6 +1515,7 @@ def build_projection(
     sp_index: dict[str, tuple[float, float]] | None = None,
     sp_means: tuple[float, float] = (0.0, 0.0),
     segment_accumulator: FootballSegmentAccumulator | None = None,
+    shape_accumulator: ShapeAccumulator | None = None,
     neutral_site: bool = False,
     market_total: float | None = None,
     market_margin: float | None = None,
@@ -1748,6 +1751,9 @@ def build_projection(
         # is untouched; None unless the flag is on.
         if segment_accumulator is not None:
             segment_accumulator.add(output)
+        if shape_accumulator is not None:
+            # `swap` maps the neutral-site swapped run's drive owners back to the real home/away labels.
+            shape_accumulator.add(output, swapped=swap)
 
     if symmetric:
         rating_source += "+neutral_site_symmetric"
@@ -2030,6 +2036,7 @@ def main() -> None:
             continue
         game_id = str(cfbd_game.get("id") or f"{args.season}_{args.week}_{home_team}_{away_team}".replace(" ", "_"))
         segment_accumulator = FootballSegmentAccumulator() if segments_enabled else None
+        shape_accumulator = ShapeAccumulator() if (segments_enabled and shape_enabled()) else None
         projection = build_projection(
             season=args.season,
             week=args.week,
@@ -2042,6 +2049,7 @@ def main() -> None:
             rating_source=rating_source,
             seeds=args.seeds,
             segment_accumulator=segment_accumulator,
+            shape_accumulator=shape_accumulator,
             neutral_site=bool(cfbd_game.get("neutralSite")),
             market_total=(
                 (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_total")
@@ -2059,6 +2067,10 @@ def main() -> None:
         if segment_accumulator is not None:
             block = segment_accumulator.payload()
             if block is not None:
+                if shape_accumulator is not None:
+                    shape_block = shape_accumulator.payload()
+                    if shape_block is not None:
+                        block = {**block, "shape": shape_block}
                 segment_blocks[str(game_id)] = block
         log(f"PROJECTED {away_team} @ {home_team} -> {projection.home_score_mean:.1f}-{projection.away_score_mean:.1f}")
 
