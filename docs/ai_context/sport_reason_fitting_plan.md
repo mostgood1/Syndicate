@@ -210,3 +210,15 @@ Counted as audits, not new tries. Leads: NHL `role` on goals/assists/points; NFL
 Method: price-matched. For each fire, the comparison is the mean outcome (win minus the 3 h no-vig chance of the SAME side) of plays that did NOT fire that lead, taken on the same side in the same market, same line and same 5-point chance bucket. The fire's added value is its own mean minus that reference, over the fires that have a comparison. Game-clustered bootstrap, 2,000 draws, seed 20270101.
 Read twice: (1) training file (slates to 12-13), (2) the later games already read for each sport (12-14 to 12-28/30 holdout file), with the line-history stance computed on training plus holdout together, read by slate.
 What counts as SURVIVING, fixed before any number is seen: price-matched added >= +1.0 point with one-sided p < .10 on training, AND price-matched added > 0 on the later games. MOSTLY PRICE MIX: price-matched added < +0.5 on training, or less than half the unmatched added. Anything between is UNCLEAR. The NFL later read is only 33 games (it can see effects above about +17), so an NFL later result can only contradict (a negative), never confirm.
+
+### AUDIT result (`scripts/sport_reason_audit_leads.py`, run 2027-01-01 ~07:15Z; audits, not tries)
+The unmatched numbers reproduce the registry's (NHL +2.5, NFL +6.2 on 440 plays, NBA +4.6 on the under cell), so the fire rules are the same plays.
+| lead | window | fires / games | unmatched | price-matched | verdict against the rule fixed above |
+|---|---|---|---|---|---|
+| NHL role (goals, assists, points) | training | 7,795 / 495 | +2.94 [+1.79, +4.08] | +1.16 [+0.01, +2.30], p .024 | SURVIVES (matched >= +1.0, p < .10), but under half of the unmatched edge is left |
+| | later games | 1,200 / 111 | +4.30 [+1.23, +7.38] | +4.31 [+1.18, +7.38], p .002 | agrees, larger |
+| NFL under after a line jump, steady snaps | training | 440 / 113 | +6.16 [+0.72, +11.43] | +4.73 [-0.53, +9.64], p .043 | meets the letter (p < .10) |
+| | later games | 83 / 26 | +4.78 [-8.00, +16.50] | +0.01 [-14.51, +13.00] | no support; this window could only contradict |
+| NBA under after a line jump, steady minutes | training | 723 / 249 | +4.34 [-0.38, +8.63] | +1.32 [-3.46, +5.74], p .28 | MOSTLY PRICE MIX (under half of the unmatched edge; p fails) |
+| | later games | 230 / 74 | +0.92 [-8.05, +9.97] | -1.95 [-10.97, +7.29] | contradicts |
+Reading: NHL role is the only lead that holds at the same price, in both windows. NBA's lead is mostly price mix and does not hold later. NFL is an early lead (Watch only) with a training signal that is thin (interval touches zero) and nothing on the later games.
