@@ -33,6 +33,7 @@ ENV = "SYNDICATE_COLLEGE_LIVE_LINES"
 NBA = False
 FOOTBALL = False                         # --ncaaf: quote files are named by the game's UTC date, and a bowl's home/away is only ESPN's listing order
 BOX = "live_box_nba.json"                  # the live box that names the games when NBA is set (--nhl points it at the NHL one)
+NHL = False                              # --nhl: the NHL file also records its dropped-row counts
 FOLDER, OUTNAME = "ncaab_source", "live_total_lines_ncaab.json"      # --women switches these to the women's folder and file
 
 
@@ -128,21 +129,41 @@ def name_map(scoreboards: list[dict], keyfn=key) -> dict:
     return out
 
 
-def fleet_quotes(lines: list[str]):
-    """Yield (home, away, commence_ts, segment, book, side, line, price, at_ts) for totals rows of the quote log."""
+def _at_of(r: dict) -> tuple[float, bool]:
+    """(time, checked_only). The book's own update time when the log has one. NHL rows carry `book_updated_at: null` (measured 2026-12-31: 18,793 of 18,793 rows), and the log writes a row every
+    poll, so `captured_at` is when WE CHECKED the line, not when the book moved it: the flag travels to the output so no card says "last moved" for it."""
+    if r.get("book_updated_at"):
+        return _ts(r["book_updated_at"]), False
+    if not NHL:      # every other league keeps its old rule: a row with no book time is not used (it is counted, as "no_book_updated_at")
+        raise LookupError("no_book_updated_at")
+    return _ts(r["captured_at"]), True
+
+
+def fleet_quotes(lines: list[str], drops: dict | None = None):
+    """Yield (home, away, commence_ts, segment, book, side, line, price, at_ts, source) for totals rows of the quote log. `source` is "fleet", or "fleet_checked" when the row has no
+    book_updated_at (at_ts is then our check time). `drops`, when given, counts every totals row that cannot be used, by reason (a row is never dropped without a count)."""
+    def drop(why: str) -> None:
+        if drops is not None:
+            drops[why] = drops.get(why, 0) + 1
     for ln in lines:
         try:
             r = json.loads(ln)
         except ValueError:
+            drop("unreadable_json_line")
             continue
         if r.get("kind") != "game" or r.get("market") != "totals" or r.get("segment") not in SEG or r.get("selection") not in ("over", "under"):
             continue
         if r.get("line") is None or r.get("price") is None:
+            drop("missing_line_or_price")
             continue
         try:
-            yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SEG[r["segment"]], str(r["bookmaker"]).lower(), r["selection"], float(r["line"]), r["price"], _ts(r["book_updated_at"]), "fleet")
-        except (KeyError, ValueError):
-            continue
+            at, checked = _at_of(r)
+            yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SEG[r["segment"]], str(r["bookmaker"]).lower(), r["selection"], float(r["line"]), r["price"], at,
+                   "fleet_checked" if checked else "fleet")
+        except LookupError as exc:
+            drop(exc.args[0] if isinstance(exc, LookupError) and not isinstance(exc, KeyError) else f"missing_field_{exc.args[0]}")
+        except (ValueError, TypeError):
+            drop("unparseable_time_or_number")
 
 
 def spread_quotes(lines: list[str]):
@@ -160,8 +181,8 @@ def spread_quotes(lines: list[str]):
         if r.get("line") is None or r.get("price") is None:
             continue
         try:
-            yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SPREAD_SEG[r["segment"]], book, r["selection"], float(r["line"]), r["price"], _ts(r["book_updated_at"]))
-        except (KeyError, ValueError):
+            yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SPREAD_SEG[r["segment"]], book, r["selection"], float(r["line"]), r["price"], _at_of(r)[0])
+        except (LookupError, ValueError, TypeError):   # LookupError covers KeyError and the "no_book_updated_at" from _at_of: one bad row is skipped, never ends the pass
             continue
 
 
@@ -233,8 +254,8 @@ def probe_quotes(lines: list[str]):
                                 continue
 
 
-def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
-    """Pure. quotes: iterable of the tuples above. Returns (games, skipped)."""
+def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None, drops: dict | None = None):
+    """Pure. quotes: iterable of the tuples above. Returns (games, skipped). `drops`, when given, also counts the rows set aside before tip-off."""
     skipped: dict = {}
     last: dict = {}
     for home, away, ct, seg, book, side, line, price, at, src in quotes:
@@ -244,6 +265,8 @@ def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
             skipped[why] = skipped.get(why, 0) + 1
             continue
         if at < ct:
+            if drops is not None:
+                drops["before_tip_off"] = drops.get("before_tip_off", 0) + 1
             continue                      # a pregame quote is never "live"
         k = (eid, seg, book, side)
         if k not in last or at >= last[k][0]:
@@ -253,7 +276,7 @@ def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
         b = books.setdefault(eid, {}).setdefault(seg, {}).setdefault(book, {"book": book})
         b[side] = price
         if "at" not in b or at > b["at"]:
-            b.update(at=at, line=line, source=src)
+            b.update(at=at, line=line, source="fleet" if src == "fleet_checked" else src, at_is_checked=(src == "fleet_checked"))
     iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
     games: dict = {}
     for eid, segs in books.items():
@@ -266,6 +289,8 @@ def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
             newest_seen = max([t for t in sn.values() if t] or [0])
             def _row(b, live=live, sn=sn, newest_seen=newest_seen):
                 d = {"book": b["book"], "line": b["line"], "over": b.get("over"), "under": b.get("under"), "at": iso(b["at"]), "live": b in live, "source": b["source"]}
+                if b.get("at_is_checked"):
+                    d["at_is_checked"] = True      # `at` is when we last CHECKED this book's line (the log has no move time for it)
                 if sn.get(b["book"]):
                     d["seen"] = iso(sn[b["book"]])
                     d["gone"] = newest_seen - sn[b["book"]] > GONE_S      # our latest pull did not list this book's line
@@ -275,6 +300,8 @@ def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
                 entry["checked"] = iso(newest_seen)
             if pick:
                 entry.update(fresh=True, book=pick["book"], line=pick["line"], over=pick.get("over"), under=pick.get("under"), at=iso(pick["at"]), source=pick["source"])
+                if pick.get("at_is_checked"):
+                    entry["at_is_checked"] = True
                 if sn.get(pick["book"]):
                     entry["seen"] = iso(sn[pick["book"]])
             elif len(live) >= 3:
@@ -282,6 +309,8 @@ def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
                 near = [b for b in live if b["line"] == med and b.get("over") is not None and b.get("under") is not None]
                 ref = near[0] if near else live[0]
                 entry.update(fresh=True, book="median of %d books" % len(live), line=med, over=ref.get("over"), under=ref.get("under"), at=iso(max(b["at"] for b in live)), source=ref["source"])
+                if all(b.get("at_is_checked") for b in live):
+                    entry["at_is_checked"] = True
             else:
                 entry.update(fresh=False, why="no preferred book (Fanatics, DraftKings) and fewer than 3 others updated within two minutes of the freshest book")
             games.setdefault(eid, {})[seg] = entry
@@ -516,7 +545,9 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
     probe_lines: list[str] = []
     for p in (probe_files(probe_dir, now) if probe_dir else []):
         probe_lines += tail_lines(p, PROBE_TAIL_BYTES)
-    quotes = list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines))
+    drops: dict = {}
+    quotes = list(fleet_quotes(fleet_lines, drops)) + list(probe_quotes(probe_lines))
+    n_totals = len(quotes)
     states: list[dict] = []
     for d in qdays:
         try:
@@ -525,7 +556,9 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
         except (OSError, ValueError):
             pass
     seen = seen_map(states, event_names(fleet_lines), names, keyfn) if states else {}
-    games, skipped = build(quotes, names, time.time(), keyfn, seen)
+    games, skipped = build(quotes, names, time.time(), keyfn, seen, drops)
+    for why, n in skipped.items():
+        drops[why] = drops.get(why, 0) + n
     spreads = {} if NBA else build_spreads(list(spread_quotes(fleet_lines)), names, time.time(), keyfn,
                                            seen_map(states, event_names(fleet_lines), names, keyfn, "spreads", SPREAD_SEG) if states else {})
     qfiles = [qdir / f"{d}.jsonl" for d in qdays]
@@ -538,6 +571,12 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
                 spreads.setdefault(eid, {}).setdefault(seg, entry)
     doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped,
            "pre": pre, "spreads": spreads}
+    if NHL:      # only the NHL file carries the count: the college and NBA files stay byte-identical
+        doc["dropped"] = dict(sorted(drops.items()))
+        doc["rows_read"] = n_totals
+    print(f"live total lines {OUTNAME}: totals rows read {n_totals}, games written {len(games)}, dropped {dict(sorted(drops.items())) or 'none'}", flush=True)
+    if not games and n_totals:
+        print(f"WARNING {OUTNAME}: {n_totals} totals rows read but no game written (see dropped above)", flush=True)
     out = root / "scenario" / OUTNAME
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
@@ -558,13 +597,13 @@ def main() -> int:
     ap.add_argument("--ncaaf", action="store_true", help="college football (ncaaf_source quotes; ids and names from scenario/live_box_ncaaf.json) into live_total_lines_ncaaf.json")
     ap.add_argument("--women", action="store_true", help="the women's folder (wncaab_source) and file live_total_lines_wncaab.json")
     a = ap.parse_args()
-    global FOLDER, OUTNAME, NBA, BOX, FOOTBALL
+    global FOLDER, OUTNAME, NBA, BOX, FOOTBALL, NHL
     if a.women:
         FOLDER, OUTNAME = "wncaab_source", "live_total_lines_wncaab.json"
     if a.nba:
         FOLDER, OUTNAME, NBA = "nba_source", "live_total_lines_nba.json", True
     if a.nhl:
-        FOLDER, OUTNAME, NBA, BOX = "nhl_source", "live_total_lines_nhl.json", True, "live_box_nhl.json"
+        FOLDER, OUTNAME, NBA, BOX, NHL = "nhl_source", "live_total_lines_nhl.json", True, "live_box_nhl.json", True
     if a.ncaaf:
         FOLDER, OUTNAME, NBA, BOX, FOOTBALL = "ncaaf_source", "live_total_lines_ncaaf.json", True, "live_box_ncaaf.json", True
     if not enabled():
@@ -577,8 +616,25 @@ def main() -> int:
         from syndicate.features.shared.refresh_state_store import data_root
         root = Path(data_root())
     probe = Path(a.probe_dir).expanduser() if a.probe_dir else None
+    if a.nhl:      # the alias map is what joins "Montréal" to "Montreal": make the repo importable whatever --root says (other leagues keep their old import behaviour)
+        here = Path(__file__).resolve().parents[1]      # an installed copy (for example under ml_refresh/scripts) has no package beside it: look where the fleet checkout is
+        for cand in (here, Path(os.environ.get("SYNDICATE_REPO_ROOT") or "/nonexistent"), Path.home() / "Syndicate"):
+            if (cand / "syndicate" / "features" / "shared" / "team_aliases.py").is_file():
+                sys.path.insert(0, str(cand))
+                print(f"nhl live total lines: club alias map from {cand}", flush=True)
+                break
+        else:
+            print("WARNING nhl live total lines: no repo with the club alias map found (tried beside the script, $SYNDICATE_REPO_ROOT, ~/Syndicate): clubs spelled differently will not join", flush=True)
+    keyfn = canon_key if (a.normalize_names or a.nhl) else key      # ESPN and the odds feed spell NHL clubs differently ("St. Louis" / "St Louis", "Montreal" / "Montréal"): the alias map joins them
     while True:
-        n = one_pass(root, probe, canon_key if a.normalize_names else key)
+        try:
+            n = one_pass(root, probe, keyfn)
+        except Exception as exc:  # noqa: BLE001 -- one bad pass must not end a --loop run
+            if a.once or not a.loop:
+                raise
+            print(f"PASS FAILED {type(exc).__name__}: {exc}", flush=True)
+            time.sleep(a.loop)
+            continue
         print(f"college live total lines for {n} game(s)", flush=True)
         if a.once or not a.loop:
             return 0

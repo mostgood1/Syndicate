@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 SPEC = importlib.util.spec_from_file_location("wltn", Path(__file__).resolve().parents[1] / "scripts" / "write_live_total_lines_ncaab.py")
 W = importlib.util.module_from_spec(SPEC)
@@ -97,7 +98,7 @@ def test_nhl_mode_names_games_from_the_nhl_box_and_writes_its_own_file(monkeypat
     from datetime import datetime, timedelta, timezone
     from zoneinfo import ZoneInfo
     monkeypatch.setenv(W.ENV, "1")
-    monkeypatch.setattr(W, "FOLDER", W.FOLDER); monkeypatch.setattr(W, "OUTNAME", W.OUTNAME); monkeypatch.setattr(W, "NBA", W.NBA); monkeypatch.setattr(W, "BOX", W.BOX)
+    monkeypatch.setattr(W, "FOLDER", W.FOLDER); monkeypatch.setattr(W, "OUTNAME", W.OUTNAME); monkeypatch.setattr(W, "NBA", W.NBA); monkeypatch.setattr(W, "BOX", W.BOX); monkeypatch.setattr(W, "NHL", W.NHL)
     now = datetime.now(timezone.utc)
     (tmp_path / "scenario").mkdir()
     (tmp_path / "scenario" / "live_box_nhl.json").write_text(json.dumps({"games": {"77": {"home": "Dallas Stars", "away": "New York Rangers"}}}))
@@ -131,3 +132,80 @@ def test_ncaaf_mode_matches_a_neutral_site_bowl_in_either_order_and_reads_the_ut
     assert W.main() == 0
     doc = json.loads((tmp_path / "scenario" / "live_total_lines_ncaaf.json").read_text())
     assert doc["games"]["88"]["g"]["books"][0]["line"] == 47.5
+
+
+def _nhl_row(home, away, side, line, price, captured, book="fanatics", ct="2026-12-31T23:10:00+00:00"):
+    """A real NHL quote row: `book_updated_at` is null (measured 2026-12-31: 18,793 of 18,793 rows)."""
+    return json.dumps({"captured_at": captured, "book_updated_at": None, "kind": "game", "market": "totals", "segment": "full", "selection": side, "line": line, "price": price,
+                       "bookmaker": book, "home_team": home, "away_team": away, "commence_time": ct})
+
+
+def test_nhl_rows_without_book_updated_at_are_used_flagged_as_checked_and_dropped_rows_are_counted(monkeypatch):
+    monkeypatch.setattr(W, "NHL", True)
+    lines = [_nhl_row("Utah Mammoth", "Colorado Avalanche", "over", 4.5, -120, "2027-01-01T00:37:10Z"),
+             _nhl_row("Utah Mammoth", "Colorado Avalanche", "under", 4.5, 100, "2027-01-01T00:37:10Z"),
+             _nhl_row("Utah Mammoth", "Colorado Avalanche", "over", None, -120, "2027-01-01T00:37:10Z"),      # no line
+             _nhl_row("Utah Mammoth", "Colorado Avalanche", "over", 4.5, -120, "not a time"),                 # unreadable stamp
+             "{broken"]
+    drops: dict = {}
+    qs = list(W.fleet_quotes(lines, drops))
+    assert len(qs) == 2 and qs[0][-1] == "fleet_checked"
+    assert drops == {"missing_line_or_price": 1, "unparseable_time_or_number": 1, "unreadable_json_line": 1}
+    names = W.name_map([{"games": [{"event_id": "9", "home": {"name": "Utah Mammoth"}, "away": {"name": "Colorado Avalanche"}}]}])
+    g, _sk = W.build(qs, names, 0, W.key, None, drops)
+    e = g["9"]["g"]
+    assert e["fresh"] and e["book"] == "fanatics" and e["line"] == 4.5 and e["at_is_checked"] is True and e["books"][0]["at_is_checked"] is True and e["source"] == "fleet"
+
+
+def test_rows_with_a_book_time_are_unchanged_and_carry_no_checked_flag():
+    lines = [row("Duke Blue Devils", "Campbell Fighting Camels", "full", "draftkings", s, 150.5, -110, "2026-12-29T21:00:30+00:00") for s in ("over", "under")]
+    g, _ = W.build(W.fleet_quotes(lines), NAMES, 0)
+    assert "at_is_checked" not in g["4001"]["g"] and "at_is_checked" not in g["4001"]["g"]["books"][0]
+    assert g["4001"]["g"]["source"] == "fleet"
+
+
+def test_pre_tip_rows_are_counted_not_silently_dropped(monkeypatch):
+    monkeypatch.setattr(W, "NHL", True)
+    lines = [_nhl_row("Utah Mammoth", "Colorado Avalanche", s, 4.5, -110, "2026-12-31T20:00:00Z") for s in ("over", "under")]
+    drops: dict = {}
+    names = W.name_map([{"games": [{"event_id": "9", "home": {"name": "Utah Mammoth"}, "away": {"name": "Colorado Avalanche"}}]}])
+    g, _ = W.build(W.fleet_quotes(lines), names, 0, W.key, None, drops)
+    assert g == {} and drops == {"before_tip_off": 2}
+
+
+def test_nhl_mode_joins_st_louis_and_montreal_spellings_and_writes_drop_counts(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setenv(W.ENV, "1")
+    for k in ("FOLDER", "OUTNAME", "NBA", "BOX", "NHL"):
+        monkeypatch.setattr(W, k, getattr(W, k))
+    now = datetime.now(timezone.utc)
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "live_box_nhl.json").write_text(json.dumps({"games": {"1": {"home": "Vegas Golden Knights", "away": "St. Louis Blues"},
+                                                                                        "2": {"home": "Tampa Bay Lightning", "away": "Montreal Canadiens"}}}))
+    q = tmp_path / "nhl_source" / "tracking" / "book_quotes"
+    q.mkdir(parents=True)
+    at = (now - timedelta(seconds=20)).isoformat(timespec="seconds")
+    ct = (now - timedelta(hours=1)).isoformat(timespec="seconds")
+    rows = [_nhl_row(h, a, s, 5.5, -110, at, ct=ct) for h, a in (("Vegas Golden Knights", "St Louis Blues"), ("Tampa Bay Lightning", "Montréal Canadiens")) for s in ("over", "under")]
+    (q / f"{now.astimezone(ZoneInfo('America/New_York')).date().isoformat()}.jsonl").write_text("\n".join(rows) + "\n")     # the writer reads ET-dated files (a UTC-dated name fails between 00:00Z and 05:00Z)
+    monkeypatch.setattr("sys.argv", ["x", "--root", str(tmp_path), "--nhl", "--once"])
+    assert W.main() == 0
+    doc = json.loads((tmp_path / "scenario" / "live_total_lines_nhl.json").read_text())
+    assert set(doc["games"]) == {"1", "2"} and doc["rows_read"] == 4 and doc["dropped"] == {} and doc["games"]["1"]["g"]["at_is_checked"] is True
+
+
+def test_other_leagues_still_ignore_a_row_with_no_book_time_but_now_count_it():
+    lines = [_nhl_row("Duke Blue Devils", "Campbell Fighting Camels", s, 150.5, -110, "2026-12-29T21:00:30+00:00") for s in ("over", "under")]
+    drops: dict = {}
+    assert list(W.fleet_quotes(lines, drops)) == [] and drops == {"no_book_updated_at": 2}
+
+
+def test_spread_row_with_no_book_time_is_skipped_for_every_league(monkeypatch):
+    """A college or NBA spread row with no book_updated_at used to be skipped; _at_of raises LookupError for it, which must not end the pass."""
+    monkeypatch.setattr(W, "NHL", False)
+    base = {"kind": "game", "market": "spreads", "segment": "full", "selection": "home", "line": -3.5, "price": -110, "bookmaker": "draftkings", "home_team": "Duke", "away_team": "Campbell", "commence_time": "2026-12-29T20:00:00+00:00"}
+    bad = json.dumps(dict(base, book_updated_at=None), separators=(",", ":"))
+    missing = json.dumps(dict(base), separators=(",", ":"))
+    good = json.dumps(dict(base, book_updated_at="2026-12-29T21:00:30+00:00"), separators=(",", ":"))
+    got = list(W.spread_quotes([bad, missing, good, bad]))
+    assert len(got) == 1 and got[0][4] == "draftkings"

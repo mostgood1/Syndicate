@@ -12,6 +12,7 @@ from syndicate.features.scenario.live_nba_talk import dec_of, fmt_price
 OLD_S = 180                     # a quote we last checked longer ago than this is "old": shown, never turned into a chance
 BE_110 = 1 / dec_of(-110)       # the break-even of a -110 price
 EXCHANGES = ("kalshi", "polymarket", "novig", "prophetx")
+NEVER_LEAD = ("mybookie",)      # not a book Amyn bets at (2026-12-31): shown in the list, never the best number or the Fanatics-vs-middle lead. Used for hockey only
 
 
 def _age(r) -> float | None:
@@ -90,8 +91,22 @@ def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, 
             else:
                 t += "."
             L.append(t)
-    ov = [r for r in use if r.get("over") is not None]
-    un = [r for r in use if r.get("under") is not None]
+    hockey = unit == "goal"
+    if hockey:
+        # HOCKEY (2026-12-31, coordinator): the best over and under come only from books AT THE MAIN NUMBER; another number is an "alternate line". The main number is the rail's rule (display
+        # `live_rail`, "alternate line, main is N"): Fanatics' line, else DraftKings', else the books' middle. MyBookie never leads.
+        fan_ok = fan is not None and fan.get("line") is not None and not fan.get("gone")
+        dk = next((r for r in use if "draftking" in str(r.get("book") or "").lower()), None)
+        main = float(fan["line"]) if fan_ok else (float(dk["line"]) if dk is not None else mid)
+        out["main_line"] = main
+        leadable = [r for r in use if not any(x in str(r.get("book") or "").lower() for x in NEVER_LEAD)]
+        pool = [r for r in leadable if float(r["line"]) == main]
+        alts = [r for r in leadable if float(r["line"]) != main]
+        out["alternate_lines"] = [{"book": r["book"], "line": float(r["line"]), "over": r.get("over"), "under": r.get("under")} for r in alts]
+    else:
+        pool = use
+    ov = [r for r in pool if r.get("over") is not None]
+    un = [r for r in pool if r.get("under") is not None]
     best = {}
     if ov:
         r = min(ov, key=lambda x: (float(x["line"]), -dec_of(x["over"])))
@@ -106,6 +121,9 @@ def total_read(rows: list[dict], g: dict | None, kind: str, model: dict | None, 
             d = b["from_middle"]
             where = "at the middle" if d == 0 else f"{abs(d):g} {unit}{'s' if abs(d) != 1 else ''} {'below' if d < 0 else 'above'} the middle"
             L.append(f"Best {side}: {side} {_fmt(b['line'])} at {fmt_price(b['price'])} ({'Fanatics' if b['fanatics'] else b['book'] + ', not Fanatics'}), {where}.")
+    if hockey and out.get("alternate_lines"):
+        alt_txt = "; ".join(f"{a['book']} {_fmt(a['line'])} (over {fmt_price(a['over']) if a.get('over') is not None else '-'}, under {fmt_price(a['under']) if a.get('under') is not None else '-'})" for a in out["alternate_lines"])
+        L.append(f"Alternate line, main is {_fmt(out['main_line'])}: {alt_txt}. Not a like-for-like price.")
     look = _look_for(use, mid, g, kind, model, old)
     out["look_for"] = look
     L.extend(look.get("lines", []))
