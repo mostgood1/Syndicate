@@ -565,6 +565,14 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
             out["our_number"] = ours
         if live:
             out["our_live"] = live
+    try:      # who is out, from the one shared reader (the game page calls the same function); nothing is shown when the feed has nothing for the game
+        from syndicate.features.scenario import availability as AV
+        av = AV.for_game(root, sport, game, now)
+        al = AV.lines(av)
+        if al:
+            out["availability"] = {"title": "Who is out", "lines": al, "read_at": av.get("read_at"), "read_age_minutes": av.get("read_age_minutes")}
+    except Exception:  # noqa: BLE001
+        pass
     if sport == "ncaaf" and out.get("our_number") and out["our_number"].get("record_lines"):      # the evaluation owner's record for a spot like this one (scenario/season_record_cards.json); hidden until it has text for this game
         out["season_record"] = {"title": "Our record in spots like this", "lines": out["our_number"]["record_lines"]}
     elif sport != "ncaaf":

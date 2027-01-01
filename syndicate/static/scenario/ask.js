@@ -620,6 +620,7 @@
       if (!blk || !blk.sections) return;
       blk.sections.forEach(function (sec) { var oc = el("div", "cp-card"); oc.appendChild(el("div", "cp-flag-t", sec.h)); (sec.lines || []).forEach(function (t) { oc.appendChild(el("div", "cp-sub", t)); }); box.appendChild(oc); });
     });
+    if (c.availability && c.availability.lines) { var av = el("div", "cp-card"); av.appendChild(el("div", "cp-flag-t", c.availability.title || "Who is out")); c.availability.lines.forEach(function (t) { av.appendChild(el("div", "cp-sub", t)); }); box.appendChild(av); }
     if (c.season_record && c.season_record.lines) { var sr = el("div", "cp-card"); sr.appendChild(el("div", "cp-flag-t", c.season_record.title || "Our season record")); c.season_record.lines.forEach(function (t) { sr.appendChild(el("div", "cp-sub", t)); }); box.appendChild(sr); }      // hidden until the evaluation file exists
     if (an) box.appendChild(el("div", "cp-sub" + (an.old ? " cp-bad" : ""), an.text));
     ["ml", "spread", "total"].forEach(function (k) {
