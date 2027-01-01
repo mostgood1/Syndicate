@@ -583,6 +583,163 @@ def _props_table_groups(props_game: dict[str, Any] | None, away_tri: str, home_t
     return table_groups, items[:4]
 
 
+_DISPLAY_CACHE_TTL_SECONDS = 60.0
+_display_cache: dict[tuple[str, str], tuple[float, Any]] = {}
+
+
+def _display_cached(kind: str, selected_date: str, loader: Any) -> Any:
+    """A short per-process cache for the display-only reads below (9 smart-sim files per page build otherwise)."""
+    now = time.time()
+    hit = _display_cache.get((kind, selected_date))
+    if hit is not None and now - hit[0] < _DISPLAY_CACHE_TTL_SECONDS:
+        return hit[1]
+    try:
+        value = loader()
+    except Exception:
+        value = None
+    _display_cache[(kind, selected_date)] = (now, value)
+    return value
+
+
+def _projection_index(selected_date: str) -> Any:
+    """The shared NBA pregame projection index: the one the rail chips and the Layer 2 board read."""
+    from syndicate.features.shared.nba_game_projections import load_nba_game_projections
+
+    return _display_cached("projection", selected_date, lambda: load_nba_game_projections(selected_date))
+
+
+def _sim_display(selected_date: str, row: dict[str, Any], home_tri: str, away_tri: str) -> dict[str, Any]:
+    """DISPLAY ONLY: OUR projection for the game, from the same smart-sim artifact the home rail and the board use.
+
+    Never the book's line. `sim.score` falls back to a score worked out from the book's total and spread when the sim
+    payload has none (NBA's `cards_sim_detail` carries no `score`), so a page that shows `sim.score` shows the market
+    as ours. This block is what the page shows instead; with no projection it says so (`available: False`).
+    """
+    empty = {
+        "available": False,
+        "source": None,
+        "label": "No projection yet",
+        "away_mean": None,
+        "home_mean": None,
+        "total_mean": None,
+        "margin_mean": None,
+        "p_home_win": None,
+        "p_away_win": None,
+        "sims": None,
+        "periods": {},
+        # The page's per-market "Sim EV" is a hard-coded 0.0 in `betting` (no EV is computed on this page).
+        "ev_available": False,
+    }
+    try:
+        index = _projection_index(selected_date)
+        if index is None:
+            return empty
+        entry = index.lookup(row.get("home_team"), row.get("visitor_team"), row.get("commence_time"))
+        if entry is None:
+            entry = index.lookup(home_tri, away_tri, row.get("commence_time"))
+        dist = getattr(entry, "dist", None) if entry is not None else None
+        if not isinstance(dist, dict) or not isinstance(dist.get("segments"), dict):
+            return empty
+        from syndicate.features.shared.game_chip_intervals import _segment_means
+
+        total, margin = _segment_means(dist["segments"].get("full"))
+        if total is None or margin is None:
+            return empty
+        win = _safe_float(getattr(entry, "p_home_win", None))
+        periods: dict[str, Any] = {}
+        for key in ("q1", "q2", "q3", "q4"):
+            q_total, q_margin = _segment_means(dist["segments"].get(key))
+            if q_total is not None and q_margin is not None:
+                periods[key] = {
+                    "total_mean": round(q_total, 1),
+                    "margin_mean": round(q_margin, 1),
+                    "away_mean": round((q_total - q_margin) / 2.0, 1),
+                    "home_mean": round((q_total + q_margin) / 2.0, 1),
+                }
+        return {
+            **empty,
+            "periods": periods,
+            "available": True,
+            "source": "smart_sim",
+            "label": None,
+            # One decimal, each number rounded on its own, exactly like the main page's chip intervals (`_r1`).
+            "away_mean": round((total - margin) / 2.0, 1),
+            "home_mean": round((total + margin) / 2.0, 1),
+            "total_mean": round(total, 1),
+            "margin_mean": round(margin, 1),
+            "p_home_win": win,
+            "p_away_win": (1.0 - win) if win is not None else None,
+            "sims": getattr(entry, "sim_draws", None),
+        }
+    except Exception:
+        return empty
+
+
+def _sim_display_with_periods(display: dict[str, Any], periods_payload: dict[str, Any]) -> dict[str, Any]:
+    """DISPLAY ONLY: quarter blocks the page may show as ours. A real `sim.periods` entry wins; else the smart-sim
+    quarter means; else nothing. Never the book's total and margin divided by four (`_default_segment`)."""
+    out = dict(display)
+    merged: dict[str, Any] = {}
+    for key in ("q1", "q2", "q3", "q4"):
+        real = periods_payload.get(key) if isinstance(periods_payload, dict) else None
+        if isinstance(real, dict):
+            merged[key] = real
+        elif key in (display.get("periods") or {}):
+            merged[key] = display["periods"][key]
+        else:
+            merged[key] = {"total_mean": None, "margin_mean": None, "away_mean": None, "home_mean": None}
+    out["periods"] = merged
+    return out
+
+
+def _props_fallback_index(selected_date: str) -> dict[tuple[str, str], dict[str, Any]]:
+    """DISPLAY ONLY: per-game props from `props_recommendations_top_by_game_<d>.json` for a page whose
+    `cards_props_snapshot_<d>.json` was never written (the fleet writes none; see lane nba-owner). One top play per
+    player, shaped like the snapshot's `prop_recommendations` rows."""
+
+    def _load() -> dict[tuple[str, str], dict[str, Any]]:
+        payload = load_json(processed_path(f"props_recommendations_top_by_game_{selected_date}.json")) or {}
+        rows = payload.get("data") if isinstance(payload.get("data"), list) else []
+        out: dict[tuple[str, str], dict[str, Any]] = {}
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            key = str(item.get("game_key") or "")
+            if "@" not in key:
+                continue
+            away, home = (part.strip().upper() for part in key.split("@", 1))
+            play = item.get("top_play") if isinstance(item.get("top_play"), dict) else {}
+            if not (away and home and play and item.get("player")):
+                continue
+            side = "home" if str(item.get("team_tricode") or item.get("team") or "").strip().upper() == home else "away"
+            rec = {
+                "market": play.get("market"),
+                "side": play.get("side"),
+                "line": play.get("line"),
+                "price": play.get("price"),
+                "edge": play.get("edge"),
+                "ev": play.get("ev"),
+                "ev_pct": play.get("ev_pct"),
+                "book": play.get("book"),
+                "p_win": play.get("p_win"),
+                "player": item.get("player"),
+                "team": item.get("team_tricode") or item.get("team"),
+                "opponent": item.get("opponent"),
+                "tier": item.get("tier"),
+                "score": item.get("score"),
+                "basketball_summary": item.get("basketball_summary"),
+                "card_bucket": "playable",
+            }
+            # The page's prop board reads `best` / `picks`; without it these rows counted in the strip ("+3 playable")
+            # but drew no lane ("No prop lanes are available").
+            rec["best"] = {k: rec.get(k) for k in ("market", "side", "line", "price", "book", "ev_pct", "p_win", "basketball_summary")}
+            game = out.setdefault((home, away), {"home_tri": home, "away_tri": away, "prop_recommendations": {"away": [], "home": []}})
+            game["prop_recommendations"][side].append(rec)
+        return out
+
+    return _display_cached("props_fallback", selected_date, _load) or {}
+
+
 def _artifact_paths(selected_date: str) -> dict[str, Path]:
     return {
         "cards": processed_path(f"game_cards_{selected_date}.csv"),
@@ -2208,6 +2365,17 @@ def _game_from_row(
     picks = rec_index.get((home_tri, away_tri), [])
     sim_game = sim_index.get((home_tri, away_tri))
     props_game = props_index.get((home_tri, away_tri))
+    props_from_top_by_game = False
+    if props_game is None:
+        # DISPLAY ONLY: no `cards_props_snapshot` for this slate. A game that has started keeps its live-lens props,
+        # not a pregame top play (props_started_guard's reason), so only a game still ahead of tip-off is filled.
+        started = _normalized_game_status(
+            status_text=row.get("status"), detail_text=row.get("commence_time"), start_time_utc=row.get("commence_time"),
+            in_progress=row.get("in_progress"), final=row.get("final"),
+        )
+        if not (started["in_progress"] or started["final"]):
+            props_game = _props_fallback_index(selected_date).get((home_tri, away_tri))
+            props_from_top_by_game = props_game is not None
     top_picks, pick_rows = _top_pick_items(picks)
     sim_groups, sim_stats = _sim_table_groups(sim_game, away_tri, home_tri)
     props_groups, prop_items = _props_table_groups(props_game, away_tri, home_tri)
@@ -2337,6 +2505,10 @@ def _game_from_row(
             "over_ev": 0.0,
             "under_ev": 0.0,
         },
+        # DISPLAY ONLY. Our own projection (never the line), or "No projection yet". `sim.score` below is unchanged:
+        # other readers take its market fallback as a number to compare against.
+        "sim_display": _sim_display_with_periods(_sim_display(selected_date, row, home_tri, away_tri), periods_payload),
+        "props_source": "top_by_game" if props_from_top_by_game else None,
         "sim": {
             "game_id": game_id,
             "score": {
