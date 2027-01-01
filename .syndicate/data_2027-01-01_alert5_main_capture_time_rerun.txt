@@ -1,0 +1,105 @@
+
+######## NBA — MAIN: full game, gap 5+, lead under 20, one bet per game/segment/direction
+middle book, quote <=120 s old (fresh)                     games  111 bets  117 hit 0.496 return   -7.6% [-24.5,+7.7]
+middle book, quote seen after the reading (<45 s)          games   64 bets   66 hit 0.515 return   -4.1% [-25.3,+17.9]
+middle book, all quotes <=300 s                            games  123 bets  132 hit 0.477 return  -11.0% [-26.1,+3.1]
+best other book, quote <=120 s old (fresh)                 games   98 bets  104 hit 0.558 return   +3.9% [-12.4,+20.5]
+best other book, quote seen after the reading (<45 s)      games   44 bets   45 hit 0.600 return  +11.6% [-16.9,+38.6]
+best other book, all quotes <=300 s                        games  123 bets  132 hit 0.530 return   -1.5% [-16.6,+13.7]
+-- lead 20+ shown apart (blowout rule territory)
+middle book fresh, full game, lead 20+                     too few (7 games)
+best other book fresh, full game, lead 20+                 too few (3 games)
+-- exploratory splits (middle book, fresh; Fanatics for men's in brackets)
+segment full, lead<20 [middle]                             games  111 bets  117 hit 0.496 return   -7.6% [-23.1,+8.7]
+segment h1, lead<20 [middle]                               games   54 bets   58 hit 0.534 return   -2.8% [-24.6,+19.6]
+segment h2, lead<20 [middle]                               games   59 bets   59 hit 0.610 return  +11.8% [-9.9,+34.2]
+segment q1, lead<20 [middle]                               games   16 bets   18 hit 0.722 return  +34.1% [-0.8,+67.6]
+segment q2, lead<20 [middle]                               games   25 bets   25 hit 0.640 return  +18.6% [-17.6,+52.6]
+segment q3, lead<20 [middle]                               games   28 bets   28 hit 0.643 return  +20.2% [-14.8,+53.6]
+segment q4, lead<20 [middle]                               games   30 bets   30 hit 0.633 return  +19.1% [-13.3,+50.9]
+full, lead<20, over [middle]                               games   66 bets   66 hit 0.485 return   -9.5% [-32.0,+10.9]
+full, lead<20, under [middle]                              games   46 bets   46 hit 0.500 return   -7.0% [-34.7,+20.0]
+full, lead<20, gap 5-7 [middle]                            games   98 bets  103 hit 0.515 return   -4.0% [-21.0,+12.4]
+full, lead<20, gap 7-10 [middle]                           too few (13 games)
+full, lead<20, gap 10+ [middle]                            too few (1 games)
+full, lead<20, clock left >75% [middle]                    games   48 bets   49 hit 0.531 return   -1.2% [-26.9,+24.3]
+full, lead<20, clock left 50-75% [middle]                  games   39 bets   40 hit 0.450 return  -16.3% [-44.2,+13.0]
+full, lead<20, clock left 25-50% [middle]                  games   20 bets   20 hit 0.400 return  -24.8% [-62.6,+14.2]
+full, lead<20, clock left <=25% [middle]                   too few (8 games)
+full, lead under 10 [middle]                               games   85 bets   89 hit 0.506 return   -5.9% [-25.4,+13.8]
+full, lead 10-19 [middle]                                  games   28 bets   28 hit 0.464 return  -13.0% [-46.5,+21.0]
+full, lead 20+ [middle]                                    too few (7 games)
+ALL segments, lead<20 [middle]                             games  134 bets  335 hit 0.570 return   +5.6% [-5.2,+16.6]
+
+######## MEN'S — MAIN: full game, gap 5+, lead under 20, one bet per game/segment/direction
+middle book, quote <=120 s old (fresh)                     games 1040 bets 1077 hit 0.516 return   -3.6% [-9.2,+1.9]
+middle book, quote seen after the reading (<45 s)          games  585 bets  597 hit 0.511 return   -4.6% [-11.9,+2.3]
+middle book, all quotes <=300 s                            games 1269 bets 1348 hit 0.527 return   -1.5% [-6.2,+3.5]
+best other book, quote <=120 s old (fresh)                 games  923 bets  948 hit 0.545 return   +1.8% [-4.2,+7.8]
+best other book, quote seen after the reading (<45 s)      games  437 bets  444 hit 0.538 return   +0.5% [-8.1,+8.9]
+best other book, all quotes <=300 s                        games 1269 bets 1348 hit 0.582 return   +8.7% [+4.0,+13.3]
+Fanatics, quote <=120 s old (fresh)                        games  824 bets  855 hit 0.476 return  -11.1% [-17.3,-5.2]
+Fanatics, quote seen after the reading (<45 s)             games  455 bets  471 hit 0.482 return   -9.8% [-18.1,-1.2]
+Fanatics, all quotes <=300 s                               games 1064 bets 1114 hit 0.506 return   -5.5% [-11.2,+0.2]
+-- lead 20+ shown apart (blowout rule territory)
+middle book fresh, full game, lead 20+                     games   31 bets   32 hit 0.562 return   +5.8% [-27.8,+35.6]
+Fanatics fresh, full game, lead 20+                        games   27 bets   27 hit 0.519 return   -3.0% [-38.5,+32.2]
+-- exploratory splits (middle book, fresh; Fanatics for men's in brackets)
+segment full, lead<20 [middle]                             games 1040 bets 1077 hit 0.516 return   -3.6% [-9.1,+1.6]
+segment full, lead<20 [Fanatics]                           games  824 bets  855 hit 0.476 return  -11.1% [-17.4,-5.1]
+segment h1, lead<20 [middle]                               games  326 bets  329 hit 0.541 return   +0.2% [-10.1,+10.2]
+segment h1, lead<20 [Fanatics]                             too few (0 games)
+segment h2, lead<20 [middle]                               games  105 bets  107 hit 0.514 return   -3.3% [-21.0,+13.9]
+segment h2, lead<20 [Fanatics]                             too few (0 games)
+full, lead<20, over [middle]                               games  596 bets  596 hit 0.508 return   -5.1% [-12.2,+2.5]
+full, lead<20, over [Fanatics]                             games  455 bets  455 hit 0.459 return  -14.0% [-22.7,-5.4]
+full, lead<20, under [middle]                              games  478 bets  478 hit 0.527 return   -1.6% [-10.1,+6.9]
+full, lead<20, under [Fanatics]                            games  398 bets  398 hit 0.495 return   -7.9% [-16.9,+1.6]
+full, lead<20, gap 5-7 [middle]                            games  712 bets  732 hit 0.515 return   -4.0% [-10.3,+2.6]
+full, lead<20, gap 5-7 [Fanatics]                          games  584 bets  604 hit 0.475 return  -11.3% [-18.5,-3.6]
+full, lead<20, gap 7-10 [middle]                           games  259 bets  261 hit 0.513 return   -3.9% [-15.1,+7.2]
+full, lead<20, gap 7-10 [Fanatics]                         games  195 bets  196 hit 0.474 return  -11.2% [-24.1,+2.1]
+full, lead<20, gap 10+ [middle]                            games   84 bets   84 hit 0.536 return   +0.6% [-21.5,+20.8]
+full, lead<20, gap 10+ [Fanatics]                          games   55 bets   55 hit 0.491 return   -9.2% [-33.9,+15.3]
+full, lead<20, clock left >75% [middle]                    games  787 bets  791 hit 0.488 return   -8.8% [-15.1,-2.4]
+full, lead<20, clock left >75% [Fanatics]                  games  627 bets  629 hit 0.450 return  -15.9% [-23.0,-8.4]
+full, lead<20, clock left 50-75% [middle]                  games  139 bets  139 hit 0.583 return   +8.8% [-5.9,+23.8]
+full, lead<20, clock left 50-75% [Fanatics]                games  112 bets  112 hit 0.562 return   +4.7% [-12.1,+21.8]
+full, lead<20, clock left 25-50% [middle]                  games   70 bets   70 hit 0.571 return   +6.3% [-15.1,+28.5]
+full, lead<20, clock left 25-50% [Fanatics]                games   62 bets   62 hit 0.565 return   +5.2% [-18.7,+28.2]
+full, lead<20, clock left <=25% [middle]                   games   75 bets   77 hit 0.636 return  +18.4% [-0.6,+37.6]
+full, lead<20, clock left <=25% [Fanatics]                 games   51 bets   52 hit 0.500 return   -6.9% [-32.7,+20.1]
+full, lead under 10 [middle]                               games  926 bets  946 hit 0.510 return   -4.8% [-10.6,+1.4]
+full, lead under 10 [Fanatics]                             games  720 bets  743 hit 0.470 return  -12.2% [-19.2,-5.5]
+full, lead 10-19 [middle]                                  games  129 bets  131 hit 0.565 return   +5.0% [-11.3,+21.7]
+full, lead 10-19 [Fanatics]                                games  111 bets  112 hit 0.518 return   -3.6% [-20.7,+13.6]
+full, lead 20+ [middle]                                    games   31 bets   32 hit 0.562 return   +5.8% [-25.5,+39.0]
+full, lead 20+ [Fanatics]                                  games   27 bets   27 hit 0.519 return   -3.0% [-37.9,+30.7]
+ALL segments, lead<20 [middle]                             games 1169 bets 1513 hit 0.521 return   -2.8% [-7.7,+2.3]
+ALL segments, lead<20 [Fanatics]                           games  824 bets  855 hit 0.476 return  -11.1% [-17.4,-4.9]
+
+######## WOMEN'S — MAIN: full game, gap 5+, lead under 20, one bet per game/segment/direction
+middle book, quote <=120 s old (fresh)                     games  164 bets  170 hit 0.588 return   +9.1% [-4.2,+22.1]
+middle book, quote seen after the reading (<45 s)          games   89 bets   93 hit 0.624 return  +15.9% [-2.8,+33.0]
+middle book, all quotes <=300 s                            games  197 bets  209 hit 0.598 return  +11.0% [-0.8,+22.9]
+best other book, quote <=120 s old (fresh)                 games  147 bets  154 hit 0.636 return  +18.4% [+4.2,+31.9]
+best other book, quote seen after the reading (<45 s)      games   77 bets   79 hit 0.709 return  +31.8% [+12.1,+49.6]
+best other book, all quotes <=300 s                        games  197 bets  209 hit 0.622 return  +15.7% [+4.0,+27.3]
+-- lead 20+ shown apart (blowout rule territory)
+middle book fresh, full game, lead 20+                     games   29 bets   30 hit 0.733 return  +35.2% [+6.3,+60.5]
+best other book fresh, full game, lead 20+                 games   25 bets   26 hit 0.808 return  +50.7% [+22.3,+73.9]
+-- exploratory splits (middle book, fresh; Fanatics for men's in brackets)
+segment full, lead<20 [middle]                             games  164 bets  170 hit 0.588 return   +9.1% [-4.5,+23.1]
+full, lead<20, over [middle]                               games   30 bets   30 hit 0.633 return  +18.2% [-13.1,+49.7]
+full, lead<20, under [middle]                              games  140 bets  140 hit 0.579 return   +7.2% [-8.2,+22.0]
+full, lead<20, gap 5-7 [middle]                            games  120 bets  123 hit 0.593 return   +9.8% [-6.3,+25.1]
+full, lead<20, gap 7-10 [middle]                           games   38 bets   38 hit 0.579 return   +8.2% [-21.4,+37.8]
+full, lead<20, gap 10+ [middle]                            too few (8 games)
+full, lead<20, clock left >75% [middle]                    games   87 bets   89 hit 0.539 return   -0.3% [-19.6,+18.4]
+full, lead<20, clock left 50-75% [middle]                  games   58 bets   58 hit 0.603 return  +12.3% [-13.3,+34.9]
+full, lead<20, clock left 25-50% [middle]                  games   19 bets   19 hit 0.684 return  +27.5% [-11.3,+65.3]
+full, lead<20, clock left <=25% [middle]                   too few (4 games)
+full, lead under 10 [middle]                               games  110 bets  112 hit 0.562 return   +4.1% [-12.6,+20.8]
+full, lead 10-19 [middle]                                  games   58 bets   58 hit 0.638 return  +18.9% [-6.2,+41.8]
+full, lead 20+ [middle]                                    games   29 bets   30 hit 0.733 return  +35.2% [+6.6,+60.6]
+ALL segments, lead<20 [middle]                             games  164 bets  170 hit 0.588 return   +9.1% [-5.4,+22.6]

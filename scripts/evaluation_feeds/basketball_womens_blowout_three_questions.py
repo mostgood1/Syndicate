@@ -41,25 +41,27 @@ def load():
                 meta[ev] = (r["home_team"], r["away_team"], G.ep(r["commence_time"]))
             bua = G.ep(r["book_updated_at"]) if r.get("book_updated_at") else G.ep(r["captured_at"])
             cap = G.ep(r["captured_at"])
-            eff = min(bua, cap) if TIMING == "bua" else cap      # TIMING=bua: the time the book actually showed the quote (the log is captured up to ~1 min later)
-            data[ev][r["bookmaker"]].append((eff, float(r["line"]), r["selection"], int(r["price"]), bua))
+            data[ev][r["bookmaker"]].append((cap, float(r["line"]), r["selection"], int(r["price"]), min(bua, cap)))
     for ev in data:
         for b in data[ev]:
             data[ev][b].sort()
-    return data, meta
+    # a second view of the same tuples, ordered by the time the book showed the quote (for ENTRY prices)
+    data_b = {ev: {b: sorted(v, key=lambda e: e[4]) for b, v in d2.items()} for ev, d2 in data.items()}
+    return data, data_b, meta
 
 
-def state(entries, T):
-    n = bisect.bisect_right(entries, (T, 1e18))
+def state(entries, T, k=0):
+    """Standing quote per (line, side) at T, using time e[k]: k=0 captured by the recorder, k=4 shown by the book."""
+    n = bisect.bisect_right(entries, T, key=lambda e: e[k])
     s = {}
-    for ts, line, sel, price, bua in entries[:n]:
-        s[(line, sel)] = (price, ts, bua)
+    for e in entries[:n]:
+        s[(e[1], e[2])] = (e[3], e[k], e[4])
     return s
 
 
-def main(entries, T):
+def main(entries, T, k=0):
     """(line, {sel: price}, newest capture, newest book_updated_at) of the book's main line at T."""
-    s = state(entries, T)
+    s = state(entries, T, k)
     if not s:
         return None
     newest = max(ts for _p, ts, _b in s.values())
@@ -104,7 +106,8 @@ def fm(v, pct=True):
 
 
 # ---------- triggers
-qdata, qmeta = load()
+qdata, qdata_b, qmeta = load()
+EK = 4 if TIMING == "bua" else 0     # entry prices on the book's own time; signals always on what the recorder had captured
 by_day = defaultdict(list)
 for ev, (h, a, ct) in qmeta.items():
     by_day[dt.datetime.fromtimestamp(ct, dt.timezone.utc).strftime("%Y-%m-%d")].append((ev, G.norm(h) + "|" + G.norm(a)))
@@ -137,6 +140,7 @@ for eid, tk in ticks.items():
         unmatched += 1
         continue
     per_book = {b: e for b, e in qdata[best[0]].items() if b in SPORTSBOOKS}
+    per_book_e = {b: e for b, e in qdata_b[best[0]].items() if b in SPORTSBOOKS} if EK else per_book
     final = res[0] + res[1]
     try:
         reg = sum(f["home"]["ls"][:4]) + sum(f["away"]["ls"][:4])
@@ -189,7 +193,7 @@ for eid, tk in ticks.items():
                        line0=line0, need=round((line0 - pts) / x, 2), pace_ratio=None if pace is None else round(pace, 3), final=final, reg=reg,
                        nq=len(qual))
             for dl in DELAYS:
-                m = main(per_book[bk], T + dl)
+                m = main(per_book_e[bk], T + dl, EK)
                 if m and (T + dl - m[3]) <= 300:
                     row[f"line_{dl}"], row[f"under_{dl}"], row[f"over_{dl}"] = m[0], m[1]["under"], m[1]["over"]
                     row[f"ret_{dl}"] = ret_under(m[0], m[1]["under"], final)
@@ -197,9 +201,9 @@ for eid, tk in ticks.items():
                     row[f"line_{dl}"] = row[f"under_{dl}"] = row[f"over_{dl}"] = row[f"ret_{dl}"] = None
             # every sportsbook's own under at +45 (for the by-book table)
             allb = {}
-            for b, ent in per_book.items():
+            for b, ent in per_book_e.items():
                 for dl in DELAYS:
-                    m = main(ent, T + dl)
+                    m = main(ent, T + dl, EK)
                     if m and (T + dl - m[3]) <= 300:
                         allb[(b, dl)] = (m[0], m[1]["under"], ret_under(m[0], m[1]["under"], final))
             row["_allb"] = allb

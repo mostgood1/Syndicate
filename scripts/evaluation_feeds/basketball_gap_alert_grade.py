@@ -105,7 +105,7 @@ def seg_result(sport, eid, seg):
 
 
 # ---------------------------------------------------------------- quotes
-def load_quotes(sport, timing="captured", only=None):
+def load_quotes(sport, timing="captured", only=None, dual=False):
     """ev -> (market, seg) -> book -> sorted list of (ts, line, sel, price). Plus game meta.
     timing="bua": ts is the time the book showed the quote (min of book_updated_at and captured_at); the log captures it up to about a minute later.
     Use it for what a bettor could see AT a moment (entry prices); signals still use the captured time (what the system had seen)."""
@@ -124,24 +124,30 @@ def load_quotes(sport, timing="captured", only=None):
             ev = r["event_id"]
             if ev not in meta:
                 meta[ev] = (r["home_team"], r["away_team"], ep(r["commence_time"]))
-            ts = ep(r["captured_at"])
-            if timing == "bua" and r.get("book_updated_at"):
-                ts = min(ts, ep(r["book_updated_at"]))
-            data[ev][(r["market"], r["segment"])][r["bookmaker"]].append(
-                (ts, float(r["line"]), r["selection"], int(r["price"])))
+            ts = ep(r["captured_at"]); tb = ts
+            if r.get("book_updated_at"):
+                tb = min(ts, ep(r["book_updated_at"]))
+            if timing == "bua":
+                ts = tb
+            ent = (ts, float(r["line"]), r["selection"], int(r["price"]), tb) if dual else (ts, float(r["line"]), r["selection"], int(r["price"]))
+            data[ev][(r["market"], r["segment"])][r["bookmaker"]].append(ent)
     for ev in data:
         for k in data[ev]:
             for b in data[ev][k]:
                 data[ev][k][b].sort()
+    if dual:
+        # a second view of the SAME tuples, ordered by the time the book showed them (entry prices); shares the tuples, so little extra memory
+        data_b = {ev: {k: {b: sorted(v, key=lambda e: e[4]) for b, v in d2.items()} for k, d2 in d1.items()} for ev, d1 in data.items()}
+        return data, data_b, meta
     return data, meta
 
 
-def book_state(entries, T):
-    """Latest (line, sel) -> (price, ts) among entries with ts <= T."""
-    n = bisect.bisect_right(entries, (T, 1e18))
+def book_state(entries, T, k=0):
+    """Latest (line, sel) -> (price, ts) among entries with time e[k] <= T (k=0 captured time; k=4 book time in dual entries)."""
+    n = bisect.bisect_right(entries, T, key=lambda e: e[k])
     state = {}
-    for ts, line, sel, price in entries[:n]:
-        state[(line, sel)] = (price, ts)
+    for e in entries[:n]:
+        state[(e[1], e[2])] = (e[3], e[k])
     return state
 
 
@@ -164,13 +170,13 @@ def main_line(state, sels):
     return None if best is None else (best[1], best[2], best[3])
 
 
-def consensus(per_book, T, market):
+def consensus(per_book, T, market, k=0):
     sels = ("over", "under") if market == "totals" else ("home", "away")
     out = {}
     for bk, entries in per_book.items():
         if bk in NOT_BETTABLE:
             continue
-        m = main_line(book_state(entries, T), sels)
+        m = main_line(book_state(entries, T, k), sels)
         if m and T - m[2] <= MAX_AGE:
             out[bk] = m
     return out
@@ -227,7 +233,9 @@ def run():
     rows = []
     stats = defaultdict(int)
     for sport in ("nba", "ncaab", "wncaab"):
-        qdata, qmeta = load_quotes(sport)
+        ENTRY_TIMING = os.environ.get("ENTRY_TIMING", "captured")   # "bua": entry prices as the book showed them (see findings_2027-01-01_book_time_correction.md)
+        qdata, qdata_b, qmeta = load_quotes(sport, dual=True)
+        EK = 4 if ENTRY_TIMING == "bua" else 0
         by_day = defaultdict(list)
         for ev, (h, a, ct) in qmeta.items():
             by_day[dt.datetime.fromtimestamp(ct, dt.timezone.utc).strftime("%Y-%m-%d")].append((ev, norm(h) + "|" + norm(a), ct))
@@ -263,6 +271,7 @@ def run():
                 stats[f"{sport}_matched_home_away_swapped"] += 1
             stats[f"{sport}_matched"] += 1
             qev = qdata[best[0]]
+            qev_b = qdata_b[best[0]]
             fired = set()
             tip = ep(tk[0]["observed_at"])
             for r in tk:
@@ -336,7 +345,8 @@ def run():
                         hp, ap = res
                         # entry quotes at T+45
                         T1 = T + DELAY
-                        con1 = consensus(per_book, T1, market)
+                        per_book_e = qev_b.get((market, seg)) if EK else per_book
+                        con1 = consensus(per_book_e, T1, market, EK)
                         if len(con1) < 3:
                             stats["no_entry_consensus"] += 1
                             continue
@@ -371,7 +381,6 @@ def run():
                             continue
                         best_o = max(others, key=lambda b: (favour(b), choices[b][1]))
                         med_o = st.median([choices[b][0] for b in others])
-                        import os
                         extra = [("book:" + b, b) for b in sorted(choices)] if os.environ.get("PERBOOK") and (sport == "wncaab" or os.environ.get("PERBOOK") == "all") else []
                         for tag, bk in (("fanatics", "fanatics"), ("best_other", best_o), ("median_other", None), *extra):
                             if bk is None:
@@ -388,7 +397,7 @@ def run():
                                 return x if ((market == "totals" and side == "under") or (market == "spreads" and side == "home")) else -x
                             rest = [choices[b2][0] for b2 in choices if b2 != bk]
                             better_by = fav(line) - fav(st.median(rest)) if rest else 0.0
-                            con2 = consensus(per_book, T + 90, market)
+                            con2 = consensus(per_book_e, T + 90, market, EK)
                             l0 = con[bk][0] if bk in con else None
                             l45 = con1[bk][0] if bk in con1 else None
                             l90 = con2[bk][0] if bk in con2 else None
