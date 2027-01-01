@@ -138,3 +138,41 @@ def test_tie_switch_hits_five_season_rate(monkeypatch):
     monkeypatch.setenv(pkg.TIE_ENV, "on")
     on = build_game_prediction(g, n_sims=40000).team_goal_pmfs["reg"]["tie"]
     assert on < off - 0.015
+
+
+# ---- fifth switch: strength stretch (game-line projection regression 0.25 -> 0.0) --------------------------------
+def test_stretch_off_is_default_profile(monkeypatch):
+    from syndicate.features.nhl.sim_engine.hockeysim.projection import NHL_PROJECTION_PROFILE
+    monkeypatch.delenv(pkg.STRETCH_ENV, raising=False)
+    assert pkg.game_line_profile() is NHL_PROJECTION_PROFILE
+    monkeypatch.setenv(pkg.STRETCH_ENV, "on")
+    assert pkg.game_line_profile().regression == 0.0
+    assert NHL_PROJECTION_PROFILE.regression == 0.25          # the shared default (props, history) is never touched
+
+
+def test_stretch_reaches_game_lines_and_widens_the_gap(tmp_path, monkeypatch):
+    import csv as _csv
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import build_nhl_artifacts as producer
+    from syndicate.features.nhl.sim_engine.hockeysim import apply_projection
+
+    home, away, _ = apply_projection(HockeyTeamFeatures(name="New Jersey Devils", abbrev="NJD", xgf_per_60=3.5, xga_per_60=2.7),
+                                     HockeyTeamFeatures(name="Philadelphia Flyers", abbrev="PHI", xgf_per_60=2.7, xga_per_60=3.4))
+    g = HockeyGameFeatures(game_pk="1", date="2026-10-05", home=home, away=away)
+    proc = tmp_path / "data" / "processed"
+    proc.mkdir(parents=True)
+    with (proc / "team_xg_scoreadj_2026-2027.csv").open("w", encoding="utf-8", newline="") as fh:
+        w = _csv.writer(fh)
+        w.writerow(["abbr", "xgf60", "xga60", "games"])
+        w.writerow(["NJD", 3.5, 2.7, 10])
+        w.writerow(["PHI", 2.7, 3.4, 10])
+    monkeypatch.delenv(pkg.STRETCH_ENV, raising=False)
+    off = producer._apply_scoreadj_xg([g], "2026-10-05", tmp_path)[0]
+    monkeypatch.setenv(pkg.STRETCH_ENV, "on")
+    on = producer._apply_scoreadj_xg([g], "2026-10-05", tmp_path)[0]
+    mo = sum(off.home.period_goal_lambdas) - sum(off.away.period_goal_lambdas)
+    mn = sum(on.home.period_goal_lambdas) - sum(on.away.period_goal_lambdas)
+    assert mn > mo > 0                      # the better home side is more of a favourite with the switch on

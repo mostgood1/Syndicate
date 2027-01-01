@@ -24,6 +24,12 @@ from typing import Iterable, List, Optional, Set
 REST_ENV = "SYNDICATE_NHL_REST_B2B_TERMS"
 TIE_ENV = "SYNDICATE_NHL_TIE_RATE_MULTISEASON"
 OT_ENV = "SYNDICATE_NHL_OT_WINNER_STRENGTH"
+STRETCH_ENV = "SYNDICATE_NHL_STRENGTH_STRETCH"
+# Fifth switch: the game-line projection shrinks each club's attack/defense 25% toward the league mean
+# (`ProjectionProfile.regression`); our raw number is too flat against results and the close. ON = regression 0.0.
+# FIT 2026-10-07..11-15 (269 games, log loss lowest at the grid edge 0.0), TEST 2026-11-16..12-13 (190): raw Brier
+# -0.0033 [-0.0061,-0.0001] vs 0.25; totals not worse. .syndicate/findings_2027-01-01_nhl_flatness_fix_plan.md
+STRETCH_REGRESSION = 0.0
 
 # Goal-margin coefficients from 5,720 games 2021-22..2025-26 (home margin, beside team strength):
 # home club on a back-to-back -0.322 [-0.607,-0.062]; away club on a back-to-back +0.326 [+0.106,+0.546].
@@ -41,6 +47,17 @@ OT_INTERCEPT, OT_SLOPE, OT_SHARE, HOME_EDGE, MARGIN_PER_STR = 0.162, 0.479, 2.0 
 
 def _on(key: str) -> bool:
     return str(os.environ.get(key) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def stretch_enabled() -> bool:
+    return _on(STRETCH_ENV)
+
+
+def game_line_profile():
+    """The projection profile for GAME LINES only (`_apply_scoreadj_xg`); props never call this."""
+    from syndicate.features.nhl.sim_engine.hockeysim.projection import NHL_PROJECTION_PROFILE
+
+    return replace(NHL_PROJECTION_PROFILE, regression=STRETCH_REGRESSION) if stretch_enabled() else NHL_PROJECTION_PROFILE
 
 
 def rest_enabled() -> bool:

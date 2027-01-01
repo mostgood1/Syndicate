@@ -138,6 +138,9 @@ def _apply_scoreadj_xg(games: list, date: str, root: Optional[Path]) -> list:
     from syndicate.features.nhl.inseason_team_xg import load_scoreadj_map
     from syndicate.features.nhl.sim_engine.hockeysim.projection import project_game
 
+    from syndicate.features.nhl.package_switches import game_line_profile  # default profile unless the stretch switch is on
+
+    profile = game_line_profile()
     adj = load_scoreadj_map(_processed_dir(root), _date.fromisoformat(date))
     if not adj:
         return games
@@ -148,7 +151,7 @@ def _apply_scoreadj_xg(games: list, date: str, root: Optional[Path]) -> list:
             out.append(g)
             continue
         pr = project_game(replace(g.home, xgf_per_60=ha[0], xga_per_60=ha[1]),
-                          replace(g.away, xgf_per_60=aa[0], xga_per_60=aa[1]))
+                          replace(g.away, xgf_per_60=aa[0], xga_per_60=aa[1]), profile=profile)
         out.append(replace(g, home=replace(g.home, period_goal_lambdas=tuple(pr.period_home_lambdas)),
                            away=replace(g.away, period_goal_lambdas=tuple(pr.period_away_lambdas))))
     return out
