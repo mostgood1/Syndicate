@@ -1,0 +1,129 @@
+{% extends "shared/base.html" %}
+
+{% block title %}Market Board — Syndicate{% endblock %}
+
+{% block extra_head %}
+  <style>
+    /* Masthead. Same logo asset and the same framing rules as the
+       /syndicate hero -- rounded, bordered, shown whole at 3:2 -- so the two
+       brand moments read as one system rather than two people's ideas. Card
+       tokens match .market-board-hub__tile below, not the hero's, because
+       this page's language is tiles. */
+    .market-board-hub__masthead {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 268px);
+      gap: 24px;
+      align-items: stretch;
+      margin: 0 0 20px;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--cards-line);
+      background: var(--cards-surface);
+      box-shadow: var(--cards-shadow);
+    }
+    .market-board-hub__masthead h1 { margin: 0 0 10px; }
+    /* Contain at the art's own 3:2, never cover `[user decision, 2026-09-14]:
+       the logo is shown whole`. */
+    .market-board-hub__art {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 3 / 2;
+      align-self: center;
+      display: block;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--cards-line-strong);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+    }
+    /* Stacked below 900px rather than dropped `[user decision, 2026-09-09]`.
+       It diverges from the /syndicate hero on purpose: that page has a
+       question input that must stay on the first screen, and this one has
+       nothing above the tiles to protect. The card chrome is still shed so
+       the h1 and intro sit flush exactly as they did before the masthead
+       existed. The art keeps its whole 3:2 shape and is capped at 300px wide
+       (200px tall), so it never becomes most of a phone screen before a
+       single tile. */
+    @media (max-width: 900px) {
+      .market-board-hub__masthead {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .market-board-hub__art { width: min(100%, 300px); }
+    }
+    .market-board-hub__intro { color: var(--cards-text-soft); margin: 0; max-width: 640px; }
+    .market-board-hub__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+    .market-board-hub__tile {
+      display: block;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--cards-line);
+      background: var(--cards-surface);
+      box-shadow: var(--cards-shadow);
+      text-decoration: none;
+      color: var(--cards-text);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .market-board-hub__tile:hover { border-color: var(--cards-line-strong); transform: translateY(-2px); }
+    .market-board-hub__tile h2 { margin: 0 0 8px; font-size: 1.15rem; color: var(--cards-accent-strong); }
+    .market-board-hub__tile p { margin: 0; color: var(--cards-text-soft); font-size: 0.9rem; }
+    .market-board-hub__label { margin: 4px 0 10px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cards-accent-strong); }
+    .market-board-hub__label--off { margin-top: 28px; color: var(--cards-text-soft); }
+    .market-board-hub__grid--off .market-board-hub__tile { opacity: 0.72; }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <main class="cards-body market-board-hub">
+    <div class="market-board-hub__masthead">
+      <div>
+        <h1>Market Board</h1>
+        <p class="market-board-hub__intro">
+          Every quoted line for every game -- moneylines, totals, and player props -- joined against the model where
+          available, not just the recommendation engine's picks. Pick a sport to see its full inventory; the sports playing now are first.
+        </p>
+      </div>
+      {# alt="" on purpose: the h1 beside it already says what this page is,
+         so a described image would just make a screen reader say it twice. #}
+      <img class="market-board-hub__art"
+           src="{{ url_for('static', filename='shared/syndicate-brand-hero.jpg') }}"
+           alt="" role="presentation" width="960" height="640" />
+    </div>
+    {# One board per sport. Sports that are playing now come first; the rest sit under
+       a label instead of being hidden, so a late playoff is still one tap away. The old
+       first tile linked to /market-board/books, which sent everyone to the MLB board
+       (empty most of the year). Display only. #}
+    <h2 class="market-board-hub__label">Playing now</h2>
+    <div class="market-board-hub__grid">
+      {% for sport in sports_in_season %}
+        <a class="market-board-hub__tile" href="/{{ sport.slug }}/market-board{% if nav_date %}?date={{ nav_date }}{% endif %}">
+          <h2>{{ sport.name }}</h2>
+          <p>{{ sport.description }}</p>
+        </a>
+      {% endfor %}
+      {# S5/L2-B + L2-C. The shortlist over the same inventory: where a sport's board shows
+         everything, this shows only what survives simultaneity and complementarity. #}
+      <a class="market-board-hub__tile market-board-hub__tile--books"
+         href="/market-board/opportunities{% if nav_date %}?date={{ nav_date }}{% endif %}">
+        <h2>Arbitrage &amp; Low Hold</h2>
+        <p>Cross-book opportunities computed only over prices that actually coexisted.
+           Every row states the time spread it was assembled from, because a pairing
+           across an all-day log is not an opportunity.</p>
+      </a>
+    </div>
+    {% if sports_off_season %}
+      <h2 class="market-board-hub__label market-board-hub__label--off">Not in season right now</h2>
+      <div class="market-board-hub__grid market-board-hub__grid--off">
+        {% for sport in sports_off_season %}
+          <a class="market-board-hub__tile market-board-hub__tile--off" href="/{{ sport.slug }}/market-board{% if nav_date %}?date={{ nav_date }}{% endif %}">
+            <h2>{{ sport.name }}</h2>
+            <p>{{ sport.description }}</p>
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </main>
+{% endblock %}
