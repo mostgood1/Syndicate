@@ -1,0 +1,12 @@
+
+all women's games with live readings: games, with any full-game total quote, with quotes from >=3 books
+  12-30/31 forward    119    39 (33%)    38 (32%)
+  2026-11             981   368 (38%)   291 (30%)
+  2026-12-01..21      853   344 (40%)   307 (36%)
+  total              1953   751 (38%)
+
+games that reached a Q4 lead of 20+ at 2:00-6:00 left: games, with any full-game total quote, with quotes from >=3 books
+  12-30/31 forward     27    11 (41%)    11 (41%)
+  2026-11             139   139 (100%)   134 (96%)
+  2026-12-01..21      229   140 (61%)   129 (56%)
+  total               395   290 (73%)

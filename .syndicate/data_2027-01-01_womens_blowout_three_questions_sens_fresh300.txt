@@ -62,6 +62,13 @@ games with pace and a +45 s quote: 153 (history 148, forward 5)
 
 === Q2 widened (extra, one try): lead 15+ rule window, thirds by pace, residual — see script; not run if the same window cannot be rebuilt ===
 
+=== Try 8: quote re-confirmed at the first heartbeat poll at or after the +45 s entry (within 240 s), against withdrawn/unseen and no poll ===
+heartbeat polls loaded: 47329
+all history triggers (160): confirmed 138, unseen 22, no poll 0
+   confirmed  +45 s entry: 133 g   +47.3% [+33.9, +59.4]   | at alert line: 138 g   +49.2% [+36.2, +61.9]
+   unseen     +45 s entry:  21 g   +26.8% [-10.2, +63.5]   | at alert line:  22 g   +37.2% [+2.5, +70.8]
+   unseen minus confirmed: -20.5 pts (bar: inflation if >= +15); confirmed bar: >= 30 rows, >= +15%, lower bound > 0
+
 === Q3: forward record against the promise ===
   history (rebuilt, +45 s): 154 g   +44.5% [+31.7, +56.4]   [registered 193-game history +32.8% at 45 s; the rebuild on my own readings is above]
   forward: alert line   5 g  -100.0% [-100.0, -100.0] (0-5); +45 s   5 g  -100.0% [-100.0, -100.0] (0-5)

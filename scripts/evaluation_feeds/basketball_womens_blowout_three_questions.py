@@ -12,10 +12,14 @@ _spec = importlib.util.spec_from_file_location("gapgrade", os.path.join(os.path.
 sys.argv = ["x", W]
 G = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(G)
 FT = json.load(open(os.environ.get("FINISH_TABLE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.syndicate/data_2027-01-01_finish_table_v1.json"))))
-SP = "wncaab"; PLEN = 600.0; NPER = 4
-HIST_END, FWD_FROM = "2026-12-22", "2026-12-30"       # 12-22..12-29 stay unread
-NEED, XMIN, XMAX, PRICE_MIN = 3.8, 2.0, 6.0, -125
+SP = os.environ.get("SPORT", "wncaab")
+MEN = SP == "ncaab"          # men's: 2nd half, 3:00-6:00, 4.2 pts/min, records OTHER and FANATICS (prereg_2026-12-30_blowout_under_forward_test.md)
+PLEN, NPER = (1200.0, 2) if MEN else (600.0, 4)
+HIST_END, FWD_FROM = ("2026-12-30", "2026-12-30") if MEN else ("2026-12-22", "2026-12-30")       # women's 12-22..12-29 stay unread
+NEED, XMIN, XMAX, PRICE_MIN = (4.2, 3.0, 6.0, -125) if MEN else (3.8, 2.0, 6.0, -125)
+RECORDS = ["OTHER", "FANATICS"] if MEN else ["ALL"]
 LEAD_MIN = float(os.environ.get("LEAD_MIN", "20"))   # registered 20; LEAD_MIN=15 is the widened extra try
+TIMING = os.environ.get("TIMING", "captured")
 FRESH = float(os.environ.get("FRESH", "60"))   # registered: line under 60 s old; FRESH=300 is the change-only-log sensitivity (labelled extra)
 SPORTSBOOKS = {"draftkings", "fanduel", "betmgm", "caesars", "betrivers", "bovada", "espnbet", "hardrockbet", "fanatics"}
 DELAYS = [0, 15, 30, 45, 60]
@@ -36,7 +40,9 @@ def load():
             if ev not in meta:
                 meta[ev] = (r["home_team"], r["away_team"], G.ep(r["commence_time"]))
             bua = G.ep(r["book_updated_at"]) if r.get("book_updated_at") else G.ep(r["captured_at"])
-            data[ev][r["bookmaker"]].append((G.ep(r["captured_at"]), float(r["line"]), r["selection"], int(r["price"]), bua))
+            cap = G.ep(r["captured_at"])
+            eff = min(bua, cap) if TIMING == "bua" else cap      # TIMING=bua: the time the book actually showed the quote (the log is captured up to ~1 min later)
+            data[ev][r["bookmaker"]].append((eff, float(r["line"]), r["selection"], int(r["price"]), bua))
     for ev in data:
         for b in data[ev]:
             data[ev][b].sort()
@@ -144,6 +150,7 @@ for eid, tk in ticks.items():
         if p <= NPER:
             hist.append(((NPER - p) * PLEN / 60 + c / 60, s["homeScore"] + s["awayScore"]))
     hist.sort(key=lambda t: -t[0])
+    done = set()
     for r in tk:
         s = r["state"]
         if s.get("scoreSource") == "pbp_lagging_header":
@@ -152,47 +159,53 @@ for eid, tk in ticks.items():
         if T - G.ep(r["as_of"]) > 90:
             continue
         p, c = s["period"], float(s["clockSeconds"])
-        if p != 4:
+        if p != NPER:
             continue
         x = c / 60.0
         lead = abs(s["homeScore"] - s["awayScore"]); pts = s["homeScore"] + s["awayScore"]
         if not (XMIN <= x <= XMAX) or lead < LEAD_MIN:
             continue
-        qual = []
-        for b, ent in per_book.items():
-            m = main(ent, T)
-            if not m or T - m[3] > FRESH:
+        for rec in RECORDS:
+            if rec in done:
                 continue
-            line, pr = m[0], m[1]
-            if (line - pts) / x >= NEED and pr["under"] >= PRICE_MIN:
-                qual.append((-line, -pr["under"], b, line))
-        if not qual:
-            continue
-        qual.sort(); line0, _, bk, _l = qual[0]; line0 = -line0
-        a = min(hist, key=lambda t: abs(t[0] - (x + 4)))
-        pace = None
-        if abs(a[0] - (x + 4)) <= 1.0 and a[0] > x:
-            pace = ((pts - a[1]) / (a[0] - x)) / ((line0 - pts) / x)
-        row = dict(game=eid, date=date, set="forward" if date >= FWD_FROM else "history", book=bk, lead=lead, x=round(x, 2), pts=pts,
-                   line0=line0, need=round((line0 - pts) / x, 2), pace_ratio=None if pace is None else round(pace, 3), final=final, reg=reg,
-                   nq=len(qual))
-        for dl in DELAYS:
-            m = main(per_book[bk], T + dl)
-            if m and (T + dl - m[3]) <= 300:
-                row[f"line_{dl}"], row[f"under_{dl}"], row[f"over_{dl}"] = m[0], m[1]["under"], m[1]["over"]
-                row[f"ret_{dl}"] = ret_under(m[0], m[1]["under"], final)
-            else:
-                row[f"line_{dl}"] = row[f"under_{dl}"] = row[f"over_{dl}"] = row[f"ret_{dl}"] = None
-        # every sportsbook's own under at +45 (for the by-book table)
-        allb = {}
-        for b, ent in per_book.items():
+            qual = []
+            for b, ent in per_book.items():
+                if rec == "FANATICS" and b != "fanatics" or rec == "OTHER" and b == "fanatics":
+                    continue
+                m = main(ent, T)
+                if not m or T - m[3] > FRESH:
+                    continue
+                line, pr = m[0], m[1]
+                if (line - pts) / x >= NEED and pr["under"] >= PRICE_MIN:
+                    qual.append((-line, -pr["under"], b, line))
+            if not qual:
+                continue
+            qual.sort(); line0, _, bk, _l = qual[0]; line0 = -line0
+            a = min(hist, key=lambda t: abs(t[0] - (x + 4)))
+            pace = None
+            if abs(a[0] - (x + 4)) <= 1.0 and a[0] > x:
+                pace = ((pts - a[1]) / (a[0] - x)) / ((line0 - pts) / x)
+            row = dict(T=T, qev=best[0], game=eid, date=date, set="forward" if date >= FWD_FROM else "history", book=bk, lead=lead, x=round(x, 2), pts=pts,
+                       line0=line0, need=round((line0 - pts) / x, 2), pace_ratio=None if pace is None else round(pace, 3), final=final, reg=reg,
+                       nq=len(qual))
             for dl in DELAYS:
-                m = main(ent, T + dl)
+                m = main(per_book[bk], T + dl)
                 if m and (T + dl - m[3]) <= 300:
-                    allb[(b, dl)] = (m[0], m[1]["under"], ret_under(m[0], m[1]["under"], final))
-        row["_allb"] = allb
-        rows.append(row)
-        break
+                    row[f"line_{dl}"], row[f"under_{dl}"], row[f"over_{dl}"] = m[0], m[1]["under"], m[1]["over"]
+                    row[f"ret_{dl}"] = ret_under(m[0], m[1]["under"], final)
+                else:
+                    row[f"line_{dl}"] = row[f"under_{dl}"] = row[f"over_{dl}"] = row[f"ret_{dl}"] = None
+            # every sportsbook's own under at +45 (for the by-book table)
+            allb = {}
+            for b, ent in per_book.items():
+                for dl in DELAYS:
+                    m = main(ent, T + dl)
+                    if m and (T + dl - m[3]) <= 300:
+                        allb[(b, dl)] = (m[0], m[1]["under"], ret_under(m[0], m[1]["under"], final))
+            row["_allb"] = allb
+            row["rec"] = rec
+            rows.append(row)
+            done.add(rec)
 
 P(f"Rebuilt triggers: {len(rows)} games ({sum(r['set']=='history' for r in rows)} history before 12-22, {sum(r['set']=='forward' for r in rows)} forward 12-30/31). Games with no quote/final match: {unmatched}.")
 fw = [r for r in rows if r["set"] == "forward"]
@@ -285,6 +298,39 @@ for sname in ("history", "forward"):
 # widened
 P("\n=== Q2 widened (extra, one try): lead 15+ rule window, thirds by pace, residual — see script; not run if the same window cannot be rebuilt ===")
 
+# ---------- try 8: re-confirmed (heartbeat) versus carried forward -- Amendments 2 and 3
+hbs = []
+for f in sorted(glob.glob(f"{W}/hb/*.jsonl.gz")):
+    for l in gzip.open(f, "rt"):
+        try:
+            r = json.loads(l)
+        except ValueError:
+            continue
+        hbs.append((G.ep(r["captured_at"]), set(r.get("events") or []), set(r.get("books") or [])))
+hbs.sort(key=lambda t: t[0]); hbt = [t[0] for t in hbs]
+P("\n=== Try 8: quote re-confirmed at the first heartbeat poll at or after the +45 s entry (within 240 s), against withdrawn/unseen and no poll ===")
+P(f"heartbeat polls loaded: {len(hbs)}")
+for r in rows:
+    if r["set"] != "history":
+        continue
+    i = bisect.bisect_left(hbt, r["T"] + 45)
+    if i >= len(hbs) or hbt[i] - (r["T"] + 45) > 240:
+        r["hb"] = "nopoll"
+    else:
+        r["hb"] = "confirmed" if (r["qev"] in hbs[i][1] and r["book"] in hbs[i][2]) else "unseen"
+hist_rows = [r for r in rows if r["set"] == "history"]
+for lab, sel in (("all history triggers", lambda r: True),):
+    c = defaultdict(list)
+    for r in hist_rows:
+        c[r["hb"]].append(r)
+    P(f"{lab} ({len(hist_rows)}): confirmed {len(c['confirmed'])}, unseen {len(c['unseen'])}, no poll {len(c['nopoll'])}")
+    for k in ("confirmed", "unseen"):
+        v = [r["ret_45"] for r in c[k] if r["ret_45"] is not None]
+        P(f"   {k:10s} +45 s entry: {fm(v)}   | at alert line: {fm([r['ret_0'] for r in c[k] if r['ret_0'] is not None])}")
+    a = [r["ret_45"] for r in c["confirmed"] if r["ret_45"] is not None]; b = [r["ret_45"] for r in c["unseen"] if r["ret_45"] is not None]
+    if a and b:
+        P(f"   unseen minus confirmed: {100*(st.mean(b)-st.mean(a)):+.1f} pts (bar: inflation if >= +15); confirmed bar: >= 30 rows, >= +15%, lower bound > 0")
+
 # ---------- Q3
 P("\n=== Q3: forward record against the promise ===")
 hist_r = [r["ret_45"] for r in rows if r["set"] == "history" and r["ret_45"] is not None]
@@ -307,6 +353,21 @@ if fwd_r and hist_r:
     P(f"  registered stop (<= -20% over the first 30 rows): {stop}")
     advice = "STAY" if rank > 0.10 else "PAUSE (below the 10th percentile; stop not reached)"
     P(f"  advice bar: {advice}")
+# ---------- by record and lead band (men's records OTHER/FANATICS; women's one record)
+P("\n=== By record and lead band: return at the alert line, +30, +45, +60 (history, then forward) ===")
+for rec in RECORDS:
+    for band, lo, hi in (("20-29", 20, 30), ("30+", 30, 999), ("all 20+", 20, 999)):
+        for sname in ("history", "forward"):
+            sub = [r for r in rows if r["rec"] == rec and r["set"] == sname and lo <= r["lead"] < hi]
+            if not sub:
+                continue
+            cells = []
+            for dl in (0, 30, 45, 60):
+                v = [r[f"ret_{dl}"] for r in sub if r[f"ret_{dl}"] is not None]
+                w = sum(1 for x in v if x > 0); l = sum(1 for x in v if x < 0)
+                cells.append(f"+{dl}: {w}-{l} {100*sum(v)/len(v):+.1f}%" if v else f"+{dl}: none")
+            P(f"  {rec:8s} {band:8s} {sname:8s} n={len(sub):3d}  " + " | ".join(cells))
+
 open(OUT_TXT, "w").write("\n".join(out) + "\n")
 print("\n".join(out))
 with open(OUT_CSV, "w", newline="") as fh:
