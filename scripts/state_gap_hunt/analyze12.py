@@ -1,6 +1,6 @@
 """Addendum O: NFL blowout Q4 under audit. python analyze12.py [--holdout]  (train by default). Per book, lead bands, median line move."""
 import sys, os
-sys.argv = [sys.argv[0], 'nfl'] + sys.argv[1:]
+sys.argv = [sys.argv[0], os.environ.get('SPORT', 'nfl')] + sys.argv[1:]
 os.environ['ENTRY'] = 'late45p'; os.environ.setdefault('LEDGER', 'ledger_pbp.tsv')
 _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'analyze.py')).read().split('books = {bk for')[0]
 _src = _src.replace("FR = .56 if sport in ('nfl', 'ncaaf') else .40", "FR = 1.0")
@@ -44,7 +44,7 @@ for sl in ('Q4', 'E4'):
         g = res.get((sl, b, 'MEDIAN'), [])
         if len(g) < 5: print(sl, b, 'games', len(g)); continue
         lo, hi = boot(g); mv = moves.get((sl, b), [])
-        print(f'{sl} {b:<6} median-book under games {len(g):3d} return {np.mean(g):+.3f} [{lo:+.3f}, {hi:+.3f}]  median line move trigger->delayed {np.median(mv) if mv else float("nan"):+.2f} (n={len(mv)})')
+        print(f'{sl} {b:<6} median-book under games {len(g):3d} return {np.mean(g):+.3f} [{lo:+.3f}, {hi:+.3f}]  median line move {np.median(mv) if mv else float("nan"):+.2f}, mean {np.mean(mv) if mv else float("nan"):+.2f}, share moved {np.mean([m != 0 for m in mv]) if mv else float("nan"):.2f} (n={len(mv)})')
 print('per book (Q4 17+ pooled bands 17-23 and 24+, and E4):')
 for sl in ('Q4', 'E4'):
     for bk in sorted({k[2] for k in res if k[2] != 'MEDIAN'}):
