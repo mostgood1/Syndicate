@@ -33,17 +33,27 @@ def _read(path: Path) -> Any:
         return None
 
 
-def _empty() -> dict[str, int]:
-    return {s: 0 for s in STAGES}
+def _empty() -> dict[str, Any]:
+    """`at` = how many bets are AT each stage now (storage). `reached` = how many got that far in the chain, so it only ever shrinks:
+    a bet reaches a stage only if it met every earlier one. `watch_plus_off_chain` = bets at Watch or above that lack a number or a reason
+    (for example a Watch on a reason with no sim chance), so no bet vanishes from the page."""
+    return {"at": {s: 0 for s in STAGES}, "reached": {s: 0 for s in STAGES}, "off_chain": 0}
 
 
-def _add(bucket: dict[str, int], *, number: bool, reason: bool, stage: str) -> None:
-    bucket["looked_at"] += 1
-    bucket["has_number"] += int(number)
-    bucket["has_reason"] += int(reason)
+def _add(bucket: dict[str, Any], *, number: bool, reason: bool, stage: str) -> None:
+    at, reached = bucket["at"], bucket["reached"]
+    at["looked_at"] += 1
+    at["has_number"] += int(number)
+    at["has_reason"] += int(reason)
     r = RANK.get(stage, 0)
     for name, need in (("watch", 1), ("opportunity", 2), ("place", 3)):
-        bucket[name] += int(r == need)          # the stage a bet is AT, not a running total
+        at[name] += int(r == need)              # the stage a bet is AT, not a running total
+    chain = True
+    for name, ok in (("looked_at", True), ("has_number", number), ("has_reason", reason), ("watch", r >= 1), ("opportunity", r >= 2), ("place", r >= 3)):
+        chain = chain and ok
+        reached[name] += int(chain)
+    if r >= 1 and not (number and reason):
+        bucket["off_chain"] += 1
 
 
 def _sheet_bets(rows: list[Mapping[str, Any]]) -> tuple[dict[tuple, dict[str, Any]], dict[str, int]]:
@@ -92,10 +102,12 @@ def build(root: str | os.PathLike[str], date: str, now: datetime | None = None) 
     total = _empty()
     for b in sports.values():
         for s in STAGES:
-            total[s] += b[s]
+            total["at"][s] += b["at"][s]
+            total["reached"][s] += b["reached"][s]
+        total["off_chain"] += b["off_chain"]
     now = now or datetime.now(timezone.utc)
     return {"schema": SCHEMA, "date": date, "updated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "stages": list(STAGES), "sports": sports, "totals": total,
-            "no_reasons_built": no_reasons, "note": "A bet is counted once; watch/opportunity/place are the stage each bet is at, not running totals. Place stays 0 until a forward test passes."}
+            "no_reasons_built": no_reasons, "note": "A bet is counted once. `reached` is the page's row (looked at, has a number, has a reason, Watch, Opportunity, Place; each needs the ones before it, so it only shrinks). `at` is the stage each bet is at now. Place stays 0 until a forward test passes."}
 
 
 def write(root: str | os.PathLike[str], doc: Mapping[str, Any]) -> Path:
@@ -111,6 +123,6 @@ def refresh(root: str | os.PathLike[str], date: str, now: datetime | None = None
         return {"status": "off"}
     try:
         doc = build(root, date, now)
-        return {"status": "written", "path": str(write(root, doc)), **doc["totals"]}
+        return {"status": "written", "path": str(write(root, doc)), **doc["totals"]["reached"]}
     except Exception as exc:  # noqa: BLE001  a count never stops the lists job
         return {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}

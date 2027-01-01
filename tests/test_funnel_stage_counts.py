@@ -40,9 +40,13 @@ def test_each_bet_once_at_its_stage_and_unbuilt_apart(tmp_path):
     doc = json.loads((tmp_path / "signal_score" / "funnel.json").read_text())
     assert out["status"] == "written"
     nhl = doc["sports"]["nhl"]
-    assert nhl == {"looked_at": 4, "has_number": 3, "has_reason": 3, "watch": 1, "opportunity": 1, "place": 0}
-    assert doc["sports"]["ncaab"] == {"looked_at": 2, "has_number": 2, "has_reason": 2, "watch": 1, "opportunity": 1, "place": 0}
-    assert doc["totals"]["looked_at"] == 6 and doc["totals"]["place"] == 0
+    assert nhl["at"] == {"looked_at": 4, "has_number": 3, "has_reason": 3, "watch": 1, "opportunity": 1, "place": 0}
+    assert nhl["reached"] == {"looked_at": 4, "has_number": 3, "has_reason": 2, "watch": 2, "opportunity": 1, "place": 0}
+    assert doc["sports"]["ncaab"]["reached"] == {"looked_at": 2, "has_number": 2, "has_reason": 2, "watch": 2, "opportunity": 1, "place": 0}
+    assert doc["totals"]["at"]["looked_at"] == 6 and doc["totals"]["at"]["place"] == 0
+    for b in [nhl, doc["totals"]]:
+        v = [b["reached"][k] for k in fsc.STAGES]
+        assert v == sorted(v, reverse=True)
     assert doc["no_reasons_built"] == {"nhl": {"bets": 1, "by_market": {"Rushing Yards": 1}}}
     assert "eligible" not in json.dumps(doc["stages"])
 
@@ -52,4 +56,4 @@ def test_a_missing_or_broken_sheet_is_skipped_not_zeroed(tmp_path):
     (tmp_path / "cheatsheets" / "nba").mkdir(parents=True)
     (tmp_path / "cheatsheets" / "nba" / "2026-12-31.json").write_text("{bad")
     doc = fsc.build(tmp_path, "2026-12-31")
-    assert doc["sports"] == {} and doc["totals"]["looked_at"] == 0
+    assert doc["sports"] == {} and doc["totals"]["at"]["looked_at"] == 0
