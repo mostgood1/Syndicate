@@ -13,7 +13,7 @@ Input columns (header required): game, team, player, position, status, report_ti
   report_time_utc  when the report was published, ISO UTC, e.g. 2027-01-01T22:30:00Z (the final report is 90 minutes before kickoff)
   source_url       the official page the row came from (must be https)
 Writes <out-dir>/cfb_availability_<YYYY-MM-DD of the report>.csv with the same columns plus ``source`` (= official_report) and ``entered_at``;
-a later report for the same game, team and player replaces an earlier one in the "latest" file ``cfb_availability_latest.csv`` (the daily file keeps every row).
+the "latest" file ``cfb_availability_latest.csv`` holds each game-and-team's NEWEST whole report (a player missing from the newest report is no longer listed); the daily files keep every row.
 """
 
 from __future__ import annotations
@@ -80,13 +80,16 @@ def main() -> int:
             if new:
                 w.writeheader()
             w.writerows(rs)
-    latest: dict = {}
+    # the latest file is each game-and-team's NEWEST whole report: a player on an older report but not on the newest one is no longer listed
+    allrows = []
     for p in sorted(a.out_dir.glob("cfb_availability_20*.csv")):
         with open(p, newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                k = (r["game"], r["team"], r["player"])
-                if k not in latest or r["report_time_utc"] >= latest[k]["report_time_utc"]:
-                    latest[k] = r
+            allrows.extend(csv.DictReader(fh))
+    newest: dict = {}
+    for r in allrows:
+        k = (r["game"], r["team"])
+        newest[k] = max(newest.get(k, ""), r["report_time_utc"])
+    latest = {(r["game"], r["team"], r["player"]): r for r in allrows if r["report_time_utc"] == newest[(r["game"], r["team"])]}
     with open(a.out_dir / "cfb_availability_latest.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=OUT_COLS)
         w.writeheader()
