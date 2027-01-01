@@ -8612,18 +8612,38 @@ def home():
     return intelligence_home()
 
 
-_MARKET_BOARD_HUB_SPORTS: tuple[dict[str, str], ...] = (
-    {"slug": "mlb", "name": "MLB", "description": "Every quoted moneyline, total, and player prop -- live games today."},
-    {"slug": "nba", "name": "NBA", "description": "Full market inventory once the season resumes."},
-    {"slug": "wnba", "name": "WNBA", "description": "Full market inventory once the season resumes."},
-    {"slug": "nfl", "name": "NFL", "description": "Every quoted moneyline, spread, and total, joined against a real SmartSim 2.0 projection."},
+# `season` is the months (1-12) a sport normally plays. DISPLAY ONLY: it orders the
+# hub (in season first, the rest under "Not in season right now") and never hides
+# a board, so a late playoff or an early opener is still one tap away.
+_MARKET_BOARD_HUB_SPORTS: tuple[dict[str, Any], ...] = (
+    {"slug": "nba", "name": "NBA", "season": (10, 11, 12, 1, 2, 3, 4, 5, 6), "description": "Every quoted moneyline, spread, total and player prop, with our projection beside each price."},
+    {"slug": "nhl", "name": "NHL", "season": (10, 11, 12, 1, 2, 3, 4, 5, 6), "description": "Every quoted moneyline, puck line, total and player prop, with our projection beside each price."},
+    {"slug": "nfl", "name": "NFL", "season": (9, 10, 11, 12, 1, 2), "description": "Every quoted moneyline, spread, and total, joined against a real SmartSim 2.0 projection."},
+    {"slug": "ncaaf", "name": "NCAAF", "season": (8, 9, 10, 11, 12, 1), "description": "Every quoted spread, total, and moneyline -- current week's games."},
+    {"slug": "ncaab", "name": "NCAAB", "season": (11, 12, 1, 2, 3, 4), "description": "Every quoted spread, total and moneyline for men's college basketball."},
+    {"slug": "wncaab", "name": "WNCAAB", "season": (11, 12, 1, 2, 3, 4), "description": "Every quoted spread, total and moneyline for women's college basketball."},
+    {"slug": "wnba", "name": "WNBA", "season": (5, 6, 7, 8, 9, 10), "description": "Every quoted moneyline, spread, total and player prop, with our projection beside each price."},
+    {"slug": "mlb", "name": "MLB", "season": (3, 4, 5, 6, 7, 8, 9, 10), "description": "Every quoted moneyline, total, and player prop for the day's games."},
     # slug "nfl/preseason" (not a real sport slug) relies on the template's
     # href pattern `/{{ sport.slug }}/market-board` resolving to the real
     # /nfl/preseason/market-board route -- this tile was previously
     # orphaned, reachable only by typing the URL directly.
-    {"slug": "nfl/preseason", "name": "NFL Preseason", "description": "Every quoted preseason moneyline, spread, and total, joined against a shrinkage-adjusted SmartSim 2.0 projection."},
-    {"slug": "ncaaf", "name": "NCAAF", "description": "Every quoted spread, total, and moneyline -- current week's games."},
+    {"slug": "nfl/preseason", "name": "NFL Preseason", "season": (8,), "description": "Every quoted preseason moneyline, spread, and total, joined against a shrinkage-adjusted SmartSim 2.0 projection."},
 )
+
+
+def _market_board_hub_split_by_season(sports: list[dict[str, Any]], nav_date: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """In-season sports first, the rest after. Soccer leagues are already filtered to the ones in season."""
+    try:
+        month = int(str(nav_date)[5:7])
+    except (TypeError, ValueError):
+        return list(sports), []
+    in_season: list[dict[str, Any]] = []
+    off_season: list[dict[str, Any]] = []
+    for sport in sports:
+        months = sport.get("season")
+        (off_season if months and month not in months else in_season).append(sport)
+    return in_season, off_season
 
 
 def _market_board_hub_soccer_sports(nav_date: str) -> list[dict[str, str]]:
@@ -8654,11 +8674,38 @@ def market_board_hub():
     # something richer.
     nav_date = _home_selected_date(request.args.get("date"))
     sports = list(_MARKET_BOARD_HUB_SPORTS) + _market_board_hub_soccer_sports(nav_date)
+    in_season, off_season = _market_board_hub_split_by_season(sports, nav_date)
     return render_template(
         "market_board_hub.html",
         sports=sports,
+        sports_in_season=in_season,
+        sports_off_season=off_season,
         nav_date=nav_date,
     )
+
+
+def my_bets_enabled() -> bool:
+    """My bets page switch. Default ON (a web reload cannot add an env key); off with SYNDICATE_MY_BETS=off. Display only."""
+    return str(os.environ.get("SYNDICATE_MY_BETS", "")).strip().lower() not in {"0", "off", "false", "no"}
+
+
+@home_bp.get("/my-bets")
+def my_bets():
+    """One page for the person's saved bets: open games first, then results, grouped by game with logos. Reads the existing saved-bets list (Ask's ledger); nothing is stored,
+    placed or changed here. The automated Kalshi/Polymarket book stays on /portfolio, linked from its own tab."""
+    if not my_bets_enabled():
+        return redirect("/portfolio")
+    from syndicate.features.scenario import my_bets as MB
+    from syndicate.features.shared import ask_bets as AB
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    try:
+        model = MB.build(data_root())
+        saving = bool(AB.enabled(data_root()))
+    except Exception as exc:  # noqa: BLE001 -- a broken ledger must show an empty page, not a 500
+        print(f"MY_BETS_FAILED {type(exc).__name__}: {exc}", flush=True)
+        model, saving = MB.build_empty(), False
+    return render_template("my_bets.html", m=model, saving=saving, nav_date=_home_selected_date(request.args.get("date")))
 
 
 @home_bp.get("/syndicate")

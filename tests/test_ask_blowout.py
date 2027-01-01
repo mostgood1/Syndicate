@@ -110,7 +110,7 @@ def test_a_book_three_points_above_the_others_may_move_soon():
     assert not f["alt"]["outlier"] and "may move soon" not in " ".join(f["alt"]["lines"])
 
 
-def test_a_still_clock_warns_and_hides_the_flag_only_for_a_long_stall():
+def test_a_still_clock_warns_and_a_long_stop_is_sent_marked_and_hides_only_with_a_dead_feed():
     import datetime as dt
     now = 1_800_000_000.0
     iso = lambda s: dt.datetime.fromtimestamp(now - s, dt.timezone.utc).isoformat()
@@ -121,9 +121,11 @@ def test_a_still_clock_warns_and_hides_the_flag_only_for_a_long_stall():
     f = BO.flag(g(clock_moved_at=iso(200)), fan(), now)                      # a media timeout: still shown
     assert f["state"] == "qualifies" and "3 min 20 s" in f["lines"][1]
     assert BO.flag(g(clock_moved_at=iso(299)), fan(), now)["state"] == "qualifies"
-    assert BO.flag(g(clock_moved_at=iso(300)), fan(), now) is None and BO.flag(g(clock_moved_at=iso(900), home=78, away=60, left=480.0), fan(), now) is None
-    # the score changed 60+ s after the clock froze and the clock is still 120+ s: the feed is moving, its clock is not
-    assert BO.flag(g(clock_moved_at=iso(130), score_moved_at=iso(50)), fan(), now) is None
+    f = BO.flag(g(clock_moved_at=iso(300), updated=iso(2)), fan(), now)      # a long stop is no longer swallowed: sent at once, marked
+    assert f["state"] == "qualifies" and f["clock_stopped"] and f["lines"][1].startswith("Clock stopped for 5 min 0 s, check the score")
+    assert BO.flag(g(clock_moved_at=iso(900), updated=iso(200), home=78, away=60, left=480.0), fan(), now) is None      # the whole game record is 3+ min old: the feed is down
+    # the score changed 60+ s after the clock froze and the clock is still 120+ s: the feed is moving, its clock is not: sent, marked
+    assert BO.flag(g(clock_moved_at=iso(130), score_moved_at=iso(50), updated=iso(2)), fan(), now)["clock_stopped"]
     assert BO.flag(g(clock_moved_at=iso(130), score_moved_at=iso(100)), fan(), now)["state"] == "qualifies"      # free throws right after the stop
     assert BO.flag(g(clock_moved_at=iso(100), score_moved_at=iso(10)), fan(), now)["state"] == "qualifies"       # not still long enough yet
     assert BO.flag(g(updated=iso(30)), fan(), now)["state"] == "qualifies"      # no clock record: only a game record older than 90 s hides it
@@ -150,4 +152,6 @@ def test_slate_list_and_card_carry_the_second_line_and_a_stopped_clock_hides_it(
     assert r["flag"]["state"] == "fails_fanatics" and r["flag"]["alt"]["book"] == "BetMGM"
     assert SL.card("ncaamb", tmp_path, "9", now)["flag"]["alt"]["line"] == 172.5
     box["games"]["9"]["clock_moved_at"] = iso(400); (sc / "live_box_ncaab.json").write_text(json.dumps(box))
-    assert SL.build("ncaamb", tmp_path, now)["games"][0]["flag"] is None and SL.card("ncaamb", tmp_path, "9", now)["flag"] is None
+    assert SL.build("ncaamb", tmp_path, now)["games"][0]["flag"]["clock_stopped"]      # sent, marked, not hidden
+    box["games"]["9"]["updated"] = iso(200); (sc / "live_box_ncaab.json").write_text(json.dumps(box))
+    assert SL.build("ncaamb", tmp_path, now)["games"][0]["flag"] is None and SL.card("ncaamb", tmp_path, "9", now)["flag"] is None      # feed down

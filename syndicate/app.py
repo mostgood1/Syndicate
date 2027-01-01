@@ -492,7 +492,14 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_syndicate_sports() -> dict[str, object]:
-        return {"syndicate_sports": app.config.get("SYNDICATE_SPORTS", [])}
+        return {
+            "syndicate_sports": app.config.get("SYNDICATE_SPORTS", []),
+            # The new top menu (Home, Games, Board, Syndicate, My bets, Cheat Sheets). Display only.
+            # Default ON, as the other display labels are: a web reload cannot add an env key, so
+            # an absent key must mean "on". SYNDICATE_NAV_V2=off restores the old menu.
+            "nav_v2_enabled": os.environ.get("SYNDICATE_NAV_V2", "").strip().lower() not in {"0", "off", "false", "no"},
+            "my_bets_enabled": os.environ.get("SYNDICATE_MY_BETS", "").strip().lower() not in {"0", "off", "false", "no"},
+        }
 
     # EVERY TIME A PERSON READS IS CENTRAL [USER DECISION 2026-08-25].
     #

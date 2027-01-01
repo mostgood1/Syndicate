@@ -9,6 +9,9 @@ modules that rendered no menu at all now render one.
 
 from __future__ import annotations
 
+import os
+from unittest import mock
+
 import re
 import unittest
 
@@ -26,6 +29,7 @@ def _labels(html: str, link_class: str) -> list[str]:
     return re.findall(r'<a class="' + re.escape(link_class) + r'[^"]*"[^>]*>([^<]+)</a>', html)
 
 
+@mock.patch.dict(os.environ, {"SYNDICATE_NAV_V2": "off"})  # these pin the OLD menu; tests/test_site_nav_v2.py covers the new one
 class SiteNavTests(unittest.TestCase):
     def _render(self, source: str, path: str = "/mlb", **ctx) -> str:
         with app.test_request_context(path):
