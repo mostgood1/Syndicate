@@ -340,3 +340,53 @@ def test_mens_gap_alerts_are_not_pushed_when_their_setting_is_off_but_still_show
     shown = [a for a in BA.current(tmp_path, now)["alerts"] if a.get("league") == "ncaamb"]
     assert shown and all(a["id"] for a in shown)
     assert not [x for x in sent if "ncaamb" in json.dumps(x)] and all("ncaamb" not in str(x) for x in sent)
+
+
+def _dec(ours, line, ml, g0):
+    return GA.start_decision(ours - line, {"g0": g0}, ml)
+
+
+def test_the_five_worked_examples_of_the_start_gap_discount():
+    d = _dec(147.47, 152.5, 29.6, -3.10)                                                    # 1 HELD: gap_b -2.74
+    assert d["phone"] is False and d["tag"] == "start_gap" and d["gap_b"] == -2.74
+    d = _dec(151.60, 146.5, 33.72, 0.03)                                                    # 2 PASSING: gap_b 5.07
+    assert d["phone"] is True and d["gap_b"] == 5.07
+    d = _dec(160.89, 155.5, 25.52, 4.85)                                                    # 3 HELD: 2.30, then the under at 15.05 left fires
+    assert d["phone"] is False and d["gap_b"] == 2.30
+    d = _dec(170.18, 174.5, 15.05, 4.85)
+    assert d["phone"] is False and d["tag"] == "created" and d["gap_b"] == -6.14            # amendment 1: today's gap is 4.32, so both gaps are not 5+: paper only
+    d = _dec(152.72, 155.5, 38.35, 2.35)                                                    # 4 CREATED by the discount: paper only
+    assert d["phone"] is False and d["tag"] == "created" and d["gap_b"] == -5.03
+    assert GA.start_decision(-5.15, None, 36.9)["tag"] == "no_start"                        # 5 LATE start: no start stored, no phone alert at any clock
+    assert GA.start_decision(-5.15, None, 10.0)["phone"] is False
+    late = {"league": "ncaamb", "seg": "g", "minutes_left": 36.90, "mid": 144.0, "nbooks": 4, "ours": 138.85, "lag_s": 30.0}
+    assert GA.start_entry(late, 1.0) is None and GA.start_entry({**late, "minutes_left": 37.0}, 1.0)["g0"] == -5.15
+    assert GA.start_entry({**late, "minutes_left": 38.0, "nbooks": 2}, 1.0) is None and GA.start_entry({**late, "minutes_left": 38.0, "lag_s": 95}, 1.0) is None
+    assert GA.start_decision(6.0, {"g0": -20.0}, 20.0)["phone"] is True                      # gap_b 16, same sign: both 5+
+    assert GA.start_decision(6.0, {"g0": 20.0}, 20.0)["phone"] is False
+    assert GA.minutes_left("ncaab", {"period": 3, "clockSeconds": 300}) == 0.0 and GA.minutes_left("ncaab", {"period": 1, "clockSeconds": 1200}) == 40.0
+
+
+def test_a_mens_alert_is_shown_but_not_pushed_unless_the_gap_comes_from_the_game(tmp_path, monkeypatch):
+    from syndicate.features.scenario import webpush
+    sent = []
+    monkeypatch.setattr(webpush, "broadcast", lambda root, p: sent.append(p) or {"sent": 1})
+    now = _root(tmp_path)
+    for f in ("live_box", "live_total_lines"):
+        (tmp_path / "scenario" / f"{f}_ncaab.json").write_text((tmp_path / "scenario" / f"{f}_wncaab.json").read_text())
+    (tmp_path / "live_evidence" / "ncaab").mkdir()
+    ev = next((tmp_path / "live_evidence" / "wncaab").glob("*.jsonl"))
+    (tmp_path / "live_evidence" / "ncaab" / ev.name).write_text(ev.read_text().replace('"period": 3', '"period": 2'))
+    _on(tmp_path, "gap_total")
+    BA.update(tmp_path, now)
+    mens = lambda: next(a for a in json.loads((tmp_path / "scenario" / BA.STATE).read_text())["alerts"].values() if a.get("league") == "ncaamb")
+    a = mens()
+    assert a["phone"] is False and a["start_tag"] == "no_start" and "no start reading" in a["text"] and not [x for x in sent if "ncaamb" in str(x)]
+    (tmp_path / "scenario" / "mens_start.json").write_text(json.dumps({"7": {"g0": 0.0, "o0": 150.0, "m0": 150.0, "at": now, "minutes_left": 39.0}}))
+    st = json.loads((tmp_path / "scenario" / BA.STATE).read_text()); st["alerts"] = {}; st["seen"] = {}
+    (tmp_path / "scenario" / BA.STATE).write_text(json.dumps(st))
+    BA.update(tmp_path, now + 30)
+    b = mens()
+    assert b["phone"] is True and b["gap_b"] == b["gap"] and "The gap comes from this game" in b["text"]
+    log = [json.loads(x) for x in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    assert [e for e in log if e["event"] == "alert" and e.get("league") == "ncaamb" and e.get("gap_b") is not None]

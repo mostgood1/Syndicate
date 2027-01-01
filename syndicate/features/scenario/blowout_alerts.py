@@ -392,6 +392,8 @@ def update(root, now: float | None = None) -> dict:
     seen = {k: v for k, v in (st.get("seen") or {}).items() if now - float(v.get("at") or 0) < SHOW_S}
     primed = dict(st.get("primed") or {})
     prime = _load(Path(root) / "scenario" / PRIME_FILE)
+    starts = _load(Path(root) / "scenario" / _gap().START_FILE)
+    starts_dirty = False
     rules = {r["name"]: r for r in RULES}
     for rule in RULES:
         if not type_on(root, rule["name"]):
@@ -406,6 +408,13 @@ def update(root, now: float | None = None) -> dict:
         for row in rule_rows:
             if is_gap:
                 _line_45(root, alerts, rule["name"], row, now)
+            if rule["name"] == "gap_total" and row.get("league") == "ncaamb" and row.get("seg") == "g" and not row.get("start") and str(row["id"]) not in starts:
+                ent = _gap().start_entry(row, now)
+                if ent:                 # kept once per game and never overwritten
+                    starts[str(row["id"])] = ent
+                    row["start"] = ent
+                    starts_dirty = True
+                    _log(root, {"event": "mens_start", "at": now, "id": str(row["id"]), **ent})
             a = rule["alert"](row, now)
             if not a:
                 if not priming:
@@ -414,6 +423,12 @@ def update(root, now: float | None = None) -> dict:
             gk = _gap().gkey_of(a) if is_gap else a["key"]
             if priming:
                 seen[gk] = {"at": now, "gap": a.get("gap"), "line": a.get("line")}
+                continue
+            if a.get("paper"):          # the start discount would create this alert: logged as paper only, never shown or sent
+                pk = "paper:" + gk
+                if pk not in seen:
+                    seen[pk] = {"at": now}
+                    _log(root, {"event": "gap_paper", "at": now, **{k: v for k, v in a.items() if k not in ("parts", "text")}})
                 continue
             if is_gap:
                 same = [x for x in alerts.values() if _gap().gkey_of(x) == gk]
@@ -441,7 +456,7 @@ def update(root, now: float | None = None) -> dict:
                 fired += 1
                 if a.get("merged_into"):      # the lead alert that joined a gap alert is not a second message
                     continue
-                if str(a.get("rule") or "").startswith("gap_total") and a.get("league") == "ncaamb" and not type_on(root, "gap_push_men"):
+                if str(a.get("rule") or "").startswith("gap_total") and a.get("league") == "ncaamb" and (a.get("phone") is False or not type_on(root, "gap_push_men")):
                     continue          # men's gap alerts stay in the app and are not sent to phones while this setting is off
                 if str(a.get("rule") or "").startswith("gap_total"):      # gap alerts go to phones grouped (below); blowout pushes stay one per game
                     pending = st.setdefault("gap_pending", [])
@@ -481,7 +496,7 @@ def update(root, now: float | None = None) -> dict:
         res = rule["settle"](a, root)
         if res:
             a["status"], a["result"] = "final", res
-            extra = {k: a.get(k) for k in ("league", "seg", "gap", "ours", "line", "direction", "line_45", "merged_lead")} if str(a.get("rule") or "").startswith("gap_total") else {}
+            extra = {k: a.get(k) for k in ("league", "seg", "gap", "ours", "line", "direction", "line_45", "merged_lead", "gap_b", "g0", "o0", "m0", "minutes_left", "start_tag", "phone")} if str(a.get("rule") or "").startswith("gap_total") else {}
             _log(root, {"event": "result", "at": now, "key": key, "primary": a["primary"], **extra, **res})
             graded += 1
         elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
@@ -489,6 +504,10 @@ def update(root, now: float | None = None) -> dict:
             _log(root, {"event": "result_unknown", "at": now, "key": key})
     st = {"updated": now, "code": code_info(), "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600},
           "gap_pending": st.get("gap_pending") or [], "gap_push_at": st.get("gap_push_at"), "seen": seen, "primed": primed}
+    if starts_dirty:
+        sf = Path(root) / "scenario" / _gap().START_FILE
+        sf.parent.mkdir(parents=True, exist_ok=True)
+        t2 = sf.with_suffix(".tmp"); t2.write_text(json.dumps(starts, separators=(",", ":")), encoding="utf-8"); os.replace(t2, sf)
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")

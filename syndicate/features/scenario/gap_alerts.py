@@ -210,6 +210,14 @@ def early_men(item: dict) -> bool:
     return per < 2 or (per == 2 and left > 300)
 
 
+def _read_starts(root) -> dict:
+    try:
+        d = json.loads((Path(root) / "scenario" / START_FILE).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def foul_table(root) -> dict:
     """Late-foul allowance, measured per league by the games owner: `scenario/late_foul_adjust.json` {"ncaaw": [{"max_left_s": 240, "max_margin": 8, "add": 3.0}, ...]} (first matching row wins, full game only).
     Absent, empty or unreadable means no change: our number is compared as it is."""
@@ -252,6 +260,71 @@ def _foul_note(item: dict, direction: str) -> str:
     return ""
 
 
+# ---- men's full game: the start-gap discount (spec: .syndicate/spec_2027-01-01_mens_start_gap_discount.md). Phone alert = today's gap 5+ AND the discounted gap 5+, same sign.
+START_FILE = "mens_start.json"
+START_MIN_LEFT = 37.0               # the first live reading must come within 3.0 minutes of tip
+DISCOUNT_MIN = 5.0
+
+
+def minutes_left(sport: str, state: dict) -> float | None:
+    """Regulation minutes left in a men's game: first half 20 + clock/60 (halftime counts 20.0), second half clock/60, overtime 0; clamped to [0, 40]."""
+    per, left = int((state or {}).get("period") or 0), _num((state or {}).get("clockSeconds"))
+    if per < 1 or left is None:
+        return None
+    m = 20 + left / 60 if per == 1 else left / 60 if per == 2 else 0.0
+    return max(0.0, min(40.0, m))
+
+
+def middle_line(rows: list[dict]):
+    """(median main line, number of books) over the US books with a main line and a quote up to 300 s old; Kalshi, Polymarket and Pinnacle never count."""
+    mids = []
+    for r in rows or []:
+        key = str(r.get("book") or "").lower().replace(" ", "").replace("_", "")
+        if r.get("line") is None or r.get("gone") or not any(b in key for b in US_BOOKS) or not _main_line(r):
+            continue
+        seen = _line_age(r)
+        if seen is None or seen > MID_MAX_AGE_S:
+            continue
+        mids.append(float(r["line"]))
+    if not mids:
+        return None, 0
+    mids.sort()
+    n = len(mids)
+    return (mids[n // 2] if n % 2 else (mids[n // 2 - 1] + mids[n // 2]) / 2), n
+
+
+def start_entry(item: dict, now: float) -> dict | None:
+    """The record kept once per game: our total and the middle line at the first reading that passes the alert filters with 37.0+ minutes left. None when this reading does not qualify."""
+    if item.get("league") != "ncaamb" or item.get("seg") != "g":
+        return None
+    ml = item.get("minutes_left")
+    lag = item.get("lag_s")
+    if ml is None or ml < START_MIN_LEFT or item.get("mid") is None or int(item.get("nbooks") or 0) < MIN_BOOKS:
+        return None
+    if lag is None or lag > MAX_READING_LAG_S or "lagging" in str(item.get("score_source") or "").lower():
+        return None
+    o0, m0 = float(item["ours"]), float(item["mid"])
+    return {"o0": round(o0, 2), "m0": round(m0, 2), "g0": round(o0 - m0, 2), "minutes_left": round(ml, 2), "at": now}
+
+
+def discounted(gap: float, start: dict, ml: float) -> float:
+    return gap - float(start["g0"]) * (ml / 40.0)
+
+
+def start_decision(gap: float, start: dict | None, ml: float | None, thr: float = GAP_MIN) -> dict:
+    """{"phone": bool, "tag": None|"no_start"|"start_gap"|"created", "gap_b": float|None}: phone only when today's gap and the discounted gap are both 5+ with the same sign;
+    no start reading means no phone alert at any clock; a discounted gap of 5+ with today's gap under the threshold is paper only."""
+    if not start or ml is None:
+        return {"phone": False, "tag": "no_start", "gap_b": None}
+    gb = discounted(gap, start, ml)
+    same = gb * gap > 0
+    if abs(gap) >= thr and abs(gb) >= DISCOUNT_MIN and same:
+        return {"phone": True, "tag": None, "gap_b": round(gb, 2)}
+    if abs(gap) < thr and abs(gb) >= DISCOUNT_MIN and same:
+        return {"phone": False, "tag": "created", "gap_b": round(gb, 2)}
+    return {"phone": False, "tag": "start_gap", "gap_b": round(gb, 2)}
+
+
 def alert_for(item: dict, now: float) -> dict | None:
     """item: {sport, league, id, away, home, away_pts, home_pts, clock, state, seg, ours, ours_label, rows}. The alert for it, or None.
     Not sent when our number is older than EVIDENCE_MAX_AGE_S, when the book line's age is over FRESH_S, or at the half until the book has posted a new line."""
@@ -267,7 +340,9 @@ def alert_for(item: dict, now: float) -> dict | None:
     row, tier = pick
     gap = float(item["ours"]) - float(row["line"])
     thr = float(item.get("threshold") or GAP_MIN)
-    if abs(gap) < thr:
+    mens = item.get("league") == "ncaamb" and seg == "g"
+    dec = start_decision(gap, item.get("start"), item.get("minutes_left"), thr) if mens else None
+    if abs(gap) < thr and not (dec and dec["tag"] == "created"):
         return None
     half, hold = at_half(item["sport"], item["state"], seg, now, item["id"], [row])
     if hold:
@@ -288,11 +363,26 @@ def alert_for(item: dict, now: float) -> dict | None:
             f"{'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
             f"{rec}{(' ' + EARLY_NOTE) if early_men(item) else ''} Worth a look, at Watch level: a gap can mean the market knows something we do not (an injury, a lineup).{(f' Our number includes +{fa:g} for late fouling (measured table).') if fa else _foul_note(item, direction)} Not a bet call. Display only.")
     parts = [{"t": f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours ", "b": False}, {"t": ours_s, "b": True}, {"t": f" vs Market {book} ", "b": False}, {"t": line_s, "b": True}, {"t": f" ({direction}{price_txt.replace(', ' + direction, '')}), {item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}, {item['clock']}", "b": False}]
-    return {"rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
+    extra = {}
+    if dec:
+        st0 = item.get("start") or {}
+        extra = {"phone": dec["phone"], "start_tag": dec["tag"], "gap_b": dec["gap_b"], "g0": st0.get("g0"), "o0": st0.get("o0"), "m0": st0.get("m0"), "start_at": st0.get("at"), "minutes_left": item.get("minutes_left")}
+        if dec["tag"] == "created":
+            extra["paper"] = True
+        gbs = f"{dec['gap_b']:+.1f}" if dec["gap_b"] is not None else "n/a"
+        note = {None: f" The gap comes from this game: today's gap {gap:+.1f}, start-adjusted gap {gbs}.",
+                "no_start": " Look, don't bet: no start reading for this game, so the gap may be mostly our pregame number. Not sent to the phone.",
+                "start_gap": f" Look, don't bet: mostly our pregame number (today's gap {gap:+.1f}, start-adjusted gap {gbs}). Not sent to the phone.",
+                "created": f" Paper only: the start-adjusted gap is {gbs} while today's gap is {gap:+.1f}."}[dec["tag"]]
+        text += note
+        detail_add = {None: " Gap comes from this game.", "no_start": " Look, don't bet: no start reading.", "start_gap": " Look, don't bet: mostly our pregame number.", "created": " Paper only."}[dec["tag"]]
+    else:
+        detail_add = ""
+    return {**extra, "rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
             "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
             "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1),
             "threshold": thr, "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "book_key": row.get("book"), "line_age_s": lage, "ours_age_s": round(float(oage)), "fanatics": None, "alt": None,
-            "title": f"{lead} ({direction}), {score}, {item['clock']}", "parts": parts, "record": rec, "detail": f"{book} {line_s}{price_txt}, {chk}; our number {float(oage):.0f} s old. {rec}",
+            "title": f"{lead} ({direction}), {score}, {item['clock']}", "parts": parts, "record": rec, "detail": f"{book} {line_s}{price_txt}, {chk}; our number {float(oage):.0f} s old. {rec}{detail_add}",
             "text": text, "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
 
 
@@ -381,6 +471,7 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
         cfg = SL.SLATES[league]
         thr = threshold_for(root, league)
         ftab = foul_table(root)
+        starts = _read_starts(root) if league == "ncaamb" else {}
         rtab = record_table(root)
         lines = SL._load(root, cfg["lines"]).get("games") or {}
         for eid, rec in latest_by_game(root, sport, now).items():
@@ -412,7 +503,8 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
                 left = float(st.get("clockSeconds") or 0)
                 out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
                             "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
-                            "state": st, "seg": seg, "ours": got[0] + foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "record": record_line(rtab, league, seg, abs(float(st.get("homeScore") or 0) - float(st.get("awayScore") or 0))), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
+                            "state": st, "seg": seg, "ours": got[0] + foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "minutes_left": minutes_left(sport, st) if league == "ncaamb" else None, "start": starts.get(str(eid)), "mid": middle_line(rows)[0], "nbooks": middle_line(rows)[1],
+                            "record": record_line(rtab, league, seg, abs(float(st.get("homeScore") or 0) - float(st.get("awayScore") or 0))), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
     return out
 
 
