@@ -17,7 +17,7 @@ def _item(ours=150.0, sport="wncaab", per=3, left=300, rows=None, seg="g"):
 def test_gap_of_five_or_more_fires_and_names_everything():
     a = GA.alert_for(_item(), 1000.0)
     assert a and a["direction"] == "over" and a["gap"] == 7.5 and a["primary"] == "Fanatics" and a["level"] == "watch"
-    for must in ("Ours 150.0 vs Market Fanatics 142.5", "over -110", "checked 5 s ago", "7.5 points above", "no measured record yet", "Not a bet call"):
+    for must in ("Ours 150.0 vs Market Fanatics 142.5", "over -110", "checked 5 s ago", "7.5 points above", "Record: not graded yet", "Not a bet call"):
         assert must in a["text"]
     assert a["title"].startswith("Full game: Ours 150.0 vs Market Fanatics 142.5") and [p["t"] for p in a["parts"] if p["b"]] == ["150.0", "142.5"] and a["detail"].startswith("Fanatics 142.5, over -110, checked 5 s ago")
     assert GA.alert_for(_item(ours=146.0), 1000.0) is None                      # 3.5: below the line
@@ -294,3 +294,33 @@ def test_late_foul_table_hook_empty_means_no_change_and_a_row_adds_to_ours(tmp_p
     assert GA.foul_add(t, "ncaaw", {"period": 4, "clockSeconds": 100}, 60, 58, "h1") == 0.0
     a = GA.alert_for({**_item(ours=140.0, per=4, left=200, rows=[{"book": "draftkings", "line": 146.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]), "foul_add": 3.0}, 1.0)
     assert "includes +3 for late fouling" in a["text"]
+
+
+def test_each_alert_carries_its_leagues_record_from_the_data_file_halves_and_quarters_say_not_graded(tmp_path):
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "gap_record.json").write_text(json.dumps({"ncaamb": {"g": "Look, don't bet: this rule lost 10.6% at Fanatics over 804 games."}, "ncaaw": {"g": "Promising, not proven: +9.1% over 164 games."}}))
+    t = GA.record_table(tmp_path)
+    assert GA.record_line(t, "ncaamb", "g").startswith("Look, don't bet") and GA.record_line(t, "ncaaw", "g").startswith("Promising")
+    assert GA.record_line(t, "ncaamb", "h1") == GA.NO_RECORD == GA.record_line(t, "nbalive", "g") == GA.record_line({}, "ncaaw", "q2")
+    a = GA.alert_for({**_item(), "record": GA.record_line(t, "ncaaw", "g")}, 1.0)
+    assert "Promising, not proven" in a["text"] and a["detail"].endswith("164 games.") and a["record"].startswith("Promising")
+
+
+def test_mens_gap_alerts_are_not_pushed_when_their_setting_is_off_but_still_show(tmp_path, monkeypatch):
+    from syndicate.features.scenario import webpush
+    sent = []
+    monkeypatch.setattr(webpush, "broadcast", lambda root, p: sent.append(p) or {"sent": 1})
+    now = _root(tmp_path)
+    for f in ("live_box", "live_total_lines"):                                        # the same game as a men's game
+        (tmp_path / "scenario" / f"{f}_ncaab.json").write_text((tmp_path / "scenario" / f"{f}_wncaab.json").read_text())
+    (tmp_path / "live_evidence" / "ncaab").mkdir()
+    ev = next((tmp_path / "live_evidence" / "wncaab").glob("*.jsonl"))
+    (tmp_path / "live_evidence" / "ncaab" / ev.name).write_text(ev.read_text().replace('"period": 3', '"period": 2'))
+    assert BA.types(tmp_path)["gap_push_men"]["on"] is True
+    _on(tmp_path, "gap_total")
+    p = tmp_path / "scenario" / "alert_types.json"
+    p.write_text(json.dumps({**json.loads(p.read_text()), "gap_push_men": False}))
+    BA.update(tmp_path, now)
+    shown = [a for a in BA.current(tmp_path, now)["alerts"] if a.get("league") == "ncaamb"]
+    assert shown and all(a["id"] for a in shown)
+    assert not [x for x in sent if "ncaamb" in json.dumps(x)] and all("ncaamb" not in str(x) for x in sent)

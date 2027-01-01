@@ -36,7 +36,8 @@ PRIME_FILE = "blowout_alerts_prime.json"
 TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_re": ("Men's blowout under: send again when Fanatics or DraftKings fits within 2 minutes", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
              "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market, full game (5+ points)", False),
              "gap_total_h": ("Our number vs the market, halves", False), "gap_total_q": ("Our number vs the market, quarters", False),
-             "women_lead_under": ("Women's lead 20+, our total 3+ under the books (paper test)", False)}
+             "women_lead_under": ("Women's lead 20+, our total 3+ under the books (paper test)", False),
+             "gap_push_men": ("Phone push for men's gap alerts (off: they still show in the app)", True)}
 
 
 # Blowout alerts outrank everything: they are listed first and carry their own sound; gap alerts are a soft look.
@@ -440,6 +441,8 @@ def update(root, now: float | None = None) -> dict:
                 fired += 1
                 if a.get("merged_into"):      # the lead alert that joined a gap alert is not a second message
                     continue
+                if str(a.get("rule") or "").startswith("gap_total") and a.get("league") == "ncaamb" and not type_on(root, "gap_push_men"):
+                    continue          # men's gap alerts stay in the app and are not sent to phones while this setting is off
                 if str(a.get("rule") or "").startswith("gap_total"):      # gap alerts go to phones grouped (below); blowout pushes stay one per game
                     pending = st.setdefault("gap_pending", [])
                     pending.append(a["key"])
