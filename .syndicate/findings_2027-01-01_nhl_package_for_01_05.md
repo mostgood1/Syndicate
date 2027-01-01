@@ -24,3 +24,14 @@ Unset the env keys (they are read each build; an env change needs the fleet's dr
 
 ## Not in the package
 Empty-net goals (test not done), top skaters out, backup goalies (wait for the goalie log, ~02-10).
+
+## Which games each part was fitted on (added 2027-01-01, coordinator request)
+None of the 459 test games (2026-10-07..2026-12-13, all 2026-27) was used to fit anything that sets a number in the package.
+- Back-to-back terms: 5,720 games, 2021-22..2025-26 (Stage A-extended, `coefA5.json`), all earlier than 2026-10-07.
+- Overtime winner (+0.162 intercept, +0.479 slope): the 853 real 3-on-3 overtimes in those same five seasons.
+- Tie rate: the 22.3% target is the five-season extra-time rate, 2021-22..2025-26. The weight 0.47 was then chosen by matching the MODEL's tie rate on 120 model runs from November 2026 slates to that target. That step uses the model's own ties, not any game result, so no 2026-27 outcome went in.
+- Not a fit: the 35% market blend and the 0.9398 scale are the existing production values.
+A caveat that still stands: the 459 were looked at by me for the separate rest Stage B/C tests, and the package's three parts were chosen after those looks. The frozen constants did not change because of them.
+
+## Pass mark for the whole package, written 2027-01-01 before the 12-14 holdout is read
+Read once, Monday 2027-01-04 evening, on every graded game from 2026-12-14 on: **PASS if raw Brier with all three switches on is lower than with them off (point estimate) and the upper end of its 95% paired-bootstrap interval is below +0.001, and raw Brier with all on is no more than 0.003 worse than the close; otherwise NOT PASSED and the package is not offered as a load.** Raw (un-blended) numbers only, same method as `scripts/nhl_package_combined_test.py`. The result is reported whichever way it goes.
