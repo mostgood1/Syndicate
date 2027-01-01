@@ -79,3 +79,5 @@ for key, nm in (('Q4', 'Q4 17+ first trigger'), ('E4', 'last 5 min, 17+'), ('C',
     for b in sorted({k[1] for k in rows if k[0] == key and k[1] != 'median'}):
         vb = rows[(key, b)]
         if len(vb) >= 20 or b == 'fanatics': show(f'  book {b}', vb)
+
+if os.environ.get('DUMP'): json.dump({f'{k[0]}|{k[1]}': v for k, v in rows.items()}, open(os.environ['DUMP'], 'w'))
