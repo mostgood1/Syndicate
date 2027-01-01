@@ -1,0 +1,29 @@
+Taking the OTHER side of our bets at fanatics, pub price, split at 2026-12-08T08:39:00Z. Gap = our number minus consensus, in points. One more look at these games.
+
+== spread, AFTER ==
+  every gap   164 games, 86-78 (52% won), return +0.1% [-11.5,+12.8]
+  under 2      80 games, 43-37 (54% won), return +2.6% [-14.3,+19.5]
+  2-4          55 games, 29-26 (53% won), return +0.9% [-19.9,+21.7]
+  4-7          25 games, too few to show a return
+  7+            4 games, too few to show a return
+
+== spread, BEFORE ==
+  every gap   614 games, 326-288 (53% won), return +1.4% [-4.8,+7.7]
+  under 2     234 games, 110-124 (47% won), return -10.2% [-20.7,-0.1]
+  2-4         173 games, 91-82 (53% won), return +0.3% [-11.7,+12.2]
+  4-7         146 games, 88-58 (60% won), return +15.2% [+2.0,+28.2]
+  7+           61 games, 37-24 (61% won), return +16.2% [-2.9,+35.3]
+
+== total, AFTER ==
+  every gap   244 games, 120-124 (49% won), return -6.2% [-16.4,+3.9]
+  under 2     103 games, 53-50 (51% won), return -1.8% [-18.4,+13.1]
+  2-4          61 games, 24-37 (39% won), return -25.0% [-43.8,-6.2]
+  4-7          55 games, 29-26 (53% won), return +0.8% [-20.0,+21.7]
+  7+           25 games, too few to show a return
+
+== total, BEFORE ==
+  every gap   848 games, 434-414 (51% won), return -2.2% [-7.5,+3.2]
+  under 2     261 games, 134-127 (51% won), return -1.8% [-11.4,+7.7]
+  2-4         211 games, 97-114 (46% won), return -11.8% [-22.7,-1.2]
+  4-7         218 games, 120-98 (55% won), return +5.1% [-5.4,+15.6]
+  7+          158 games, 83-75 (53% won), return +0.2% [-11.9,+13.4]
