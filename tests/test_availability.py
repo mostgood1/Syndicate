@@ -85,3 +85,49 @@ def test_nfl_reads_the_status_file_by_abbreviation_from_the_boards_full_names_an
     r = AV.for_game(tmp_path, "nfl", {"home": "Jacksonville Jaguars", "away": "Washington Commanders"}, NOW)
     assert r["available"] and r["teams"]["away"]["players"][0]["confirmed"] is True and r["teams"]["home"]["none_listed"]
     assert "Washington Commanders: A B (S) out, Hamstring, confirmed by two sources" in "\n".join(AV.lines(r))
+
+
+def _nba_setup(tmp_path, official_rows, polls, start_iso):
+    d = tmp_path / "news" / "_state"; d.mkdir(parents=True)
+    f = d / "nba_injuries.json"
+    f.write_text(json.dumps({"1": {"athlete": "Franz Wagner", "team": "Orlando Magic", "status": "Out", "detail_type": "Ankle", "source_updated_at": "2027-01-01T20:00Z"},
+                             "2": {"athlete": "Paolo Banchero", "team": "Orlando Magic", "status": "Day-To-Day", "detail_type": "Ankle", "source_updated_at": "2027-01-01T20:00Z"},
+                             "3": {"athlete": "Goga Bitadze", "team": "Orlando Magic", "status": "Out", "detail_type": "Pectoral", "source_updated_at": "2027-01-01T20:00Z"}}), encoding="utf-8")
+    _touch(f)
+    (tmp_path / "scenario").mkdir()
+    cols = "first_seen_at,sport,game_id,tip_utc,minutes_to_tip,team_abbr,source,player_id,player_name,kind,status,detail,report_time"
+    lines = [cols] + ['%s,nba,%s,%s,60.0,%s,nba_official_pdf,,"%s",injury_report,%s,%s,Injury-Report_2027-01-01_04_30PM.pdf' % r for r in official_rows]
+    (tmp_path / "scenario" / "nba_official_latest.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tmp_path / "scenario" / "nba_official_polls.csv").write_text("captured_at,sport,game_id,source,ok,rows_seen,rows_written,note\n" + "".join("%s,nba,,nba_official_pdf,1,0,0,parsed 9 rows from Injury-Report_2027-01-01_04_30PM.pdf\n" % t for t in polls), encoding="utf-8")
+    return {"id": "55", "home": "Detroit Pistons", "away": "Orlando Magic", "start": start_iso, "status": "pre"}
+
+
+def test_nba_two_sources_confirm_disagree_or_stand_alone_and_say_so(tmp_path):
+    start = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(NOW + 1800))
+    seen = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 120))
+    g = _nba_setup(tmp_path, [(seen, "55", start, "Orlando Magic", "Wagner, Franz", "Out", "Injury/Illness - Left Ankle Injury Report: 01/01/27 04:30 PM Page 2 of 8"),
+                              (seen, "55", start, "Orlando Magic", "Banchero, Paolo", "Questionable", "Injury/Illness - Ankle"),
+                              (seen, "55", start, "Orlando Magic", "Carter Jr., Wendell", "Out", "Injury/Illness - Knee"),
+                              (seen, "77", start, "Orlando Magic", "Other, Game", "Out", "x")], [seen], start)
+    r = AV.for_game(tmp_path, "nba", g, NOW)
+    by = {p["name"]: p for p in r["teams"]["away"]["players"]}
+    assert by["Franz Wagner"]["confirmed"] is True and "confirmed by two sources" in by["Franz Wagner"]["confirmation"]
+    assert by["Paolo Banchero"]["confirmed"] is True                      # day-to-day and questionable are both "maybe"
+    assert by["Goga Bitadze"]["confirmed"] is False and "ESPN feed only" in by["Goga Bitadze"]["confirmation"]
+    assert by["Wendell Carter Jr."]["confirmation"].startswith("on the league's official report only") and "Game Other" not in by and "Other Game" not in by
+    assert "Injury Report:" not in json.dumps(r)
+    assert "official report of 3:30 PM CT was read" in "\n".join(AV.lines(r))
+
+
+def test_nba_disagreement_shows_both_and_before_the_report_it_says_when_it_is_read(tmp_path):
+    start = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(NOW + 1800))
+    seen = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 120))
+    g = _nba_setup(tmp_path, [(seen, "55", start, "Orlando Magic", "Wagner, Franz", "Available", "")], [seen], start)
+    p = next(x for x in AV.for_game(tmp_path, "nba", g, NOW)["teams"]["away"]["players"] if x["name"] == "Franz Wagner")
+    assert p["confirmed"] is False and p["confirmation"] == "the two sources disagree: ESPN feed says out, the league's report says available"
+    later = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(NOW + 4 * 3600))
+    (tmp_path / "x").mkdir()
+    g2 = _nba_setup(tmp_path / "x", [], [], later)
+    r = AV.for_game(tmp_path / "x", "nba", g2, NOW)
+    assert all(not p["confirmed"] and p["confirmation"] == "one source, not confirmed" for p in r["teams"]["away"]["players"])
+    assert any("read from 60 minutes before the game" in n for n in r["notes"]) and "read from 60 minutes before the game" in "\n".join(AV.lines(r))

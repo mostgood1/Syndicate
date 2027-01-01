@@ -11,7 +11,8 @@ from __future__ import annotations
 import csv
 import json
 import re
-from datetime import datetime, timezone
+import unicodedata
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -86,7 +87,118 @@ def _news(root, sport, game, now):
                             "age_minutes": _age_min(t, now), "confirmed": False, "confirmation": "one source, not confirmed", "return_date": x.get("return_date")})
         players.sort(key=lambda p: (0 if str(p["status"]).lower().startswith("out") else 1, str(p["name"])))
         teams[side] = {"name": want, "players": players, "none_listed": not players, "note": None}
-    return {"available": True, "reason": None, "read_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"), "read_age_minutes": int(age // 60), "teams": teams, "footer": FOOTER}
+    out = {"available": True, "reason": None, "read_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"), "read_age_minutes": int(age // 60), "teams": teams, "footer": FOOTER}
+    if sport == "nba":      # the league's own report is the second source for NBA only
+        try:
+            _merge_official(root, game, teams, now, out)
+        except Exception:  # noqa: BLE001  the feed alone still shows
+            pass
+    return out
+
+
+def _toks(name):
+    """Name tokens without accents or punctuation; the league's report writes 'Last, First' and the feed 'First Last'."""
+    t = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    return set(re.findall(r"[a-z0-9]+", t))
+
+
+def _same_player(a, b):
+    ta, tb = _toks(a), _toks(b)
+    return bool(ta and tb and len(ta) >= 2 and len(tb) >= 2 and (ta <= tb or tb <= ta))
+
+
+def _cls(status):
+    return "out" if str(status or "").strip().lower().startswith("out") else "maybe"
+
+
+def _pretty_official(name):
+    parts = [x.strip() for x in str(name or "").split(",", 1)]
+    return "%s %s" % (parts[1], parts[0]) if len(parts) == 2 and parts[1] else parts[0]
+
+
+def _et_report_time(fname):
+    m = re.search(r"Injury-Report_(\d{4}-\d{2}-\d{2})_(\d{2})_(\d{2})(AM|PM)", str(fname or ""))
+    if not m:
+        return None
+    try:
+        t = datetime.strptime("%s %s:%s %s" % m.groups(), "%Y-%m-%d %I:%M %p").replace(tzinfo=ZoneInfo("America/New_York"))
+    except ValueError:
+        return None
+    return t.astimezone(timezone.utc)
+
+
+def _nba_official(root, game, now):
+    """What the league's own injury report says about one NBA game, from the copies the collector's files are put in (`scenario/nba_official_latest.csv` rows, `scenario/nba_official_polls.csv` polls).
+    -> {"read": bool, "due": str|None, "rows": {team name: [{name, status, detail}]}, "report_time", "read_at"}"""
+    rows, mt = _cached(Path(root) / "scenario" / "nba_official_latest.csv", lambda p: list(csv.DictReader(open(p, encoding="utf-8", newline=""))))
+    polls, _pm = _cached(Path(root) / "scenario" / "nba_official_polls.csv", lambda p: list(csv.DictReader(open(p, encoding="utf-8", newline=""))))
+    start = _ts(game.get("start"))
+    due = None
+    if start:
+        due = "The league's official injury report is read from 60 minutes before the game (about %s CT); until then this is the ESPN feed alone." % (start.astimezone(CENTRAL) - timedelta(minutes=60)).strftime("%-I:%M %p")
+    if rows is None or polls is None or not start:
+        return {"read": False, "due": due, "rows": {}, "report_time": None, "read_at": None}
+    lo, hi = start.timestamp() - 3600 - 120, start.timestamp() + 900
+    hits = []
+    for r in polls:
+        t = _ts(r.get("captured_at"))
+        if t and lo <= t.timestamp() <= hi and str(r.get("ok")) == "1":
+            hits.append((t, r))
+    if not hits:
+        return {"read": False, "due": due if now < start.timestamp() - 3600 else "The league's official injury report was not read for this game.", "rows": {}, "report_time": None, "read_at": None}
+    t, r = max(hits, key=lambda x: x[0])
+    m = re.search(r"Injury-Report_[^ ]+\.pdf", str(r.get("note") or ""))
+    latest = {}
+    for x in rows:
+        if str(x.get("game_id")) != str(game.get("id")) or x.get("kind") != "injury_report":
+            continue
+        k = (x.get("team_abbr"), _nk(x.get("player_name")))
+        if k not in latest or str(x.get("first_seen_at")) >= str(latest[k].get("first_seen_at")):
+            latest[k] = x
+    teams = {}
+    for (team, _n), x in latest.items():
+        det = re.sub(r"\s*Injury Report:.*$", "", str(x.get("detail") or "")).strip()
+        teams.setdefault(team, []).append({"name": _pretty_official(x.get("player_name")), "status": str(x.get("status") or ""), "detail": det or None})
+    return {"read": True, "due": None, "rows": teams, "report_time": _et_report_time(m.group(0) if m else None), "read_at": t}
+
+
+def _merge_official(root, game, teams, now, out):
+    """Two agreeing sources = confirmed. Where the feed and the league's report differ, both are shown and the line says so."""
+    if game.get("status") not in (None, "pre", "in"):
+        return
+    off = _nba_official(root, game, now)
+    if not off["read"]:
+        if off["due"]:
+            out["notes"] = [off["due"]]
+        return
+    for side in ("home", "away"):
+        t = teams[side]
+        mine = []
+        for team, pl in off["rows"].items():
+            if _match_team(team, t["name"]):
+                mine = pl
+        used = set()
+        for p in t["players"]:
+            hit = next((i for i, o in enumerate(mine) if i not in used and _same_player(p["name"], o["name"])), None)
+            if hit is None:
+                p["confirmation"] = "on the ESPN feed only; not on the league's official report"
+                continue
+            used.add(hit); o = mine[hit]
+            if _cls(p["status"]) == _cls(o["status"]):
+                p["confirmed"] = True
+                p["confirmation"] = "confirmed by two sources (ESPN feed and the league's report)"
+                p["detail"] = p.get("detail") or o["detail"]
+            else:
+                p["confirmation"] = "the two sources disagree: ESPN feed says %s, the league's report says %s" % (str(p["status"]).lower(), o["status"].lower())
+        for i, o in enumerate(mine):
+            if i in used or str(o["status"]).strip().lower() in ("available", ""):
+                continue
+            t["players"].append({"name": o["name"], "pos": None, "status": o["status"], "detail": o["detail"], "source": "official report", "as_of": off["read_at"].isoformat() if off["read_at"] else None,
+                                 "age_minutes": _age_min(off["read_at"], now), "confirmed": False, "confirmation": "on the league's official report only; not on the ESPN feed", "return_date": None})
+        t["players"].sort(key=lambda p: (0 if str(p["status"]).lower().startswith("out") else 1, 0 if p.get("confirmed") else 1, str(p["name"])))
+        t["none_listed"] = not t["players"]
+    rt = off["report_time"]
+    out["notes"] = ["The league's official report of %s CT was read %s." % (rt.astimezone(CENTRAL).strftime("%-I:%M %p"), ago(_age_min(off["read_at"], now))) if rt else "The league's official report was read %s." % ago(_age_min(off["read_at"], now))]
 
 
 def _official(root, game, now):
@@ -173,6 +285,7 @@ def lines(av, limit=6):
             out.append("%s: %s" % (t.get("name"), t["note"]))
     if av.get("weather"):
         out.append("Weather: %s" % av["weather"])
+    out.extend(av.get("notes") or [])
     out.append("Read %s." % ago(av.get("read_age_minutes")) + (" The feed has not been refreshed for over an hour, so this may be out of date." if (av.get("read_age_minutes") or 0) >= 60 else ""))
     out.append(av["footer"])
     return out
