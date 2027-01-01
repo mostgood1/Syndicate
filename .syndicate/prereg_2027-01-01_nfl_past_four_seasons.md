@@ -27,3 +27,6 @@ Also: the 2021-2022 history may differ in book list and in-play coverage; the gr
 
 ## Probe (added before purchase, 2027-01-01)
 Newest season first. For each season the script first buys 5 of its planned snapshots spread across the season, checks that at least 60% of the triggered games they cover (5 or more) are listed with a totals quote AFTER kickoff (pregame-only history drops started games), and if not, skips the rest of that season and says so. The probe snapshots count inside the plan and cap, so the maximum stays 8,260; a skipped season costs 50. Tested on a fake server in three modes (all live: 826 bought; all pregame: 20 bought, 4 skips; 2021-22 pregame: 423 bought, 2 skips). Limit: presence after kickoff shows live listing, not that every price is a true live quote; the grader's cleanliness check still runs on what was bought.
+
+## Exhibition games excluded (added before the four seasons' data arrives)
+The grader now skips any game whose home or away team is not a franchise (no city name, or AFC/NFC). Checked across the five trigger files: exactly one such game exists, the 2021 file's AFC v NFC Pro Bowl of 2022-02-06 (id 401326637, it had a Q4 and a 10-16 trigger). 2025 has none; regrading 2025 with the new grader gives output identical to the first run. The Pro Bowl's snapshot is still bought (pinned files stay unchanged) but is never graded.

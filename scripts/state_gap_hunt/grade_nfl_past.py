@@ -27,8 +27,11 @@ for st, weeks in ((2, range(1, 19)), (3, range(1, 5))):
             c = e['competitions'][0]
             if c['status']['type'].get('completed'): fin[e['id']] = sum(int(float(x['score'])) for x in c['competitors'])
 rows = collections.defaultdict(list); cover = collections.Counter(); delays = []; nbooks = []; fan = 0; usable_n = 0; trig_n = 0; below = []
+EXH = lambda g: len(g['home'].split()) < 2 or len(g['away'].split()) < 2 or g['home'] in ('AFC', 'NFC') or g['away'] in ('AFC', 'NFC')   # Pro Bowl / all-star: not a franchise game
+excluded = [g['id'] for g in TR['games'] if EXH(g)]
+if excluded: print('EXCLUDED exhibition games (Pro Bowl style):', excluded)
 for g in TR['games']:
-    if g['id'] not in fin: continue
+    if g['id'] not in fin or EXH(g): continue
     for key in ('Q4', 'E4', 'C'):
         r = g.get(key)
         if not r: continue
