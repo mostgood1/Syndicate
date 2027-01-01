@@ -1,6 +1,6 @@
 """NFL adapter: our as-published numbers (only games whose projection file was generated BEFORE kickoff) vs the nflverse closing line; 2025 rebuilds reported apart.
 Usage: pregame_gap_nfl_adapter.py NFLDIR OUT_TXT   (NFLDIR has sched_all.csv and proj/wk*.csv (2026), proj/y25_wk*.csv (2025 rebuilds))"""
-import sys, os, csv, glob, datetime as dt, zoneinfo, importlib.util, statistics
+import sys, os, csv, glob, json, datetime as dt, zoneinfo, importlib.util, statistics
 W, OUT = sys.argv[1:3]
 here = os.path.dirname(os.path.abspath(__file__))
 sp = importlib.util.spec_from_file_location("g", os.path.join(here, "pregame_gap_grader.py")); G = importlib.util.module_from_spec(sp); sp.loader.exec_module(G)
@@ -10,10 +10,34 @@ def f(x):
     try: return float(x)
     except (TypeError, ValueError): return None
 S = {r["game_id"]: r for r in csv.DictReader(open(f"{W}/sched_all.csv"))}
+CSPATH = sys.argv[3] if len(sys.argv) > 3 else None
+NICK = {"cardinals": "ARI", "falcons": "ATL", "ravens": "BAL", "bills": "BUF", "panthers": "CAR", "bears": "CHI", "bengals": "CIN", "browns": "CLE", "cowboys": "DAL", "broncos": "DEN", "lions": "DET", "packers": "GB", "texans": "HOU", "colts": "IND", "jaguars": "JAX", "chiefs": "KC", "raiders": "LV", "chargers": "LAC", "rams": "LA", "dolphins": "MIA", "vikings": "MIN", "patriots": "NE", "saints": "NO", "giants": "NYG", "jets": "NYJ", "eagles": "PHI", "steelers": "PIT", "49ers": "SF", "seahawks": "SEA", "buccaneers": "TB", "titans": "TEN", "commanders": "WAS"}
+def cs_extra():
+    """as-published numbers from the daily cheat-sheet builds, stamped before kickoff; returns {game_id: row like a projection csv row}"""
+    if not CSPATH: return {}
+    byk = {(r["gameday"], r["home_team"], r["away_team"]): r for r in S.values()}
+    ex = {}
+    for day, v in json.load(open(CSPATH)).items():
+        if not v: continue
+        ga = dt.datetime.fromisoformat(v["generated_at"].replace("Z", "+00:00")).timestamp()
+        for r in v["rows"]:
+            if not r["commence"]: continue
+            ck = dt.datetime.fromisoformat(r["commence"].replace("Z", "+00:00"))
+            if ck.timestamp() <= ga + 300: continue
+            h = NICK.get((r["home"] or "").split()[-1].lower()); a = NICK.get((r["away"] or "").split()[-1].lower())
+            gd = ck.astimezone(ny).strftime("%Y-%m-%d"); s = byk.get((gd, h, a))
+            if not s: continue
+            e = ex.setdefault(s["game_id"], dict(game_id=s["game_id"], generated_at=v["generated_at"].replace("Z", "+00:00"), margin_mean=None, total_mean=None, home_win_rate=None))
+            if r["market"] == "totals": e["total_mean"] = str(r["proj"])
+            elif r["market"] == "spreads":
+                e["margin_mean"] = str(r["proj"] if r["proj_side"] == r["home"] else -r["proj"])
+    return {k: v for k, v in ex.items() if v["margin_mean"] is not None and v["total_mean"] is not None}
 def frames_for(pattern, published_only):
     fr = {}; skipped = 0
-    for fn in sorted(glob.glob(pattern)):
-        for r in csv.DictReader(open(fn)):
+    srcs = [csv.DictReader(open(fn)) for fn in sorted(glob.glob(pattern))]
+    if published_only and CSPATH: srcs.append(list(cs_extra().values()))
+    for src in srcs:
+        for r in src:
             s = S.get(r["game_id"])
             if not s or s["home_score"] in ("", "NA") or f(s["spread_line"]) is None: continue
             kick = dt.datetime.fromisoformat(s["gameday"] + "T" + (s["gametime"] or "13:00")).replace(tzinfo=ny).timestamp()

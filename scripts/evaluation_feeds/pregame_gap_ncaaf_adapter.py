@@ -9,13 +9,28 @@ games = {}
 for f, grp in (("games_2026.json.gz", "regular"), ("games_post.json.gz", "postseason")):
     for g in json.load(gzip.open(f"{W}/{f}")):
         if g.get("homePoints") is None or g.get("awayPoints") is None: continue
-        games[str(g["id"])] = dict(home=g["homeTeam"], away=g["awayTeam"], hp=g["homePoints"], ap=g["awayPoints"], start=ep(g["startDate"]), group="postseason" if g.get("seasonType") == "postseason" else grp, fbs=(g.get("homeClassification") == "fbs" and g.get("awayClassification") == "fbs"))
+        games[str(g["id"])] = dict(week=(100 if g.get("seasonType") == "postseason" else g["week"]), home=g["homeTeam"], away=g["awayTeam"], hp=g["homePoints"], ap=g["awayPoints"], start=ep(g["startDate"]), group="postseason" if g.get("seasonType") == "postseason" else grp, fbs=(g.get("homeClassification") == "fbs" and g.get("awayClassification") == "fbs"))
 proj = {}
 for f in sorted(glob.glob(f"{W}/proj/wk*.csv")):
     for r in csv.DictReader(open(f)):
         gid = r["game_id"]; ga = ep(r["generated_at"])
         if gid in proj and proj[gid]["gen_at"] <= ga: continue
         proj[gid] = dict(week=int(r["week"]), gen_at=ga, mm=float(r["margin_mean"]), tm=float(r["total_mean"]), pw=float(r["home_win_rate"]))
+# optional: as-published numbers recovered from the daily cheat-sheet builds (stamped before kickoff by the sheet's own generated_at)
+CS = sys.argv[4] if len(sys.argv) > 4 else None
+CSPROJ = {}   # event_id -> dict(gen_at, mm, tm)
+if CS:
+    for day, v in json.load(open(CS)).items():
+        if not v: continue
+        ga = ep(v["generated_at"])
+        for r in v["rows"]:
+            if not r["commence"] or ep(r["commence"]) <= ga + 300: continue
+            e = CSPROJ.setdefault(r["ev"], dict(gen_at=ga, mm=None, tm=None))
+            if ga < e["gen_at"]: e.update(gen_at=ga, mm=None, tm=None)
+            if ga > e["gen_at"]: continue
+            if r["market"] == "totals": e["tm"] = r["proj"]
+            elif r["market"] == "spreads" and r.get("home"):
+                e["mm"] = r["proj"] if r["proj_side"] == r["home"] else -r["proj"]
 # quotes
 EVQ = collections.defaultdict(lambda: collections.defaultdict(list)); EVI = {}
 for f in sorted(glob.glob(f"{W}/q/*.tsv")):
@@ -59,7 +74,13 @@ def snap_at(ev, T):
         if mh and ma: d["ml"] = (mh[2], ma[2])
         if d: out[bk] = d
     return out
-frames = []; skip = collections.Counter()
+frames = []; skip = collections.Counter(); ev2gid = {e: gid for gid, es in evmap.items() for e in es}; added = 0
+for ev, e in CSPROJ.items():
+    gid = ev2gid.get(ev)
+    if gid and gid in games and e["mm"] is not None and e["tm"] is not None:
+        old = proj.get(gid)
+        if old is None or old["gen_at"] >= games[gid]["start"]:
+            proj[gid] = dict(week=games[gid]["week"], gen_at=e["gen_at"], mm=e["mm"], tm=e["tm"], pw=None, src="cheatsheet"); added += 1
 for gid, g in games.items():
     p = proj.get(gid)
     if not p: skip["no published projection"] += 1; continue
@@ -75,6 +96,7 @@ res = G.grade(frames, TRAIN); ver = G.verdicts(res["rows"])
 out = []; P = out.append
 P(f"NCAAF 2026 pregame gap record. Games graded {len(frames)} (regular {sum(1 for f in frames if f['group']=='regular')}, postseason {sum(1 for f in frames if f['group']=='postseason')}); weeks {min(f['week'] for f in frames)}-{max(f['week'] for f in frames)}; dates {min(f['date'] for f in frames)}..{max(f['date'] for f in frames)}")
 P("Skipped: " + str(dict(skip)))
+P(f"Recovered from cheat-sheet builds (stamped before kickoff): {added} games added to the weekly-file set.")
 P("Train = published-file week <= %d; check = later regular-season weeks; bowls apart." % TRAIN)
 P("\n=== Accuracy: average miss, ours vs consensus line (same games) ===")
 for k, v in res["accuracy"].items():

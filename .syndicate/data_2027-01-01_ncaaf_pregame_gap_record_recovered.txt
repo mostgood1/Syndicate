@@ -1,0 +1,635 @@
+NCAAF 2026 pregame gap record. Games graded 384 (regular 349, postseason 35); weeks 5-16; dates 2026-10-04..2027-01-01
+Skipped: {'no recorder quotes matched': 78, 'no published projection': 239, 'projection generated after kickoff': 244}
+Recovered from cheat-sheet builds (stamped before kickoff): 64 games added to the weekly-file set.
+Train = published-file week <= 9; check = later regular-season weeks; bowls apart.
+
+=== Accuracy: average miss, ours vs consensus line (same games) ===
+  pub   regular    margin games 304 ours 12.92 market 12.04 diff +0.88 [90% +0.43, +1.37]
+  pub   regular    total  games 304 ours 14.12 market 12.41 diff +1.70 [90% +1.11, +2.29]
+  pub   postseason margin games  34 ours 13.90 market 13.51 diff +0.39 [90% -1.24, +2.05]
+  pub   postseason total  games  35 ours 12.99 market 11.59 diff +1.41 [90% -0.03, +2.83]
+  close regular    margin games 348 ours 12.88 market 12.00 diff +0.88 [90% +0.47, +1.31]
+  close regular    total  games 349 ours 14.05 market 12.22 diff +1.82 [90% +1.31, +2.38]
+  close postseason margin games  35 ours 14.03 market 11.92 diff +2.11 [90% +0.21, +3.96]
+  close postseason total  games  35 ours 12.99 market 12.86 diff +0.14 [90% -0.97, +1.26]
+
+=== pub price | fanatics | regular ===
+  moneyline both      10-20 pts    all  61g  30w   -2.2% [-28.4,+24.7] | train  18g -30.2% | check  43g  +9.6% | not proven (train n=18, -30.2%)
+  moneyline both      20+ pts      all  22g   9w   -3.1% [-46.1,+44.3] | train  11g  +1.4% | check  11g  -7.6% | not proven (train n=11, +1.4%)
+  moneyline both      5-10 pts     all  82g  43w  -13.2% [-31.3, +6.6] | train  37g -19.4% | check  45g  -8.0% | not proven (train n=37, -19.4%)
+  moneyline both      all          all 255g 131w   -7.2% [-20.4, +7.8] | train 102g -19.5% | check 153g  +1.0% | not proven (train n=102, -19.5%)
+  moneyline both      under 5 pts  all  90g  49w   -6.2% [-31.4,+24.0] | train  36g -20.6% | check  54g  +3.3% | not proven (train n=36, -20.6%)
+  moneyline favorite  10-20 pts    all  30g  19w  -14.6% [-34.8, +5.1] | train   9g -40.5% | check  21g  -3.5% | not proven (train n=9, -40.5%)
+  moneyline favorite  20+ pts      all   8g   4w  -25.3% [-64.8,+15.6] | train   5g  -9.8% | check   3g -51.2% | not proven (train n=5, -9.8%)
+  moneyline favorite  5-10 pts     all  49g  36w   -2.0% [-17.0,+11.9] | train  25g  -6.7% | check  24g  +2.9% | not proven (train n=25, -6.7%)
+  moneyline favorite  under 5 pts  all  56g  40w  -11.9% [-25.1, +0.0] | train  24g -13.1% | check  32g -11.0% | not proven (train n=24, -13.1%)
+  moneyline underdog  10-20 pts    all  31g  11w   +9.8% [-39.0,+59.7] | train   9g -20.0% | check  22g +22.0% | not proven (train n=9, -20.0%)
+  moneyline underdog  20+ pts      all  14g   5w   +9.6% [-56.4,+77.9] | train   6g +10.8% | check   8g  +8.8% | not proven (train n=6, +10.8%)
+  moneyline underdog  5-10 pts     all  33g   7w  -29.7% [-67.1,+14.8] | train  12g -45.8% | check  21g -20.5% | not proven (train n=12, -45.8%)
+  moneyline underdog  under 5 pts  all  34g   9w   +3.1% [-59.7,+83.5] | train  12g -35.4% | check  22g +24.2% | not proven (train n=12, -35.4%)
+  spread    both      10+ (cumulative) all  16g   7w  -16.7% [-52.5,+19.1] | train   9g -57.6% | check   7g +35.8% | not proven (train n=9, -57.6%)
+  spread    both      2-4          all  85g  35w  -21.4% [-37.3, -5.3] | train  38g -19.6% | check  47g -22.8% | not proven (train n=38, -19.6%)
+  spread    both      4-7          all  83g  39w   -9.8% [-28.3, +8.5] | train  30g -22.9% | check  53g  -2.5% | not proven (train n=30, -22.9%)
+  spread    both      7+           all  45g  20w  -15.1% [-36.6,+10.0] | train  21g -35.7% | check  24g  +2.9% | not proven (train n=21, -35.7%)
+  spread    both      all          all 293g 135w  -11.8% [-21.4, -2.5] | train 123g -14.2% | check 170g -10.0% | not proven (train n=123, -14.2%)
+  spread    both      under 2      all  80g  41w   -1.8% [-18.6,+17.1] | train  34g +12.6% | check  46g -12.4% | loses in the check
+  spread    favorite  10+ (side)   all   9g   4w  -15.6% [-58.5,+27.3] | train   5g -23.6% | check   4g  -5.5% | not proven (train n=5, -23.6%)
+  spread    favorite  2-4          all  45g  17w  -27.5% [-49.0, -6.2] | train  21g -27.0% | check  24g -27.9% | not proven (train n=21, -27.0%)
+  spread    favorite  4-7          all  50g  22w  -15.4% [-38.5, +7.6] | train  20g -22.3% | check  30g -10.7% | not proven (train n=20, -22.3%)
+  spread    favorite  7+           all  25g  10w  -23.4% [-54.0, +7.5] | train  14g -30.9% | check  11g -13.9% | not proven (train n=14, -30.9%)
+  spread    favorite  7-10 (exclusive) all  16g   6w  -27.8% [-63.9, +9.4] | train   9g -34.9% | check   7g -18.7% | not proven (train n=9, -34.9%)
+  spread    favorite  under 2      all  37g  17w  -12.0% [-37.9,+14.0] | train  16g  -4.8% | check  21g -17.6% | not proven (train n=16, -4.8%)
+  spread    underdog  10+ (side)   all   7g   3w  -18.2% [-72.7,+36.4] | train   4g -100.0% | check   3g +90.9% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  40g  18w  -14.4% [-38.2, +9.4] | train  17g -10.3% | check  23g -17.5% | not proven (train n=17, -10.3%)
+  spread    underdog  4-7          all  33g  17w   -1.5% [-30.4,+22.3] | train  10g -24.0% | check  23g  +8.3% | not proven (train n=10, -24.0%)
+  spread    underdog  7+           all  20g  10w   -4.7% [-42.5,+33.0] | train   7g -45.4% | check  13g +17.2% | not proven (train n=7, -45.4%)
+  spread    underdog  7-10 (exclusive) all  13g   7w   +2.5% [-41.5,+46.6] | train   3g +27.4% | check  10g  -4.9% | not proven (train n=3, +27.4%)
+  spread    underdog  under 2      all  43g  24w   +7.1% [-19.5,+29.7] | train  18g +28.0% | check  25g  -8.0% | not proven (train n=18, +28.0%)
+  total     both      10+ (cumulative) all  48g  23w   -8.7% [-32.4,+15.1] | train  19g -30.1% | check  29g  +5.4% | not proven (train n=19, -30.1%)
+  total     both      2-4          all  63g  32w   -2.8% [-24.0,+15.6] | train  25g -30.9% | check  38g +15.7% | not proven (train n=25, -30.9%)
+  total     both      4-7          all  69g  30w  -16.9% [-36.2, +2.5] | train  28g -24.8% | check  41g -11.4% | not proven (train n=28, -24.8%)
+  total     both      7+           all  91g  44w   -7.7% [-22.6, +9.1] | train  40g -19.1% | check  51g  +1.3% | not proven (train n=40, -19.1%)
+  total     both      all          all 298g 143w   -8.3% [-17.8, +0.7] | train 124g -23.0% | check 174g  +2.2% | not proven (train n=124, -23.0%)
+  total     both      under 2      all  75g  37w   -5.8% [-23.6,+12.1] | train  31g -19.9% | check  44g  +4.1% | not proven (train n=31, -19.9%)
+  total     over      10+ (side)   all  24g  11w  -12.5% [-44.5,+19.5] | train   9g -58.0% | check  15g +14.9% | not proven (train n=9, -58.0%)
+  total     over      2-4          all  27g  12w  -14.7% [-43.3,+13.9] | train   9g -35.9% | check  18g  -4.1% | not proven (train n=9, -35.9%)
+  total     over      4-7          all  34g  15w  -15.8% [-43.6,+12.2] | train  11g -30.6% | check  23g  -8.7% | not proven (train n=11, -30.6%)
+  total     over      7+           all  43g  21w   -6.6% [-28.9,+15.9] | train  18g -26.0% | check  25g  +7.3% | not proven (train n=18, -26.0%)
+  total     over      7-10 (exclusive) all  19g  10w   +0.7% [-29.7,+40.7] | train   9g  +6.1% | check  10g  -4.1% | not proven (train n=9, +6.1%)
+  total     over      under 2      all  39g  21w   +3.0% [-21.6,+27.5] | train  15g -23.6% | check  24g +19.7% | not proven (train n=15, -23.6%)
+  total     under     10+ (side)   all  24g  12w   -4.9% [-36.5,+26.9] | train  10g  -4.9% | check  14g  -4.8% | not proven (train n=10, -4.9%)
+  total     under     2-4          all  36g  20w   +6.1% [-20.5,+32.5] | train  16g -28.1% | check  20g +33.4% | not proven (train n=16, -28.1%)
+  total     under     4-7          all  35g  15w  -17.9% [-45.3, +9.3] | train  17g -21.1% | check  18g -14.9% | not proven (train n=17, -21.1%)
+  total     under     7+           all  48g  23w   -8.6% [-32.2,+15.2] | train  22g -13.4% | check  26g  -4.5% | not proven (train n=22, -13.4%)
+  total     under     7-10 (exclusive) all  24g  11w  -12.3% [-44.1,+19.5] | train  12g -20.5% | check  12g  -4.2% | not proven (train n=12, -20.5%)
+  total     under     under 2      all  36g  16w  -15.4% [-41.7,+11.1] | train  16g -16.5% | check  20g -14.5% | not proven (train n=16, -16.5%)
+
+=== pub price | fanatics | postseason ===
+  moneyline both      all          all   9g   6w  +36.5% [-28.0,+116.1] | train   -   | check   9g +36.5% | 
+  spread    both      2-4          all   5g   2w  -24.4% [-100.0,+51.1] | train   -   | check   5g -24.4% | 
+  spread    both      all          all   9g   3w  -36.8% [-79.2, +6.1] | train   -   | check   9g -36.8% | 
+  total     both      all          all   9g   6w  +27.8% [-15.2,+70.7] | train   -   | check   9g +27.8% | 
+
+=== pub price | draftkings | regular ===
+  moneyline both      10-20 pts    all  61g  31w   -2.7% [-27.1,+23.7] | train  21g -32.3% | check  40g +12.8% | not proven (train n=21, -32.3%)
+  moneyline both      20+ pts      all  21g   8w   -7.4% [-51.3,+38.5] | train  11g  +0.5% | check  10g -16.0% | not proven (train n=11, +0.5%)
+  moneyline both      5-10 pts     all  74g  41w   -9.6% [-28.9,+10.2] | train  37g -17.3% | check  37g  -2.0% | not proven (train n=37, -17.3%)
+  moneyline both      all          all 240g 123w   -7.5% [-20.7, +6.7] | train 101g -19.8% | check 139g  +1.4% | not proven (train n=101, -19.8%)
+  moneyline both      under 5 pts  all  84g  43w   -9.1% [-34.3,+19.7] | train  32g -21.5% | check  52g  -1.5% | not proven (train n=32, -21.5%)
+  moneyline favorite  10-20 pts    all  31g  21w   -8.0% [-28.8,+10.9] | train  10g -29.6% | check  21g  +2.4% | not proven (train n=10, -29.6%)
+  moneyline favorite  20+ pts      all   8g   3w  -43.7% [-83.3, -2.6] | train   5g -10.0% | check   3g -100.0% | not proven (train n=5, -10.0%)
+  moneyline favorite  5-10 pts     all  47g  34w   -6.3% [-21.1, +8.6] | train  26g  -7.1% | check  21g  -5.3% | not proven (train n=26, -7.1%)
+  moneyline favorite  under 5 pts  all  47g  34w   -7.7% [-22.0, +6.2] | train  20g -12.4% | check  27g  -4.2% | not proven (train n=20, -12.4%)
+  moneyline underdog  10-20 pts    all  30g  10w   +2.7% [-43.2,+50.3] | train  11g -34.6% | check  19g +24.4% | not proven (train n=11, -34.6%)
+  moneyline underdog  20+ pts      all  13g   5w  +15.0% [-53.1,+91.5] | train   6g  +9.2% | check   7g +20.0% | not proven (train n=6, +9.2%)
+  moneyline underdog  5-10 pts     all  27g   7w  -15.5% [-60.0,+31.9] | train  11g -41.4% | check  16g  +2.3% | not proven (train n=11, -41.4%)
+  moneyline underdog  under 5 pts  all  37g   9w  -10.9% [-61.4,+53.2] | train  12g -36.6% | check  25g  +1.4% | not proven (train n=12, -36.6%)
+  spread    both      10+ (cumulative) all  17g   7w  -21.3% [-55.2,+12.6] | train   9g -57.8% | check   8g +19.7% | not proven (train n=9, -57.8%)
+  spread    both      2-4          all  87g  36w  -21.1% [-38.7, -4.1] | train  40g -19.0% | check  47g -23.0% | not proven (train n=40, -19.0%)
+  spread    both      4-7          all  85g  40w  -10.1% [-27.9, +5.9] | train  30g -23.3% | check  55g  -2.8% | not proven (train n=30, -23.3%)
+  spread    both      7+           all  46g  20w  -16.9% [-37.9, +7.5] | train  21g -36.7% | check  25g  -0.3% | not proven (train n=21, -36.7%)
+  spread    both      all          all 299g 137w  -12.5% [-21.6, -4.1] | train 125g -14.4% | check 174g -11.2% | not proven (train n=125, -14.4%)
+  spread    both      under 2      all  81g  41w   -3.4% [-20.2,+13.8] | train  34g +12.8% | check  47g -15.2% | loses in the check
+  spread    favorite  10+ (side)   all  10g   4w  -23.8% [-62.1,+33.0] | train   5g -24.0% | check   5g -23.6% | not proven (train n=5, -24.0%)
+  spread    favorite  2-4          all  46g  17w  -29.6% [-50.4, -8.6] | train  22g -30.6% | check  24g -28.6% | not proven (train n=22, -30.6%)
+  spread    favorite  4-7          all  52g  23w  -15.4% [-37.6, +6.5] | train  20g -23.4% | check  32g -10.5% | not proven (train n=20, -23.4%)
+  spread    favorite  7+           all  26g  10w  -26.8% [-56.1, +2.8] | train  14g -32.2% | check  12g -20.4% | not proven (train n=14, -32.2%)
+  spread    favorite  7-10 (exclusive) all  16g   6w  -28.6% [-64.5, +7.9] | train   9g -36.7% | check   7g -18.2% | not proven (train n=9, -36.7%)
+  spread    favorite  under 2      all  38g  18w   -9.6% [-34.7,+15.6] | train  16g  -3.9% | check  22g -13.8% | not proven (train n=16, -3.9%)
+  spread    underdog  10+ (side)   all   7g   3w  -17.7% [-72.7,+37.3] | train   4g -100.0% | check   3g +92.0% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  41g  19w  -11.7% [-35.3,+12.0] | train  18g  -4.8% | check  23g -17.0% | not proven (train n=18, -4.8%)
+  spread    underdog  4-7          all  33g  17w   -1.6% [-30.5,+22.3] | train  10g -23.2% | check  23g  +7.8% | not proven (train n=10, -23.2%)
+  spread    underdog  7+           all  20g  10w   -4.2% [-42.2,+33.8] | train   7g -45.8% | check  13g +18.2% | not proven (train n=7, -45.8%)
+  spread    underdog  7-10 (exclusive) all  13g   7w   +3.1% [-41.1,+47.4] | train   3g +26.5% | check  10g  -3.9% | not proven (train n=3, +26.5%)
+  spread    underdog  under 2      all  43g  23w   +2.0% [-20.5,+24.4] | train  18g +27.6% | check  25g -16.4% | not proven (train n=18, +27.6%)
+  total     both      10+ (cumulative) all  49g  24w   -6.6% [-29.8,+13.3] | train  19g -29.9% | check  30g  +8.2% | not proven (train n=19, -29.9%)
+  total     both      2-4          all  63g  34w   +3.2% [-18.1,+21.8] | train  25g -16.0% | check  38g +15.7% | not proven (train n=25, -16.0%)
+  total     both      4-7          all  71g  30w  -19.4% [-38.0, -0.7] | train  29g -34.1% | check  42g  -9.3% | not proven (train n=29, -34.1%)
+  total     both      7+           all  94g  46w   -6.5% [-22.9, +9.4] | train  40g -19.1% | check  54g  +2.8% | not proven (train n=40, -19.1%)
+  total     both      all          all 304g 148w   -7.0% [-16.4, +2.0] | train 126g -21.4% | check 178g  +3.2% | not proven (train n=126, -21.4%)
+  total     both      under 2      all  76g  38w   -4.4% [-22.2,+13.5] | train  32g -16.9% | check  44g  +4.7% | not proven (train n=32, -16.9%)
+  total     over      10+ (side)   all  25g  12w   -8.3% [-39.0,+22.9] | train   9g -58.0% | check  16g +19.7% | not proven (train n=9, -58.0%)
+  total     over      2-4          all  27g  13w   -7.8% [-36.5,+20.8] | train   9g -15.1% | check  18g  -4.2% | not proven (train n=9, -15.1%)
+  total     over      4-7          all  36g  16w  -15.8% [-42.1,+10.4] | train  12g -36.7% | check  24g  -5.4% | not proven (train n=12, -36.7%)
+  total     over      7+           all  45g  22w   -6.6% [-31.7,+15.0] | train  18g -26.2% | check  27g  +6.4% | not proven (train n=18, -26.2%)
+  total     over      7-10 (exclusive) all  20g  10w   -4.6% [-42.6,+33.3] | train   9g  +5.6% | check  11g -13.0% | not proven (train n=9, +5.6%)
+  total     over      under 2      all  40g  22w   +5.2% [-18.8,+29.6] | train  16g -16.9% | check  24g +20.0% | not proven (train n=16, -16.9%)
+  total     under     10+ (side)   all  24g  12w   -4.8% [-36.7,+27.0] | train  10g  -4.7% | check  14g  -4.9% | not proven (train n=10, -4.7%)
+  total     under     2-4          all  36g  21w  +11.4% [-15.1,+37.9] | train  16g -16.4% | check  20g +33.7% | not proven (train n=16, -16.4%)
+  total     under     4-7          all  35g  14w  -23.1% [-50.4, +4.5] | train  17g -32.2% | check  18g -14.4% | not proven (train n=17, -32.2%)
+  total     under     7+           all  49g  24w   -6.5% [-29.6,+16.7] | train  22g -13.3% | check  27g  -0.9% | not proven (train n=22, -13.3%)
+  total     under     7-10 (exclusive) all  25g  12w   -8.0% [-38.8,+22.9] | train  12g -20.5% | check  13g  +3.5% | not proven (train n=12, -20.5%)
+  total     under     under 2      all  36g  16w  -15.1% [-41.4,+11.3] | train  16g -16.9% | check  20g -13.7% | not proven (train n=16, -16.9%)
+
+=== pub price | draftkings | postseason ===
+  moneyline both      10-20 pts    all   8g   5w  +33.3% [-33.6,+100.2] | train   -   | check   8g +33.3% | 
+  moneyline both      20+ pts      all   8g   3w   +9.3% [-73.8,+116.8] | train   -   | check   8g  +9.3% | 
+  moneyline both      5-10 pts     all   8g   6w  +40.0% [-15.5,+90.2] | train   -   | check   8g +40.0% | 
+  moneyline both      all          all  35g  20w  +16.6% [-14.4,+48.5] | train   -   | check  35g +16.6% | 
+  moneyline both      under 5 pts  all  11g   6w   -7.1% [-53.2,+35.9] | train   -   | check  11g  -7.1% | 
+  moneyline underdog  10-20 pts    all   6g   3w  +27.5% [-61.7,+116.7] | train   -   | check   6g +27.5% | 
+  moneyline underdog  20+ pts      all   7g   3w  +24.9% [-70.0,+120.6] | train   -   | check   7g +24.9% | 
+  moneyline underdog  5-10 pts     all   5g   3w  +36.4% [-56.0,+124.4] | train   -   | check   5g +36.4% | 
+  moneyline underdog  under 5 pts  all   7g   2w  -39.4% [-100.0,+24.6] | train   -   | check   7g -39.4% | 
+  spread    both      10+ (cumulative) all   5g   2w  -23.1% [-100.0,+53.8] | train   -   | check   5g -23.1% | 
+  spread    both      2-4          all   9g   6w  +25.9% [-17.0,+68.3] | train   -   | check   9g +25.9% | 
+  spread    both      4-7          all   7g   5w  +34.6% [-19.4,+88.3] | train   -   | check   7g +34.6% | 
+  spread    both      7+           all   8g   3w  -28.1% [-76.3,+20.5] | train   -   | check   8g -28.1% | 
+  spread    both      all          all  33g  17w   -2.1% [-30.6,+26.3] | train   -   | check  33g  -2.1% | 
+  spread    both      under 2      all   9g   3w  -35.7% [-78.8, +7.9] | train   -   | check   9g -35.7% | 
+  spread    underdog  10+ (side)   all   5g   2w  -23.1% [-100.0,+53.8] | train   -   | check   5g -23.1% | 
+  spread    underdog  2-4          all   5g   4w  +51.0% [-23.3,+90.3] | train   -   | check   5g +51.0% | 
+  spread    underdog  4-7          all   5g   4w  +50.3% [-23.0,+89.2] | train   -   | check   5g +50.3% | 
+  spread    underdog  7+           all   7g   3w  -17.8% [-73.0,+37.6] | train   -   | check   7g -17.8% | 
+  spread    underdog  under 2      all   6g   0w -100.0% [-100.0,-100.0] | train   -   | check   6g -100.0% | 
+  total     both      2-4          all   6g   3w   -4.6% [-67.9,+60.1] | train   -   | check   6g  -4.6% | 
+  total     both      4-7          all  12g   6w   -3.5% [-51.4,+44.8] | train   -   | check  12g  -3.5% | 
+  total     both      7+           all   9g   5w   +6.0% [-37.2,+49.9] | train   -   | check   9g  +6.0% | 
+  total     both      all          all  35g  16w  -12.5% [-39.6,+14.8] | train   -   | check  35g -12.5% | 
+  total     both      under 2      all   8g   2w  -52.7% [-100.0, -5.4] | train   -   | check   8g -52.7% | 
+  total     over      4-7          all   7g   5w  +38.1% [-17.5,+93.2] | train   -   | check   7g +38.1% | 
+  total     over      7+           all   8g   5w  +19.2% [-29.2,+68.0] | train   -   | check   8g +19.2% | 
+  total     over      7-10 (exclusive) all   6g   4w  +26.0% [-36.9,+89.1] | train   -   | check   6g +26.0% | 
+  total     under     4-7          all   5g   1w  -61.8% [-100.0,+14.5] | train   -   | check   5g -61.8% | 
+  total     under     under 2      all   5g   2w  -24.3% [-100.0,+51.4] | train   -   | check   5g -24.3% | 
+
+=== pub price | fanduel | regular ===
+  moneyline both      10-20 pts    all  63g  30w   -7.5% [-32.1,+19.5] | train  20g -26.7% | check  43g  +1.4% | not proven (train n=20, -26.7%)
+  moneyline both      20+ pts      all  20g   7w  -18.3% [-61.3,+29.0] | train   8g -17.4% | check  12g -18.9% | not proven (train n=8, -17.4%)
+  moneyline both      5-10 pts     all  88g  45w  -16.5% [-33.3, +1.9] | train  40g -19.6% | check  48g -13.9% | not proven (train n=40, -19.6%)
+  moneyline both      all          all 263g 131w   -9.1% [-22.5, +5.6] | train 102g -23.8% | check 161g  +0.1% | not proven (train n=102, -23.8%)
+  moneyline both      under 5 pts  all  92g  49w   -1.2% [-27.9,+30.4] | train  34g -28.4% | check  58g +14.7% | not proven (train n=34, -28.4%)
+  moneyline favorite  10-20 pts    all  34g  21w  -13.3% [-32.3, +6.0] | train  12g -38.3% | check  22g  +0.4% | not proven (train n=12, -38.3%)
+  moneyline favorite  20+ pts      all   8g   3w  -45.8% [-83.3, -7.2] | train   3g  -4.7% | check   5g -70.5% | not proven (train n=3, -4.7%)
+  moneyline favorite  5-10 pts     all  48g  38w   +4.7% [ -9.4,+17.6] | train  24g  -2.8% | check  24g +12.2% | not proven (train n=24, -2.8%)
+  moneyline favorite  under 5 pts  all  53g  39w   -6.8% [-20.5, +6.7] | train  24g -16.2% | check  29g  +0.9% | not proven (train n=24, -16.2%)
+  moneyline underdog  10-20 pts    all  29g   9w   -0.8% [-48.8,+54.1] | train   8g  -9.2% | check  21g  +2.5% | not proven (train n=8, -9.2%)
+  moneyline underdog  20+ pts      all  12g   4w   +0.0% [-68.8,+69.2] | train   5g -25.0% | check   7g +17.9% | not proven (train n=5, -25.0%)
+  moneyline underdog  5-10 pts     all  40g   7w  -41.9% [-74.0, -5.2] | train  16g -44.9% | check  24g -40.0% | not proven (train n=16, -44.9%)
+  moneyline underdog  under 5 pts  all  39g  10w   +6.4% [-53.6,+79.8] | train  10g -57.7% | check  29g +28.5% | not proven (train n=10, -57.7%)
+  spread    both      10+ (cumulative) all  17g   7w  -20.7% [-55.1,+14.6] | train   9g -55.8% | check   8g +18.9% | not proven (train n=9, -55.8%)
+  spread    both      2-4          all  89g  38w  -18.2% [-35.0, -1.2] | train  41g -21.3% | check  48g -15.5% | not proven (train n=41, -21.3%)
+  spread    both      4-7          all  85g  40w  -10.4% [-27.8, +5.7] | train  30g -23.9% | check  55g  -3.0% | not proven (train n=30, -23.9%)
+  spread    both      7+           all  47g  21w  -14.6% [-35.5, +9.8] | train  21g -35.3% | check  26g  +2.1% | not proven (train n=21, -35.3%)
+  spread    both      all          all 304g 141w  -11.5% [-20.8, -2.8] | train 126g -15.2% | check 178g  -8.8% | not proven (train n=126, -15.2%)
+  spread    both      under 2      all  83g  42w   -3.6% [-20.1,+13.4] | train  34g +12.2% | check  49g -14.7% | loses in the check
+  spread    favorite  10+ (side)   all  10g   4w  -22.9% [-63.6,+31.7] | train   5g -20.4% | check   5g -25.4% | not proven (train n=5, -20.4%)
+  spread    favorite  2-4          all  46g  17w  -29.3% [-50.3, -8.1] | train  22g -31.0% | check  24g -27.7% | not proven (train n=22, -31.0%)
+  spread    favorite  4-7          all  52g  23w  -15.5% [-37.5, +6.3] | train  20g -24.5% | check  32g  -9.9% | not proven (train n=20, -24.5%)
+  spread    favorite  7+           all  27g  11w  -21.7% [-50.6, +7.1] | train  14g -30.0% | check  13g -12.8% | not proven (train n=14, -30.0%)
+  spread    favorite  7-10 (exclusive) all  17g   7w  -21.0% [-55.3,+13.7] | train   9g -35.3% | check   8g  -5.0% | not proven (train n=9, -35.3%)
+  spread    favorite  under 2      all  39g  18w  -12.4% [-36.9,+12.5] | train  16g  -4.7% | check  23g -17.8% | not proven (train n=16, -4.7%)
+  spread    underdog  10+ (side)   all   7g   3w  -17.4% [-72.7,+37.9] | train   4g -100.0% | check   3g +92.7% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  43g  21w   -6.3% [-29.3,+17.4] | train  19g -10.0% | check  24g  -3.4% | not proven (train n=19, -10.0%)
+  spread    underdog  4-7          all  33g  17w   -2.3% [-31.1,+22.0] | train  10g -22.7% | check  23g  +6.5% | not proven (train n=10, -22.7%)
+  spread    underdog  7+           all  20g  10w   -5.0% [-41.7,+31.7] | train   7g -46.1% | check  13g +17.1% | not proven (train n=7, -46.1%)
+  spread    underdog  7-10 (exclusive) all  13g   7w   +1.7% [-42.1,+45.6] | train   3g +25.8% | check  10g  -5.5% | not proven (train n=3, +25.8%)
+  spread    underdog  under 2      all  44g  24w   +4.1% [-21.2,+26.8] | train  18g +27.3% | check  26g -11.9% | not proven (train n=18, +27.3%)
+  total     both      10+ (cumulative) all  49g  25w   -2.6% [-25.9,+17.6] | train  19g -29.9% | check  30g +14.7% | not proven (train n=19, -29.9%)
+  total     both      2-4          all  63g  33w   +0.3% [-20.8,+19.1] | train  25g -23.3% | check  38g +15.8% | not proven (train n=25, -23.3%)
+  total     both      4-7          all  71g  30w  -19.5% [-38.1, -0.7] | train  29g -34.3% | check  42g  -9.2% | not proven (train n=29, -34.3%)
+  total     both      7+           all  94g  47w   -4.5% [-20.8,+11.3] | train  40g -18.8% | check  54g  +6.1% | not proven (train n=40, -18.8%)
+  total     both      all          all 304g 147w   -7.6% [-16.4, +1.3] | train 126g -24.2% | check 178g  +4.1% | not proven (train n=126, -24.2%)
+  total     both      under 2      all  76g  37w   -6.9% [-24.7,+11.1] | train  32g -22.6% | check  44g  +4.5% | not proven (train n=32, -22.6%)
+  total     over      10+ (side)   all  25g  13w   -0.9% [-31.6,+30.1] | train   9g -57.0% | check  16g +30.6% | not proven (train n=9, -57.0%)
+  total     over      2-4          all  27g  13w   -7.8% [-36.7,+20.9] | train   9g -15.6% | check  18g  -4.0% | not proven (train n=9, -15.6%)
+  total     over      4-7          all  36g  16w  -15.5% [-42.0,+10.9] | train  12g -36.7% | check  24g  -5.0% | not proven (train n=12, -36.7%)
+  total     over      7+           all  45g  23w   -2.4% [-24.1,+19.2] | train  18g -25.0% | check  27g +12.7% | not proven (train n=18, -25.0%)
+  total     over      7-10 (exclusive) all  20g  10w   -4.1% [-42.1,+33.9] | train   9g  +6.9% | check  11g -13.2% | not proven (train n=9, +6.9%)
+  total     over      under 2      all  40g  21w   +0.2% [-23.8,+24.6] | train  16g -28.6% | check  24g +19.4% | not proven (train n=16, -28.6%)
+  total     under     10+ (side)   all  24g  12w   -4.3% [-36.3,+27.6] | train  10g  -5.5% | check  14g  -3.5% | not proven (train n=10, -5.5%)
+  total     under     2-4          all  36g  20w   +6.4% [-20.1,+32.9] | train  16g -27.6% | check  20g +33.6% | not proven (train n=16, -27.6%)
+  total     under     4-7          all  35g  14w  -23.5% [-50.7, +3.7] | train  17g -32.6% | check  18g -14.9% | not proven (train n=17, -32.6%)
+  total     under     7+           all  49g  24w   -6.5% [-29.7,+16.7] | train  22g -13.7% | check  27g  -0.6% | not proven (train n=22, -13.7%)
+  total     under     7-10 (exclusive) all  25g  12w   -8.6% [-39.3,+22.0] | train  12g -20.6% | check  13g  +2.4% | not proven (train n=12, -20.6%)
+  total     under     under 2      all  36g  16w  -14.8% [-41.2,+11.7] | train  16g -16.7% | check  20g -13.4% | not proven (train n=16, -16.7%)
+
+=== pub price | fanduel | postseason ===
+  moneyline both      10-20 pts    all   9g   5w  +17.9% [-42.3,+77.9] | train   -   | check   9g +17.9% | 
+  moneyline both      20+ pts      all   7g   3w  +28.1% [-70.6,+129.7] | train   -   | check   7g +28.1% | 
+  moneyline both      5-10 pts     all   8g   6w  +37.2% [-15.0,+90.6] | train   -   | check   8g +37.2% | 
+  moneyline both      all          all  35g  20w  +16.5% [-14.4,+48.4] | train   -   | check  35g +16.5% | 
+  moneyline both      under 5 pts  all  11g   6w   -7.2% [-53.1,+35.8] | train   -   | check  11g  -7.2% | 
+  moneyline underdog  10-20 pts    all   7g   3w   +4.3% [-67.7,+76.6] | train   -   | check   7g  +4.3% | 
+  moneyline underdog  20+ pts      all   6g   3w  +49.5% [-62.3,+166.8] | train   -   | check   6g +49.5% | 
+  moneyline underdog  5-10 pts     all   5g   3w  +36.4% [-55.6,+123.3] | train   -   | check   5g +36.4% | 
+  moneyline underdog  under 5 pts  all   7g   2w  -40.3% [-100.0,+22.6] | train   -   | check   7g -40.3% | 
+  spread    both      10+ (cumulative) all   5g   2w  -23.6% [-100.0,+52.7] | train   -   | check   5g -23.6% | 
+  spread    both      2-4          all   9g   6w  +27.0% [-16.5,+70.0] | train   -   | check   9g +27.0% | 
+  spread    both      4-7          all   7g   5w  +38.8% [-17.7,+94.2] | train   -   | check   7g +38.8% | 
+  spread    both      7+           all   8g   3w  -28.9% [-76.6,+18.8] | train   -   | check   8g -28.9% | 
+  spread    both      all          all  34g  17w   -4.1% [-32.4,+23.9] | train   -   | check  34g  -4.1% | 
+  spread    both      under 2      all  10g   3w  -42.4% [-80.9, -3.5] | train   -   | check  10g -42.4% | 
+  spread    underdog  10+ (side)   all   5g   2w  -23.6% [-100.0,+52.7] | train   -   | check   5g -23.6% | 
+  spread    underdog  2-4          all   5g   4w  +53.0% [-21.8,+93.8] | train   -   | check   5g +53.0% | 
+  spread    underdog  4-7          all   5g   4w  +56.1% [-19.6,+98.5] | train   -   | check   5g +56.1% | 
+  spread    underdog  7+           all   7g   3w  -18.7% [-73.3,+35.8] | train   -   | check   7g -18.7% | 
+  spread    underdog  under 2      all   7g   0w -100.0% [-100.0,-100.0] | train   -   | check   7g -100.0% | 
+  total     both      2-4          all   6g   3w   -5.3% [-68.2,+58.3] | train   -   | check   6g  -5.3% | 
+  total     both      4-7          all  12g   6w   -3.0% [-50.8,+45.5] | train   -   | check  12g  -3.0% | 
+  total     both      7+           all   9g   5w   +6.5% [-36.4,+49.9] | train   -   | check   9g  +6.5% | 
+  total     both      all          all  35g  16w  -12.2% [-39.5,+15.1] | train   -   | check  35g -12.2% | 
+  total     both      under 2      all   8g   2w  -52.3% [-100.0, -4.5] | train   -   | check   8g -52.3% | 
+  total     over      4-7          all   7g   5w  +39.0% [-16.9,+94.8] | train   -   | check   7g +39.0% | 
+  total     over      7+           all   8g   5w  +19.9% [-28.4,+68.1] | train   -   | check   8g +19.9% | 
+  total     over      7-10 (exclusive) all   6g   4w  +27.3% [-36.4,+90.9] | train   -   | check   6g +27.3% | 
+  total     under     4-7          all   5g   1w  -61.8% [-100.0,+14.5] | train   -   | check   5g -61.8% | 
+  total     under     under 2      all   5g   2w  -23.6% [-100.0,+52.7] | train   -   | check   5g -23.6% | 
+
+=== pub price | betmgm | regular ===
+  moneyline both      10-20 pts    all  55g  27w   -6.0% [-31.0,+21.6] | train  20g -29.2% | check  35g  +7.3% | not proven (train n=20, -29.2%)
+  moneyline both      20+ pts      all  18g   6w  -23.9% [-67.6,+22.6] | train  11g  -0.4% | check   7g -60.7% | not proven (train n=11, -0.4%)
+  moneyline both      5-10 pts     all  72g  39w  -11.7% [-30.9, +9.9] | train  36g -21.3% | check  36g  -2.1% | not proven (train n=36, -21.3%)
+  moneyline both      all          all 224g 113w   -8.6% [-22.6, +7.3] | train 102g -20.8% | check 122g  +1.6% | not proven (train n=102, -20.8%)
+  moneyline both      under 5 pts  all  79g  41w   -4.1% [-32.8,+30.3] | train  35g -21.9% | check  44g +10.1% | not proven (train n=35, -21.9%)
+  moneyline favorite  10-20 pts    all  28g  18w  -10.5% [-31.9, +9.9] | train  10g -29.5% | check  18g  +0.1% | not proven (train n=10, -29.5%)
+  moneyline favorite  20+ pts      all   7g   3w  -35.6% [-78.2,+11.4] | train   5g  -9.9% | check   2g -100.0% | not proven (train n=5, -9.9%)
+  moneyline favorite  5-10 pts     all  44g  33w   -1.4% [-17.2,+13.1] | train  23g  -5.0% | check  21g  +2.6% | not proven (train n=23, -5.0%)
+  moneyline favorite  under 5 pts  all  46g  33w   -8.9% [-24.2, +5.5] | train  23g -13.7% | check  23g  -4.1% | not proven (train n=23, -13.7%)
+  moneyline underdog  10-20 pts    all  27g   9w   -1.3% [-48.3,+50.2] | train  10g -29.0% | check  17g +15.0% | not proven (train n=10, -29.0%)
+  moneyline underdog  20+ pts      all  11g   3w  -16.4% [-75.9,+53.6] | train   6g  +7.5% | check   5g -45.0% | not proven (train n=6, +7.5%)
+  moneyline underdog  5-10 pts     all  28g   6w  -27.9% [-70.7,+21.8] | train  13g -50.0% | check  15g  -8.7% | not proven (train n=13, -50.0%)
+  moneyline underdog  under 5 pts  all  33g   8w   +2.7% [-62.8,+88.8] | train  12g -37.5% | check  21g +25.6% | not proven (train n=12, -37.5%)
+  spread    both      10+ (cumulative) all  16g   6w  -27.8% [-64.0, +8.5] | train   9g -57.1% | check   7g  +9.8% | not proven (train n=9, -57.1%)
+  spread    both      2-4          all  80g  36w  -13.8% [-30.7, +4.8] | train  38g -14.7% | check  42g -13.0% | not proven (train n=38, -14.7%)
+  spread    both      4-7          all  73g  34w  -10.9% [-29.2, +7.5] | train  27g -21.9% | check  46g  -4.4% | not proven (train n=27, -21.9%)
+  spread    both      7+           all  43g  18w  -19.7% [-42.2, +2.8] | train  21g -36.2% | check  22g  -4.0% | not proven (train n=21, -36.2%)
+  spread    both      all          all 268g 125w  -10.5% [-20.5, -1.0] | train 115g -11.6% | check 153g  -9.7% | not proven (train n=115, -11.6%)
+  spread    both      under 2      all  72g  37w   -1.1% [-19.7,+17.6] | train  29g +19.9% | check  43g -15.2% | not proven (train n=29, +19.9%)
+  spread    favorite  10+ (side)   all   9g   3w  -35.7% [-78.8, +7.7] | train   5g -22.8% | check   4g -51.9% | not proven (train n=5, -22.8%)
+  spread    favorite  2-4          all  44g  17w  -26.1% [-48.0, -4.1] | train  21g -27.7% | check  23g -24.6% | not proven (train n=21, -27.7%)
+  spread    favorite  4-7          all  46g  20w  -17.0% [-37.9, +7.9] | train  18g -25.7% | check  28g -11.4% | not proven (train n=18, -25.7%)
+  spread    favorite  7+           all  25g  10w  -23.5% [-54.1, +7.6] | train  14g -31.7% | check  11g -13.1% | not proven (train n=14, -31.7%)
+  spread    favorite  7-10 (exclusive) all  16g   7w  -16.6% [-52.6,+20.4] | train   9g -36.6% | check   7g  +9.1% | not proven (train n=9, -36.6%)
+  spread    favorite  under 2      all  30g  15w   -3.6% [-29.7,+28.3] | train  11g  +5.9% | check  19g  -9.1% | not proven (train n=11, +5.9%)
+  spread    underdog  10+ (side)   all   7g   3w  -17.7% [-72.7,+37.3] | train   4g -100.0% | check   3g +92.0% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  36g  19w   +1.2% [-25.3,+27.7] | train  17g  +1.4% | check  19g  +1.1% | not proven (train n=17, +1.4%)
+  spread    underdog  4-7          all  27g  14w   -0.5% [-29.3,+28.3] | train   9g -14.3% | check  18g  +6.4% | not proven (train n=9, -14.3%)
+  spread    underdog  7+           all  18g   8w  -14.5% [-46.9,+17.9] | train   7g -45.2% | check  11g  +5.0% | not proven (train n=7, -45.2%)
+  spread    underdog  7-10 (exclusive) all  11g   5w  -12.5% [-64.9,+39.9] | train   3g +27.8% | check   8g -27.7% | not proven (train n=3, +27.8%)
+  spread    underdog  under 2      all  42g  22w   +0.8% [-22.3,+23.8] | train  18g +28.4% | check  24g -20.0% | not proven (train n=18, +28.4%)
+  total     both      10+ (cumulative) all  45g  20w  -14.4% [-39.6,+11.0] | train  18g -36.0% | check  27g  -0.0% | not proven (train n=18, -36.0%)
+  total     both      2-4          all  53g  29w   +4.9% [-16.9,+26.7] | train  21g -18.1% | check  32g +19.9% | not proven (train n=21, -18.1%)
+  total     both      4-7          all  64g  26w  -22.1% [-42.9, -3.8] | train  26g -41.0% | check  38g  -9.2% | not proven (train n=26, -41.0%)
+  total     both      7+           all  86g  39w  -12.9% [-28.7, +4.9] | train  38g -24.3% | check  48g  -4.0% | not proven (train n=38, -24.3%)
+  total     both      all          all 273g 128w  -10.0% [-19.8, -0.8] | train 115g -25.1% | check 158g  +0.9% | not proven (train n=115, -25.1%)
+  total     both      under 2      all  70g  34w   -6.7% [-25.8,+12.5] | train  30g -17.2% | check  40g  +1.2% | not proven (train n=30, -17.2%)
+  total     over      10+ (side)   all  23g  10w  -16.3% [-49.6,+17.3] | train   9g -57.1% | check  14g  +9.9% | not proven (train n=9, -57.1%)
+  total     over      2-4          all  23g  12w   -0.1% [-33.4,+33.2] | train   7g -18.4% | check  16g  +8.0% | not proven (train n=7, -18.4%)
+  total     over      4-7          all  32g  13w  -22.4% [-46.5, +7.2] | train  11g -47.9% | check  21g  -9.1% | not proven (train n=11, -47.9%)
+  total     over      7+           all  40g  18w  -13.6% [-37.7,+10.5] | train  17g -32.2% | check  23g  +0.1% | not proven (train n=17, -32.2%)
+  total     over      7-10 (exclusive) all  17g   8w  -10.0% [-43.9,+24.2] | train   8g  -4.1% | check   9g -15.1% | not proven (train n=8, -4.1%)
+  total     over      under 2      all  37g  19w   -1.2% [-27.4,+24.9] | train  16g -16.1% | check  21g +10.1% | not proven (train n=16, -16.1%)
+  total     under     10+ (side)   all  22g  10w  -12.5% [-47.3,+22.6] | train   9g -14.9% | check  13g -10.7% | not proven (train n=9, -14.9%)
+  total     under     2-4          all  30g  17w   +8.6% [-17.6,+34.7] | train  14g -17.9% | check  16g +31.8% | not proven (train n=14, -17.9%)
+  total     under     4-7          all  32g  13w  -21.8% [-51.7, +7.8] | train  15g -36.0% | check  17g  -9.4% | not proven (train n=15, -36.0%)
+  total     under     7+           all  46g  21w  -12.3% [-37.1, +9.0] | train  21g -17.8% | check  25g  -7.7% | not proven (train n=21, -17.8%)
+  total     under     7-10 (exclusive) all  24g  11w  -12.2% [-44.1,+19.7] | train  12g -20.0% | check  12g  -4.4% | not proven (train n=12, -20.0%)
+  total     under     under 2      all  33g  15w  -12.8% [-41.8,+15.9] | train  14g -18.5% | check  19g  -8.6% | not proven (train n=14, -18.5%)
+
+=== pub price | betmgm | postseason ===
+  moneyline both      10-20 pts    all   9g   5w  +16.5% [-42.8,+76.6] | train   -   | check   9g +16.5% | 
+  moneyline both      20+ pts      all   7g   3w  +25.7% [-70.7,+125.0] | train   -   | check   7g +25.7% | 
+  moneyline both      5-10 pts     all   9g   6w  +24.7% [-29.2,+75.8] | train   -   | check   9g +24.7% | 
+  moneyline both      all          all  35g  20w  +16.1% [-14.8,+47.9] | train   -   | check  35g +16.1% | 
+  moneyline both      under 5 pts  all  10g   6w   +1.3% [-42.5,+45.5] | train   -   | check  10g  +1.3% | 
+  moneyline underdog  10-20 pts    all   7g   3w   +6.4% [-67.9,+81.4] | train   -   | check   7g  +6.4% | 
+  moneyline underdog  20+ pts      all   6g   3w  +46.7% [-62.5,+159.2] | train   -   | check   6g +46.7% | 
+  moneyline underdog  5-10 pts     all   6g   3w  +13.8% [-63.3,+91.0] | train   -   | check   6g +13.8% | 
+  moneyline underdog  under 5 pts  all   6g   2w  -31.2% [-100.0,+37.7] | train   -   | check   6g -31.2% | 
+  spread    both      10+ (cumulative) all   5g   2w  -23.0% [-100.0,+54.1] | train   -   | check   5g -23.0% | 
+  spread    both      2-4          all   8g   6w  +43.1% [ -4.8,+90.9] | train   -   | check   8g +43.1% | 
+  spread    both      4-7          all   7g   5w  +36.0% [-18.3,+90.2] | train   -   | check   7g +36.0% | 
+  spread    both      7+           all   8g   3w  -28.0% [-76.1,+20.2] | train   -   | check   8g -28.0% | 
+  spread    both      all          all  32g  17w   +1.5% [-22.8,+25.7] | train   -   | check  32g  +1.5% | 
+  spread    both      under 2      all   9g   3w  -36.2% [-78.8, +6.6] | train   -   | check   9g -36.2% | 
+  spread    underdog  10+ (side)   all   5g   2w  -23.0% [-100.0,+54.1] | train   -   | check   5g -23.0% | 
+  spread    underdog  4-7          all   5g   4w  +51.8% [-23.0,+91.5] | train   -   | check   5g +51.8% | 
+  spread    underdog  7+           all   7g   3w  -17.7% [-72.7,+37.3] | train   -   | check   7g -17.7% | 
+  spread    underdog  under 2      all   6g   0w -100.0% [-100.0,-100.0] | train   -   | check   6g -100.0% | 
+  total     both      2-4          all   6g   3w   -4.3% [-67.9,+59.9] | train   -   | check   6g  -4.3% | 
+  total     both      4-7          all  12g   6w   -4.8% [-52.1,+42.9] | train   -   | check  12g  -4.8% | 
+  total     both      7+           all   9g   5w   +6.7% [-36.7,+50.5] | train   -   | check   9g  +6.7% | 
+  total     both      all          all  35g  16w  -12.6% [-39.7,+14.8] | train   -   | check  35g -12.6% | 
+  total     both      under 2      all   8g   2w  -52.1% [-100.0, -3.9] | train   -   | check   8g -52.1% | 
+  total     over      4-7          all   7g   5w  +36.0% [-18.8,+90.5] | train   -   | check   7g +36.0% | 
+  total     over      7+           all   8g   5w  +20.0% [-28.6,+68.6] | train   -   | check   8g +20.0% | 
+  total     over      7-10 (exclusive) all   6g   4w  +27.0% [-36.4,+90.4] | train   -   | check   6g +27.0% | 
+  total     under     4-7          all   5g   1w  -61.8% [-100.0,+14.5] | train   -   | check   5g -61.8% | 
+  total     under     under 2      all   5g   2w  -23.3% [-100.0,+53.4] | train   -   | check   5g -23.3% | 
+
+=== close price | fanatics | regular ===
+  moneyline both      10-20 pts    all  73g  35w   -3.9% [-27.0,+20.1] | train  22g -28.4% | check  51g  +6.7% | not proven (train n=22, -28.4%)
+  moneyline both      20+ pts      all  19g   8w   -9.0% [-51.3,+36.7] | train  10g +12.2% | check   9g -32.6% | not proven (train n=10, +12.2%)
+  moneyline both      5-10 pts     all  87g  40w  -19.5% [-40.2, +4.2] | train  33g -23.4% | check  54g -17.1% | not proven (train n=33, -23.4%)
+  moneyline both      all          all 285g 143w   -5.5% [-19.0, +9.6] | train 102g -14.7% | check 183g  -0.3% | not proven (train n=102, -14.7%)
+  moneyline both      under 5 pts  all 106g  60w   +5.5% [-19.1,+35.0] | train  37g  -6.2% | check  69g +11.8% | not proven (train n=37, -6.2%)
+  moneyline favorite  10-20 pts    all  38g  22w  -19.0% [-38.1, +0.1] | train  10g -46.4% | check  28g  -9.2% | not proven (train n=10, -46.4%)
+  moneyline favorite  20+ pts      all   7g   5w  +15.5% [-32.4,+61.8] | train   4g +14.3% | check   3g +17.1% | not proven (train n=4, +14.3%)
+  moneyline favorite  5-10 pts     all  48g  33w  -10.5% [-25.5, +4.5] | train  23g  -5.3% | check  25g -15.3% | not proven (train n=23, -5.3%)
+  moneyline favorite  under 5 pts  all  60g  48w   +1.6% [ -9.8,+12.7] | train  25g  -3.2% | check  35g  +5.1% | not proven (train n=25, -3.2%)
+  moneyline underdog  10-20 pts    all  35g  13w  +12.6% [-32.7,+59.0] | train  12g -13.3% | check  23g +26.1% | not proven (train n=12, -13.3%)
+  moneyline underdog  20+ pts      all  12g   3w  -23.3% [-78.8,+43.3] | train   6g +10.8% | check   6g -57.5% | not proven (train n=6, +10.8%)
+  moneyline underdog  5-10 pts     all  39g   7w  -30.6% [-72.2,+18.9] | train  10g -65.0% | check  29g -18.8% | not proven (train n=10, -65.0%)
+  moneyline underdog  under 5 pts  all  46g  12w  +10.6% [-45.6,+74.7] | train  12g -12.4% | check  34g +18.7% | not proven (train n=12, -12.4%)
+  spread    both      10+ (cumulative) all  17g   6w  -33.3% [-66.8, +0.6] | train   9g -57.6% | check   8g  -6.0% | not proven (train n=9, -57.6%)
+  spread    both      2-4          all  99g  38w  -26.9% [-42.3,-11.5] | train  39g -21.9% | check  60g -30.2% | not proven (train n=39, -21.9%)
+  spread    both      4-7          all  90g  46w   -2.5% [-19.4,+13.9] | train  30g -16.9% | check  60g  +4.7% | not proven (train n=30, -16.9%)
+  spread    both      7+           all  50g  24w   -8.1% [-31.0,+14.9] | train  19g -39.0% | check  31g +10.9% | not proven (train n=19, -39.0%)
+  spread    both      all          all 342g 154w  -14.1% [-23.0, -6.2] | train 124g -21.3% | check 218g  -9.9% | not proven (train n=124, -21.3%)
+  spread    both      under 2      all 103g  46w  -14.7% [-29.8, +1.6] | train  36g -15.1% | check  67g -14.5% | not proven (train n=36, -15.1%)
+  spread    favorite  10+ (side)   all  10g   4w  -24.0% [-62.6,+32.1] | train   5g -23.6% | check   5g -24.4% | not proven (train n=5, -23.6%)
+  spread    favorite  2-4          all  50g  19w  -27.5% [-50.2, -4.8] | train  23g -25.3% | check  27g -29.4% | not proven (train n=23, -25.3%)
+  spread    favorite  4-7          all  52g  24w  -11.9% [-34.0,+10.1] | train  18g -14.6% | check  34g -10.5% | not proven (train n=18, -14.6%)
+  spread    favorite  7+           all  31g  15w   -7.2% [-37.9,+23.5] | train  14g -31.2% | check  17g +12.6% | not proven (train n=14, -31.2%)
+  spread    favorite  7-10 (exclusive) all  21g  11w   +0.8% [-35.7,+37.4] | train   9g -35.4% | check  12g +28.0% | not proven (train n=9, -35.4%)
+  spread    favorite  under 2      all  41g  18w  -15.8% [-39.5, +7.8] | train  17g -21.6% | check  24g -11.8% | not proven (train n=17, -21.6%)
+  spread    underdog  10+ (side)   all   7g   2w  -46.5% [-100.0, +8.0] | train   4g -100.0% | check   3g +24.7% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  49g  19w  -26.3% [-49.3, -3.3] | train  16g -17.0% | check  33g -30.8% | not proven (train n=16, -17.0%)
+  spread    underdog  4-7          all  38g  22w  +10.4% [-14.5,+35.7] | train  12g -20.4% | check  26g +24.6% | not proven (train n=12, -20.4%)
+  spread    underdog  7+           all  19g   9w   -9.5% [-49.3,+29.9] | train   5g -61.0% | check  14g  +8.9% | not proven (train n=5, -61.0%)
+  spread    underdog  7-10 (exclusive) all  12g   7w  +12.1% [-36.0,+59.8] | train   1g +95.2% | check  11g  +4.5% | not proven (train n=1, +95.2%)
+  spread    underdog  under 2      all  62g  28w  -14.0% [-32.6, +7.2] | train  19g  -9.3% | check  43g -16.1% | not proven (train n=19, -9.3%)
+  total     both      10+ (cumulative) all  55g  27w   -6.4% [-27.3,+14.4] | train  18g -26.2% | check  37g  +3.2% | not proven (train n=18, -26.2%)
+  total     both      2-4          all  80g  36w  -13.9% [-32.8, +2.9] | train  24g -20.1% | check  56g -11.2% | not proven (train n=24, -20.1%)
+  total     both      4-7          all  72g  32w  -15.2% [-33.7, +3.3] | train  26g -34.1% | check  46g  -4.6% | not proven (train n=26, -34.1%)
+  total     both      7+           all 108g  57w   +0.7% [-15.1,+14.9] | train  40g -14.4% | check  68g  +9.5% | not proven (train n=40, -14.4%)
+  total     both      all          all 347g 163w  -10.3% [-18.7, -2.0] | train 125g -20.6% | check 222g  -4.5% | not proven (train n=125, -20.6%)
+  total     both      under 2      all  87g  38w  -16.7% [-32.3, +0.8] | train  35g -18.2% | check  52g -15.7% | not proven (train n=35, -18.2%)
+  total     over      10+ (side)   all  28g  13w  -11.3% [-38.8,+16.7] | train   8g -52.8% | check  20g  +5.2% | not proven (train n=8, -52.8%)
+  total     over      2-4          all  41g  16w  -25.2% [-48.6, -1.7] | train   9g -57.1% | check  32g -16.2% | not proven (train n=9, -57.1%)
+  total     over      4-7          all  38g  18w   -9.9% [-35.0,+15.1] | train  11g -31.3% | check  27g  -1.1% | not proven (train n=11, -31.3%)
+  total     over      7+           all  49g  27w   +5.2% [-18.2,+28.4] | train  17g -21.6% | check  32g +19.5% | not proven (train n=17, -21.6%)
+  total     over      7-10 (exclusive) all  21g  14w  +27.3% [ -0.6,+63.1] | train   9g  +6.1% | check  12g +43.2% | not proven (train n=9, +6.1%)
+  total     over      under 2      all  39g  20w   -2.3% [-26.9,+22.2] | train  16g -16.5% | check  23g  +7.6% | not proven (train n=16, -16.5%)
+  total     under     10+ (side)   all  27g  14w   -1.3% [-29.6,+27.1] | train  10g  -4.9% | check  17g  +0.8% | not proven (train n=10, -4.9%)
+  total     under     2-4          all  39g  20w   -2.0% [-26.6,+22.6] | train  15g  +2.1% | check  24g  -4.5% | not proven (train n=15, +2.1%)
+  total     under     4-7          all  34g  14w  -21.2% [-44.3, +6.6] | train  15g -36.1% | check  19g  -9.5% | not proven (train n=15, -36.1%)
+  total     under     7+           all  59g  30w   -3.1% [-22.6,+19.3] | train  23g  -9.0% | check  36g  +0.7% | not proven (train n=23, -9.0%)
+  total     under     7-10 (exclusive) all  32g  16w   -4.7% [-28.8,+25.0] | train  13g -12.2% | check  19g  +0.5% | not proven (train n=13, -12.2%)
+  total     under     under 2      all  48g  18w  -28.4% [-52.3, -4.6] | train  19g -19.6% | check  29g -34.2% | not proven (train n=19, -19.6%)
+
+=== close price | fanatics | postseason ===
+  moneyline both      10-20 pts    all  16g   7w   -9.8% [-57.8,+39.7] | train   -   | check  16g  -9.8% | 
+  moneyline both      20+ pts      all   7g   1w  -60.0% [-100.0,+20.0] | train   -   | check   7g -60.0% | 
+  moneyline both      all          all  35g  13w  -24.4% [-53.7, +7.1] | train   -   | check  35g -24.4% | 
+  moneyline both      under 5 pts  all   8g   3w  -42.3% [-85.6, +5.5] | train   -   | check   8g -42.3% | 
+  moneyline favorite  under 5 pts  all   5g   3w   -7.6% [-68.9,+53.6] | train   -   | check   5g  -7.6% | 
+  moneyline underdog  10-20 pts    all  13g   4w  -19.2% [-71.2,+43.9] | train   -   | check  13g -19.2% | 
+  moneyline underdog  20+ pts      all   6g   1w  -53.3% [-100.0,+40.0] | train   -   | check   6g -53.3% | 
+  spread    both      10+ (cumulative) all   5g   1w  -61.8% [-100.0,+14.5] | train   -   | check   5g -61.8% | 
+  spread    both      4-7          all  11g   6w   +5.7% [-47.1,+58.2] | train   -   | check  11g  +5.7% | 
+  spread    both      7+           all  12g   4w  -36.7% [-84.1,+10.4] | train   -   | check  12g -36.7% | 
+  spread    both      all          all  35g  15w  -18.0% [-45.0, +9.2] | train   -   | check  35g -18.0% | 
+  spread    both      under 2      all  10g   5w   -5.3% [-61.8,+50.8] | train   -   | check  10g  -5.3% | 
+  spread    underdog  4-7          all   9g   5w   +7.6% [-36.4,+53.0] | train   -   | check   9g  +7.6% | 
+  spread    underdog  7+           all  10g   4w  -24.0% [-80.9,+32.5] | train   -   | check  10g -24.0% | 
+  spread    underdog  7-10 (exclusive) all   6g   3w   -5.2% [-68.2,+58.4] | train   -   | check   6g  -5.2% | 
+  spread    underdog  under 2      all   7g   4w   +8.0% [-46.0,+62.5] | train   -   | check   7g  +8.0% | 
+  total     both      2-4          all  11g   5w  -11.6% [-64.5,+41.2] | train   -   | check  11g -11.6% | 
+  total     both      4-7          all   6g   4w  +26.0% [-37.0,+88.9] | train   -   | check   6g +26.0% | 
+  total     both      7+           all   7g   5w  +35.2% [-19.3,+89.2] | train   -   | check   7g +35.2% | 
+  total     both      all          all  34g  18w   +1.0% [-26.8,+29.0] | train   -   | check  34g  +1.0% | 
+  total     both      under 2      all  10g   4w  -24.0% [-62.6,+32.1] | train   -   | check  10g -24.0% | 
+  total     over      2-4          all   5g   2w  -22.8% [-100.0,+54.5] | train   -   | check   5g -22.8% | 
+  total     over      4-7          all   5g   4w  +51.1% [-23.6,+90.1] | train   -   | check   5g +51.1% | 
+  total     over      7+           all   5g   4w  +51.9% [-23.6,+90.9] | train   -   | check   5g +51.9% | 
+  total     over      under 2      all   6g   3w   -4.5% [-68.8,+59.2] | train   -   | check   6g  -4.5% | 
+  total     under     2-4          all   6g   3w   -2.4% [-67.5,+62.7] | train   -   | check   6g  -2.4% | 
+
+=== close price | draftkings | regular ===
+  moneyline both      10-20 pts    all  72g  35w   -2.1% [-25.2,+22.3] | train  23g -12.7% | check  49g  +2.9% | not proven (train n=23, -12.7%)
+  moneyline both      20+ pts      all  17g   7w  -14.9% [-58.2,+32.2] | train   9g  -6.5% | check   8g -24.4% | not proven (train n=9, -6.5%)
+  moneyline both      5-10 pts     all  91g  43w  -19.1% [-38.3, +3.5] | train  34g -26.3% | check  57g -14.8% | not proven (train n=34, -26.3%)
+  moneyline both      all          all 284g 141w   -7.8% [-21.6, +6.6] | train 101g -24.3% | check 183g  +1.3% | not proven (train n=101, -24.3%)
+  moneyline both      under 5 pts  all 104g  56w   -0.6% [-27.6,+30.1] | train  35g -34.4% | check  69g +16.6% | not proven (train n=35, -34.4%)
+  moneyline favorite  10-20 pts    all  36g  22w  -14.0% [-32.7, +4.8] | train  11g -35.7% | check  25g  -4.4% | not proven (train n=11, -35.7%)
+  moneyline favorite  20+ pts      all   7g   5w  +15.3% [-32.4,+61.4] | train   4g +14.2% | check   3g +16.8% | not proven (train n=4, +14.2%)
+  moneyline favorite  5-10 pts     all  49g  36w   -4.1% [-18.7, +9.4] | train  23g  -5.8% | check  26g  -2.6% | not proven (train n=23, -5.8%)
+  moneyline favorite  under 5 pts  all  61g  46w   -4.7% [-16.4, +6.9] | train  22g -15.7% | check  39g  +1.6% | not proven (train n=22, -15.7%)
+  moneyline underdog  10-20 pts    all  36g  13w   +9.7% [-32.4,+55.0] | train  12g  +8.3% | check  24g +10.5% | not proven (train n=12, +8.3%)
+  moneyline underdog  20+ pts      all  10g   2w  -36.1% [-100.0,+40.9] | train   5g -23.0% | check   5g -49.2% | not proven (train n=5, -23.0%)
+  moneyline underdog  5-10 pts     all  42g   7w  -36.5% [-74.2, +8.1] | train  11g -69.1% | check  31g -25.0% | not proven (train n=11, -69.1%)
+  moneyline underdog  under 5 pts  all  43g  10w   +5.2% [-54.2,+77.7] | train  13g -66.2% | check  30g +36.1% | not proven (train n=13, -66.2%)
+  spread    both      10+ (cumulative) all  17g   6w  -32.7% [-66.5, +1.8] | train   9g -57.6% | check   8g  -4.8% | not proven (train n=9, -57.6%)
+  spread    both      2-4          all 101g  40w  -24.8% [-39.9, -9.7] | train  40g -19.3% | check  61g -28.4% | not proven (train n=40, -19.3%)
+  spread    both      4-7          all  91g  46w   -3.3% [-20.2,+13.1] | train  30g -17.5% | check  61g  +3.6% | not proven (train n=30, -17.5%)
+  spread    both      7+           all  50g  24w   -8.3% [-31.2,+14.3] | train  19g -39.5% | check  31g +10.8% | not proven (train n=19, -39.5%)
+  spread    both      all          all 344g 155w  -14.1% [-22.4, -5.9] | train 125g -20.7% | check 219g -10.3% | not proven (train n=125, -20.7%)
+  spread    both      under 2      all 102g  45w  -15.9% [-30.8, -0.8] | train  36g -15.2% | check  66g -16.2% | not proven (train n=36, -15.2%)
+  spread    favorite  10+ (side)   all  10g   4w  -24.4% [-63.1,+31.1] | train   5g -23.6% | check   5g -25.2% | not proven (train n=5, -23.6%)
+  spread    favorite  2-4          all  51g  20w  -25.8% [-47.8, -3.7] | train  23g -26.1% | check  28g -25.6% | not proven (train n=23, -26.1%)
+  spread    favorite  4-7          all  53g  24w  -13.4% [-35.1, +8.1] | train  18g -15.5% | check  35g -12.3% | not proven (train n=18, -15.5%)
+  spread    favorite  7+           all  31g  15w   -7.8% [-38.1,+22.6] | train  14g -31.6% | check  17g +11.7% | not proven (train n=14, -31.6%)
+  spread    favorite  7-10 (exclusive) all  21g  11w   +0.1% [-36.2,+36.1] | train   9g -36.0% | check  12g +27.1% | not proven (train n=9, -36.0%)
+  spread    favorite  under 2      all  41g  18w  -16.2% [-39.7, +7.2] | train  17g -21.4% | check  24g -12.5% | not proven (train n=17, -21.4%)
+  spread    underdog  10+ (side)   all   7g   2w  -44.6% [-100.0,+11.2] | train   4g -100.0% | check   3g +29.3% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  50g  20w  -23.8% [-46.3, -1.2] | train  17g -10.1% | check  33g -30.8% | not proven (train n=17, -10.1%)
+  spread    underdog  4-7          all  38g  22w  +10.8% [-14.2,+36.1] | train  12g -20.3% | check  26g +25.1% | not proven (train n=12, -20.3%)
+  spread    underdog  7+           all  19g   9w   -9.2% [-48.8,+30.6] | train   5g -61.7% | check  14g  +9.6% | not proven (train n=5, -61.7%)
+  spread    underdog  7-10 (exclusive) all  12g   7w  +11.5% [-36.3,+58.4] | train   1g +91.7% | check  11g  +4.2% | not proven (train n=1, +91.7%)
+  spread    underdog  under 2      all  61g  27w  -15.6% [-34.5, +3.6] | train  19g  -9.7% | check  42g -18.3% | not proven (train n=19, -9.7%)
+  total     both      10+ (cumulative) all  56g  28w   -4.1% [-24.7,+16.8] | train  19g -19.6% | check  37g  +3.8% | not proven (train n=19, -19.6%)
+  total     both      2-4          all  80g  36w  -14.3% [-31.3, +2.5] | train  24g -12.5% | check  56g -15.0% | not proven (train n=24, -12.5%)
+  total     both      4-7          all  73g  31w  -19.4% [-37.6, -1.3] | train  26g -41.5% | check  47g  -7.2% | not proven (train n=26, -41.5%)
+  total     both      7+           all 109g  57w   +0.0% [-15.5,+14.3] | train  41g -11.7% | check  68g  +7.1% | not proven (train n=41, -11.7%)
+  total     both      all          all 349g 162w  -11.4% [-19.5, -2.8] | train 126g -19.7% | check 223g  -6.7% | not proven (train n=126, -19.7%)
+  total     both      under 2      all  87g  38w  -16.3% [-32.2, +1.2] | train  35g -17.9% | check  52g -15.3% | not proven (train n=35, -17.9%)
+  total     over      10+ (side)   all  29g  14w   -7.6% [-34.8,+24.4] | train   9g -37.5% | check  20g  +5.8% | not proven (train n=9, -37.5%)
+  total     over      2-4          all  41g  16w  -25.7% [-48.9, -2.3] | train   9g -36.3% | check  32g -22.7% | not proven (train n=9, -36.3%)
+  total     over      4-7          all  38g  18w  -10.2% [-35.2,+14.6] | train  11g -30.8% | check  27g  -1.8% | not proven (train n=11, -30.8%)
+  total     over      7+           all  50g  27w   +3.3% [-19.7,+26.2] | train  18g -15.6% | check  32g +13.9% | not proven (train n=18, -15.6%)
+  total     over      7-10 (exclusive) all  21g  13w  +18.3% [-17.6,+53.3] | train   9g  +6.3% | check  12g +27.4% | not proven (train n=9, +6.3%)
+  total     over      under 2      all  39g  20w   -1.6% [-26.4,+23.3] | train  16g -15.7% | check  23g  +8.3% | not proven (train n=16, -15.7%)
+  total     under     10+ (side)   all  27g  14w   -0.4% [-29.2,+28.5] | train  10g  -3.5% | check  17g  +1.5% | not proven (train n=10, -3.5%)
+  total     under     2-4          all  39g  20w   -2.2% [-26.8,+22.5] | train  15g  +1.9% | check  24g  -4.8% | not proven (train n=15, +1.9%)
+  total     under     4-7          all  35g  13w  -29.4% [-56.4, -2.4] | train  15g -49.4% | check  20g -14.4% | not proven (train n=15, -49.4%)
+  total     under     7+           all  59g  30w   -2.7% [-22.4,+19.8] | train  23g  -8.7% | check  36g  +1.1% | not proven (train n=23, -8.7%)
+  total     under     7-10 (exclusive) all  32g  16w   -4.6% [-28.9,+24.9] | train  13g -12.6% | check  19g  +0.8% | not proven (train n=13, -12.6%)
+  total     under     under 2      all  48g  18w  -28.3% [-52.1, -4.6] | train  19g -19.7% | check  29g -34.0% | not proven (train n=19, -19.7%)
+
+=== close price | draftkings | postseason ===
+  moneyline both      10-20 pts    all  16g   7w   -9.0% [-57.1,+40.7] | train   -   | check  16g  -9.0% | 
+  moneyline both      20+ pts      all   7g   1w  -59.3% [-100.0,+22.1] | train   -   | check   7g -59.3% | 
+  moneyline both      all          all  35g  11w  -32.9% [-61.7, -1.5] | train   -   | check  35g -32.9% | 
+  moneyline both      under 5 pts  all   9g   1w  -82.5% [-100.0,-47.6] | train   -   | check   9g -82.5% | 
+  moneyline underdog  10-20 pts    all  13g   4w  -18.5% [-71.2,+45.8] | train   -   | check  13g -18.5% | 
+  moneyline underdog  20+ pts      all   6g   1w  -52.5% [-100.0,+42.5] | train   -   | check   6g -52.5% | 
+  moneyline underdog  under 5 pts  all   6g   0w -100.0% [-100.0,-100.0] | train   -   | check   6g -100.0% | 
+  spread    both      10+ (cumulative) all   5g   1w  -61.8% [-100.0,+14.5] | train   -   | check   5g -61.8% | 
+  spread    both      4-7          all  11g   6w   +5.3% [-47.2,+57.4] | train   -   | check  11g  +5.3% | 
+  spread    both      7+           all  12g   4w  -36.1% [-84.0,+11.6] | train   -   | check  12g -36.1% | 
+  spread    both      all          all  35g  15w  -18.1% [-45.1, +9.2] | train   -   | check  35g -18.1% | 
+  spread    both      under 2      all  10g   5w   -5.8% [-61.8,+49.9] | train   -   | check  10g  -5.8% | 
+  spread    underdog  4-7          all   9g   5w   +6.7% [-37.5,+51.6] | train   -   | check   9g  +6.7% | 
+  spread    underdog  7+           all  10g   4w  -23.3% [-80.7,+34.0] | train   -   | check  10g -23.3% | 
+  spread    underdog  7-10 (exclusive) all   6g   3w   -4.0% [-67.9,+60.2] | train   -   | check   6g  -4.0% | 
+  spread    underdog  under 2      all   7g   4w   +7.1% [-46.6,+61.4] | train   -   | check   7g  +7.1% | 
+  total     both      2-4          all  12g   6w   -5.0% [-52.3,+42.3] | train   -   | check  12g  -5.0% | 
+  total     both      4-7          all   6g   4w  +28.1% [-35.8,+92.0] | train   -   | check   6g +28.1% | 
+  total     both      7+           all   7g   5w  +35.9% [-18.9,+90.0] | train   -   | check   7g +35.9% | 
+  total     both      all          all  35g  19w   +3.5% [-23.7,+30.8] | train   -   | check  35g  +3.5% | 
+  total     both      under 2      all  10g   4w  -23.9% [-62.6,+32.6] | train   -   | check  10g -23.9% | 
+  total     over      2-4          all   6g   3w   -4.9% [-68.2,+58.7] | train   -   | check   6g  -4.9% | 
+  total     over      4-7          all   5g   4w  +53.7% [-23.0,+92.6] | train   -   | check   5g +53.7% | 
+  total     over      7+           all   5g   4w  +52.3% [-21.9,+92.0] | train   -   | check   5g +52.3% | 
+  total     over      under 2      all   6g   3w   -5.2% [-68.8,+58.1] | train   -   | check   6g  -5.2% | 
+  total     under     2-4          all   6g   3w   -5.1% [-68.5,+59.0] | train   -   | check   6g  -5.1% | 
+
+=== close price | fanduel | regular ===
+  moneyline both      10-20 pts    all  69g  33w   -4.7% [-27.7,+20.5] | train  21g -31.7% | check  48g  +7.1% | not proven (train n=21, -31.7%)
+  moneyline both      20+ pts      all  19g   7w  -22.7% [-61.0,+22.6] | train  10g -13.8% | check   9g -32.5% | not proven (train n=10, -13.8%)
+  moneyline both      5-10 pts     all  97g  46w  -11.4% [-33.2,+12.2] | train  36g -17.8% | check  61g  -7.6% | not proven (train n=36, -17.8%)
+  moneyline both      all          all 284g 140w   -7.1% [-21.4, +9.4] | train 102g -22.2% | check 182g  +1.3% | not proven (train n=102, -22.2%)
+  moneyline both      under 5 pts  all  99g  54w   -1.6% [-28.7,+33.0] | train  35g -23.4% | check  64g +10.3% | not proven (train n=35, -23.4%)
+  moneyline favorite  10-20 pts    all  36g  21w  -16.8% [-35.8, +2.6] | train  12g -40.1% | check  24g  -5.2% | not proven (train n=12, -40.1%)
+  moneyline favorite  20+ pts      all   7g   5w  +15.3% [-32.0,+61.7] | train   4g +13.1% | check   3g +18.4% | not proven (train n=4, +13.1%)
+  moneyline favorite  5-10 pts     all  50g  36w   -6.1% [-20.2, +7.7] | train  21g  -1.6% | check  29g  -9.4% | not proven (train n=21, -1.6%)
+  moneyline favorite  under 5 pts  all  60g  45w   -4.6% [-17.1, +7.7] | train  26g -13.1% | check  34g  +1.9% | not proven (train n=26, -13.1%)
+  moneyline underdog  10-20 pts    all  33g  12w   +8.5% [-34.7,+54.1] | train   9g -20.4% | check  24g +19.3% | not proven (train n=9, -20.4%)
+  moneyline underdog  20+ pts      all  12g   2w  -44.8% [-100.0,+23.5] | train   6g -31.7% | check   6g -58.0% | not proven (train n=6, -31.7%)
+  moneyline underdog  5-10 pts     all  47g  10w  -17.0% [-58.1,+30.0] | train  15g -40.5% | check  32g  -5.9% | not proven (train n=15, -40.5%)
+  moneyline underdog  under 5 pts  all  39g   9w   +3.0% [-65.0,+86.8] | train   9g -53.1% | check  30g +19.8% | not proven (train n=9, -53.1%)
+  spread    both      10+ (cumulative) all  17g   6w  -32.1% [-66.3, +3.6] | train   9g -55.7% | check   8g  -5.5% | not proven (train n=9, -55.7%)
+  spread    both      2-4          all 103g  40w  -25.4% [-40.4,-10.4] | train  41g -21.0% | check  62g -28.3% | not proven (train n=41, -21.0%)
+  spread    both      4-7          all  91g  45w   -5.6% [-22.4,+10.7] | train  30g -16.8% | check  61g  -0.1% | not proven (train n=30, -16.8%)
+  spread    both      7+           all  50g  24w   -7.6% [-30.6,+15.2] | train  19g -37.8% | check  31g +10.9% | not proven (train n=19, -37.8%)
+  spread    both      all          all 348g 156w  -14.2% [-22.9, -6.0] | train 126g -20.7% | check 222g -10.5% | not proven (train n=126, -20.7%)
+  spread    both      under 2      all 104g  47w  -13.9% [-28.9, +1.1] | train  36g -14.5% | check  68g -13.6% | not proven (train n=36, -14.5%)
+  spread    favorite  10+ (side)   all  10g   4w  -21.9% [-61.8,+33.6] | train   5g -20.2% | check   5g -23.6% | not proven (train n=5, -20.2%)
+  spread    favorite  2-4          all  51g  19w  -28.1% [-50.1, -5.6] | train  23g -25.1% | check  28g -30.6% | not proven (train n=23, -25.1%)
+  spread    favorite  4-7          all  53g  24w  -13.4% [-35.3, +8.1] | train  18g -14.3% | check  35g -13.0% | not proven (train n=18, -14.3%)
+  spread    favorite  7+           all  31g  15w   -6.5% [-37.0,+24.1] | train  14g -29.6% | check  17g +12.6% | not proven (train n=14, -29.6%)
+  spread    favorite  7-10 (exclusive) all  21g  11w   +0.8% [-35.5,+37.2] | train   9g -34.9% | check  12g +27.6% | not proven (train n=9, -34.9%)
+  spread    favorite  under 2      all  41g  18w  -16.3% [-40.1, +7.2] | train  17g -20.9% | check  24g -13.1% | not proven (train n=17, -20.9%)
+  spread    underdog  10+ (side)   all   7g   2w  -46.5% [-100.0, +8.0] | train   4g -100.0% | check   3g +24.7% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  52g  21w  -22.7% [-44.3, -1.0] | train  18g -15.8% | check  34g -26.4% | not proven (train n=18, -15.8%)
+  spread    underdog  4-7          all  38g  21w   +5.4% [-19.7,+30.6] | train  12g -20.5% | check  26g +17.3% | not proven (train n=12, -20.5%)
+  spread    underdog  7+           all  19g   9w   -9.4% [-48.9,+29.4] | train   5g -60.8% | check  14g  +9.0% | not proven (train n=5, -60.8%)
+  spread    underdog  7-10 (exclusive) all  12g   7w  +12.3% [-36.1,+59.2] | train   1g +96.2% | check  11g  +4.7% | not proven (train n=1, +96.2%)
+  spread    underdog  under 2      all  63g  29w  -12.3% [-30.8, +6.5] | train  19g  -8.8% | check  44g -13.9% | not proven (train n=19, -8.8%)
+  total     both      10+ (cumulative) all  56g  28w   -4.6% [-25.2,+16.1] | train  19g -29.7% | check  37g  +8.3% | not proven (train n=19, -29.7%)
+  total     both      2-4          all  80g  37w  -11.1% [-30.1, +6.1] | train  24g -12.1% | check  56g -10.7% | not proven (train n=24, -12.1%)
+  total     both      4-7          all  73g  32w  -16.6% [-34.9, +1.6] | train  26g -41.1% | check  47g  -3.1% | not proven (train n=26, -41.1%)
+  total     both      7+           all 109g  58w   +1.6% [-12.8,+15.8] | train  41g -15.9% | check  68g +12.1% | not proven (train n=41, -15.9%)
+  total     both      all          all 349g 165w   -9.7% [-18.0, -1.1] | train 126g -20.9% | check 223g  -3.3% | not proven (train n=126, -20.9%)
+  total     both      under 2      all  87g  38w  -16.6% [-32.4, +0.9] | train  35g -17.9% | check  52g -15.8% | not proven (train n=35, -17.9%)
+  total     over      10+ (side)   all  29g  14w   -8.1% [-34.8,+24.4] | train   9g -57.0% | check  20g +13.9% | not proven (train n=9, -57.0%)
+  total     over      2-4          all  41g  17w  -20.1% [-43.6, +3.8] | train   9g -36.1% | check  32g -15.6% | not proven (train n=9, -36.1%)
+  total     over      4-7          all  38g  18w  -10.2% [-35.2,+14.6] | train  11g -30.6% | check  27g  -1.9% | not proven (train n=11, -30.6%)
+  total     over      7+           all  50g  28w   +6.8% [-16.0,+29.6] | train  18g -24.8% | check  32g +24.6% | not proven (train n=18, -24.8%)
+  total     over      7-10 (exclusive) all  21g  14w  +27.4% [ -0.7,+62.9] | train   9g  +7.3% | check  12g +42.5% | not proven (train n=9, +7.3%)
+  total     over      under 2      all  39g  20w   -2.1% [-26.8,+22.7] | train  16g -15.4% | check  23g  +7.2% | not proven (train n=16, -15.4%)
+  total     under     10+ (side)   all  27g  14w   -0.9% [-29.5,+28.0] | train  10g  -5.1% | check  17g  +1.6% | not proven (train n=10, -5.1%)
+  total     under     2-4          all  39g  20w   -1.7% [-26.4,+23.1] | train  15g  +2.3% | check  24g  -4.2% | not proven (train n=15, +2.3%)
+  total     under     4-7          all  35g  14w  -23.6% [-50.8, +3.5] | train  15g -48.9% | check  20g  -4.6% | not proven (train n=15, -48.9%)
+  total     under     7+           all  59g  30w   -2.9% [-22.5,+19.5] | train  23g  -8.9% | check  36g  +0.9% | not proven (train n=23, -8.9%)
+  total     under     7-10 (exclusive) all  32g  16w   -4.6% [-28.9,+25.0] | train  13g -11.8% | check  19g  +0.3% | not proven (train n=13, -11.8%)
+  total     under     under 2      all  48g  18w  -28.4% [-52.1, -4.8] | train  19g -19.9% | check  29g -34.0% | not proven (train n=19, -19.9%)
+
+=== close price | fanduel | postseason ===
+  moneyline both      10-20 pts    all  16g   7w  -10.1% [-57.3,+39.0] | train   -   | check  16g -10.1% | 
+  moneyline both      20+ pts      all   7g   1w  -60.0% [-100.0,+20.0] | train   -   | check   7g -60.0% | 
+  moneyline both      all          all  35g  12w  -27.0% [-56.3, +4.8] | train   -   | check  35g -27.0% | 
+  moneyline both      under 5 pts  all   9g   2w  -57.1% [-100.0,-13.7] | train   -   | check   9g -57.1% | 
+  moneyline underdog  10-20 pts    all  13g   4w  -19.9% [-71.5,+42.3] | train   -   | check  13g -19.9% | 
+  moneyline underdog  20+ pts      all   6g   1w  -53.3% [-100.0,+40.0] | train   -   | check   6g -53.3% | 
+  moneyline underdog  under 5 pts  all   7g   1w  -72.1% [-100.0,-16.3] | train   -   | check   7g -72.1% | 
+  spread    both      10+ (cumulative) all   5g   1w  -61.8% [-100.0,+14.5] | train   -   | check   5g -61.8% | 
+  spread    both      4-7          all  11g   6w   +4.7% [-47.7,+55.9] | train   -   | check  11g  +4.7% | 
+  spread    both      7+           all  12g   4w  -36.1% [-84.0,+11.8] | train   -   | check  12g -36.1% | 
+  spread    both      all          all  35g  15w  -18.2% [-45.0, +8.9] | train   -   | check  35g -18.2% | 
+  spread    both      under 2      all  10g   5w   -5.6% [-61.8,+50.1] | train   -   | check  10g  -5.6% | 
+  spread    underdog  4-7          all   9g   5w   +5.7% [-37.9,+51.5] | train   -   | check   9g  +5.7% | 
+  spread    underdog  7+           all  10g   4w  -23.3% [-80.7,+34.0] | train   -   | check  10g -23.3% | 
+  spread    underdog  7-10 (exclusive) all   6g   3w   -4.0% [-67.9,+60.2] | train   -   | check   6g  -4.0% | 
+  spread    underdog  under 2      all   7g   4w   +7.8% [-46.5,+62.3] | train   -   | check   7g  +7.8% | 
+  total     both      2-4          all  12g   6w   -3.0% [-51.4,+45.4] | train   -   | check  12g  -3.0% | 
+  total     both      4-7          all   6g   4w  +28.1% [-36.4,+91.8] | train   -   | check   6g +28.1% | 
+  total     both      7+           all   7g   5w  +35.7% [-19.5,+89.3] | train   -   | check   7g +35.7% | 
+  total     both      all          all  35g  19w   +4.3% [-23.0,+31.8] | train   -   | check  35g  +4.3% | 
+  total     both      under 2      all  10g   4w  -23.4% [-62.1,+33.5] | train   -   | check  10g -23.4% | 
+  total     over      2-4          all   6g   3w   -3.8% [-67.5,+61.3] | train   -   | check   6g  -3.8% | 
+  total     over      4-7          all   5g   4w  +53.8% [-22.6,+93.0] | train   -   | check   5g +53.8% | 
+  total     over      7+           all   5g   4w  +49.9% [-23.6,+88.8] | train   -   | check   5g +49.9% | 
+  total     over      under 2      all   6g   3w   -4.1% [-68.5,+60.0] | train   -   | check   6g  -4.1% | 
+  total     under     2-4          all   6g   3w   -2.2% [-67.3,+63.9] | train   -   | check   6g  -2.2% | 
+
+=== close price | betmgm | regular ===
+  moneyline both      10-20 pts    all  71g  37w   +4.4% [-18.7,+28.8] | train  22g  -4.3% | check  49g  +8.3% | not proven (train n=22, -4.3%)
+  moneyline both      20+ pts      all  19g   7w  -23.2% [-63.4,+20.8] | train  11g -22.2% | check   8g -24.5% | not proven (train n=11, -22.2%)
+  moneyline both      5-10 pts     all  88g  38w  -22.5% [-43.6, +3.3] | train  31g -31.6% | check  57g -17.6% | not proven (train n=31, -31.6%)
+  moneyline both      all          all 285g 137w   -9.0% [-23.1, +7.0] | train 102g -25.8% | check 183g  +0.3% | not proven (train n=102, -25.8%)
+  moneyline both      under 5 pts  all 107g  55w   -4.3% [-30.8,+27.0] | train  38g -34.5% | check  69g +12.3% | not proven (train n=38, -34.5%)
+  moneyline favorite  10-20 pts    all  36g  23w  -10.2% [-28.4, +8.9] | train  11g -23.4% | check  25g  -4.3% | not proven (train n=11, -23.4%)
+  moneyline favorite  20+ pts      all   8g   5w   +1.2% [-43.0,+46.0] | train   5g  -8.9% | check   3g +18.0% | not proven (train n=5, -8.9%)
+  moneyline favorite  5-10 pts     all  45g  31w   -9.7% [-25.3, +5.6] | train  20g -11.1% | check  25g  -8.6% | not proven (train n=20, -11.1%)
+  moneyline favorite  under 5 pts  all  60g  45w   -6.3% [-18.9, +6.1] | train  25g -17.0% | check  35g  +1.4% | not proven (train n=25, -17.0%)
+  moneyline underdog  10-20 pts    all  35g  14w  +19.3% [-24.3,+64.6] | train  11g +14.8% | check  24g +21.4% | not proven (train n=11, +14.8%)
+  moneyline underdog  20+ pts      all  11g   2w  -40.9% [-100.0,+31.8] | train   6g -33.3% | check   5g -50.0% | not proven (train n=6, -33.3%)
+  moneyline underdog  5-10 pts     all  43g   7w  -36.0% [-74.9,+12.1] | train  11g -69.1% | check  32g -24.6% | not proven (train n=11, -69.1%)
+  moneyline underdog  under 5 pts  all  47g  10w   -1.8% [-60.1,+70.8] | train  13g -68.3% | check  34g +23.6% | not proven (train n=13, -68.3%)
+  spread    both      10+ (cumulative) all  15g   4w  -49.1% [-87.2,-10.9] | train   9g -57.4% | check   6g -36.7% | not proven (train n=9, -57.4%)
+  spread    both      2-4          all  96g  36w  -28.6% [-44.4,-12.8] | train  38g -24.7% | check  58g -31.1% | not proven (train n=38, -24.7%)
+  spread    both      4-7          all  82g  42w   -1.9% [-18.5,+16.6] | train  25g -16.1% | check  57g  +4.4% | not proven (train n=25, -16.1%)
+  spread    both      7+           all  45g  21w  -10.6% [-32.0,+14.6] | train  18g -35.9% | check  27g  +6.4% | not proven (train n=18, -35.9%)
+  spread    both      all          all 318g 142w  -14.6% [-23.0, -5.6] | train 111g -20.7% | check 207g -11.3% | not proven (train n=111, -20.7%)
+  spread    both      under 2      all  95g  43w  -13.3% [-27.7, +2.9] | train  30g -10.3% | check  65g -14.7% | not proven (train n=30, -10.3%)
+  spread    favorite  10+ (side)   all   9g   3w  -36.6% [-79.2, +6.2] | train   5g -23.3% | check   4g -53.3% | not proven (train n=5, -23.3%)
+  spread    favorite  2-4          all  48g  17w  -32.4% [-52.5, -8.8] | train  21g -36.1% | check  27g -29.4% | not proven (train n=21, -36.1%)
+  spread    favorite  4-7          all  48g  21w  -16.4% [-40.1, +7.1] | train  15g -23.9% | check  33g -12.9% | not proven (train n=15, -23.9%)
+  spread    favorite  7+           all  28g  13w  -11.0% [-38.7,+16.6] | train  13g -26.1% | check  15g  +2.0% | not proven (train n=13, -26.1%)
+  spread    favorite  7-10 (exclusive) all  19g  10w   +1.1% [-39.1,+31.8] | train   8g -27.9% | check  11g +22.1% | not proven (train n=8, -27.9%)
+  spread    favorite  under 2      all  38g  18w   -9.1% [-34.4,+16.2] | train  14g  -3.6% | check  24g -12.3% | not proven (train n=14, -3.6%)
+  spread    underdog  10+ (side)   all   6g   1w  -67.9% [-100.0, -3.7] | train   4g -100.0% | check   2g  -3.7% | not proven (train n=4, -100.0%)
+  spread    underdog  2-4          all  48g  19w  -24.7% [-44.9, -1.2] | train  17g -10.7% | check  31g -32.5% | not proven (train n=17, -10.7%)
+  spread    underdog  4-7          all  34g  21w  +18.5% [ -9.5,+46.2] | train  10g  -4.5% | check  24g +28.1% | not proven (train n=10, -4.5%)
+  spread    underdog  7+           all  17g   8w   -9.8% [-43.7,+24.2] | train   5g -61.5% | check  12g +11.8% | not proven (train n=5, -61.5%)
+  spread    underdog  7-10 (exclusive) all  11g   7w  +21.9% [-30.0,+73.9] | train   1g +92.6% | check  10g +14.9% | not proven (train n=1, +92.6%)
+  spread    underdog  under 2      all  57g  25w  -16.1% [-36.3, +4.1] | train  16g -16.1% | check  41g -16.1% | not proven (train n=16, -16.1%)
+  total     both      10+ (cumulative) all  53g  27w   -1.8% [-23.6,+19.8] | train  19g -29.0% | check  34g +13.4% | not proven (train n=19, -29.0%)
+  total     both      2-4          all  76g  36w   -9.2% [-26.8,+10.6] | train  23g -16.9% | check  53g  -5.9% | not proven (train n=23, -16.9%)
+  total     both      4-7          all  67g  29w  -17.4% [-37.0, +2.6] | train  23g -33.8% | check  44g  -8.8% | not proven (train n=23, -33.8%)
+  total     both      7+           all 101g  53w   +0.7% [-14.6,+17.4] | train  38g -24.3% | check  63g +15.9% | not proven (train n=38, -24.3%)
+  total     both      all          all 323g 153w   -9.2% [-18.1, -0.4] | train 115g -23.5% | check 208g  -1.4% | not proven (train n=115, -23.5%)
+  total     both      under 2      all  79g  35w  -15.1% [-32.3, +2.2] | train  31g -19.6% | check  48g -12.1% | not proven (train n=31, -19.6%)
+  total     over      10+ (side)   all  28g  13w  -10.6% [-38.3,+17.5] | train   9g -56.9% | check  19g +11.4% | not proven (train n=9, -56.9%)
+  total     over      2-4          all  39g  16w  -21.4% [-46.0, +3.3] | train   8g -52.1% | check  31g -13.4% | not proven (train n=8, -52.1%)
+  total     over      4-7          all  36g  17w   -9.8% [-36.3,+16.7] | train  10g -23.7% | check  26g  -4.5% | not proven (train n=10, -23.7%)
+  total     over      7+           all  47g  25w   +1.9% [-22.4,+25.3] | train  17g -32.2% | check  30g +21.2% | not proven (train n=17, -32.2%)
+  total     over      7-10 (exclusive) all  19g  12w  +20.3% [-10.6,+50.9] | train   8g  -4.3% | check  11g +38.2% | not proven (train n=8, -4.3%)
+  total     over      under 2      all  37g  19w   -1.4% [-27.5,+24.7] | train  16g -15.7% | check  21g  +9.5% | not proven (train n=16, -15.7%)
+  total     under     10+ (side)   all  25g  14w   +8.0% [-23.0,+39.0] | train  10g  -3.9% | check  15g +15.9% | not proven (train n=10, -3.9%)
+  total     under     2-4          all  37g  20w   +3.5% [-22.4,+29.5] | train  15g  +1.9% | check  22g  +4.6% | not proven (train n=15, +1.9%)
+  total     under     4-7          all  31g  12w  -26.1% [-51.2, -1.0] | train  13g -41.6% | check  18g -14.9% | not proven (train n=13, -41.6%)
+  total     under     7+           all  54g  28w   -0.3% [-21.7,+21.0] | train  21g -18.0% | check  33g +11.0% | not proven (train n=21, -18.0%)
+  total     under     7-10 (exclusive) all  29g  14w   -7.4% [-34.0,+19.4] | train  11g -30.8% | check  18g  +6.9% | not proven (train n=11, -30.8%)
+  total     under     under 2      all  42g  16w  -27.0% [-50.0, -3.9] | train  15g -23.7% | check  27g -28.9% | not proven (train n=15, -23.7%)
+
+=== close price | betmgm | postseason ===
+  moneyline both      10-20 pts    all  16g   7w  -10.0% [-57.7,+39.2] | train   -   | check  16g -10.0% | 
+  moneyline both      20+ pts      all   7g   1w  -60.0% [-100.0,+20.0] | train   -   | check   7g -60.0% | 
+  moneyline both      all          all  35g  11w  -32.4% [-62.3, -1.1] | train   -   | check  35g -32.4% | 
+  moneyline both      under 5 pts  all   9g   1w  -78.8% [-100.0,-36.4] | train   -   | check   9g -78.8% | 
+  moneyline underdog  10-20 pts    all  13g   4w  -19.8% [-71.2,+42.6] | train   -   | check  13g -19.8% | 
+  moneyline underdog  20+ pts      all   6g   1w  -53.3% [-100.0,+40.0] | train   -   | check   6g -53.3% | 
+  moneyline underdog  under 5 pts  all   6g   0w -100.0% [-100.0,-100.0] | train   -   | check   6g -100.0% | 
+  spread    both      4-7          all  11g   6w   +3.5% [-48.0,+54.6] | train   -   | check  11g  +3.5% | 
+  spread    both      7+           all   8g   1w  -76.1% [-100.0,-28.4] | train   -   | check   8g -76.1% | 
+  spread    both      all          all  30g  11w  -30.1% [-56.0, -3.9] | train   -   | check  30g -30.1% | 
+  spread    both      under 2      all   9g   4w  -14.8% [-57.6,+28.2] | train   -   | check   9g -14.8% | 
+  spread    underdog  4-7          all   9g   5w   +6.5% [-37.1,+50.7] | train   -   | check   9g  +6.5% | 
+  spread    underdog  7+           all   7g   1w  -72.7% [-100.0,-18.2] | train   -   | check   7g -72.7% | 
+  spread    underdog  under 2      all   6g   3w   -4.0% [-67.9,+60.2] | train   -   | check   6g  -4.0% | 
+  total     both      2-4          all  12g   6w   -4.3% [-51.9,+43.3] | train   -   | check  12g  -4.3% | 
+  total     both      4-7          all   6g   4w  +28.0% [-36.1,+91.8] | train   -   | check   6g +28.0% | 
+  total     both      7+           all   7g   5w  +35.5% [-19.1,+89.7] | train   -   | check   7g +35.5% | 
+  total     both      all          all  33g  18w   +4.4% [-24.2,+32.7] | train   -   | check  33g  +4.4% | 
+  total     both      under 2      all   8g   3w  -27.7% [-76.1,+21.2] | train   -   | check   8g -27.7% | 
+  total     over      2-4          all   6g   3w   -3.8% [-67.9,+60.7] | train   -   | check   6g  -3.8% | 
+  total     over      4-7          all   5g   4w  +53.6% [-22.8,+93.0] | train   -   | check   5g +53.6% | 
+  total     over      7+           all   5g   4w  +51.1% [-23.6,+90.1] | train   -   | check   5g +51.1% | 
+  total     under     2-4          all   6g   3w   -4.8% [-68.5,+59.3] | train   -   | check   6g  -4.8% | 
+
+Cells printed (each counted as read): 586. Cells with a verdict HOLDS: 0 of 392 with a train period.
+HOLDS list: []
