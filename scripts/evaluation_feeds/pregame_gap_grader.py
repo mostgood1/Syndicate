@@ -56,7 +56,6 @@ def grade(frames, train_weeks_max, books=("fanatics", "draftkings", "fanduel", "
         for view in views:
             for book in books:
                 for (mk, sd, bd, ret, gap) in bets(fr, view, book):
-                    if ret is None: continue
                     for pr in ("all", per):
                         cells[(view, book, fr["group"], mk, sd, bd, pr)].append((fr["game"], ret))
                         cells[(view, book, fr["group"], mk, "both", bd, pr)].append((fr["game"], ret))
@@ -66,8 +65,10 @@ def grade(frames, train_weeks_max, books=("fanatics", "draftkings", "fanduel", "
                         if mk in ("spread", "total") and abs(gap) >= 10: cells[(view, book, fr["group"], mk, "both", "10+ (cumulative)", pr)].append((fr["game"], ret))
     rows = []
     for k, v in sorted(cells.items()):
-        rets = [r for _, r in v]; ci = boot(rets)
-        rows.append(dict(view=k[0], book=k[1], group=k[2], market=k[3], side=k[4], band=k[5], period=k[6], games=len(rets), wins=sum(1 for r in rets if r > 0), ret=sum(rets) / len(rets), lo=ci[0] if ci else None, hi=ci[1] if ci else None))
+        rets = [r for _, r in v if r is not None]; pushes = sum(1 for _, r in v if r is None)
+        if not rets: continue
+        ci = boot(rets)
+        rows.append(dict(view=k[0], book=k[1], group=k[2], market=k[3], side=k[4], band=k[5], period=k[6], games=len(rets), wins=sum(1 for r in rets if r > 0), pushes=pushes, ret=sum(rets) / len(rets), lo=ci[0] if ci else None, hi=ci[1] if ci else None))
     # accuracy: our miss vs the consensus line's miss, same games
     acc = {}
     for view in views:

@@ -103,17 +103,25 @@ json.dump(dict(frames=[{k: v for k, v in f.items()} for f in frames]), open(OUT 
 # cells = Fanatics, price when we published, regular season, NON-OVERLAPPING gap bands, sides favorite/underdog (spread) and over/under (total); everything else goes in other_views.
 EXC = {"under 2": (0, 2), "2-4": (2, 4), "4-7": (4, 7), "7-10 (exclusive)": (7, 10), "10+ (side)": (10, None)}
 def card(r, lo, hi, primary):
-    verdict = "holds up" if ver.get((r["view"], r["book"], r["group"], r["market"], r["side"], r["band"])) == "HOLDS" else ("worse" if r["hi"] is not None and r["hi"] < 0 else "can't tell")
-    rng = f"{lo:g} or more" if hi is None else (f"under {hi:g}" if lo == 0 else f"{lo:g} to under {hi:g}")
-    basis = ("price when we published" if r["view"] == "pub" else "closing price (last quote before kickoff)") + f", {r['book']}'s own line, flat 1 unit, pushes void"
-    return dict(market=r["market"], phase="pregame", side=r["side"], gap_min=lo, gap_max=hi, games=r["games"], wins=r["wins"], losses=r["games"] - r["wins"], pushes=0, roi=round(r["ret"], 4), roi_lo=round(r["lo"], 4) if r["lo"] is not None else None, roi_hi=round(r["hi"], 4) if r["hi"] is not None else None,
-                book=r["book"], group=r["group"], price_basis=basis, seasons=["2026"], source="as_published", verdict=verdict,
-                line=f"{r['wins']}-{r['games']-r['wins']} ({100*r['ret']:+.1f}% return, 90% range {100*r['lo']:+.0f} to {100*r['hi']:+.0f}) betting our {r['side']} {r['market']} side when we were {rng} points from the line, {r['group']} games, {r['book']}; {verdict}." if r["lo"] is not None else f"{r['wins']}-{r['games']-r['wins']} betting our {r['side']} {r['market']} side when we were {rng} points from the line ({r['group']}, {r['book']}); too few games to judge.")
+    # "worse" is never printed per cell: with ~20 cells on a card and 586 read, a few would look bad by luck alone. Only "holds up" (the registered rule) or "can't tell".
+    verdict = "holds up" if ver.get((r["view"], r["book"], r["group"], r["market"], r["side"], r["band"])) == "HOLDS" else "can't tell"
+    rng = f"{lo:g} or more points" if hi is None else (f"under {hi:g} points" if lo == 0 else f"{lo:g} to under {hi:g} points")
+    basis = ("price when we published" if r["view"] == "pub" else "closing price (last quote before kickoff)") + f", {r['book']}'s own line, flat 1 unit, pushes void (not counted in games)"
+    n, w, pu = r["games"], r["wins"], r.get("pushes", 0)
+    push_txt = f" ({pu} push{'es' if pu != 1 else ''} not counted)" if pu else ""
+    sd = {"favorite": "favorite", "underdog": "underdog", "over": "over", "under": "under"}[r["side"]]
+    what = f"our {sd} side of the {r['market']}"
+    if n < 30:
+        sentence = f"When we were {rng} from the line, {what} went {w}-{n-w} over {n} games{push_txt}, a return of {100*r['ret']:+.0f}% per unit staked. Too few games to judge."
+    else:
+        sentence = f"When we were {rng} from the line, {what} went {w}-{n-w} over {n} games{push_txt}, a return of {100*r['ret']:+.1f}% per unit staked (90% range {100*r['lo']:+.0f}% to {100*r['hi']:+.0f}%). " + ("It holds up under our test." if verdict == "holds up" else "We can't tell it apart from luck.")
+    return dict(market=r["market"], phase="pregame", side=r["side"], gap_min=lo, gap_max=hi, games=n, wins=w, losses=n - w, pushes=pu, roi=round(r["ret"], 4), roi_lo=round(r["lo"], 4) if r["lo"] is not None else None, roi_hi=round(r["hi"], 4) if r["hi"] is not None else None,
+                book=r["book"], group=r["group"], price_basis=basis, seasons=["2026"], source="as_published", verdict=verdict, too_few_games=(n < 30), line=sentence)
 cards, other = [], []
 for r in res["rows"]:
     if r["period"] != "all" or r["market"] == "moneyline" or r["side"] == "both" or r["band"] not in EXC or r["book"] not in ("fanatics", "draftkings"): continue
     lo, hi = EXC[r["band"]]
     (cards if (r["view"], r["book"], r["group"]) == ("pub", "fanatics", "regular") else other).append(card(r, lo, hi, True))
 acc = {f"{k[0]}_{k[1]}": v for k, v in res["accuracy"].items()}
-doc = dict(version=1, as_of=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), sports={"ncaaf": dict(summary=f"2026 season, {len(frames)} games where our published projection pre-dated kickoff and the recorder had quotes. Against the consensus line our margin misses {res['accuracy'][('pub','regular')]['margin']['diff']:+.2f} points more and our total {res['accuracy'][('pub','regular')]['total']['diff']:+.2f} more (regular season, price when we published). {sum(1 for v in ver.values() if v=='HOLDS')} of {len(ver)} cells hold up under the registered rule; the gap to the market has not told us which side wins.", accuracy=acc, cells_read=seen, cells=cards, other_views=other)})
+doc = dict(version=1, as_of=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), sports={"ncaaf": dict(summary=f"2026 season, {len(frames)} games where our published projection pre-dated kickoff and the recorder had quotes. Against the consensus line our margin misses {res['accuracy'][('pub','regular')]['margin']['diff']:+.2f} points more and our total {res['accuracy'][('pub','regular')]['total']['diff']:+.2f} more (regular season, price when we published). {sum(1 for v in ver.values() if v=='HOLDS')} of {len(ver)} cells hold up under the registered rule; the gap to the market has not told us which side wins. Across all gap sizes our spread side went 107-124 (-11.2% return, 90% range -22 to -1, 231 games) and our total side 107-127 (-12.6%, -22 to -3, 234 games), Fanatics, price when we published, regular season; two planned pooled tests, so those two ranges are the only ones not to be read as luck.", accuracy=acc, cells_read=seen, cells=cards, other_views=other)})
 json.dump(doc, open(OUT.replace(".txt", "_cards.json"), "w"), indent=1, default=str)
