@@ -293,6 +293,10 @@
     (full ? fl.alt.lines : [fl.alt.lines[0]].concat(fl.alt.outlier ? [fl.alt.lines[fl.alt.lines.length - 2]] : [])).forEach(function (t) { a.appendChild(el("p", null, t)); });
     w.appendChild(a); return w;
   }
+  function cpPreName(row, g) {      // a college basketball pregame row with a simulation opens its card; every other row stays text
+    if ((CP.league === "ncaamb" || CP.league === "ncaaw") && g.pregame_read) row.appendChild(cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.pregame = true; CP.card = null; cpLoadCard(); }));
+    else row.appendChild(el("div", "cp-name", g.away + " @ " + g.home));
+  }
   function cpPaintList(box, r) {
     var live = r.games.filter(function (g) { return g.status === "live"; }), preAll = r.games.filter(function (g) { return g.status !== "live"; });
     var later = preAll.filter(function (g) { return g.day === "later"; }), pre = preAll.filter(function (g) { return g.day !== "later"; });     // `day` comes with the line fix; absent = all of today's list as before
@@ -311,7 +315,8 @@
     if (pre.length) {
       var d = el("details", "cp-pre"); var sm = el("summary", null, "Not started today (" + nToday + "): tip time and Fanatics pregame total, not live, no bet call"); d.appendChild(sm);
       pre.slice(0, CP.showAll ? pre.length : CP_PRE_SHOWN).forEach(function (g) {
-        var row = el("div", "cp-pregame"); row.appendChild(el("div", "cp-name", g.away + " @ " + g.home));
+        var row = el("div", "cp-pregame"); cpPreName(row, g);
+        if (g.pregame_read) row.appendChild(el("div", "cp-sub", g.pregame_read));      // our number first, then the books' (when the server has a simulation for the game)
         row.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(g) + ". " + cpQuote(g.quote, false) + "."));
         d.appendChild(row);
       });
@@ -320,7 +325,7 @@
     }
     if (later.length) {          // later days, kept out of today's count
       var dl = el("details", "cp-pre"); dl.appendChild(el("summary", null, "Later days (" + nLater + ")"));
-      later.slice(0, 40).forEach(function (g) { var row = el("div", "cp-pregame"); row.appendChild(el("div", "cp-name", g.away + " @ " + g.home)); row.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(g) + ". " + cpQuote(g.quote, false) + ".")); dl.appendChild(row); });
+      later.slice(0, 40).forEach(function (g) { var row = el("div", "cp-pregame"); cpPreName(row, g); if (g.pregame_read) row.appendChild(el("div", "cp-sub", g.pregame_read)); row.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(g) + ". " + cpQuote(g.quote, false) + ".")); dl.appendChild(row); });
       box.appendChild(dl);
     }
   }
@@ -403,8 +408,10 @@
   // a score box's placeholder: the team's name without its last word (the mascot), so the label is not cut off
   function shortSide(n) { n = String(n == null ? "" : n); return /^\d+$/.test(n) ? n : (n.replace(/\s+\S+$/, "") || n); }
   function cpScreenBox(box, c) {
-    var w = el("div", "cp-screen"); var sc = CP.scr || {};
-    w.appendChild(el("div", "cp-h", "My screen shows" + (CP.scr ? " (card recalculated from what you typed)" : " (the feed runs behind: type what you see)")));
+    var w = el("details", "cp-screen"); var sc = CP.scr || {};
+    if (CP.scr || CP.scrOpen) w.open = true;     // folded until asked for; stays open while the card is recalculated from what you typed
+    w.addEventListener("toggle", function () { CP.scrOpen = w.open; });
+    w.appendChild(el("summary", "cp-h", "My screen shows" + (CP.scr ? " (card recalculated from what you typed)" : " (the feed runs behind: type what you see)")));
     function inp(ph, v, wd) { var i = document.createElement("input"); i.type = "text"; i.inputMode = "numeric"; i.placeholder = ph; i.value = v == null ? "" : v; i.style.width = wd; i.style.marginRight = "6px"; return i; }
     var gm = ((CP.list && CP.list.games) || []).filter(function (x) { return String(x.id) === String(c.id || CP.sel); })[0] || {};     // the list row carries the short names
     var ia = inp(c.away_short || gm.away_short || shortSide(c.away), sc.a, "9em"), ih = inp(c.home_short || gm.home_short || shortSide(c.home), sc.h, "9em"), ic = inp("clock 12:34", sc.clock, "6em");
@@ -446,7 +453,17 @@
     PL.mount(wrap, CP.league + ":" + CP.sel, { league: CP.league, gameId: CP.sel, away: away, home: home, seg: CP.seg });
     box.appendChild(wrap);
   }
+  function cpPaintPregame(box, c) {
+    box.appendChild(cpBtn("\u2190 All games", "cp-back", function () { CP.sel = null; CP.card = null; CP.pregame = false; cpPaint(); }));
+    if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "Loading...")); return; }
+    box.appendChild(el("div", "cp-title", c.away + " @ " + c.home));
+    box.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(c) + "."));
+    cpPlacedForm(box, c.away, c.home);
+    ((c.our_number && c.our_number.sections) || []).forEach(function (sec) { var oc = el("div", "cp-card"); oc.appendChild(el("div", "cp-flag-t", sec.h)); (sec.lines || []).forEach(function (t) { oc.appendChild(el("div", "cp-sub", t)); }); box.appendChild(oc); });
+    if (c.season_record && c.season_record.lines) { var sr = el("div", "cp-card"); sr.appendChild(el("div", "cp-flag-t", c.season_record.title || "Our record so far")); c.season_record.lines.forEach(function (t) { sr.appendChild(el("div", "cp-sub", t)); }); box.appendChild(sr); }
+  }
   function cpPaintCard(box, c) {
+    if (CP.pregame) return cpPaintPregame(box, c);
     box.appendChild(cpBtn("\u2190 All live games", "cp-back", function () { CP.sel = null; CP.card = null; CP.scr = null; cpPaint(); }));
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "That game is not on right now.")); return; }
     box.appendChild(el("div", "cp-title", c.away + " @ " + c.home));
@@ -547,7 +564,7 @@
       d.appendChild(t);
     } else d.appendChild(el("div", "cp-sub", "No fresh quotes."));
     box.appendChild(d);
-    box.appendChild(el("div", "cp-sub", "Updates by itself every 15 seconds. College quotes can be a minute or more behind the book."));
+    box.appendChild(el("div", "cp-sub cp-updates", "Updates by itself every 15 seconds. College quotes can be a minute or more behind the book."));
   }
   // ---- all-sports opening list: games and lines from saved data, Fanatics first, no picks ----
   var BD = { nba: 1, nhl: 1, ncaaf: 1, nfl: 1, soccer: 1 };
@@ -593,7 +610,7 @@
     box.appendChild(el("div", "cp-sub", r.no_rule));
   }
   function bdPaintCard(box, c) {
-    box.appendChild(cpBtn("Back to the list", "alt", function () { CP.sel = null; CP.card = null; cpPaint(); }));
+    box.appendChild(cpBtn("Back to the list", "alt cp-backlist", function () { CP.sel = null; CP.card = null; cpPaint(); }));
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "Loading...")); return; }
     var g = c.game; box.appendChild(el("h3", null, g.away + " @ " + g.home));
     box.appendChild(el("div", "cp-sub", g.status === "pre" ? "Starts " + bdStart(g) : g.away_pts + " - " + g.home_pts + "   " + (g.detail || "")));
@@ -605,6 +622,7 @@
       if (!blk || !blk.sections) return;
       blk.sections.forEach(function (sec) { var oc = el("div", "cp-card"); oc.appendChild(el("div", "cp-flag-t", sec.h)); (sec.lines || []).forEach(function (t) { oc.appendChild(el("div", "cp-sub", t)); }); box.appendChild(oc); });
     });
+    if (c.availability && c.availability.lines) { var av = el("div", "cp-card"); av.appendChild(el("div", "cp-flag-t", c.availability.title || "Who is out")); c.availability.lines.forEach(function (t) { av.appendChild(el("div", "cp-sub", t)); }); box.appendChild(av); }
     if (c.season_record && c.season_record.lines) { var sr = el("div", "cp-card"); sr.appendChild(el("div", "cp-flag-t", c.season_record.title || "Our season record")); c.season_record.lines.forEach(function (t) { sr.appendChild(el("div", "cp-sub", t)); }); box.appendChild(sr); }      // hidden until the evaluation file exists
     if (an) box.appendChild(el("div", "cp-sub" + (an.old ? " cp-bad" : ""), an.text));
     ["ml", "spread", "total"].forEach(function (k) {
@@ -625,7 +643,7 @@
       });
       box.appendChild(d);
     });
-    if (!c.season_record) { var nr = el("div", "cp-sub", c.no_rule); nr.style.fontSize = "0.8em"; nr.style.opacity = "0.7"; box.appendChild(nr); }      // small, and gone wherever a record is shown
+    if (!c.season_record) { var nr = el("div", "cp-sub cp-norule", c.no_rule); nr.style.fontSize = "0.8em"; nr.style.opacity = "0.7"; box.appendChild(nr); }      // small, and gone wherever a record is shown
   }
   function bdLoadCard() {
     return fetch("/api/ask/board_card?league=" + CP.league + "&id=" + encodeURIComponent(CP.sel)).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep */ });
@@ -652,7 +670,7 @@
         var n = t ? (t.counts && t.counts.today != null ? t.counts.today : t.today != null ? t.today : t.games) : 0;
         tabs.push([LIVE[o[0]] && t && t.live > 0 ? LIVE[o[0]] : o[0], o[1] + (n ? " (" + n + " today)" : ""), o[0]]);
       });
-      tabs.forEach(function (o) { lg.appendChild(cpBtn(o[1], CP.league === o[0] || CP.league === o[2] || (o[2] && CP.league === LIVE[o[2]]) ? "on" : null, function () { CP.league = o[0]; CP.list = null; cpLoadList(); })); });
+      tabs.forEach(function (o) { lg.appendChild(cpBtn(o[1], CP.league === o[0] || CP.league === o[2] || (o[2] && CP.league === LIVE[o[2]]) ? "on" : null, function () { CP.league = o[0]; CP.list = null; CP.pregame = false; CP.sel = null; cpLoadList(); })); });
       box.appendChild(lg);
     }
     if (isBd) { if (CP.sel) bdPaintCard(box, CP.card); else bdPaintList(box, CP.list); }
@@ -663,6 +681,7 @@
   function cpLoadCard() {
     if (!CP.sel) return Promise.resolve();
     if (BD[CP.league]) return bdLoadCard();
+    if (CP.pregame) return fetch("/api/ask/pregame_card?league=" + CP.league + "&id=" + encodeURIComponent(CP.sel)).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep */ });
     var sq = CP.scr ? "&a=" + CP.scr.a + "&h=" + CP.scr.h + "&clock=" + encodeURIComponent(CP.scr.clock) + "&p=" + CP.scr.p : "";
     return fetch("/api/ask/card?league=" + CP.league + "&id=" + encodeURIComponent(CP.sel) + sq).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep the last card */ });
   }

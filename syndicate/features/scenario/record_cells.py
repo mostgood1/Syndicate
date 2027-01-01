@@ -31,6 +31,8 @@ def _num(v):
 
 
 def _match(cell: dict, spot: dict) -> bool:
+    if cell.get("situation") and not spot.get("situation"):      # a cell about a kind of situation (ranked, rest, road...) is never matched by a spot that does not carry it
+        return False
     if cell.get("market") != spot.get("market") or cell.get("phase") != spot.get("phase") or cell.get("side") != spot.get("side"):
         return False
     gap = _num(spot.get("gap"))
@@ -57,3 +59,10 @@ def lines(root, sport: str, spots: list[dict] | None = None) -> list[str]:
     if not out and str(s.get("summary") or "").strip():
         out.append(str(s["summary"]).strip())
     return out[:6]
+
+
+def kind(root, sport: str) -> str:
+    """`record_type` of a sport's section: "accuracy" for how close our numbers came (women's college: most games never get a line), else "betting"."""
+    doc = _file(root)
+    s = ((doc.get("sports") or {}).get(sport)) if isinstance(doc.get("sports"), dict) else None
+    return "accuracy" if isinstance(s, dict) and s.get("record_type") == "accuracy" else "betting"
