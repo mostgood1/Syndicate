@@ -51,6 +51,8 @@ class Game:
     helo: float | None
     aelo: float | None
     postseason: bool = False
+    hid: int = 0
+    aid: int = 0
 
     @property
     def margin(self) -> int:
@@ -72,7 +74,8 @@ def load_games(d: Path, seasons) -> list[Game]:
             out.append(
                 Game(x["id"], y, x["week"], x["startDate"], x["homeTeam"], x["awayTeam"],
                      x["homeConference"] or "", x["awayConference"] or "", bool(x["neutralSite"]),
-                     x["homePoints"], x["awayPoints"], x["homePregameElo"], x["awayPregameElo"])
+                     x["homePoints"], x["awayPoints"], x["homePregameElo"], x["awayPregameElo"],
+                     False, x["homeId"], x["awayId"])
             )
     out.sort(key=lambda g: (g.season, g.week, g.date, g.gid))
     return out

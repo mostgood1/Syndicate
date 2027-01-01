@@ -22,8 +22,29 @@ from scripts.ncaaf_rating_lab import (
 MIN_WEEK = 4
 
 
+def load_polls(path: Path) -> dict[int, list[tuple[str, dict[int, int]]]]:
+    """AP poll by season: sorted [(poll_date, {team_id: rank})]. A game uses the latest
+    poll dated BEFORE its kickoff."""
+    import csv
+
+    by: dict[int, dict[str, dict[int, int]]] = {}
+    for r in csv.DictReader(open(path)):
+        if r["poll"] != "AP":
+            continue
+        by.setdefault(int(r["season"]), {}).setdefault(r["poll_date"], {})[int(r["team_id"])] = int(r["rank"])
+    return {y: sorted(d.items()) for y, d in by.items()}
+
+
+def ranks_before(lab, g: Game) -> dict[int, int]:
+    best = {}
+    for date, m in lab.polls.get(g.season, []):
+        if date < g.date.replace(".000Z", "Z"):
+            best = m
+    return best
+
+
 class Lab:
-    def __init__(self, data: Path, seasons, ep_seasons=(2023,)):
+    def __init__(self, data: Path, seasons, ep_seasons=(2023,), polls=None):
         self.games = load_games(data, seasons)
         self.drives = load_drives(data, seasons)
         self.sp = {y: load_sp(data, y) for y in seasons}
@@ -42,6 +63,7 @@ class Lab:
                     self.dv[g.gid] = v
                     ndr += [x[1] for x in v.values()]
             self.dpg = float(np.mean(ndr)) if ndr else 10.0
+        self.polls = load_polls(Path(polls)) if polls else {}
         self.first_elo: dict[tuple[int, str], float] = {}
         for g in self.games:
             if g.helo is not None:
@@ -202,6 +224,10 @@ def slices(lab: Lab) -> dict[int, set[str]]:
                 t.add("neither_power")
             if g.home in top and g.away in top:
                 t.add("both_top25_elo")
+            if lab.polls:
+                rk = ranks_before(lab, g)
+                if g.hid in rk and g.aid in rk:
+                    t.add("both_ranked_ap")
             for team in (g.home, g.away):
                 ms = mar.get((g.season, team), [])
                 if len(ms) >= 3 and np.mean(ms) >= 14:
@@ -243,7 +269,7 @@ def report(lab, preds: dict[str, dict], names: list[tuple[str, str]], tags, eval
     for a, b in names:
         for wh in what:
             print(f"\n{a} minus {b}, {wh} MAE (points; negative = {a} better)")
-            for sl in [None, "both_top25_elo", "power_vs_power", "winning_big", "neither_power"]:
+            for sl in [None, "both_ranked_ap", "both_top25_elo", "power_vs_power", "winning_big", "neither_power"]:
                 ids = [i for i in common if sl is None or sl in tags.get(i, set())]
                 n, m, lo, hi = mae_gap(lab, preds[a], preds[b], ids, wh)
                 print(f"  {sl or 'all':16s} n={n:5d} {m:+.3f} [{lo:+.3f},{hi:+.3f}]")

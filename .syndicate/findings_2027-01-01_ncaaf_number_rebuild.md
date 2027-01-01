@@ -111,3 +111,34 @@ MAE margin: close 11.82, Elo 12.36, production sim 12.66.
   winning big +0.32 [-0.48,+1.12]; neither power +0.09 [-0.52,+0.68].
 - sim - Elo: +0.31 [-0.17,+0.77] (not separated). w* against the close: sim +0.08, Elo +0.10 (CIs not computed for Elo).
 - Top-25 slice uses CFBD Elo rank as a proxy; polls not yet loaded.
+
+### R2 (2027-01-01 ~18:30Z): the lost calibration profile, and the sim total vs a plain average
+
+**Defect found.** Weekly sim rows carry `profile_source`. Through the 2026-12-21 08:52Z run it is `artifact`
+(`ncaaf-goal-line-refit-1`, from `data/calibration/ncaaf_profile.json`); from the 2026-12-22 09:07Z run it is
+`default` with no version, and it still is in the 12-30 and 01-01 runs. 17 of 44 week-16 totals moved by 3 or more (mean -2.7).
+The fleet moved to the laptop at 08:47Z that day, same commit; the profile path is inside the code checkout
+(`<checkout>/data/calibration`), which I cannot see from here. The cause is a lead, not proven.
+The Indiana 12-06 gap (margin -14.9 vs +15.5) is a separate slip: the 11-30 run listed UCLA as home, so the same
+~15-point Indiana win had the opposite sign; the last pregame run (12-05 01:55Z, neutral-site symmetric, Indiana home
+as in the game record) is right.
+
+**Offline A/B (`scripts/ncaaf_profile_ab.py`).** Same saved weekly ratings (the in-season blend artifact), current
+level shrink and neutral-site symmetric, 300 seeds, artifact profile vs in-source default, one process each.
+Harness check: it reproduces the saved week-14 production rows exactly (10 of 10 games, difference 0.00 on margin
+and total). Sample: every second FBS-vs-FBS regular-season game with a DraftKings close, weeks 5-14, n=280.
+| | margin MAE | margin signed | total MAE | total signed | mean total |
+|---|---|---|---|---|---|
+| close | 11.96 | -0.86 | 12.10 | +0.03 | 51.4 |
+| artifact | 12.88 | -1.91 | 14.13 | -0.12 | 51.2 |
+| default | 12.90 | -2.07 | 13.74 | -2.39 | 49.0 |
+artifact - default: margin -0.03 [-0.34,+0.27]; total MAE +0.39 [+0.01,+0.77]. Total bias vs close: artifact -0.15
+[-0.94,+0.65], default -2.42 [-3.12,-1.72]. Both worse than the close on total (artifact +2.03 [+1.32,+2.77], default
++1.63 [+0.99,+2.35]) and on margin (+0.92 and +0.94). Result: the profile fixes the LEVEL of totals (about 2.2 points),
+not accuracy, and does nothing for margin. Same pattern the NFL owner reported.
+
+**Sim total vs a plain earlier-games average, 2026 weeks 5-15, n=550 FBS games with a DK total.** Plain average =
+(home points scored + away points allowed)/2 + (away scored + home allowed)/2 over earlier 2026 games, at least 3 each.
+Correlation with the real total: close 0.454, plain average 0.337, served sim 0.231. MAE: close 12.28, plain 12.98,
+sim 13.98. plain - sim -1.00 [-1.57,-0.45]; close - plain -0.70 [-1.02,-0.39]. The plain average beats the served sim
+on college totals too. (w* of either against the close is negative.)
