@@ -163,7 +163,7 @@ Reading: CAN'T TELL. The interval reaches +1.7 and includes 0; the smallest effe
 ## ONE combined score per sport: registered 2027-01-01 ~02:25Z, BEFORE any outcome was read for it
 Question (the only one): do the plays with the top fifth of scores beat the no-vig chance, and at what return? Each kind alone may be too small to see; Amyn's point is that they count together.
 Inputs, fixed now, nothing added or dropped afterward (each is a stance: +1 supports the over, -1 the under, 0 none or unknown; a missing input is 0, a gap, never a guess):
-- NBA (9): role, matchup (team), teammates_out, script, rest_travel, line_history, history_hit (his hit rate at the line, the old one), history_l10 (shrunk 10-game rate vs the line, |z| >= 0.25), history_opp, matchup_pos. (history_l5 and l20 are the same idea as l10 and are left out to avoid triple counting.) That is 10 inputs; the list above is final.
+- NBA (10): role, matchup (team), teammates_out, script, rest_travel, line_history, history_hit (his hit rate at the line, the old one), history_l10 (shrunk 10-game rate vs the line, |z| >= 0.25), history_opp, matchup_pos. (history_l5 and l20 are the same idea as l10 and are left out to avoid triple counting.) The list above is final.
 - NHL: role, matchup, script, rest_travel, line_history, history_hit. (teammates_out untestable: 2.6% filled; power play 2.4%; number, weather, one_on_one: no past data.)
 - NFL: role, matchup, script, rest_travel, line_history, history_hit. (script has zero fires; it stays in and gets weight 0.)
 Weights: one non-negative weight per input (a stance never counts AGAINST its own side), ridge-shrunk toward 0, fitted on the training dates only by blocked cross-validation: five contiguous blocks of slate dates, each block scored by the weights fitted on the other four, lambda chosen on a fixed grid (10, 30, 100, 300, 1000, 3000 per 1,000 plays) by the one-standard-error rule (the LARGEST lambda whose out-of-fold squared error is within one SE of the best), which is the heaviest shrinkage consistent with the data. The target is (result - no-vig chance of the over); a free intercept absorbs the side bias and is not part of the score.
@@ -173,3 +173,15 @@ Guard against "it is just line_history": the whole procedure is run a second tim
 Forward: the final weights (fitted on all training dates) are recorded default off in the registry and read ONCE on games from 2027-01-01 on (same rule, one-sided p < 0.10, at least 1,500 plays for NBA and NHL over 60 game days; NFL at least 150 over 40 games).
 What it could see (stated from the sizes before any outcome): the top fifth of NBA training is about 7,400 plays over 369 games, standard error about 0.75 points, smallest visible effect about +2.0 (80% power, one-sided 5%). NHL about 8,400 plays, about +2.0. NFL about 1,300 plays over 159 games, about +4.5. Forward holdouts see about +3.7 (NBA, about 1,900 plays) and are far weaker for NFL. An effect of +1 point is invisible in all three.
 Tries so far (running count; every hypothesis declared in a family, as registered): see docs/ai_context/sport_reason_tries.md. This adds 1 per sport and 1 more per sport for the line_history-removed run.
+
+### Result: ONE combined score per sport (2027-01-01, training file only)
+
+Script `scripts/sport_reason_combined.py`. Non-negative ridge, blocked 5-fold CV, one-SE rule (lambda 3,000 per 1,000 plays in all three sports; the CV curve is nearly flat, so the weights are tiny). Test set is the top fifth of out-of-fold |score|. The forward holdout (games from 2027-01-01) has NOT been read.
+
+| Sport | Top fifth | Added vs no-vig | Registered verdict | Price-matched audit | Without line_history (overlap) |
+|---|---|---|---|---|---|
+| NBA | 6,352 plays / 353 games | +1.33 [-0.26, +2.99], p .049; halves +1.36/+1.31; DK -4.6%, best -1.9% | PASS by the letter, borderline | +0.05 [-1.55, +1.78], p .49 (gone) | +1.34, p .070, can't tell (93%) |
+| NHL | 8,069 plays / 504 games | +2.98 [+1.79, +4.17], p ~0; halves +4.34/+2.24; DK -2.9%, best -1.4% | PASS | +1.21 [+0.04, +2.43], p .025 | identical (100%; line_history weight is about 0) |
+| NFL | 1,294 plays / 130 games | +1.32 [-2.28, +4.79], p .23; halves -1.77/+2.88; DK -3.4%, best -0.1% | CAN'T TELL | -0.07 | -0.19 (73%) |
+
+Reading: the NBA pass is marginal and is explained by the mix of prices in the top fifth (same market, line, side and chance bucket gives +0.05). The NHL result survives the price match but is essentially the role finding plus history_hit (weights role .0015, history_hit .0018, rest_travel .0009, matchup .0003). NFL can't tell. No sport has a money edge at training prices. Nothing here changes a stake, order or plan; the fitted weights are recorded default off in the registry.
