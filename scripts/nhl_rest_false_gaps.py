@@ -65,7 +65,7 @@ def main():
     for (day, ab, bk, sel), (t, pr) in last.items():
         games.setdefault((day, ab), {}).setdefault(bk, {})[sel] = pr
     b = dict(zip(["intercept"] + BC.COLS, json.load(open(a.coef))["frozen_b"]))
-    rows = []
+    recs = []
     for _, g in sched.iterrows():
         k = (g.day, g.home)
         bk = games.get(k)
@@ -79,36 +79,48 @@ def main():
                 nv.append(ph / (ph + pa))
         if not nv:
             continue
-        close = float(np.mean(nv))
-        shift = sum(b[t] * g[t] for t in BC.TERMS)
-        new = 1 / (1 + np.exp(-(BC.logit(raw[k]) + shift)))
-        side = "home" if raw[k] > close else "away"
-        sign = 1 if side == "home" else -1
-        win = float(g.hs > g["as"]) if side == "home" else float(g.hs < g["as"])
-        fan = bk.get("fanatics", {}).get(side)
-        best = max((BC.dec(v[side]) for n, v in bk.items() if n in BETTABLE and side in v), default=None)
-        rows.append(dict(game=g.id, day=g.day, side=side, gap=sign * (raw[k] - close) * 100, gap_new=sign * (new - close) * 100, b2b=int(g.h_b2b or g.a_b2b),
-                         b2b_on_our_side=int((g.h_b2b if side == "home" else g.a_b2b) == 1), b2b_on_other=int((g.a_b2b if side == "home" else g.h_b2b) == 1),
-                         win=win, dec_fan=BC.dec(fan) if fan is not None else np.nan, dec_best=best))
-    df = pd.DataFrame(rows)
-    out = {"games": int(len(df))}
+        rec = dict(game=g.id, raw=raw[k], close=float(np.mean(nv)), b2b=int(g.h_b2b or g.a_b2b), win_home=float(g.hs > g["as"]))
+        for side in ("home", "away"):
+            f = bk.get("fanatics", {}).get(side)
+            rec[f"dec_fan_{side}"] = BC.dec(f) if f is not None else np.nan
+            rec[f"dec_best_{side}"] = max((BC.dec(v[side]) for n, v in bk.items() if n in BETTABLE and side in v), default=np.nan)
+        for var, terms in (("all7", BC.TERMS), ("two", ["h_b2b", "a_b2b"])):
+            sh = sum(b[t] * g[t] for t in terms)
+            rec[f"new_{var}"] = 1 / (1 + np.exp(-(BC.logit(raw[k]) + sh)))
+        recs.append(rec)
+    df = pd.DataFrame(recs)
     rng = np.random.default_rng(7)
 
-    def roi(sub, col):
-        s = sub[sub[col].notna()]
-        if len(s) < 15:
-            return {"bets": int(len(s))}
-        r = (s.win * s[col] - 1).values
+    def bet(df_, side_col, col):
+        win = np.where(df_[side_col] == "home", df_.win_home, 1 - df_.win_home)
+        dec_ = np.where(df_[side_col] == "home", df_[f"{col}_home"], df_[f"{col}_away"])
+        ok = ~np.isnan(dec_)
+        r = (win * dec_ - 1)[ok]
+        if len(r) < 10:
+            return {"bets": int(len(r))}
         m = r[rng.integers(0, len(r), (2000, len(r)))].mean(1)
-        return {"bets": int(len(s)), "roi_pct": round(float(r.mean() * 100), 1), "ci95": [round(float(np.percentile(m, 2.5) * 100), 1), round(float(np.percentile(m, 97.5) * 100), 1)]}
-    for thr in (2.0, 3.0, 5.0):
-        gap = df[df.gap >= thr]
-        cell = {"gaps": int(len(gap)), "gaps_with_b2b_either": int(gap.b2b.sum()), "vanish_after_rest_terms": int((gap.gap_new < thr).sum()),
-                "vanish_among_b2b": int(((gap.gap_new < thr) & (gap.b2b == 1)).sum()), "vanish_among_no_b2b": int(((gap.gap_new < thr) & (gap.b2b == 0)).sum())}
-        for nm, sub in (("all", gap), ("b2b_either", gap[gap.b2b == 1]), ("b2b_on_our_side", gap[gap.b2b_on_our_side == 1]), ("b2b_on_other_side", gap[gap.b2b_on_other == 1]), ("no_b2b", gap[gap.b2b == 0]),
-                        ("vanish_with_rest", gap[gap.gap_new < thr]), ("stay_with_rest", gap[gap.gap_new >= thr])):
-            cell[nm] = {"fanatics": roi(sub, "dec_fan"), "best_book": roi(sub, "dec_best"), "win_rate": round(float(sub.win.mean()), 3) if len(sub) else None}
-        out[f"gap>={thr}pp"] = cell
+        return {"bets": int(len(r)), "roi_pct": round(float(r.mean() * 100), 1), "ci95": [round(float(np.percentile(m, 2.5) * 100), 1), round(float(np.percentile(m, 97.5) * 100), 1)], "win_rate": round(float(win[ok].mean()), 3)}
+    out = {"games": int(len(df))}
+    THR = 3.0
+    df["side_old"] = np.where(df.raw > df.close, "home", "away")
+    df["gap_old"] = np.where(df.side_old == "home", df.raw - df.close, df.close - df.raw) * 100
+    for var in ("all7", "two"):
+        new = df[f"new_{var}"]
+        df["side_new"] = np.where(new > df.close, "home", "away")
+        df["gap_new_any"] = np.where(df.side_new == "home", new - df.close, df.close - new) * 100
+        df["gap_new_oldside"] = np.where(df.side_old == "home", new - df.close, df.close - new) * 100
+        old = df.gap_old >= THR
+        sets = {"old_gaps": df[old], "vanish": df[old & (df.gap_new_oldside < THR)], "stay": df[old & (df.gap_new_oldside >= THR) & (df.side_new == df.side_old)],
+                "flip_side": df[old & (df.gap_new_oldside >= THR) & (df.side_new != df.side_old)],
+                "new_gaps": df[~old & (df.gap_new_any >= THR)]}
+        res = {}
+        for nm, sub in sets.items():
+            cell = {"games": int(len(sub)), "b2b_games": int(sub.b2b.sum())}
+            for grp, ss in (("all", sub), ("b2b", sub[sub.b2b == 1]), ("no_b2b", sub[sub.b2b == 0])):
+                sc = "side_new" if nm in ("new_gaps", "flip_side") else "side_old"
+                cell[grp] = {"fanatics": bet(ss, sc, "dec_fan"), "best_book": bet(ss, sc, "dec_best")}
+            res[nm] = cell
+        out[var] = res
     print(json.dumps(out, indent=1))
 
 

@@ -90,6 +90,25 @@ From the saved NHL `predictions_<date>.csv` files (projections only, no outcomes
 **The terms (five seasons, 5,720 games, logit scale; CI95 in brackets):** away club on a back-to-back **+0.267** [+0.068, +0.442] (about +6.5 points at an even game); home club on a back-to-back **-0.162** [-0.363, +0.042] (about -4 points); I propose these two ONLY. Home 3-in-4 (-0.149, CI touches 0), rest difference, travel and time zone are not proposed: their evidence is not clear.
 **Second opinion on size:** the market's own gap to our raw on 2026-27 (459 games) is +0.253 on a home back-to-back and -0.171 on an away one, so the market's tilt is roughly 0.17-0.25, somewhat below the 0.27 away figure; Amyn may prefer the smaller pair (0.20 each) as the conservative size.
 **Reach:** a back-to-back is involved in 21% of the 2026-27 games to 12-13 (over five seasons the home club was on one in 10.8% of games and the away club in 21.2%). On the 478 games of 2026-27 to 12-13, all seven terms together moved 47% of games by 2 points or more; the two-term version moves only the back-to-back games.
-**Evidence for:** five-season outcomes (CI excludes 0 for the away term and for both goal-margin terms); the market prices it and we do not (Stage B, CI well away from 0); the gaps we carry on back-to-back games went 33% wins, -19% at Fanatics, -17% at the best book (63 bets, interval -47% to +11%).
+**Evidence for (this is the case):** five-season outcomes (CI excludes 0 for the away term and for both goal-margin terms); the market prices it and we do not (Stage B, CI well away from 0); our own recent gaps add little: back-to-back gaps went 33% wins (-19% at Fanatics) but every interval spans 0, and the two-term version removes 41 gaps losing 7% and creates 22 at +5% (noise at this size; see the correction above).
 **Evidence against / not shown:** Stage C, Brier on 459 games, did not improve (+0.0003 [-0.0031, +0.0038]) and could not have, at that size; the false-gap ROI intervals all include 0.
 **How we would know after loading:** the forward read on 12-14 onward back-to-back games, Brier and ROI by back-to-back state against the close, read at 150 back-to-back games or 2027-03-01, whichever comes first. **Revert rule, stated now:** if the with-rest Brier on back-to-back games is not below the without-rest Brier by then, turn it off.
+
+## Correction to the false-gaps table `[2027-01-01, coordinator 17:58Z]`: split by what the terms do, and the two-term version
+`scripts/nhl_rest_false_gaps.py` rewritten to split our gaps (>= 3 points, raw vs close, Fanatics price; the best-book column is in the script output) into: VANISH (same side's gap falls below 3 points after the terms), STAY, and NEW (no gap before, a gap after, on whichever side the shifted number prefers). Two versions: all seven terms, and only the two back-to-back terms proposed.
+
+**Why 90 gaps vanished but only 63 involve a back-to-back:** the other terms did it. With all seven terms 46 of the 90 vanished gaps were back-to-back games and **44 were games with no back-to-back** (3-in-4, rest difference, travel and time zone moving the number). Those 44 went +17.5% (52% wins, interval -17% to +52%), which is what made "the gaps the terms remove break even" look bad for the change. They are noise terms that are not being proposed.
+
+| version / set | games (b2b) | Fanatics ROI [CI95] | win rate |
+|---|---|---|---|
+| our gaps before (242) | 242 (63) | -7.8% [-22.6, +7.1] | 39.7% |
+| ALL 7 terms: vanish | 90 (46) | +2.4% [-21.8, +27.3] | 44.4% |
+| ALL 7 terms: stay | 152 (17) | -13.9% [-33.1, +4.7] | 36.8% |
+| ALL 7 terms: new gaps | 72 (22) | **-22.0% [-45.7, +0.2]** | 38.9% |
+| **TWO b2b terms: vanish** | **41 (41)** | **-7.0% [-41.8, +30.5]** | 39.0% |
+| **TWO b2b terms: stay** | 201 (22) | -8.0% [-23.9, +7.4] | 39.8% |
+| TWO b2b terms: stay, back-to-back games only | 22 | -41.8% [-84.5, +5.9] | 22.7% |
+| **TWO b2b terms: new gaps** | **22 (22)** | **+4.9% [-38.2, +51.0]** | 50.0% |
+No side flips in either version; games with no back-to-back are untouched by the two-term version (179 gaps stay as they were, -3.9%).
+
+**Reading:** with only the two back-to-back terms, the 41 back-to-back gaps it removes lose 7.0%, the same as our average gap (-7.8%), so removing them neither costs nor saves anything we can see; the 22 back-to-back gaps it keeps lose heavily (22.7% wins, -42%), which, if anything, says the shift is too small for those games; the 22 it creates are about even (+4.9%). **With 22 to 41 bets in each cell and intervals of +-40 points, this is noise: no cell is distinguishable from break-even or from each other.** The earlier "vanished gaps are our better ones" was an artefact of the five terms that are not proposed. **The case for the change therefore rests on the five seasons of outcomes and on the market's own gap (Stage B), not on our own recent gaps.** The proposal below is unchanged (two terms only), and says so.
