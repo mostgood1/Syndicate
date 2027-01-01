@@ -98,3 +98,20 @@ What this adds: the live and the replayed effect sizes agree in sign and size (�
 
 Decision rule for the record: the deciding read of the live FDXG test is 2027-01-31 (see pre-registration 2); 01-15 is a progress check.
 Attribution: football-data.co.uk is named in this file and will be named in the fetch step's docstring (their disclaimer page asks for nothing else).
+
+---
+## STEP B DESIGN (approved as a design by the coordinator 2027-01-01; NOT built; PRE-REGISTRATION 3)
+
+1. **Own switch** `SYNDICATE_SOCCER_FD_XG_SPLICE`, default off, separate from `SYNDICATE_SOCCER_UNDERSTAT_SPLICE`. It changes soccer ratings, so it is a betting change: it loads only in a window with Amyn's LOAD YES.
+2. **What it does.** In `scripts/build_soccer_artifacts.py::_understat_splice_rows`, for big-five matches after the frozen Understat date it writes one row per club from `<league>/fd_xg/matches_<season>.csv` (step A), in place of the goals-as-xG row. Same fields the splice already writes (xg_for, xg_against, goals, points); no new engine-read field.
+3. **Level ratio.** football-data xG runs about 8% below Understat's (overlap means 1.51/1.65 EPL, 1.48/1.61 La Liga, 1.72/1.85 Bundesliga, 1.62/1.80 Serie A, 1.81/1.84 Ligue 1). Each league's ratio r_l = mean(Understat xG) / mean(football-data xG) over the joined overlap matches dated BEFORE 2026-11-01 (the first graded date of the backtest, so the ratio never sees a scored match), shrunk toward the pooled ratio: r_l' = (n_l r_l + 40 r_pool) / (n_l + 40). The audit line prints r_l', n_l and r_pool. A league with under 10 overlap matches uses r_pool.
+4. **Registered arm (counts as another try).** The scaled arm FDXG_S (football-data xG times r_l') is registered here before any result is read. At the 2027-01-31 deciding read it is reported beside the unscaled FDXG, and the PASS rule is unchanged and is judged on the unscaled FDXG (the primary). FDXG_S is a second arm on the same data: if only FDXG_S passes, the result is recorded as "not resolved", not as a pass, because it would be the second of two tries. FDXG_S is used only to decide whether the scaling is worth having if the primary passes.
+5. **Fallbacks.** A league's file missing, older than 3 days, or with under 90% of its outage matches having a row: that league keeps the existing goals splice and logs one line. It never fails a build.
+6. **What a club's rating does the day the switch goes on** (measured 2027-01-01 on the fleet's frozen history plus football-data rows through 12-30, production's `compute_team_ratings`, window 45, 121 big-five clubs):
+   - Attack rating shift, new minus old: mean +0.004, sd 0.028, largest 0.122; defense: mean −0.002, sd 0.034, largest 0.138. The spread of attack ratings across clubs is sd 0.135, so a typical shift is about a fifth of a club's distance from average, the largest about one full spread.
+   - With the level ratio applied (x 1.087): attack +0.005 / sd 0.031 / max 0.142; defense −0.002 / 0.036 / 0.129. The ratio barely matters at this gap because the 45-row window is still mostly Understat rows; it matters more as the gap grows.
+   - So the jump is a step on the first build after the switch (every club gets its 5-8 new rows at once) of up to about one rating spread, typical a fifth. Any price that reads these ratings moves by the same amount that day.
+   - Mitigation: load only in a window, read the fleet's per-club shift table BEFORE loading (a read-only replay, output compared against this one), and stage it with the switch on for one league first if the table shows any club shifting by more than 0.10.
+7. **Before/after test before any load.** (a) Reachability: off gives byte-identical ratings to today, on gives different ones. (b) The deciding read on 2027-01-31 (rule as registered; 01-15 progress only). (c) The fleet read-only per-club shift table above. Nothing loads without all three and LOAD YES.
+
+Tries counted so far on the live football-data xG test: 1 (01-01 progress read, unscaled). Reads to come: 01-15 (progress only, not counted toward the pass), 01-31 (deciding, unscaled primary, scaled secondary).
