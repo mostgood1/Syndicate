@@ -42,12 +42,21 @@ def _git_blob_sha256(engine: str) -> str | None:
     return hashlib.sha256(out).hexdigest()
 
 
-def check(expected: tuple[str, ...], *, loaded: bool = False) -> list[dict]:
+def _live_path(engine: str, live_root: Path, data_root: Path | None) -> Path:
+    """Where a running tree rooted at `live_root` would find the file: its checkout copy first, then the data root."""
+    first = live_root / "data" / "calibration" / f"{engine}_profile.json"
+    if first.exists() or data_root is None:
+        return first
+    second = data_root / "calibration" / f"{engine}_profile.json"
+    return second if second.exists() else first
+
+
+def check(expected: tuple[str, ...], *, loaded: bool = False, live_root: Path | None = None, data_root: Path | None = None) -> list[dict]:
     from syndicate.features.shared.calibration_profile_paths import calibration_profile_path
 
     rows = []
     for engine in expected:
-        path = calibration_profile_path(engine)
+        path = _live_path(engine, live_root, data_root) if live_root else calibration_profile_path(engine)
         row = {"engine": engine, "path": str(path), "exists": path.exists(), "problem": None}
         git_hash = _git_blob_sha256(engine)
         if not path.exists():
@@ -86,9 +95,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--expect", default=",".join(DEFAULT_EXPECTED))
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--loaded", action="store_true")
+    ap.add_argument("--live-root", type=Path, help="check the files a running tree at this path would find (for a load sitting, which runs from a different clone)")
+    ap.add_argument("--data-root", type=Path)
     args = ap.parse_args(argv)
     expected = tuple(e.strip().lower() for e in args.expect.split(",") if e.strip())
-    rows = check(expected, loaded=args.loaded)
+    rows = check(expected, loaded=args.loaded, live_root=args.live_root, data_root=args.data_root)
     bad = [r for r in rows if r["problem"]]
     if args.json:
         print(json.dumps({"ok": not bad, "rows": rows}, indent=2))
