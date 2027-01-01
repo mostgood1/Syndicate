@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from syndicate.features.shared.football_season import football_season
+
 import scripts.run_refresh_worker as rw
 
 
@@ -564,7 +566,7 @@ def _wire_tick(monkeypatch, tmp_path, *, events, projections, ratings_teams):
         "scripts.poll_ncaaf_live_state._fetch_scoreboard", lambda _date: {"events": events}
     )
     _write_mirror(
-        tmp_path / "ncaaf_source" / "historical_truth" / f"sp_ratings_{datetime.now().year}.json",
+        tmp_path / "ncaaf_source" / "historical_truth" / f"sp_ratings_{football_season()}.json",
         teams=ratings_teams,
         fetched_at=datetime.now(timezone.utc).isoformat(),
     )
