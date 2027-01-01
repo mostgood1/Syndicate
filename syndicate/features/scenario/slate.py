@@ -559,9 +559,13 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
             out["our_number"] = ours
         if live:
             out["our_live"] = live
-    rec = _load(root, "season_record_cards.json")      # the evaluation owner's record by gap size, one file for every sport: {"<sport>": {"title": str, "lines": [str]}}; hidden until the file has this sport
-    if isinstance(rec, dict) and isinstance(rec.get(sport), dict) and rec[sport].get("lines"):
-        out["season_record"] = {"title": str(rec[sport].get("title") or "Our season record"), "lines": [str(x) for x in rec[sport]["lines"]][:12]}
+    if sport == "ncaaf" and out.get("our_number") and out["our_number"].get("record_lines"):      # the evaluation owner's record for a spot like this one (scenario/season_record_cards.json); hidden until it has text for this game
+        out["season_record"] = {"title": "Our record in spots like this", "lines": out["our_number"]["record_lines"]}
+    elif sport != "ncaaf":
+        from syndicate.features.scenario import record_cells as RC
+        rl = RC.lines(root, sport, [])
+        if rl:
+            out["season_record"] = {"title": "Our record so far", "lines": rl}
     return out
 
 

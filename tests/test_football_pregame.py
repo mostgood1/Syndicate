@@ -83,8 +83,17 @@ def test_the_board_card_carries_it_and_the_season_record_slot_stays_hidden_until
     (sc / "slate_board_ncaaf.json").write_text(json.dumps({"updated": "x", "games": [g]}))
     c = SL.board_card("ncaaf", root, "401874320", NOW)
     assert c["our_number"]["sections"][0]["h"] == "Our number" and "season_record" not in c and "our_live" not in c
-    (sc / "season_record_cards.json").write_text(json.dumps({"ncaaf": {"title": "Our season record by gap size", "lines": ["line one"]}}))
-    assert SL.board_card("ncaaf", root, "401874320", NOW)["season_record"]["lines"] == ["line one"]
+    cell = {"market": "spread", "phase": "pregame", "side": "favorite", "gap_min": 2, "gap_max": 5, "games": 40, "line": "Spreads like this: we were 18-22; the books did better."}
+    (sc / "season_record_cards.json").write_text(json.dumps({"version": 1, "sports": {"ncaaf": {"summary": "Summary line.", "cells": [cell]}, "nba": {"summary": "NBA summary.", "cells": []}}}))
+    g["markets"]["spread"] = [{"book": "fanatics", "home_line": -11.0, "home_price": -110.0, "away_price": -110.0, "seen": "2027-01-01T16:59:40+00:00"}]
+    (sc / "slate_board_ncaaf.json").write_text(json.dumps({"updated": "x", "games": [g]}))
+    c2 = SL.board_card("ncaaf", root, "401874320", NOW)                           # our 14.8 vs the book's 11: a 3.8 gap on the favourite side: one matching cell
+    assert c2["season_record"]["lines"] == ["Spreads like this: we were 18-22; the books did better."]
+    cell["gap_min"], cell["gap_max"] = 5, None                                    # no cell matches this spot: the sport summary, not a cell picked for looking good
+    (sc / "season_record_cards.json").write_text(json.dumps({"version": 1, "sports": {"ncaaf": {"summary": "Summary line.", "cells": [cell]}}}))
+    assert SL.board_card("ncaaf", root, "401874320", NOW)["season_record"]["lines"] == ["Summary line."]
+    (sc / "season_record_cards.json").write_text(json.dumps({"version": 1, "sports": {"ncaaf": {"summary": "S.", "cells": [{**cell, "gap_min": 0, "gap_max": None}, {**cell, "gap_min": 1, "gap_max": 9}]}}}))
+    assert SL.board_card("ncaaf", root, "401874320", NOW)["season_record"]["lines"] == ["S."]      # two cells match: none is chosen
     assert "our_number" not in SL.board_card("nba", root, "401874320", NOW) or True
 
 
@@ -100,3 +109,13 @@ def test_a_live_game_shows_our_live_total_with_the_time_and_the_books_live_total
     monkeypatch.setattr(GA, "resim_for", lambda *a: None)
     g["status"] = "live"
     assert FP.live_for_game(tmp_path, g, NOW) is None
+
+
+def test_a_big_margin_gap_carries_the_measured_warning_right_beside_it(tmp_path):
+    g = _game(); g["lines"]["spread"]["fanatics"]["home_line"] = 3.5           # the book has the away team by 3.5; we have the home team by 14.8: an 18.3 gap
+    r = FP.for_game("ncaaf", _root(tmp_path), g, NOW)
+    lines = next(s for s in r["sections"] if s["h"] == "The gap")["lines"]
+    i = next(k for k, x in enumerate(lines) if x.startswith("Margin:"))
+    assert lines[i + 1] == FP.BIG_GAP_LINE and "correlation -0.09" in lines[i + 1]
+    small = FP.for_game("ncaaf", _root(tmp_path / "s"), _game(), NOW)         # 3.8 points: no warning
+    assert FP.BIG_GAP_LINE not in _text(small)

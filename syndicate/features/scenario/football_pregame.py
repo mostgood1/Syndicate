@@ -18,6 +18,9 @@ FILES_KEPT = 3                                   # newest weekly files read (a b
 _CACHE: dict = {}                                # (path, mtime_ns, size) -> {game_id: row}
 
 # measured, and dated: the 2026-10-02 backtest (.syndicate/findings_2026-10-02_ncaaf_lines_props_backtest.md), last season, weeks 3-14, 626 games, model minus the books' close, positive = model worse
+BIG_GAP = 7.0      # margin points between our number and the book's at which the measured warning sits right beside the gap
+BIG_GAP_LINE = ("A gap this big is where we have least reason to trust our side: in the 2026-10-02 backtest (113 games) how far our margin sat from the books' close told us nothing about how the game went "
+                "(correlation -0.09), and the model was less accurate than the books overall.")
 MEASURED = ("How this number has measured: in the 2026-10-02 backtest on last season's games (weeks 3 to 14), the model's full-game margin was about 0.9 points less accurate than the books' closing number "
             "and its total about 2.2 points less accurate. Its win chances scored worse than the books' too. Model changes since then are not measured here. "
             "Read it as a second opinion, not a pick.")
@@ -158,7 +161,7 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
     if made:
         ours.append("Made %s." % _when(made, now))
     secs = [{"h": "Our number", "lines": ours}]
-    books, gaps = [], []
+    books, gaps, spots = [], [], []
     lines = g.get("lines") or {}
     row, who = _view_row(lines.get("ml"))
     if row and win is not None:
@@ -167,24 +170,32 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
             books.append("%s moneyline: %s %s, %s %s. Without the book's margin that is %.1f%% for %s." % (who, home, _price(row.get("home")), away, _price(row.get("away")), bp * 100, home))
             d = (win - bp) * 100
             gaps.append("Win chance: we have %s %.1f points %s than the book." % (home, abs(d), "higher" if d >= 0 else "lower"))
+            spots.append({"market": "moneyline", "phase": "pregame", "side": "favorite" if (win >= 0.5) == (bp >= 0.5) else "underdog", "gap": abs(d)})
     row, who = _view_row(lines.get("spread"))
     if row and _f(row.get("home_line")) is not None:
         hl = _f(row["home_line"])
         books.append("%s spread: %s %s, %s %s." % (who, home, _sgn(hl), away, _sgn(-hl)))
         bfav, bmg = (home, -hl) if hl <= 0 else (away, hl)          # the book's favourite and its margin
         gaps.append("Margin: we have %s by %.1f; the book has %s by %.1f%s." % (fav, fmg, bfav, bmg, " (the other team)" if fav != bfav and bmg > 0 and fmg > 0 else ""))
+        if abs(mg + hl) >= BIG_GAP:
+            gaps.append(BIG_GAP_LINE)
+        ours_home = (mg + hl) > 0                                  # our margin for the home team is bigger than the book's: we are on the home side
+        home_is_fav = hl <= 0
+        spots.append({"market": "spread", "phase": "pregame", "side": "favorite" if ours_home == home_is_fav else "underdog", "gap": abs(mg + hl)})
     row, who = _view_row(lines.get("total"))
     if row and _f(row.get("line")) is not None:
         tl = _f(row["line"])
         books.append("%s total: %.1f (over %s, under %s)." % (who, tl, _price(row.get("over")), _price(row.get("under"))))
         d = tot - tl
         gaps.append("Total: we are %.1f points %s than the book." % (abs(d), "higher" if d >= 0 else "lower") if abs(d) >= 0.05 else "Total: we match the book.")
+        spots.append({"market": "total", "phase": "pregame", "side": "over" if d >= 0 else "under", "gap": abs(d)})
     if books:
         secs.append({"h": "The books' number", "lines": books})
         secs.append({"h": "The gap", "lines": gaps + ["A gap is where we and the book differ. It is not a reason to bet: see how this number has measured."]})
     secs.append({"h": "Why our number is what it is", "lines": _why(r.get("rating_source"))})
     secs.append({"h": "How this number has measured", "lines": [MEASURED]})
-    return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs}
+    from syndicate.features.scenario import record_cells as RC
+    return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs, "record_lines": RC.lines(root, "ncaaf", spots)}
 
 
 def live_for_game(root, g: dict, now: float) -> dict | None:
