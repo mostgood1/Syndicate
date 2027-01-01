@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Paper log for the NFL blowout Q4 under (prereg_2027-01-01_nfl_blowout_q4_under_paper.md). Nothing is bet.
-  live   : python nfl_q4_paper_log.py live      (run on the laptop during games; polls ESPN's free scoreboard every 30 s, ssh syndicate-ro reads only)
+  live   : python nfl_q4_paper_log.py live [UNTIL_ISO]   (default stops Mon 2027-01-04 09:00Z; clean stop anytime: kill -TERM $(cat ~/hunt_1230/paper/nfl_q4_logger.pid); heartbeat every 5 min in paper/nfl_q4_heartbeat.log; run on the laptop during games; polls ESPN's free scoreboard every 30 s, ssh syndicate-ro reads only)
   replay : python nfl_q4_paper_log.py replay DATE   (runs the same trigger + record code on a past day from saved data, to test it)
 Trigger: first poll in Q4 with lead >= 17 (and a second record at <= 5:00 left). Record: per US book the UNDER line/price standing at the trigger and at the first recorder poll listing the book >= 45 s later (book's own time), plus the median-line book and Fanatics. Output: ~/hunt_1230/paper/nfl_q4_under.jsonl"""
 import sys, os, json, time, re, bisect, subprocess, datetime as dt, urllib.request, statistics
@@ -65,9 +65,14 @@ def central_date(iso):
     return (dt.datetime.fromisoformat(iso.replace('Z', '+00:00')) - dt.timedelta(hours=6)).strftime('%Y-%m-%d')
 def log(rec):
     with open(OUT, 'a') as f: f.write(json.dumps(rec) + '\n'); print('LOGGED', rec['game'], rec['kind'], 'lead', rec['lead'], 'median', rec['result']['median_line'], 'n', rec['result']['n_books_delayed'], flush=True)
-def live():
-    seen = set(); pending = []
-    while True:
+def live(until):
+    seen = set(); pending = []; last_hb = 0; PID = f'{H}/paper/nfl_q4_logger.pid'; HBF = f'{H}/paper/nfl_q4_heartbeat.log'
+    open(PID, 'w').write(str(os.getpid()))
+    import signal; stop = []
+    signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
+    while not stop and time.time() < until:
+        if time.time() - last_hb >= 300:
+            last_hb = time.time(); open(HBF, 'a').write(f"{dt.datetime.utcnow().isoformat()}Z alive; in-progress games tracked; triggers so far {len(seen)}; pending {len(pending)}\n")
         try: games = espn_live()
         except Exception as e: print('espn error', e, flush=True); time.sleep(30); continue
         now = time.time()
@@ -85,6 +90,9 @@ def live():
             rows, hb = fleet_rows(d, eid)
             log(dict(game=f"{g['a']}@{g['h']}", espn_id=g['id'], kind=kind, trigger_ts=t, lead=lead, score=[g['hs'], g['as_']], clock=g['clk'], result=make_record(rows, hb, t)))
         time.sleep(30)
+    open(HBF, 'a').write(f"{dt.datetime.utcnow().isoformat()}Z stopped ({'signal' if stop else 'until reached'})\n")
+    try: os.remove(PID)
+    except OSError: pass
 def replay(date):
     """Same record code, run on a past day from saved data (ledger_pbp state + quotes.tsv + hb.tsv), not from the fleet tail."""
     ev = {}
@@ -113,5 +121,7 @@ def replay(date):
                         print('REPLAY', rec['game'], kind, 'lead', lead, 'median', rec['result']['median_line'], 'n books', rec['result']['n_books_delayed'], 'fanatics', rec['result']['fanatics'], flush=True); n += 1
     print('replay triggers', n)
 if __name__ == '__main__':
-    if sys.argv[1] == 'live': live()
+    if sys.argv[1] == 'live':
+        until = dt.datetime.fromisoformat(sys.argv[2].replace('Z', '+00:00')).timestamp() if len(sys.argv) > 2 else dt.datetime(2027, 1, 4, 9, 0, tzinfo=dt.timezone.utc).timestamp()
+        live(until)
     elif sys.argv[1] == 'replay': replay(sys.argv[2])
