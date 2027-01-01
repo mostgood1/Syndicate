@@ -105,3 +105,18 @@ Adds to addendum F. Same split, entry, Fanatics-separate and verdict rules. Preg
 | G9 | Every sport | Prop line moves 1+ at one book while the others sit still (outlier prop) | the side the outlier book disagrees with, fade it to the median | 1 (pooled) |
 
 If a scenario has under 40 triggered games in train plus held-out, it is reported as too few and not re-cut. NHL props and goalie pulls go to the NHL owner. MLB is out of season.
+
+## Addendum H (2027-01-01): NBA pregame player props, registered after the counts and before any return was read
+Window check (5 games, 2026-12-10): books quoting a player's points under by 90 min / 6 h / all earlier: 7-10 / 11-12 / 12. The 6-hour window is the shortest that stops adding books. Pregame polls list 10 books about every 30 min, so a carried quote is used only if that book is listed in the first poll at or after trigger+45 s (within 45 min); a book not listed is dropped (it had pulled the line). Quote time is the book's; NBA prop rows from venues carry no book_updated_at, so the heartbeat listing is the freshness check.
+
+Counts (no returns read; earlier = games before 2026-12-08, later = 12-08 to 12-24): games with a spread and a confirmed prop: 264 earlier / 107 later. With the favourite by 10+ only 54 / 16 (too few). Threshold 6+: 132 / 45, so the scenarios below use 6+ (chosen from the counts alone, not from any result). None can reach the 150-game PROVEN bar this season; the best possible verdict here is LEAD (>= 40 later games).
+
+Scenarios (5 cells; running total about 125): trigger = 60 min before start, entry = first poll listing the book at least 45 s later; one bet per scenario per game = the team's top player by median line; the book whose line is nearest the median (ties: best price); Fanatics own quote separately; a player who does not play = void (excluded, counted); spread of results by game (bootstrap over games).
+| id | reason | bet |
+|---|---|---|
+| H1 | favourite by 6+: starters' minutes shrink if the game is decided | favourite's top scorer points UNDER |
+| H2 | same | favourite's top rebounder rebounds UNDER |
+| H3 | same | favourite's top assister assists UNDER |
+| H4 | underdog by 6+: a losing team's starters also sit in a blowout | underdog's top scorer points UNDER |
+| H5 | control, no reason: any game | home team's top scorer points UNDER |
+Rule: run earlier games first; open the later games only if the earlier return is above 0 with at least 40 earlier games. If earlier is negative, stop and say so.
