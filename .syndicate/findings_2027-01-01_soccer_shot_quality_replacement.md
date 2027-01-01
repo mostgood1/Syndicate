@@ -33,3 +33,30 @@ FDXG passes if, pooled over the big five:
 4. no league has FDXG worse than FROZEN on 1X2 with its own CI entirely above 0.
 Anything else is reported as not passed. Beating the market is NOT a pass condition (the served sim trails the close by about +0.026 already); it is reported.
 Sample: about 313+ outage matches through 12-30, so the CI may be too wide to pass even if the source is right; a fail by width is reported as "not resolved", not as "no help".
+
+---
+## RESULTS (written after scoring; the section above is unchanged)
+
+Code: `scripts/soccer_shotq_backtest/backtest.py` (scores) and `analyse.py` (bootstrap). Inputs: football-data 2627 and 2526 files, the fleet's Understat team history (read-only copies). 306 matches 2026-11-01..12-30 (EPL 92, La Liga 54, Bundesliga 43, Serie A 67, Ligue 1 50; the 2.5 line and 1X2 have a close for all 306, the handicap grade uses the 150 half-line closes). Link fitted per league on 1,774 matches before 11-01 (Understat ratings).
+Note: this scores the ratings-to-Poisson link, not the full engine (stage B of the 11-18 work was not re-run).
+
+Pooled, 1X2 log loss vs outcome (lower is better), match-bootstrap 95% CI:
+| comparison | diff |
+|---|---|
+| FDXG − FROZEN | −0.0036 [−0.0099, +0.0025] |
+| FDXG − GOALS | −0.0036 [−0.0090, +0.0014] |
+| GOALS − FROZEN | −0.0000 [−0.0068, +0.0070] |
+| PROXY − FROZEN | −0.0032 [−0.0092, +0.0027] |
+| FDXG − PROXY | −0.0004 [−0.0028, +0.0018] |
+
+Totals (mean of 1.5, 2.0, 2.5, 3.0, 3.5): FDXG − FROZEN −0.0015 [−0.0064, +0.0035]; FDXG − GOALS −0.0021 [−0.0057, +0.0016].
+Asian handicap at the closing half line (n=150): FDXG − FROZEN −0.0029 [−0.0117, +0.0053].
+Per league FDXG − FROZEN, 1X2: EPL −0.0068 [−0.0138, +0.0002]; La Liga −0.0024; Bundesliga −0.0179 [−0.0396, +0.0043] (and −0.0196 [−0.0347, −0.0064] vs GOALS); Serie A +0.0051; Ligue 1 +0.0014 (all CIs span 0).
+
+Against the closing market (model − market log loss, 1X2): FROZEN +0.0262 [+0.0037, +0.0464]; GOALS +0.0261; FDXG +0.0226 [+0.0028, +0.0415]. Totals 2.5: FROZEN +0.0059, FDXG +0.0036 (CIs span 0). Handicap: FROZEN +0.0234, FDXG +0.0205 (span 0).
+So: the source makes us less wrong by about 0.004 on 1X2, and we are still behind the close by about 0.023. It does not make us better than the market.
+
+### Verdict against the pre-registered rule: NOT RESOLVED (not passed)
+1. CI upper bound below 0: FAILS (+0.0025). 2. FDXG below GOALS: passes (−0.0036). 3. totals not worse: passes (−0.0015). 4. no league significantly worse: passes.
+The direction and size match the 11-18 backtest (−0.005 for the shots splice at k=8), and the real source is not distinguishable from the shots proxy (−0.0004), which is also what that backtest's weights would predict with r 0.80 vs 0.94. With 306 matches the CI cannot resolve an effect of this size (half-width about 0.006). The sample roughly doubles by late January.
+Read: no evidence the source hurts; weak, consistent evidence it helps; nothing here supports loading it on its own, and the ESPN-box proxy is about as good at r 0.80, but only for matches the live poller saw.
