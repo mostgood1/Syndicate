@@ -31,3 +31,10 @@ Men's college basketball, FULL-GAME alerts only. Half and quarter alerts, women'
 
 ## What stays unmeasured
 Halves and quarters; leads over 20 (shown apart today); whether Fanatics' price follows the same pattern (full game only, so it does, but the men's Fanatics line is -10.6% on today's rule and the discount has not been read at Fanatics separately in the forward test yet).
+
+## AMENDMENT 1 (2027-01-01 ~01:40Z): the phone rule needs BOTH gaps (this supersedes "Alert if |gap_b| >= 5" above; matches what Amyn agreed to: "Only game-driven gaps")
+- **Phone alert (men's, full game) = today's `gap` is 5+ AND `gap_b` is 5+, both the same sign**; first trigger per game and direction, entry 45 s later, exactly as it would run live.
+  Recheck on the seen data (`data_2027-01-01_start_discount_both_rule.txt`, middle book, quote <=120 s old): **check set 12-06..12-30 +15.3% on 118 games [-1.7, +31.5]; fit set +16.6% on 235 games [+4.8, +28.0]; all dates +16.2% on 353 games [+6.5, +25.2]**; quote seen after the reading (<45 s): check +14.6% on 84 games, all +12.4% on 253 games [+1.8, +23.2]. Today's rule on the same dates: check -10.2% (355 g), all -2.5% (1,041 g).
+- **Alerts the discount would create** (today's gap under 5, `gap_b` 5+, same sign) are **logged as paper only, never sent to a phone**: check -26.0% on 56 games [-49.5, -1.2], all dates -7.5% on 170 games.
+- **No start reading = no phone alert at any clock.** The gap may show on the page only (tagged `no_start`). This replaces the "after 20 minutes left use today's gap" line above; the +28.9% on 33 games is too thin to act on.
+- Everything else in the spec (first live reading within 3.0 minutes of tip, first live line, formula, clock counting, logging both gaps and `g0`) is unchanged. Half, quarter, women's and NBA alerts are unchanged.

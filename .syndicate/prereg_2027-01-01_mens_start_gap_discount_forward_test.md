@@ -16,3 +16,11 @@ Read at 200 games of (b) triggers, not before 2027-01-31. PASS: (b) middle-book 
 
 ## Smallest change, if it passes (NOT built, NOT loaded)
 Alert layer only, no engine change: keep the first-live-reading gap per game and subtract g0 x (minutes left / 40) before the 5-point test, behind a default-OFF switch (name to be set by the alerts owner, e.g. a men's-only start-discount flag). It changes which bets Amyn sees, so it is a betting change: default-off on main, loaded only in a betting-change window (next 2027-01-05, then every second Tuesday) and only with Amyn's LOAD YES. An engine-level version (seed the live total from the closing line with a fading weight) is larger and would need the replay code the NBA games owner holds; not proposed now.
+
+## AMENDMENT 1 (2027-01-01 ~01:45Z, before any forward game is read): the main rule is the phone rule, BOTH gaps
+Supersedes the "Rule (frozen)" main test. **Main rule = today's gap 5+ AND discounted gap 5+, same sign** (see `spec_2027-01-01_mens_start_gap_discount.md`, amendment 1). No start reading = no alert of this kind.
+- **Records (all from games at or after 2027-01-01 00:49Z):** the BOTH rule (main); today's rule alone; the **created-only** triggers (today's gap under 5, discounted gap 5+), paper only; and the BOTH rule at Fanatics as its own line.
+- Look-back for the main rule: +16.2% on 353 games [+6.5, +25.2] over 11-09..12-30 (check set alone +15.3% on 118 games [-1.7, +31.5]); all seen data.
+- **Read** at 150 games of the BOTH rule (about 3 weeks at 7 games a day), not before 2027-01-21. **PASS:** return >= +3% with 95% lower bound > 0 AND above today's rule's return on the same window. FAIL: >= 150 games and upper bound < +2%. Otherwise CAN'T TELL. Then monthly.
+- **Stop:** the BOTH rule below -10% over its first 100 games is flagged at once.
+- Created-only triggers are read beside it; the look-back says they lose, and a forward result near zero or better than the main rule would change nothing.
