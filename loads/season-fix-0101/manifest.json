@@ -1,0 +1,53 @@
+{
+  "name": "season-fix-0101",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "scripts/run_refresh_worker.py": "561f34aad1cca75fb82b37ac5bc238cbd1d8199a",
+    "scripts/refresh_odds_sources.py": "b464bc91b",
+    "scripts/refresh_ncaaf_oddsapi.py": "e13ae3c8c",
+    "scripts/refresh_nfl_oddsapi.py": "0a8c8e58f"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "scripts/run_refresh_worker.py",
+      "new_sha256": "29a02fb690f86b0e19cd6b734c9d77343a961a21d0bd8fffec7d4109c11e0882",
+      "live_sha256": "3947c4e80ed8b5119fa5baeaa968eaf9074a24b4b2a57194b75863709095ea0a",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "The refresh worker itself: the nine football-season lines take the season from football_season() (Central date, Jan and Feb are the previous season) instead of the calendar year. Display and scheduling only; no price, pick, stake or order reads it.",
+      "worker_test": "tests/test_football_season.py::test_season_by_date"
+    },
+    {
+      "path": "scripts/refresh_odds_sources.py",
+      "new_sha256": "f73b4ce9f0614a4316ccfbcaf4b15780ae5b55106557bb9eec85a397056c6503",
+      "live_sha256": "4f54998e500b0c1df2eac8fda5b0e185c4c0bd8e15e5d70a712f568710e61d62",
+      "worker_imported": false
+    },
+    {
+      "path": "scripts/refresh_ncaaf_oddsapi.py",
+      "new_sha256": "e51277aaaa7f6f8d032e9da491c9ac0f28a12092ad1051450d7529a24dd0458a",
+      "live_sha256": "a0c03481617731bb4033b7f967ef281e6d43cd77185cd55c50cf6db109569af4",
+      "worker_imported": false
+    },
+    {
+      "path": "scripts/refresh_nfl_oddsapi.py",
+      "new_sha256": "6df0e7d6c3939284a4fc3a68c11afc304c937f580fb3102b42b9f6fed76bca8d",
+      "live_sha256": "70417dbfc8d1b5d469bf4ea24b825d22a8ee19141fe37e357aede5501d4072f4",
+      "worker_imported": false
+    },
+    {
+      "path": "syndicate/features/shared/football_season.py",
+      "new_sha256": "0df957aff7f867c935b04089f0883f8a230a234b4a6ced9e3eb01fb7fde6ce34",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "A new pure helper (a date in, a year out) imported by run_refresh_worker.py.",
+      "worker_test": "tests/test_football_season.py::test_season_by_date"
+    }
+  ]
+}
