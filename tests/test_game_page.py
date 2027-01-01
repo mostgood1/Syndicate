@@ -392,3 +392,13 @@ def test_nfl_projection_on_new_years_day_asks_for_the_season_that_began_in_the_a
     assert seen == ["2026-01-01"] and out
     gp.shared_projection("nfl", "Home", "Away", "2026-12-27T18:00Z", "2026-12-27")
     assert seen[-1] == "2026-12-27"
+
+
+def test_switch_file_turns_the_page_on_and_off_without_a_restart(tmp_path):
+    assert gp.switched_on(tmp_path, environ={}) is False
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "game_page.switch").write_text("on\n")
+    assert gp.switched_on(tmp_path, environ={}) is True
+    (tmp_path / "scenario" / "game_page.switch").write_text("off\n")
+    assert gp.switched_on(tmp_path, environ={}) is False
+    assert gp.switched_on(tmp_path, environ={gp.SWITCH: "on"}) is True

@@ -1,4 +1,4 @@
-from syndicate.features.shared.live_rail_rows import live_grid_rows
+from syndicate.features.shared.live_grid_rows import live_grid_rows
 
 
 def row(**kw):

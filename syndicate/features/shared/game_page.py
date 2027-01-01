@@ -38,6 +38,20 @@ def enabled(environ: Mapping[str, str] | None = None) -> bool:
     return str(env.get(SWITCH, "")).strip().lower() in {"1", "on", "true", "yes"}
 
 
+SWITCH_FILE = "scenario/game_page.switch"
+
+
+def switched_on(root: Any = None, environ: Mapping[str, str] | None = None) -> bool:
+    """On when the env switch says so OR the switch FILE `<data root>/scenario/game_page.switch` holds `on`. The file needs no restart (a web reload cannot add an env key, and the
+    data root is the one place every web worker already reads live), so turning the page on or off is one file write; absent = off."""
+    if enabled(environ):
+        return True
+    try:
+        return (Path(str(root)) / SWITCH_FILE).read_text(encoding="utf-8").strip().lower() in {"1", "on", "true", "yes"} if root is not None else False
+    except OSError:
+        return False
+
+
 def _norm(name: Any) -> str:
     s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().casefold()
     return " ".join(re.sub(r"[^a-z0-9 ]", " ", s).split())

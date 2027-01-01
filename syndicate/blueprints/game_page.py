@@ -48,7 +48,8 @@ def _live_chip(sport: str, page: dict, live: bool = True) -> dict | None:
 def _live_grid(page: dict) -> list:
     """The live lines for this game from the rail's own rows (`live_rail_rows`): ours, the book and its name, and the age. [] when the rail has none."""
     try:
-        from syndicate.features.shared.live_rail_rows import live_grid_rows, live_rail_payload
+        from syndicate.features.shared.live_grid_rows import live_grid_rows
+        from syndicate.features.shared.live_rail_rows import live_rail_payload
         from syndicate.features.shared.timezone import central_today_iso
 
         if not page.get("odds_event"):
@@ -60,9 +61,10 @@ def _live_grid(page: dict) -> list:
 
 
 def _page(sport: str, eid: str) -> dict:
-    if not gp.enabled():
-        abort(404)
     from syndicate.features.shared.refresh_state_store import data_root
+
+    if not gp.switched_on(data_root()):
+        abort(404)
 
     probe = gp.build(sport, eid, data_root())
     chip = None
