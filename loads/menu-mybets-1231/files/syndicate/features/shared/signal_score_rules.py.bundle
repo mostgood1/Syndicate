@@ -274,7 +274,12 @@ def build(root: Path | str, now: float | None = None) -> dict[str, Any]:
     """The whole `rules.json` document for this moment, from the live box and lines files under `<root>/scenario/`. Pure reads."""
     now = time.time() if now is None else now
     status = forward_status(root)
-    date = time.strftime("%Y-%m-%d", time.gmtime(now))
+    today = SL._central_day(now)                 # the SLATE day is Central, never UTC (UTC turns over at 6 PM CT)
+    prior = {}
+    for r in (_read(Path(root) / SUBDIR / FILENAME).get("rows") or []):
+        if isinstance(r, dict) and str(r.get("game_key") or "").count("|") == 2:
+            sp, d0, m0 = str(r["game_key"]).split("|")
+            prior[(sp, m0)] = d0
     rows: list[dict[str, Any]] = []
     checked = 0
     for rule in RULES:
@@ -284,6 +289,9 @@ def build(root: Path | str, now: float | None = None) -> dict[str, Any]:
             if g.get("status") != "live":
                 continue
             checked += 1
+            # A game belongs to the Central day it started on, so a game still live after midnight keeps its key. No start on the
+            # feed: the day the last file already gave this matchup, else today.
+            date = (SL._central_day(g.get("start")) or prior.get((rule["sport"], f"{_slug(g.get('away'))}@{_slug(g.get('home'))}")) or today)
             row = row_for(rule, g, (box.get("games") or {}).get(str(g["id"])) or {}, now, status, date)
             if row:
                 rows.append(row)

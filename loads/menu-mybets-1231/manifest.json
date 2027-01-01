@@ -6,7 +6,11 @@
     "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689",
     "syndicate/features/nba/live_prop_label.py": "d816333b340dc8c4996f23c75ea902407236a689",
     "syndicate/templates/bet_slip.html": "369d87069f9e4da026be400b3ca13a04190c0f75",
-    "syndicate/blueprints/ops_dashboards.py": "513529a9cfd89cff8ac9f58bda4b36069c5f3eb7"
+    "syndicate/blueprints/ops_dashboards.py": "513529a9cfd89cff8ac9f58bda4b36069c5f3eb7",
+    "scripts/run_refresh_worker.py": "c41d212841e6d7f03615bddee1dd38f457c7a087",
+    "scripts/refresh_odds_sources.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_ncaaf_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_nfl_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a"
   },
   "betting_change": false,
   "files": [
@@ -1440,7 +1444,7 @@
     },
     {
       "path": "syndicate/features/shared/signal_score_jobs.py",
-      "new_sha256": "e931331049af0b8e66cc4845fa376dd9a388e5e0c1edfd49789b1aa20203b6a2",
+      "new_sha256": "fd32e948c07e346ef6538a0a61822ba3ad62f6657ee948b5e856d876924fd242",
       "live_sha256": "absent",
       "worker_imported": false,
       "after_bundles": [
@@ -1449,7 +1453,7 @@
     },
     {
       "path": "syndicate/features/shared/signal_score_rules.py",
-      "new_sha256": "bb12418044fa1bb5f8577ae0712f7679b3d162a8cffd724eb5816dfb9863c7b5",
+      "new_sha256": "e65e13de9141a30a9ea3df29dc5eca37a36146d113f5f2ef0c07fcceadd3744c",
       "live_sha256": "absent",
       "worker_imported": false,
       "after_bundles": [
