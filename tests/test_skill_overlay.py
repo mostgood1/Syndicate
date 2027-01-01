@@ -97,8 +97,18 @@ def test_a_corrupt_file_never_raises(tmp_path):
 
 
 def test_without_a_token_a_missing_file_starts_no_pull(tmp_path, monkeypatch):
+    """Count only THIS module's pull thread. `so.threading` is the process-wide module, so a blanket replacement also caught any
+    other thread another test's background loop started meanwhile (CI, xdist: `[1] == []`, 2027-01-01)."""
     started = []
-    monkeypatch.setattr(so.threading, "Thread", lambda *a, **k: started.append(1))
+    real = so.threading.Thread
+
+    def fake(*a, **k):
+        if k.get("name") == "skill-overlay-pull":
+            started.append(1)
+            return type("NoStart", (), {"start": lambda self: None})()
+        return real(*a, **k)
+
+    monkeypatch.setattr(so.threading, "Thread", fake)
     so.active_table({}, path=tmp_path / "missing.json", now=NOW)
     assert started == []
 
