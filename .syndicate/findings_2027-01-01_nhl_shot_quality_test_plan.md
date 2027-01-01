@@ -55,3 +55,6 @@ Team totals: the recorder carries no team-total rows at all, so that headline ce
 Goalie-confirmed split: not testable (the tables carry no as-of-row-time goalie state). Situation results on CHOOSE are in the run output; the headline reading is on the holdout.
 
 FROZEN: code at the commit that carries this section (scripts/nhl_shot_quality_build.py and scripts/nhl_shot_quality_test.py), picks in the table above. The holdout is requested next and run ONCE.
+
+## RESULT `[2027-01-01, coordinator decision 17:28Z]`
+**No sign of improvement in the choosing window; holdout not opened.** Nothing beat our model or the market on CHOOSE (SOG was worse than our model, +0.0016, CI above 0), and the penalised fit chose to drop the features in 7 of 8 cells, so opening the 12-14 onward games would only have spent clean data confirming a no. The two holdout files were never requested and nothing from 12-14 onward was computed (the boxscore cache holds those games, but no row after 12-13 was read: `--end` caps the date). The question is closed. The holdout games stay clean for a better idea.
