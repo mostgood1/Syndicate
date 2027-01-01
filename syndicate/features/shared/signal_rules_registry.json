@@ -251,6 +251,29 @@
    "display": "every fact stays visible; kinds with weight 0 are labelled context",
    "gates": "no gate reads this entry; with it NHL props reach Watch on role alone (score 1.0) and Opportunity needs a second weighted kind"
   },
+  "funnel_gate": {
+   "registered": "2026-12-31 18:17 CT, Amyn's card answer 'Only reasons that tested well' (relayed by the coordinator)",
+   "module": "syndicate/features/shared/funnel_gate.py",
+   "enabled": false,
+   "display_only": "nothing that places, sizes or gates an order reads this entry",
+   "watch": ["nba_line_jump_under", "nhl_role", "nfl_line_jump_under"],
+   "opportunity": "Watch plus our shrunk chance (p_posterior) clears the price at Fanatics, else DraftKings, else the best book, in a market not graded worse than the books. Capped at Watch where the reason says so (NFL early lead).",
+   "place": "only when the reason's forward test is marked passed below; none is",
+   "blowout_unders": "keep their current stage (this gate does not touch them)",
+   "reasons": {
+    "nba_line_jump_under": {"sport": "nba", "kind": "line_history", "label": "His line jumped above his last five games and his minutes are steady (under)", "stage_cap": "opportunity", "forward_test": {"status": "running", "from": "2027-01-01", "minimum": "600 plays over 60 games", "primary": true},
+     "track": "NBA, 37,022 training plays: unders after a line jump added +4.6 points over the market chance (+3.0 after removing the general under bias, not separable from noise once corrected); all line jumps +2.7 train, +2.5 holdout (p .07), return at DraftKings about 0, best price about +0.5%."},
+    "nhl_role": {"sport": "nhl", "kind": "role", "label": "His ice time is moving the play's way (more than usual for an over, less for an under)", "markets": ["GOALS", "ASSISTS", "POINTS"], "stage_cap": "opportunity", "forward_test": {"status": "running", "from": "2027-01-01", "minimum": "1,500 plays over 100 games", "primary": true},
+     "track": "NHL, 42,285 training plays: +2.5 points over the market chance (+1.3 at the same price), holdout +4.1 (p .001), return +1.5% at DraftKings and +3.1% at the best price; about half of it sits in 10 players. Shots on goal showed nothing and stay context."},
+    "nfl_line_jump_under": {"sport": "nfl", "kind": "line_history", "label": "His line jumped above his last five games and his snap share is steady (under): early lead", "stage_cap": "watch", "early_lead": true, "forward_test": {"status": "registered", "from": "2027-01-02", "minimum": "150 plays over 40 games", "primary": true},
+     "track": "NFL early lead: +6.2 points on 440 training plays (price-matched +4.7), not confirmed: the 33-game holdout could only see effects above +17 (83 plays, +4.8)."}
+   },
+   "context_tracks": {
+    "nba": {"role": "tested: +1.4 train, -1.5 holdout: no edge beyond the price", "matchup": "tested: -0.2 train (team level only): no edge", "teammates_out": "tested: +1.3 on 47 games, -0.5 holdout: too few games", "script": "tested: +1.3 train (Holm .12), +1.5 holdout: not confirmed", "rest_travel": "tested: +0.2 train: no edge", "line_history": "tested: see the line-jump reason", "history": "not tested against opponent form; hit rate at the line +1.2 train, 0.0 holdout", "number": "no past values of our number: untested", "weather": "no NBA feed", "one_on_one": "no feed"},
+    "nhl": {"role": "tested: the fitted reason", "matchup": "tested: +0.2 train, -2.9 holdout: no edge", "teammates_out": "untestable: with/without filled on 2.6% of rows", "script": "tested: -0.3 train: no edge", "rest_travel": "tested: +0.7 train: no edge", "line_history": "tested: primary failed on training, +8.6 on 85 holdout plays: open", "history": "hit rate at the line +2.1 train, +1.3 holdout: not separable", "number": "no past values of our number: untested", "weather": "no feed", "one_on_one": "no feed"},
+    "nfl": {"role": "tested: +1.0 on 381 plays: can't tell", "matchup": "tested: +0.7 train, +5.1 holdout (p .02): unconfirmed", "teammates_out": "untestable: no with/without columns", "script": "untestable: almost no blowout snap history", "rest_travel": "tested: +0.1 train: no edge", "line_history": "tested: the early-lead reason", "history": "hit rate at the line +1.6 train, -2.2 holdout", "number": "no past values of our number: untested", "weather": "not decision-time in the past data: untested", "one_on_one": "no feed"}
+   }
+  },
   "sport_reason_rule": {
    "registered": "2026-12-31, BEFORE any count was run (Bet scoring owner; Amyn: 'this is EXACTLY the logic all these plays need')",
    "module": "syndicate/features/shared/sport_reason.py",

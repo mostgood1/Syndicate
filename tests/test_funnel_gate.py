@@ -1,0 +1,53 @@
+from syndicate.features.shared import funnel_gate as fg
+
+
+def F(kind, stance, value="v", label=None):
+    return {"kind": kind, "stance": stance, "label": label or kind, "value": value}
+
+
+def row(side="under", market="player_assists", **ck):
+    base = {"p_posterior": 0.60, "price": -130, "book": "draftkings", "reasons": []}
+    base.update(ck)
+    return {"side": side, "market": market, "check": base, "book_prices": {"draftkings": -130}}
+
+
+def test_nba_watch_then_opportunity_needs_price_and_grade():
+    r = row()
+    out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True)
+    assert out["funnel_stage"] == "opportunity"       # no forward test has passed, so not Place
+    assert "forward test" in out["funnel_blocked"]
+    assert fg.stage_for(row(side="over"), "nba", [F("line_history", "for")], steady=True)["funnel_stage"] == "all"
+    assert fg.stage_for(r, "nba", [F("line_history", "for")], steady=False)["funnel_stage"] == "all"
+    low = row(p_posterior=0.50)
+    o = fg.stage_for(low, "nba", [F("line_history", "for")], steady=True)
+    assert o["funnel_stage"] == "watch" and "does not clear" in o["funnel_blocked"]
+    worse = row(reasons=["Not a bet. Our numbers for this market have been worse than the sportsbooks' this season."])
+    assert fg.stage_for(worse, "nba", [F("line_history", "for")], steady=True)["funnel_stage"] == "watch"
+
+
+def test_fanatics_first_then_draftkings():
+    r = row(); r["book_prices"] = {"fanatics": -170, "draftkings": -130}
+    pc = fg.price_clear(r)
+    assert pc["book"] == "fanatics" and pc["clears"] is False           # 0.60 < 0.63
+
+
+def test_nhl_role_markets_and_nfl_cap():
+    r = row(market="POINTS", side="over")
+    assert fg.stage_for(r, "nhl", [F("role", "for")])["funnel_stage"] == "opportunity"
+    assert fg.stage_for(row(market="SOG", side="over"), "nhl", [F("role", "for")])["funnel_stage"] == "all"
+    nfl = fg.stage_for(row(), "nfl", [F("line_history", "for")], steady=True)
+    assert nfl["funnel_stage"] == "watch" and nfl["funnel_reason"]["early_lead"] and "early lead" in nfl["funnel_blocked"]
+
+
+def test_context_keeps_all_facts_with_tracks(monkeypatch):
+    out = fg.stage_for(row(), "nba", [F("role", "against"), F("matchup", "neutral")], steady=True)
+    kinds = {c["kind"]: c for c in out["funnel_context"]}
+    assert kinds["role"]["stance"] == "against" and kinds["role"]["track"]
+
+
+def test_default_off_touches_nothing(monkeypatch):
+    monkeypatch.delenv(fg.ENV_SWITCH, raising=False)
+    rows = [row()]
+    assert fg.stamp_rows(rows, "nba", lambda r: []) == {} and "funnel_stage" not in rows[0]
+    monkeypatch.setenv(fg.ENV_SWITCH, "on")
+    assert fg.stamp_rows(rows, "nba", lambda r: [F("line_history", "for")], lambda r: True)["opportunity"] == 1 and rows[0]["funnel_stage"] == "opportunity"
