@@ -31,7 +31,8 @@ LOOKBACK_DAYS = 24
 
 
 def _date(sheet: Mapping[str, Any]) -> str:
-    return str(sheet.get("date") or datetime.utcnow().strftime("%Y-%m-%d"))
+    from .game_time import slate_today
+    return str(sheet.get("date") or slate_today().isoformat())      # the Central slate day, never UTC
 
 
 def _extras(extras_dir: str | os.PathLike[str] | None, sport: str, data_root: str | os.PathLike[str]) -> dict[str, Any] | None:
