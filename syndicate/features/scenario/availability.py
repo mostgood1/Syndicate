@@ -170,7 +170,7 @@ def lines(av, limit=6):
         bits = ["%s (%s) %s%s, %s" % (p["name"], p.get("pos") or "?", str(p["status"]).lower(), ", " + p["detail"] if p.get("detail") else "", p["confirmation"]) for p in ps[:limit]]
         out.append("%s: %s%s." % (t.get("name"), "; ".join(bits), " (+%d more)" % (len(ps) - limit) if len(ps) > limit else ""))
         if t.get("note"):
-            out.append("%s %s" % (t.get("name"), t["note"]))
+            out.append("%s: %s" % (t.get("name"), t["note"]))
     if av.get("weather"):
         out.append("Weather: %s" % av["weather"])
     out.append("Read %s." % ago(av.get("read_age_minutes")) + (" The feed has not been refreshed for over an hour, so this may be out of date." if (av.get("read_age_minutes") or 0) >= 60 else ""))

@@ -58,6 +58,11 @@ def test_official_football_report_counts_as_confirmed_and_says_when_the_final_is
     assert miss["available"] is False and "not been read yet" in miss["reason"]
 
 
+def test_the_team_note_line_reads_as_a_sentence_with_a_colon(tmp_path):
+    av = {"available": True, "footer": AV.FOOTER, "read_age_minutes": 5, "teams": {"away": {"name": "Texas", "players": [{"name": "A", "pos": "OL", "status": "Out", "detail": None, "confirmation": "official report"}], "note": "Final report still to come."}, "home": {"name": "Wake Forest", "players": [], "note": None}}}
+    assert "Texas: Final report still to come." in AV.lines(av)
+
+
 def test_a_card_says_how_old_the_report_is_and_a_dead_copy_is_not_shown_as_current(tmp_path):
     (tmp_path / "scenario").mkdir()
     f = tmp_path / "scenario" / "cfb_availability_latest.csv"

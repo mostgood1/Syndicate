@@ -1705,7 +1705,7 @@
     },
     {
       "path": "syndicate/features/scenario/availability.py",
-      "new_sha256": "4832a8681dc2afcaa25f3da75e25795aec2999a26d61cad50fccb31f982eeafa",
+      "new_sha256": "b1d844794faa13bd1aaed39fc0ce315fa9a1edd20e83d765f9edbfbb86c91689",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
