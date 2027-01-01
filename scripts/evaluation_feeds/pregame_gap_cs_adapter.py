@@ -2,7 +2,9 @@
 Usage: pregame_gap_cs_adapter.py SPORT CS_JSON FINALS_JSON QUOTES_GLOB OUT_TXT TRAIN_LAST_MMDD [LAST_DATE]
 FINALS_JSON: {espn_id: {d, h, a, hs, as_}} ; QUOTES_GLOB: recorder files (jsonl.gz) for the sport. Prereg: amendments 1 and 3."""
 import sys, os, json, gzip, glob, bisect, datetime as dt, collections, importlib.util, statistics
-SPORT, CS, FIN, QG, OUT, TRAIN = sys.argv[1:7]; TRAIN = int(TRAIN); LAST = sys.argv[7] if len(sys.argv) > 7 else "2027-01-02"
+SPORT, CS, FIN, QG, OUT, TRAIN_ARG = sys.argv[1:7]
+TRAIN = int(TRAIN_ARG)
+LAST = sys.argv[7] if len(sys.argv) > 7 else "2027-01-02"
 here = os.path.dirname(os.path.abspath(__file__))
 sp = importlib.util.spec_from_file_location("g", os.path.join(here, "pregame_gap_grader.py")); G = importlib.util.module_from_spec(sp); sp.loader.exec_module(G)
 ep = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
