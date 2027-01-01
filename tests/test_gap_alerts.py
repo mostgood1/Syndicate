@@ -397,7 +397,7 @@ def test_mens_full_game_leads_with_the_better_of_draftkings_and_fanduel_then_bet
     men = lambda rows, ours=136.0: {**_item(ours=ours, rows=rows, sport="ncaab", per=2, left=600), "league": "ncaamb"}
     rows = [r("fanatics", 142.5), r("draftkings", 143.5), r("fanduel", 144.5, under=-115), r("betmgm", 145.5)]
     a = GA.alert_for(men(rows), 1.0)                                                       # under: best number is the highest line, FanDuel 144.5
-    assert a["primary"] == "FanDuel" and a["line"] == 144.5 and "Fanatics 142.5 (under -110) is about break-even here on this rule" in a["text"] and "about break-even" in a["detail"]
+    assert a["primary"] == "FanDuel" and a["line"] == 144.5 and "Fanatics 142.5 (under -110)." in a["text"] and "about break-even" not in a["text"] + a["detail"] and "comes first" not in a["text"] and "does not make any one book better" in a["text"] and "Fanatics 142.5." in a["detail"]
     a = GA.alert_for(men([r("fanatics", 142.5), r("draftkings", 144.5, under=-125), r("fanduel", 144.5, under=-105)]), 1.0)
     assert a["primary"] == "FanDuel"                                                       # same number: the better price
     assert GA.alert_for(men([r("fanatics", 142.5), r("betmgm", 144.5), r("draftkings", 143.5, seen=200)]), 1.0)["primary"] == "BetMGM"     # the DraftKings line is stale
@@ -488,3 +488,24 @@ def test_a_mens_alert_that_passes_the_start_gap_rule_shows_that_rules_record_for
     assert held["phone"] is False and held["record"] == GA.record_line(t, "ncaamb", "g") and "Look, don't bet" in held["record"]
     nostart = GA.alert_for(base, 1.0)
     assert nostart["phone"] is False and nostart["record"] == GA.record_line(t, "ncaamb", "g")
+
+
+def test_the_mens_rule_line_never_says_proven_or_prefers_a_book_and_the_file_can_word_a_crossing_range():
+    import pathlib
+    t = json.loads((pathlib.Path(__file__).parent / "desk_fixtures" / "alert_records_v1.json").read_text())
+    for b in ("DraftKings", "FanDuel", "Fanatics"):
+        ln = GA.rule_record_line(t, b)
+        assert ln.startswith("Not proven:") and ln.endswith("Worth a look, not a bet.") and "better" not in ln and "best" not in ln
+    t2 = json.loads(json.dumps(t)); t2["start_gap_rule_men"]["alert_word"] = "About break-even so far"
+    assert GA.rule_record_line(t2, "DraftKings").startswith("About break-even so far: under this game-driven rule DraftKings")
+    rows = t2["start_gap_rule_men"]["rows"]
+    dk = next(x for x in rows if x["book"] == "draftkings" and str(x["window"]).startswith("all dates") and x["quote"] == "fresh_le_120s")
+    dk.update(lo95_pct=-9.0, hi95_pct=-1.0, return_pct=-5.0)          # wholly below 0: the file's own word cannot soften it
+    assert GA.rule_record_line(t2, "DraftKings").startswith("Look, don't bet:") and "Worth a look" not in GA.rule_record_line(t2, "DraftKings")
+    dk.update(lo95_pct=1.0, hi95_pct=9.0, return_pct=5.0)
+    assert GA.rule_record_line(t2, "DraftKings").startswith("Good so far, not proven yet:") and GA.rule_record_line(t2, "DraftKings").endswith("Not a bet call.")
+
+
+def test_a_paused_rule_shows_the_files_note_and_still_fires_and_sends_exactly_as_before(tmp_path):
+    t = {"paused_rules": {"blowout_under_w": "Paused: tracking on paper."}}
+    assert GA.paused_note(t, "blowout_under_w") == "Paused: tracking on paper." and GA.paused_note(t, "blowout_under") == "" and GA.paused_note({}, "blowout_under_w") == "" and GA.paused_note(None, "x") == ""

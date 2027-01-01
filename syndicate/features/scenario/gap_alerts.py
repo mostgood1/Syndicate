@@ -179,6 +179,15 @@ def record_table(root) -> dict:
         return {}
 
 
+def paused_note(table: dict, rule: str) -> str:
+    """The file's own `paused_rules` map ({"blowout_under_w": "Paused: tracking on paper."}): a note shown on that rule's alerts. It changes no firing, no push and no grade, and it is not a switch."""
+    try:
+        v = (table.get("paused_rules") or {}).get(rule) if isinstance(table, dict) else None
+    except AttributeError:
+        return ""
+    return str(v).strip()[:120] if v else ""
+
+
 def record_line(table: dict, league: str, seg: str, lead: float = 0.0) -> str:
     """One short line: the row for this league and segment with 30+ games (Fanatics first for men's full game, otherwise the middle book); the range decides the words.
     Range wholly below 0: Look, don't bet. Crossing 0: Not proven. Wholly above 0: Good so far, not proven yet. No such row: not graded yet."""
@@ -205,7 +214,7 @@ RULE_BOOKS = {"draftkings": "DraftKings", "fanduel": "FanDuel", "fanatics": "Fan
 
 
 def rule_record_line(table: dict, book: str | None) -> str:
-    """Men's full game, an alert that PASSED the start-gap rule: that rule's own record for the book the alert names (all dates, quote up to 120 s old), from the file's `start_gap_rule_men` block. Always "Not proven".
+    """Men's full game, an alert that PASSED the start-gap rule: that rule's own record for the book the alert names (all dates, quote up to 120 s old), from the file's `start_gap_rule_men` block. The word comes from the range, as for every record line (wholly below 0: Look, don't bet; crossing 0: Not proven, or the file's own `alert_word`; wholly above 0: Good so far, not proven yet). No book is preferred.
     A book without a row says so; another book's row is never borrowed, and the old all-gaps record is never printed on such an alert."""
     key = str(book or "").lower().replace(" ", "").replace("_", "")
     name = next((v for k, v in RULE_BOOKS.items() if k in key), None)
@@ -218,7 +227,10 @@ def rule_record_line(table: dict, book: str | None) -> str:
         ret, lo, hi, n = float(r["return_pct"]), float(r["lo95_pct"]), float(r["hi95_pct"]), int(r["games"])
     except (KeyError, TypeError, ValueError):
         return f"Not proven: the game-driven rule has no record yet for {label}."
-    return f"Not proven: under this game-driven rule {name} {'lost' if ret < 0 else 'made'} {abs(ret):.1f}% over {n} games (range {lo:+.0f}% to {hi:+.0f}%, saved games)."
+    blk = table.get("start_gap_rule_men") or {}
+    word = "Look, don't bet" if hi < 0 else "Good so far, not proven yet" if lo > 0 else (str(blk.get("alert_word") or "").strip() or "Not proven")      # the file may word a range that crosses 0 (for example "About break-even so far"); it can never soften a range wholly below 0
+    tail = "" if hi < 0 else " Not a bet call." if lo > 0 else " Worth a look, not a bet."
+    return f"{word}: under this game-driven rule {name} {'lost' if ret < 0 else 'made'} {abs(ret):.1f}% over {n} games (range {lo:+.0f}% to {hi:+.0f}%, saved games).{tail}"
 
 
 def early_men(item: dict) -> bool:
@@ -360,7 +372,7 @@ def alert_for(item: dict, now: float) -> dict | None:
     row, tier = pick
     mens = item.get("league") == "ncaamb" and seg == "g"
     fan_row = None
-    if mens:          # this alert type leads with the better of DraftKings and FanDuel, then BetMGM; Fanatics is shown after them as about break-even on this rule
+    if mens:          # this alert type shows the best number of DraftKings and FanDuel, then BetMGM; Fanatics is shown after them; no book is preferred by the rule's record
         fan_row = next((r for k, r in _fresh_rows(item["rows"]) if "fanatics" in k), None)
         mid_ok = item.get("mid") is not None and int(item.get("nbooks") or 0) >= MIN_BOOKS
         mens_pick = mens_book_pick(item["rows"], float(item["ours"]) - (float(item["mid"]) if mid_ok else float(row["line"])))
@@ -391,7 +403,7 @@ def alert_for(item: dict, now: float) -> dict | None:
     fan_txt = ""
     if tier == "mens_best":
         fp = fan_row.get(direction) if fan_row else None
-        fan_txt = "For this rule the better of DraftKings and FanDuel comes first; " + (f"Fanatics {float(fan_row['line']):g}{(' (' + direction + ' ' + format(int(fp), '+d') + ')') if fp is not None else ''} is about break-even here on this rule. " if fan_row else "Fanatics has no fresh line, and is about break-even here on this rule. ")
+        fan_txt = "The book shown has the best number for this side of the books we check; this rule's record does not make any one book better than another. " + (f"Fanatics {float(fan_row['line']):g}{(' (' + direction + ' ' + format(int(fp), '+d') + ')') if fp is not None else ''}. " if fan_row else "Fanatics has no fresh line. ")
     lead = f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours {ours_s} vs Market {book} {line_s}"
     mid_txt = ""
     if mens and mid_ok:
@@ -420,7 +432,7 @@ def alert_for(item: dict, now: float) -> dict | None:
     else:
         detail_add = ""
     if tier == "mens_best":
-        detail_add += (f" Fanatics {float(fan_row['line']):g}: about break-even here on this rule." if fan_row else " Fanatics: no fresh line; about break-even here on this rule.")
+        detail_add += (f" Fanatics {float(fan_row['line']):g}." if fan_row else " Fanatics: no fresh line.")
     return {**extra, "rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
             "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
             "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1), "gap_book": round(gap_row, 1),

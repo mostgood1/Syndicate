@@ -448,6 +448,14 @@ def update(root, now: float | None = None) -> dict:
                 continue
             if a.get("clock_stopped") and not str(a.get("title") or "").startswith("Clock stopped"):
                 a["title"] = "Clock stopped, check the score: " + str(a.get("title") or "")
+            try:      # the record file may mark a rule "paused, tracking on paper": a note only; the alert fires, sends and grades exactly as before
+                pn = _gap().paused_note(_gap().record_table(root), rule["name"])
+            except Exception:  # noqa: BLE001 -- a note must never stop an alert
+                pn = ""
+            if pn and not str(a.get("title") or "").startswith(pn):
+                a["paused"] = pn
+                a["title"] = f"{pn} " + str(a.get("title") or "")
+                a["text"] = f"{pn} " + str(a.get("text") or "")
             a.setdefault("priority", PRIORITY.get(rule["name"], 2))
             a.setdefault("sound", SOUND.get(a["priority"], "heads_up"))
             have = alerts.get(a["key"])

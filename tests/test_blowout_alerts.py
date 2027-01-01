@@ -211,3 +211,18 @@ def test_no_second_alert_after_2_min_or_with_its_switch_off(tmp_path):
     (tmp_path / "b" / "scenario" / "live_total_lines_ncaab.json").write_text(json.dumps(_books(now2 + 30, [("fanatics", 170.5, -120)])))
     BA.set_type(tmp_path / "b", "blowout_under_re", False)
     assert BA.update(tmp_path / "b", now2 + 30)["fired"] == 0                  # inside 90 s but the switch is off
+
+
+def test_a_paused_women_rule_keeps_firing_and_sending_and_only_shows_the_files_note(tmp_path):
+    now = _women(tmp_path, left=240, home=85, away=60, books=[("betmgm", 164.5, -115), ("draftkings", 162.5, -115)])
+    assert BA.update(tmp_path, now)["fired"] >= 1
+    plain = next(x for x in BA.current(tmp_path, now)["alerts"] if x["rule"] == "blowout_under_w")
+    import json as _j
+    other = tmp_path.parent / (tmp_path.name + "_p"); other.mkdir()
+    now2 = _women(other, left=240, home=85, away=60, books=[("betmgm", 164.5, -115), ("draftkings", 162.5, -115)])
+    (other / "scenario").mkdir(exist_ok=True)
+    (other / "scenario" / "gap_record.json").write_text(_j.dumps({"rows": [], "paused_rules": {"blowout_under_w": "Paused: tracking on paper."}}), encoding="utf-8")
+    assert BA.update(other, now2)["fired"] >= 1
+    a = next(x for x in BA.current(other, now2)["alerts"] if x["rule"] == "blowout_under_w")
+    assert a["title"].startswith("Paused: tracking on paper. ") and a["text"].startswith("Paused: tracking on paper. ") and a["paused"] == "Paused: tracking on paper."
+    assert a["primary"] == plain["primary"] and a["state"] == plain["state"] and a["key"] == plain["key"] and "paused" not in plain
