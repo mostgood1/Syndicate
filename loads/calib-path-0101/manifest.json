@@ -1,0 +1,51 @@
+{
+  "name": "calib-path-0101",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "scripts/run_refresh_worker.py": "c41d212841e6d7f03615bddee1dd38f457c7a087",
+    "scripts/refresh_odds_sources.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_ncaaf_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_nfl_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/shared/football_season.py",
+      "new_sha256": "681dad1b9d196477f9418732ade47f4a68564b202d176cfc725ea6a1c176c181",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "season-fix-0101"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "new pure function; only scripts/ callers import it, no price, pick, stake or order changes",
+      "worker_test": "tests/test_football_season_helper.py"
+    },
+    {
+      "path": "syndicate/features/shared/calibration_profile_paths.py",
+      "new_sha256": "6e3695c9438423fec0ce265e10a14007967a5e4aeafa71e7bba05514b46f75a6",
+      "live_sha256": "4d731b09058c70ff7b1c92200430215a14d0749d6a572b7f713fbdcb348a1aba",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Adds a second place to look for a fitted calibration profile file (the data root), used only when the checkout has none. With no file placed in the data root the returned path is unchanged, so no sim number moves; placing a file there is a separate decision.",
+      "worker_test": "tests/test_calibration_profile_fallback.py::test_nothing_placed_anywhere_gives_the_checkout_path_as_before"
+    },
+    {
+      "path": "syndicate/features/nfl/smartsim2_projection.py",
+      "new_sha256": "003d5d4a37ada282ad25be6bb2d66453fc600d6b3dc85a92f78285c470ce9471",
+      "live_sha256": "85a206e8388ef0464830d480bf1a4b338316c68888b956575fbebbf66a739b70",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Adds a +calib_<version> tag to rating_source only when the fitted NFL profile file is loaded. With the default profile the written CSV is byte-identical.",
+      "worker_test": "tests/test_calibration_profile_fallback.py::test_the_nfl_row_tag_is_empty_on_default_and_names_the_version_on_an_artifact"
+    }
+  ]
+}

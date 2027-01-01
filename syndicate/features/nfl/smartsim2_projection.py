@@ -183,6 +183,22 @@ def read_ratings_artifact(*, season: int, week: int, data_root: Path) -> dict[st
     return out
 
 
+def nfl_profile_tag(metadata: dict[str, Any] | None = None) -> str:
+    """`+calib_<version>` when the fitted NFL profile file made these rows, else "" (the in-source default).
+
+    The CSV has a pinned column list, so the provenance rides in `rating_source`, beside
+    `+blowout_damp_` and `+market_total_anchor_`. A default-profile row is byte-identical to
+    what it was before. Grading splits on `"+calib_" in rating_source`.
+    """
+    if metadata is None:
+        from syndicate.features.football.sim_engine.smartsim2.calibration_profile import NFL_CALIBRATION_PROFILE_METADATA
+
+        metadata = NFL_CALIBRATION_PROFILE_METADATA
+    if str(metadata.get("source") or "") != "artifact":
+        return ""
+    return "+calib_" + str(metadata.get("version") or "unversioned")
+
+
 def write_projection_artifact(
     projections: Sequence[SmartSimNflProjection],
     *,
@@ -190,6 +206,14 @@ def write_projection_artifact(
     week: int,
     data_root: Path,
 ) -> Path:
+    tag = nfl_profile_tag()
+    if tag:
+        import dataclasses
+
+        projections = [
+            p if tag in p.rating_source else dataclasses.replace(p, rating_source=p.rating_source + tag)
+            for p in projections
+        ]
     path = projection_artifact_path(season=season, week=week, data_root=data_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:

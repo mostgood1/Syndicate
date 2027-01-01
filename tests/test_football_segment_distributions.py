@@ -30,6 +30,16 @@ from pathlib import Path
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _default_profile_rows(monkeypatch):
+    """These tests pin the CSV BYTES a default-profile run writes. With the fitted NFL profile file in place
+    the writer appends a `+calib_<version>` tag to `rating_source` on purpose, so pin the no-tag case here;
+    the tag itself is tested in test_calibration_profile_fallback.py."""
+    from syndicate.features.nfl import smartsim2_projection
+
+    monkeypatch.setattr(smartsim2_projection, "nfl_profile_tag", lambda metadata=None: "")
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
