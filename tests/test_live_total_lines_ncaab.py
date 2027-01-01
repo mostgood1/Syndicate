@@ -95,6 +95,7 @@ def test_two_games_that_could_fit_are_skipped_with_normalized_names():
 
 def test_nhl_mode_names_games_from_the_nhl_box_and_writes_its_own_file(monkeypatch, tmp_path):
     from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
     monkeypatch.setenv(W.ENV, "1")
     monkeypatch.setattr(W, "FOLDER", W.FOLDER); monkeypatch.setattr(W, "OUTNAME", W.OUTNAME); monkeypatch.setattr(W, "NBA", W.NBA); monkeypatch.setattr(W, "BOX", W.BOX)
     now = datetime.now(timezone.utc)
@@ -104,7 +105,7 @@ def test_nhl_mode_names_games_from_the_nhl_box_and_writes_its_own_file(monkeypat
     q.mkdir(parents=True)
     at = (now - timedelta(seconds=20)).isoformat(timespec="seconds")
     rows = [row("Dallas Stars", "New York Rangers", "full", "fanatics", s, 5.5, p, at, ct=(now - timedelta(hours=1)).isoformat(timespec="seconds")) for s, p in (("over", -120), ("under", 100))]
-    (q / f"{now.astimezone(timezone.utc).date().isoformat()}.jsonl").write_text("\n".join(rows) + "\n")
+    (q / f"{now.astimezone(ZoneInfo('America/New_York')).date().isoformat()}.jsonl").write_text("\n".join(rows) + "\n")  # the log is named by US Eastern game date (write_live_total_lines.quote_files), not the UTC date
     monkeypatch.setattr("sys.argv", ["x", "--root", str(tmp_path), "--nhl", "--once"])
     assert W.main() == 0
     doc = json.loads((tmp_path / "scenario" / "live_total_lines_nhl.json").read_text())

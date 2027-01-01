@@ -26,6 +26,7 @@ from syndicate.features.shared.process_liveness import pid_is_alive
 from pipeline.intelligence_state import start_intelligence_state_background_loop
 from syndicate.features.shared.timezone import central_datetime_from_epoch
 from syndicate.features.shared.timezone import central_today_iso
+from syndicate.features.shared.football_season import football_season
 from syndicate.features.shared.live_refresh_loop import _run_mlb_sim_tick
 from syndicate.features.shared.service_identity import service_marker
 
@@ -2440,7 +2441,7 @@ def _run_nfl_live_resim_tick() -> dict[str, Any] | None:
     if now - last_run_epoch < _nfl_live_resim_interval_seconds():
         return None
 
-    season = date.today().year
+    season = football_season()
     week = _season_projection_target_week("nfl", season)
     if week is None:
         store["write_json_file"](
@@ -2716,7 +2717,7 @@ def _run_ncaaf_live_resim_tick() -> dict[str, Any] | None:
     if now - last_run_epoch < _ncaaf_live_resim_interval_seconds(last_status):
         return None
 
-    season = date.today().year
+    season = football_season()
     week = _season_projection_target_week("ncaaf", season)
     if week is None:
         store["write_json_file"](
@@ -4816,7 +4817,7 @@ def _nfl_fantasy_artifact_season() -> int:
 
         return int(DEFAULT_FANTASY_SEASON)
     except Exception:  # noqa: BLE001
-        return date.today().year
+        return football_season()
 
 
 def _nfl_fantasy_artifact_script_args(season: int) -> list[str]:
@@ -5070,7 +5071,7 @@ def _launch_autorun_nfl_pbp_fetch(
     if morning_due and age < interval:
         print(f"[refresh_worker] NFL_PBP_FETCH_MORNING_DUE hour_utc={_nfl_pbp_fetch_morning_hour_utc()} last_attempt_age_s={int(age)}", flush=True)
 
-    season = date.today().year
+    season = football_season()
     # Marker BEFORE the launch: a run that dies costs one interval rather than
     # relaunching every tick, which is the failure `#441` documents downstream.
     try:
@@ -5236,7 +5237,7 @@ def _launch_autorun_nfl_injuries_fetch(
     if last_attempt > 0.0 and age < interval:
         return _skip("rate_limited", f"marker_age_s={int(age)}/interval_s={interval}")
 
-    season = date.today().year
+    season = football_season()
     # Marker BEFORE the launch: a run that dies costs one interval rather than
     # relaunching every tick.
     try:
@@ -5521,7 +5522,7 @@ def _launch_autorun_nfl_roster_snapshot(
     if last_attempt > 0.0 and age < interval:
         return _skip("rate_limited", f"marker_age_s={int(age)}/interval_s={interval}")
 
-    season = date.today().year
+    season = football_season()
     try:
         _refresh_state_store()["write_json_file"](
             _nfl_roster_snapshot_state_path(),
@@ -5625,7 +5626,7 @@ def _launch_autorun_nfl_depth_chart_snapshot(
     if last_attempt > 0.0 and age < interval:
         return _skip("rate_limited", f"marker_age_s={int(age)}/interval_s={interval}")
 
-    season = date.today().year
+    season = football_season()
     try:
         _refresh_state_store()["write_json_file"](
             _nfl_depth_chart_snapshot_state_path(),
@@ -6247,7 +6248,7 @@ def _launch_autorun_nfl_prop_projections(
         return False
     if _season_projection_process_still_running("nfl_props"):
         return False
-    season = date.today().year
+    season = football_season()
     week = _season_projection_target_week("nfl", season)
     if week is None:
         return False
@@ -6425,7 +6426,7 @@ def _launch_autorun_season_projections(
         return False
     selected_date = central_today_iso()
     active = {item.strip().lower() for item in _active_sports_for_date(selected_date).split(",") if item.strip()}
-    season = date.today().year  # calendar-year=season for both nfl/ncaaf, confirmed by this session's own real 2026 runs
+    season = football_season()  # the season the date belongs to: Jan/Feb are still the previous season (football_season.py)
 
     for sport in _SEASON_PROJECTION_SPORTS:
         if sport not in active:
@@ -6555,7 +6556,7 @@ def _launch_autorun_preseason_projections(
     if _season_projection_process_still_running(_PRESEASON_PROJECTION_SPORT_KEY):
         return False
 
-    season = date.today().year  # calendar-year=season, same convention as the regular-season autorun
+    season = football_season()  # same rule as the regular-season autorun
     week = _preseason_projection_target_week(season)
     if week is None:
         return False

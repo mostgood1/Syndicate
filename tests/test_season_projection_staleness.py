@@ -222,6 +222,11 @@ class SeasonProjectionAutorunWiringTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
+        # The season is pinned: the worker takes it from the date (football_season), and this test's marker and artifact names are 2026.
+        season_patch = patch.object(worker, "football_season", return_value=SEASON)
+        season_patch.start()
+        self.addCleanup(season_patch.stop)
+
         sports_patch = patch.object(worker, "_SEASON_PROJECTION_SPORTS", (SPORT,))
         sports_patch.start()
         self.addCleanup(sports_patch.stop)
