@@ -480,7 +480,9 @@ def _should_skip_auto_refresh(*, prediction_season: int, latest_game_dt: datetim
     now_utc = datetime.now(timezone.utc)
     if latest_game_dt is not None and latest_game_dt < (now_utc - timedelta(days=30)):
         return True
-    return int(prediction_season) < int(now_utc.year)
+    from syndicate.features.shared.football_season import football_season
+
+    return int(prediction_season) < int(football_season())
 
 
 def _select_predictions_rows(source_root: Path, week: int) -> list[dict[str, str]]:
