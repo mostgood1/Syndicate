@@ -97,6 +97,12 @@ def main():
             gg = pkg._shift(base, bh * (nh / ch - 1), ba * (na / ca - 1))
             pr = build_game_prediction(gg)
             res[f"p_{reg}"], res[f"tot_{reg}"], res[f"over_{reg}"] = pr.p_home_ml, pr.model_total, pr.p_over
+        # package cells (rest + tie + overtime) on the 0.25 base and on the fully stretched lambdas
+        gs = pkg._shift(base, bh * (proj(clean, 0.0)[0] / ch - 1), ba * (proj(clean, 0.0)[1] / ca - 1))
+        for tag, gx in (("base", base), ("stretch", gs)):
+            v = T.variants(gx, (g.h_b2b, g.a_b2b))
+            res[f"pk_{tag}_off"], res[f"pk_{tag}_all"] = v["off"]["raw"], v["all"]["raw"]
+            res[f"pk_{tag}_tot_all"], res[f"pk_{tag}_over_all"] = v["all"]["total"], v["all"]["over"]
         out.append(res)
     pd.DataFrame(out).to_csv(a.out, index=False)
     print(len(out))
