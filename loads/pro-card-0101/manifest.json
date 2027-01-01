@@ -940,7 +940,7 @@
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "9796a433aeba586cdc4fb1af9d89633a739161578064a97fed908e3980243ae8",
+      "new_sha256": "d5d6ca61fb0c0a28a073751b532fc287f18818fce5da377a476fe3014aa61ed6",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
@@ -1724,7 +1724,7 @@
     },
     {
       "path": "syndicate/features/scenario/pro_pregame.py",
-      "new_sha256": "7c6749266ba025bcef355e874fbeb5d6bc5ec6fd6439ae64732ba03e2b25f77d",
+      "new_sha256": "77f4a4e0926e9636187c771350f870c70953ca9087c54673045a532428b46800",
       "live_sha256": "absent",
       "after_bundles": [],
       "worker_imported": true,

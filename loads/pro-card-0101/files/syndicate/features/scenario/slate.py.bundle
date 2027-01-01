@@ -587,7 +587,9 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
         if ours:
             out["our_number"] = ours
         elif game.get("status") == "pre":
-            out["our_number"] = {"available": False, "sections": [{"h": "Our number", "lines": ["Our number for this game is not in yet, so only the books' lines are shown below. It is added when our projection for the game's day is written."]}]}
+            from syndicate.features.scenario import football_pregame as _FP
+            has_lines = any(_FP._view_row((game.get("lines") or {}).get(k))[0] for k in ("spread", "total", "ml"))
+            out["our_number"] = {"available": False, "sections": [{"h": "Our number", "lines": ["Our number for this game is not in yet, so only the books' lines are shown below. It is added when our projection for the game's day is written." if has_lines else "Our number for this game is not in yet, and neither are the books' lines. Both are added when they are written."]}]}
     try:      # who is out, from the one shared reader (the game page calls the same function); nothing is shown when the feed has nothing for the game
         from syndicate.features.scenario import availability as AV
         av = AV.for_game(root, sport, game, now)
@@ -603,6 +605,8 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
         rl = RC.lines(root, sport, [])
         if rl:
             out["season_record"] = {"title": "Our record so far", "lines": rl}
+        elif sport in ("nba", "nhl") and game.get("status") == "pre":
+            out["season_record"] = {"title": "Our record so far", "lines": ["We do not have a graded %s record for this yet." % sport.upper()]}
     return out
 
 
