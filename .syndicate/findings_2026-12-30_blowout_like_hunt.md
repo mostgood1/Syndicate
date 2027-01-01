@@ -214,3 +214,11 @@ Chance: with about 120 registered cells, a 90% one-sided look passes by luck abo
 | F6 NBA road team on a back-to-back, pregame total under at the median book, 60 min before start | -8.6% [-49, +32], 19 games; Fanatics own -4.9%, 12 | not opened (negative on train) | dead; control (neither team on a back-to-back) +8.2%, 57 games, so the back-to-back does not help |
 
 Pregame caveat: the quote log is change-only and has no heartbeat before the start, so F6 treats the latest quote inside the 90 minutes before start as standing (the registered under-60-seconds freshness cannot be tested for pregame). Scripts: `foul_join.py`, `analyze5.py`, `extract_pre.py`, `analyze6.py`. F3 for women (`wncaab`) not run: quarter fouls not pulled.
+
+## Part 11 (2027-01-01): round 5, soccer F4 and F5 (script `analyze7.py`, ALLBOOKS=1 because fewer than 4 US books quote soccer totals; entry late45p)
+| rule | train | held out | verdict |
+|---|---|---|---|
+| F4 red card before minute 70, over at the median book, 45 s after | +6.2% [-27, +40], 23 games; no Fanatics quotes | not opened | too few |
+| F5 goal before minute 15, over at minute 15 | -3.2% [-28, +21], 47 games | not opened (negative on train) | dead |
+
+Round 5 tally: F1, F2, F3, F4, F5, F6 run (6 of the 8 registered in addendum F); G1 to G9 (props) not run: they need box-score joins that were not built. Nothing passed. No held-out games were opened for a rule that was negative or too thin on train.
