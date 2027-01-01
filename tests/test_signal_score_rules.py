@@ -214,3 +214,56 @@ def test_module_entry_points_run_from_the_checkout_and_are_off_by_default(tmp_pa
         r = subprocess.run([sys.executable, "-m", "syndicate.features.shared.signal_score_jobs", sub, "--data-root", str(tmp_path)], cwd=root, capture_output=True, text=True, timeout=60)
         assert r.returncode == 0 and "switch off" in r.stdout, (sub, r.stdout, r.stderr)
     assert not (tmp_path / "signal_score").exists()
+
+
+def test_lists_job_default_day_is_central_across_new_years_eve():
+    from datetime import datetime, timezone
+    from syndicate.features.shared import signal_score_jobs as jobs
+    z = lambda s: datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+    # CT is UTC-6 in winter: 5:59 PM CT = 23:59Z, 6:01 PM = 00:01Z, 11:59 PM = 05:59Z, 12:01 AM = 06:01Z, 1:30 AM = 07:30Z
+    assert jobs.default_day(z("2026-12-31T23:59:00")) == "2026-12-31"
+    assert jobs.default_day(z("2027-01-01T00:01:00")) == "2026-12-31"     # the UTC default said 2027-01-01 here
+    assert jobs.default_day(z("2027-01-01T05:59:00")) == "2026-12-31"
+    assert jobs.default_day(z("2027-01-01T06:01:00")) == "2027-01-01"
+    assert jobs.default_day(z("2027-01-01T07:30:00")) == "2027-01-01"
+
+
+def test_rules_job_game_day_is_central_and_sticky_after_midnight(tmp_path):
+    from syndicate.features.scenario import slate as SL
+    # 9 PM CT on 12-31 is 03:00Z on 01-01: the game's slate day is 12-31 even though UTC says 01-01
+    assert SL._central_day("2027-01-01T03:00:00Z") == "2026-12-31"
+    assert SL._central_day(1_798_700_000.0) == "2026-12-31"
+
+
+def _key_at(root, monkeypatch, iso_z):
+    """The game_key day of the one live game with NO start time on the feed, built at `iso_z`."""
+    import calendar, time, sys
+    t = float(calendar.timegm(time.strptime(iso_z, "%Y-%m-%dT%H:%M:%SZ")))
+    monkeypatch.setattr(sys.modules[__name__], "NOW", t)
+    _men(root, home=60, away=95, clock=240, fan_line=175.5)
+    doc = ssr.build(root, t)
+    return doc, doc["rows"][0]["game_key"].split("|")[1]
+
+
+def test_no_start_time_falls_back_to_central_today_and_to_the_earlier_file(tmp_path, monkeypatch):
+    # 5:30 PM CT and 6:30 PM CT on 12-31 (the second is already 01-01 in UTC), no earlier rules.json: both are the 12-31 slate
+    assert _key_at(tmp_path, monkeypatch, "2026-12-31T23:30:00Z")[1] == "2026-12-31"
+    doc, day = _key_at(tmp_path, monkeypatch, "2027-01-01T00:30:00Z")
+    assert day == "2026-12-31"
+    ssr.write(tmp_path, doc)                                        # the file the next pass reads
+    # 1:00 AM CT on 01-01 with that earlier file: the game keeps its 12-31 key; without the file it could only say today
+    assert _key_at(tmp_path, monkeypatch, "2027-01-01T07:00:00Z")[1] == "2026-12-31"
+    (tmp_path / "signal_score" / ssr.FILENAME).unlink()
+    assert _key_at(tmp_path, monkeypatch, "2027-01-01T07:00:00Z")[1] == "2027-01-01"
+
+
+def test_a_start_time_wins_over_the_earlier_file(tmp_path, monkeypatch):
+    from syndicate.features.scenario import slate as SL
+    orig = SL.build
+    def with_start(league, root, now):
+        d = orig(league, root, now)
+        for g in d.get("games") or []:
+            g["start"] = "2027-01-01T03:00:00Z"                    # 9 PM CT on 12-31
+        return d
+    monkeypatch.setattr(SL, "build", with_start)
+    assert _key_at(tmp_path, monkeypatch, "2027-01-01T07:00:00Z")[1] == "2026-12-31"
