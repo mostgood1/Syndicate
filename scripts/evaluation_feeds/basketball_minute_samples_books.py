@@ -36,6 +36,8 @@ def run():
     out = []
     for sport in ("ncaab",):
         qdata, qmeta = G.load_quotes(sport)
+        ENTRY_TIMING = os.environ.get("ENTRY_TIMING", "captured")     # "bua" = entry prices as the book showed them
+        qdata_e = G.load_quotes(sport, ENTRY_TIMING, only={("totals", g) for g in SEGS[sport]})[0] if ENTRY_TIMING != "captured" else qdata
         by_day = defaultdict(list)
         for ev, (h, a, ct) in qmeta.items():
             by_day[dt.datetime.fromtimestamp(ct, dt.timezone.utc).strftime("%Y-%m-%d")].append((ev, G.norm(h) + "|" + G.norm(a)))
@@ -66,6 +68,7 @@ def run():
             if not best or sc(best) < 0.82:
                 continue
             qev = qdata[best[0]]
+            qev_e = qdata_e[best[0]]
             tk.sort(key=lambda r: r["observed_at"])
             for r in tk:
                 s = r["state"]
@@ -118,7 +121,7 @@ def run():
                                pace=pace, side=side, won=won, entry_line="", entry_price="", entry_age="", ret="")
                     if abs(gap) >= 3:
                         T1 = T + 45.0
-                        con1 = G.consensus(per_book, T1, "totals")
+                        con1 = G.consensus(qev_e.get(("totals", seg)) or per_book, T1, "totals")
                         if len(con1) >= 3:
                             others_med = st.median([v[0] for v in con1.values()])
                             bk = min(con1, key=lambda b: abs(con1[b][0] - others_med))

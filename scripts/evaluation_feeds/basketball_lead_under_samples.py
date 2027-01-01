@@ -30,6 +30,8 @@ def run():
     out = []
     for sport in (os.environ.get("SPORTS", "ncaab,wncaab,nba").split(",")):
         qdata, qmeta = G.load_quotes(sport)
+        ENTRY_TIMING = os.environ.get("ENTRY_TIMING", "captured")
+        qdata_e = G.load_quotes(sport, ENTRY_TIMING, only={("totals", "full")})[0] if ENTRY_TIMING != "captured" else qdata
         by_day = defaultdict(list)
         for ev, (h, a, ct) in qmeta.items():
             by_day[dt.datetime.fromtimestamp(ct, dt.timezone.utc).strftime("%Y-%m-%d")].append((ev, G.norm(h) + "|" + G.norm(a)))
@@ -85,7 +87,7 @@ def run():
                     continue
                 mid = st.median([v[0] for v in con.values()])
                 T1 = T + 45.0
-                con1 = G.consensus(per_book, T1, "totals")
+                con1 = G.consensus(qdata_e[best[0]].get(("totals", "full")) or per_book, T1, "totals")
                 if len(con1) < 3:
                     continue
                 elapsed = (period - 1) * plen + (plen - clock)

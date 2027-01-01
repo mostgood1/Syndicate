@@ -105,8 +105,10 @@ def seg_result(sport, eid, seg):
 
 
 # ---------------------------------------------------------------- quotes
-def load_quotes(sport):
-    """ev -> (market, seg) -> book -> sorted list of (ts, line, sel, price). Plus game meta."""
+def load_quotes(sport, timing="captured", only=None):
+    """ev -> (market, seg) -> book -> sorted list of (ts, line, sel, price). Plus game meta.
+    timing="bua": ts is the time the book showed the quote (min of book_updated_at and captured_at); the log captures it up to about a minute later.
+    Use it for what a bettor could see AT a moment (entry prices); signals still use the captured time (what the system had seen)."""
     data = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     meta = {}
     for f in sorted(glob.glob(f"{W}/q/{sport}_*.jsonl.gz")):
@@ -117,11 +119,16 @@ def load_quotes(sport):
                 continue
             if r.get("line") is None or r.get("price") is None:
                 continue
+            if only is not None and (r["market"], r["segment"]) not in only:
+                continue
             ev = r["event_id"]
             if ev not in meta:
                 meta[ev] = (r["home_team"], r["away_team"], ep(r["commence_time"]))
+            ts = ep(r["captured_at"])
+            if timing == "bua" and r.get("book_updated_at"):
+                ts = min(ts, ep(r["book_updated_at"]))
             data[ev][(r["market"], r["segment"])][r["bookmaker"]].append(
-                (ep(r["captured_at"]), float(r["line"]), r["selection"], int(r["price"])))
+                (ts, float(r["line"]), r["selection"], int(r["price"])))
     for ev in data:
         for k in data[ev]:
             for b in data[ev][k]:
