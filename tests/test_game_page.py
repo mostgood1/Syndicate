@@ -204,7 +204,7 @@ def test_tv_drops_radio():
 
 def test_reasons_missing_module_says_so_in_one_line(tmp_path):
     r = gp.with_reason({"lead": ["Pace 1 vs 2.", "Neither team is on a back to back."], "fold": []}, {"available": False, "real": [], "context": []}, "On the season, x.")
-    assert r["lead"][0].startswith("No clear sport reason") and r["lead"][1] == "On the season, x." and "Pace 1 vs 2." not in r["lead"]
+    assert r["lead"][0] == "On the season, x." and "Pace 1 vs 2." not in r["lead"] and not any("No clear sport reason" in x for x in r["lead"])
 
 
 @pytest.mark.skipif(not (SAMPLES / "news_nba.json").exists(), reason="ESPN samples live in the project folder")
@@ -250,7 +250,7 @@ def test_live_our_line_is_the_rail_chip_and_never_compared_with_a_pregame_number
     assert page["next_title"] == "Next possessions"
     # no live number: the verdict card must not set our pregame total against the live line
     live_no_chip = gp.build("nba", "401000001", tmp_path, now=F.NOW, projections=F.PROJ["nba"])
-    assert "Our total" not in live_no_chip["read"][0]["body"] and "Our margin" not in live_no_chip["read"][0]["body"]
+    assert all("Our total" not in c["body"] and "Our margin" not in c["body"] and "No tested betting rule" not in c["body"] for c in live_no_chip["read"])
     assert gp.build("nhl", "x", tmp_path)["available"] is False
 
 

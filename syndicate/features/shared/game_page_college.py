@@ -44,20 +44,25 @@ def _hit(team: str, names: list[str]) -> bool:
     return bool(t) and any(t == _key(n) or t in _key(n).split(" | ") or _key(n).startswith(t + " ") or t.startswith(_key(n) + " ") for n in names if n)
 
 
-def record_lines(sport: str, root, g: dict, now: float) -> list[str]:
+def football_card(sport: str, root, g: dict, now: float) -> dict | None:
+    """The football card's own sections (our number, the books' number, the gap, why, how it has measured), so this page and the board card read one source."""
     try:
         from syndicate.features.scenario import football_pregame as fp
-        card = fp.for_game(sport, root, g, now)
+        return fp.for_game(sport, root, g, now)
     except Exception:  # noqa: BLE001 - the football card may not be on this tree yet
-        return []
-    return [str(x) for x in ((card or {}).get("record_lines") or []) if str(x).strip()]
+        return None
+
+
+def record_lines(sport: str, root, g: dict, now: float) -> list[str]:
+    return [str(x) for x in ((football_card(sport, root, g, now) or {}).get("record_lines") or []) if str(x).strip()]
 
 
 def _when(ts: str) -> str:
     try:
-        d = datetime.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone(timezone.utc)
-        return d.strftime("%b %-d, %H:%MZ")
-    except ValueError:
+        from zoneinfo import ZoneInfo
+        d = datetime.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone(ZoneInfo("America/Chicago"))
+        return d.strftime("%-I:%M %p CT").replace("AM", "AM")
+    except (ValueError, ImportError):
         return ""
 
 

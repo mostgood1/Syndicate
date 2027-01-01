@@ -69,6 +69,10 @@
 
     <div class="cols">
     <div>
+      {% if g.college and g.college.card %}{% for sec in g.college.card.sections %}
+      <h2>{{ sec.h }}{% if sec.h == 'The gap' and g.college.card.big_gap %} <span class="tag">BIG GAP: CHECK BEFORE TRUSTING</span>{% endif %}</h2>
+      <div class="card">{% for l in sec.lines %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ l }}</span></div></div>{% endfor %}</div>
+      {% endfor %}{% endif %}
       {% if g.status == 'live' %}
       <h2>{{ g.next_title }} <span class="tag">DESCRIPTION, NOT A PREDICTION</span></h2>
       <div class="card">{% if g.next_drive.available %}
@@ -83,11 +87,16 @@
       </table></div>{% endif %}
       {% endif %}
       {% if g.status == 'live' and not g.has_lines and g.ours.live %}<h2>Lines <small>Fanatics first</small></h2><div class="card"><div class="row"><div><b>Book lines are missing for this game.</b><span class="sub">Our number: {{ g.ours.wording }} · {{ g.ours.sim_ran_label }}, the same source as the rail's card.</span></div></div></div>{% endif %}
-      {% if g.status == 'pre' or g.has_lines %}
+      {% if not g.has_lines and g.status == 'pre' and g.lines_shown and not (g.college and g.college.card) %}
+      <h2>Our line <small>the number to look for when a book posts</small></h2>
+      <div class="card">{% for r in g.lines_shown %}<div class="row"><div><b>{{ r.label }}</b><span class="sub">{{ g.ours[r.market].text }}</span></div></div>{% endfor %}</div>
+      {% if g.ours.sim_ran_label %}<div class="note">Our line: {{ g.ours.sim_ran_label }}. Book lines for this game have not been saved yet.</div>{% endif %}
+      {% endif %}
+      {% if g.has_lines and g.lines_shown %}
       <h2>{{ 'Live lines' if g.status == 'live' and not g.started_waiting else 'Before the game' if g.started_waiting else 'Lines' }} <small>Fanatics first · age is when we last looked{% if g.status == 'live' %} · lines older than 2 minutes are marked old{% endif %}</small></h2>
       <div class="card"><table>
         <tr><th>Market</th><th>Fanatics</th><th>Another book</th><th>Our line</th></tr>
-        {% for r in g.lines %}
+        {% for r in g.lines_shown %}
         <tr>
           <td>{{ r.label }}</td>
           <td>{% if r.fanatics %}<span class="fan {{ 'stale' if r.fanatics.stale }}">{% for part in (r.fanatics.text.split(' / ') if r.market != 'total' else [r.fanatics.text]) %}<span class="sd">{{ part }}</span>{% endfor %}</span><span class="age">{{ r.fanatics.age }} ago{{ ' · old' if r.fanatics.stale }}</span>{% else %}<span class="age">{{ r.why_not }}</span>{% endif %}</td>
@@ -111,11 +120,13 @@
       {% else %}<div class="note">{{ g.momentum.why or g.momentum.head or 'Appears once the game starts.' }}</div>{% endif %}</div>
 
       {% endif %}
+      {% if not (g.college and g.college.card) and (g.read_split.lead or g.read_split.fold or g.read) %}
       <h2>The read <small>why, in sport terms</small></h2>
       <div class="card">{% if g.read_split %}{% for sent in g.read_split.lead %}<div class="row"><div><span class="sub" style="color:var(--text)">{{ sent }}</span></div></div>{% endfor %}{% if g.read_split.fold %}<details class="row" style="display:block"><summary class="sub" style="cursor:pointer">How much of our number comes from the books</summary>{% for sent in g.read_split.fold %}<span class="sub" style="padding-top:8px">{{ sent }}</span>{% endfor %}</details>{% endif %}{% endif %}
       {% for c in g.read %}
         <div class="row"><div><b>{{ c.head }}</b><span class="sub">{{ c.body }}</span></div><span class="pill {{ c.stage|lower|replace(' ', '') }}">{{ c.stage|upper }}</span></div>
       {% endfor %}</div>
+      {% endif %}
     </div>
     <aside>
       {% if g.teams.away.top or g.teams.home.top %}
@@ -129,7 +140,7 @@
         {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub">{% if n.label %}{{ n.label }}: {% endif %}<a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
         {% if g.college %}{% set c = g.college %}
         {% if c.record %}<div class="row"><div><b>Our record in spots like this</b>{% for l in c.record %}<span class="sub">{{ l }}</span>{% endfor %}</div></div>{% endif %}
-        <div class="row"><div><b>Who is out</b>{% if c.out.read %}{% for t in c.out.teams %}<span class="sub">{{ t.team }}: {% for p in t.players %}{{ p.name }} ({{ p.pos }}) {{ p.status }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endfor %}{% endif %}<div class="note">{{ c.out.text }}</div></div></div>
+        <div class="row"><div><b>Who is out</b>{% if c.out.read %}{% for tm in c.out.teams %}<span class="sub" style="color:var(--text);margin-top:6px">{{ tm.team }}</span>{% for p in tm.players %}<span class="sub">{{ p.name }}, {{ p.pos }} · {{ p.status }}</span>{% endfor %}{% endfor %}{% endif %}<div class="note">{{ c.out.text }}</div></div></div>
         {% if c.weather %}<div class="row"><div><b>Weather</b><span class="sub">{% if c.weather.venue %}{{ c.weather.venue }}: {% endif %}{{ c.weather.text }}{% if c.weather.short %}. {{ c.weather.short }}{% endif %}</span>{% if c.weather.at %}<div class="note">Forecast collected {{ c.weather.at }}.</div>{% endif %}</div></div>{% endif %}
         {% else %}<div class="dash">Who is out (shown only when two sources agree; none yet)</div>{% endif %}
       </div>

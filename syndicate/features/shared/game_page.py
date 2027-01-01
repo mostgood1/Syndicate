@@ -274,7 +274,9 @@ def read_cards(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dic
         bits.append(f"Our margin {s['text']}, Fanatics {_fanatics_spread(fan['spread'], game)}.")
     if t and fan.get("total") and fan["total"].get("line") is not None:
         bits.append(f"Our total {t['value']:.1f}, Fanatics {float(fan['total']['line']):g}.")
-    bits.append(NO_RULE.format(sport=TITLES.get(game.get("league_slug") or "", "this sport")) + " A gap alone is not a reason to bet.")
+    if not bits:
+        return []
+    bits.append("A gap alone is not a reason to bet.")
     return [{"head": "No pick on the game lines", "body": " ".join(bits), "stage": "No pick"}]
 
 
@@ -783,7 +785,7 @@ def with_reason(sp: dict[str, list[str]], reasons: Mapping[str, Any], ratings: s
     if reasons.get("real"):
         head = list(reasons["real"])
     elif reasons.get("available") or not reasons.get("real"):
-        head = ["No clear sport reason for this game's lines yet."] + list(reasons.get("context") or []) + ([ratings] if ratings else [])
+        head = list(reasons.get("context") or []) + ([ratings] if ratings else [])
     return {**sp, "lead": head + rest}
 
 
@@ -841,8 +843,10 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     college = None
     if sport == "ncaaf":
         from syndicate.features.shared import game_page_college as GC
-        college = {"record": GC.record_lines(sport, root, card["game"], now), "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
-    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
+        cc = GC.football_card(sport, root, card["game"], now)
+        college = {"card": cc, "record": GC.record_lines(sport, root, card["game"], now), "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
+    shown = [r for r in table if r["fanatics"] or r["other"] or ours.get(r["market"])]
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "lines_shown": shown, "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "next_title": {"nba": "Next possessions", "ncaab": "Next possessions", "wnba": "Next possessions", "nhl": "Next few minutes"}.get(sport, "Next drive"), "momentum": mom,
