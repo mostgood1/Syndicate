@@ -17,6 +17,6 @@ for f in json.load(open(f'{H}/finals_{sport}.json')):
         for grp in t.get('statistics', []):
             keys = grp['keys']
             for a in grp['athletes']:
-                s = dict(zip(keys, a.get('stats', []))); out.append(dict(team=tid, name=a['athlete']['displayName'], starter=a.get('starter'), min=s.get('minutes'), pts=s.get('points'), reb=s.get('rebounds'), ast=s.get('assists'), dnp=a.get('didNotPlay')))
+                s = dict(zip(keys, a.get('stats', []))); out.append(dict(team=tid, id=a['athlete']['id'], name=a['athlete']['displayName'], starter=a.get('starter'), min=s.get('minutes'), pts=s.get('points'), reb=s.get('rebounds'), ast=s.get('assists'), dnp=a.get('didNotPlay')))
     json.dump(dict(home=[c['team']['id'] for c in j['header']['competitions'][0]['competitors'] if c['homeAway'] == 'home'][0], players=out), open(fn, 'w')); time.sleep(0.15)
 print('done')
