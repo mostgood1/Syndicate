@@ -1332,7 +1332,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### ncaaf-number-rebuild — OPEN — opened 2027-01-01 — session 0f84086d-88f2-509b-a713-0023a5835a7c
 - Area: ncaaf-games
 - Goal: Rebuild the college football pregame number (play/drive-based ratings, joint schedule adjustment, totals split), walk-forward graded vs CFBD Elo, SP+ and the close; everything off until Amyn has seen the result
-- Files: scripts/ncaaf_rating_lab.py (NEW), scripts/ncaaf_rating_grade.py (NEW), tests/test_ncaaf_rating_lab.py (NEW), .syndicate/findings_2027-01-01_ncaaf_number_rebuild.md (NEW)
+- Files: scripts/ncaaf_rating_lab.py (NEW), scripts/ncaaf_rating_grade.py (NEW), tests/test_ncaaf_rating_lab.py (NEW), .syndicate/findings_2027-01-01_ncaaf_number_rebuild.md (NEW), scripts/ncaaf_rating_crossseason.py (NEW), scripts/ncaaf_total_lab.py (NEW), scripts/ncaaf_profile_ab.py (NEW), scripts/ncaaf_total_target_measure.py (NEW), syndicate/features/ncaaf/total_target.py (NEW), tests/test_ncaaf_total_target.py (NEW), scripts/generate_smartsim2_ncaaf_projections.py
 - Hypothesis: Drive-efficiency ratings with a joint schedule adjustment and a fading preseason prior beat the current points-per-game ridge blend on walk-forward 2023-2025 margin MAE
 - Falsification test: No step beats the one before it by the written pass mark out of sample
 - Verification: Walk-forward MAE with game-clustered bootstrap CIs, 2026 checked once
