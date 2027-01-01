@@ -1,0 +1,103 @@
+/* The Syndicate live desk. Layout B: list on the left, ask.js's own game card on the right (computer);
+   one column with the card under the tapped row (phone). Sized by the desk's own width, not the window. */
+.sy-desk { container-type: inline-size; margin: 12px 0 18px; min-width: 0; }
+.sy-desk, .sy-desk * { box-sizing: border-box; min-width: 0; }
+.sy-desk__kicker { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 6px; }
+.sy-desk__grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 900px) {
+  .sy-desk__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .sy-desk__panel { position: sticky; top: 8px; }
+}
+.sy-desk__list { display: flex; flex-direction: column; gap: 8px; }
+@container (min-width: 900px) { .sy-desk__panel { max-height: calc(100vh - 90px); overflow-y: auto; } }
+.sy-desk__head { font-size: 15px; margin: 0 0 2px; }
+.sy-desk__empty, .sy-desk__more { font-size: 13px; opacity: .75; padding: 6px 2px; }
+.sy-desk__row { display: grid; gap: 2px; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.sy-desk__row:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.sy-desk__row.is-on { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6 inset; }
+.sy-desk__top { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; opacity: .85; }
+.sy-desk__title { font-weight: 600; }
+.sy-desk__score { font-variant-numeric: tabular-nums; }
+.sy-desk__line { font-size: 13px; opacity: .85; }
+.sy-desk__flag { padding: 0 8px; border-radius: 999px; background: rgba(128,128,128,.25); }
+.sy-desk__flag--qualifies { background: rgba(34,197,94,.25); }
+.sy-desk__flag--weaker, .sy-desk__flag--close { background: rgba(234,179,8,.25); }
+.sy-desk__flag--fails_fanatics { background: rgba(239,68,68,.22); }
+.sy-desk__panel { min-width: 0; }
+.sy-desk__list > #aqCollege { margin: 4px 0 6px; }
+.sy-desk__clock { font-weight: 600; }
+.sy-desk__run { font-size: 13px; color: #b45309; }
+.sy-desk__age { font-size: 12px; opacity: .65; }
+.sy-desk__bets { margin: 0 0 12px; display: grid; gap: 8px; }
+.sy-desk__bets[hidden] { display: none; }
+.sy-desk__bet { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #3b82f6; border-radius: 10px; overflow-wrap: anywhere; }
+.sy-desk__alert { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #16a34a; background: rgba(34,197,94,.10); border-radius: 10px; overflow-wrap: anywhere; }
+.sy-desk__go { justify-self: start; padding: 6px 12px; border: 1px solid #16a34a; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sy-desk__note { font-size: 12.5px; opacity: .75; padding: 2px 2px 6px; }
+.sy-desk__more2 { font-size: 13px; opacity: .85; }
+.sy-desk__alert.is-old { border-color: rgba(128,128,128,.5); background: rgba(128,128,128,.10); opacity: .75; }
+.sy-desk__oldtag { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af; }
+.sy-desk__funnel { display: grid; gap: 6px; margin: 0 0 12px; }
+.sy-desk__funnel[hidden] { display: none; }
+.sy-desk__fun { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@container (max-width: 520px) { .sy-desk__fun { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sy-desk__stage { display: grid; text-align: left; padding: 8px; border: 1px solid rgba(128,128,128,.35); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.sy-desk__stage b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.sy-desk__stage.is-on { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6 inset; }
+.sy-desk__stage.is-zero b { opacity: .55; }
+.sy-desk__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sy-desk__chip { padding: 3px 10px; border: 1px solid rgba(128,128,128,.4); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.sy-desk__chip.is-on { border-color: #3b82f6; background: rgba(59,130,246,.18); }
+.sy-desk__fan { font-weight: 600; opacity: 1; }
+.sy-desk--funnel #aqFunnel, .sc:has(.sy-desk--funnel) #aqFunnel { display: none; }
+.sy-desk__fbody { display: grid; gap: 8px; }
+
+.sy-desk__pill { justify-self: start; width: fit-content; padding: 1px 10px; border-radius: 999px; background: rgba(128,128,128,.25); font-size: 11.5px; }
+.sy-desk__betline { font-weight: 600; font-size: 14.5px; }
+.sy-desk__note--bad { color: var(--gold, #ffbf69); }
+.sy-desk__alerted { color: #16a34a; }
+.sy-desk__moves { color: var(--gold, #ffbf69); }
+
+.sy-desk__res--won { color: #4ade80; }
+.sy-desk__res--lost { color: #f87171; }
+
+/* The page is capped at 760px by scenario.css (.sc). With the desk on, let it widen so the 900px container query can fire and the read panel sits beside the list.
+   Desk off: this rule matches nothing and the page is unchanged. */
+.sc:has(.sy-desk) { max-width: 1400px; }
+
+/* 1231c: the page opens on answers. The long intro shrinks to the title; the Ask box stays in view; the left column carries alerts, bets, live and next games,
+   with the read panel at the top right from the start (computer) and one column on a phone. Desk off: none of these match. */
+.sy-desk__left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sy-desk__left .sy-desk__bets { margin: 0; }
+.sy-desk__row--next .sy-desk__flag { background: rgba(128,128,128,.22); }
+.sy-desk__funnel { margin: 0 0 8px; }
+.sy-desk__stage { padding: 5px 8px; }
+.sy-desk__stage b { font-size: 17px; }
+.sc:has(.sy-desk) .hero .kicker, .sc:has(.sy-desk) .hero .sub { display: none; }
+.sc:has(.sy-desk) .hero h1 { font-size: 1.15rem; margin: 0 0 6px; }
+.sc:has(.sy-desk) .hero .ask { position: sticky; bottom: 0; z-index: 20; background: #08131f; padding: 8px; margin: 8px -6px 0; border-top: 1px solid rgba(132, 166, 196, .3); flex-wrap: nowrap; align-items: center; gap: 6px; }
+.sc:has(.sy-desk) { padding-bottom: 150px; }
+.sc:has(.sy-desk) .hero .ask input { min-height: 40px; }
+.sc:has(.sy-desk) .hero .ask button { min-height: 40px; padding: 6px 12px; }
+.sc:has(.sy-desk) .hero .ask button.alt { font-size: 12px; padding: 4px 8px; white-space: nowrap; }
+.sc:has(.sy-desk) .cp-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.sc:has(.sy-desk) .cp-tabs button { flex: 0 0 auto; white-space: nowrap; }
+.sy-desk__oldgames { margin-top: 16px; font-size: 13px; opacity: .85; }
+.sy-desk__row { gap: 1px; padding: 8px 10px; }
+.sy-desk [hidden] { display: none !important; }
+.sy-desk__chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+.sy-desk__chips .sy-desk__chip { flex: 0 0 auto; white-space: nowrap; }
+.sy-desk__logo { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.sy-desk__top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sy-desk__ticket { display: none; }
+@media (max-width: 600px) {
+  .sy-desk__ticket { display: inline-block; justify-self: end; font-size: 12px; padding: 3px 10px; min-height: 0; margin: 0 0 6px auto; }
+  .sc:has(.sy-desk) .hero .ask button.alt { display: none; }
+}
+.sy-desk__team { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; }
+.sy-desk__logo--none { display: inline-block; }
+.sy-desk__reason { font-weight: 400; opacity: .9; }
+.sy-desk__reason--ph { display: none; }
+@container (max-width: 600px) { .sy-desk__reason { display: none; } .sy-desk__reason--ph { display: inline; } }
+.sy-desk__at { margin: 0 8px 0 0; opacity: .7; }
+.sy-desk__flag--watch { background: rgba(59,130,246,.22); }
