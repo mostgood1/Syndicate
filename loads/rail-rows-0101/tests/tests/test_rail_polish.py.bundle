@@ -69,8 +69,8 @@ def test_run_note_harness():
 
 def test_the_prices_label_column_never_collapses_or_breaks_a_word():
     # The one-letter-per-line "P-r-i-c-e-s" column came from an auto/auto price pair squeezing a 1fr label column to nothing.
-    m = re.search(r"#board-game-cards \.game-mini-card__books \{[^}]*grid-template-columns: ([^;]+);", CSS)
-    assert m and m.group(1).strip() == "max-content minmax(0,1fr) minmax(0,1fr)"
+    found = re.findall(r"#board-game-cards \.game-mini-card__books \{[^}]*grid-template-columns: ([^;]+);", CSS)
+    assert found and found[-1].strip() == "max-content minmax(0,1fr) minmax(0,1fr)"     # the last rule wins
     assert re.search(r"game-mini-card__books-bet[^{]*\{[^}]*white-space: nowrap", CSS)
     assert re.search(r"game-mini-card__books-h[^{]*\{[^}]*white-space: nowrap", CSS)
     assert ".game-mini-card__books--none" in CSS
