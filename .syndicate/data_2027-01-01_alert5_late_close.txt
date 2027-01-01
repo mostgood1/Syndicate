@@ -1,0 +1,12 @@
+nba last 4 min, margin<=8, gap 5+, under, fresh              too few (6 games)
+nba last 4 min, margin<=8, gap 5+, under, seen after         too few (4 games)
+nba last 4 min, margin<=8, gap 5+, over, fresh               too few (8 games)
+nba last 4 min, margin<=8, gap 5+, over, seen after          too few (6 games)
+ncaab last 4 min, margin<=8, gap 5+, under, fresh            games   15 hit 0.400 return  -26.4% [-63.7,+21.6]
+ncaab last 4 min, margin<=8, gap 5+, under, seen after       too few (7 games)
+ncaab last 4 min, margin<=8, gap 5+, over, fresh             games   14 hit 0.714 return  +34.6% [-17.1,+75.5]
+ncaab last 4 min, margin<=8, gap 5+, over, seen after        too few (6 games)
+wncaab last 4 min, margin<=8, gap 5+, under, fresh           too few (3 games)
+wncaab last 4 min, margin<=8, gap 5+, under, seen after      too few (1 games)
+wncaab last 4 min, margin<=8, gap 5+, over, fresh            too few (0 games)
+wncaab last 4 min, margin<=8, gap 5+, over, seen after       too few (0 games)
