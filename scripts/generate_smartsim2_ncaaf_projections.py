@@ -1612,6 +1612,7 @@ def build_projection(
     # OWN-DATA TOTAL TARGET (`ncaaf-number-rebuild`, default OFF): after the close anchor, which takes precedence
     # (line-based), before the margin anchor. Off -> nothing below runs and the output is byte-identical.
     _target_mode = _total_target.target_mode()
+    _hold_base_margin: float | None = None
     if _target_mode != "off" and close_alpha <= 0.0:
         def _pilot_mean_total_sym(shift: float) -> float:
             # Same neutral-site swap as the real seeds, so a neutral game's pilot total does not depend on the label.
@@ -1633,6 +1634,26 @@ def build_projection(
                 pilot_totals.append(pilot.final_score["home"] + pilot.final_score["away"])
             return statistics.fmean(pilot_totals)
 
+        if _total_target.hold_margin_enabled() and _margin_anchor_alpha() <= 0.0:
+            # HOLD THE MARGIN. Adding equal offense to both sides is not margin-neutral in a lopsided game (measured:
+            # the margin moved 1.3 on average and 5.3 at worst, against 0.7-0.8 / 2.8 for pure seed noise). So play the
+            # UNSHIFTED game on the same seeds first, and after the shifted run translate every seed's margin by the
+            # difference of the two means. Total and spread are kept; win chance is recomputed from the moved margins.
+            _hold_margins = []
+            for _s in range(1, seeds + 1):
+                if symmetric and _s % 2 == 0:
+                    _o = simulate_game(SmartSim2SimulationInput(
+                        feature_generation_payload=_swapped_payload, home_team=away_team, away_team=home_team,
+                        seed=_s, home_offense_rating=away_off, home_defense_rating=away_def,
+                        away_offense_rating=home_off, away_defense_rating=home_def), profile=NCAAF_CALIBRATION_PROFILE)
+                    _hold_margins.append(_o.final_score["away"] - _o.final_score["home"])
+                else:
+                    _o = simulate_game(SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload, home_team=home_team, away_team=away_team,
+                        seed=_s, home_offense_rating=home_off, home_defense_rating=home_def,
+                        away_offense_rating=away_off, away_defense_rating=away_def), profile=NCAAF_CALIBRATION_PROFILE)
+                    _hold_margins.append(_o.final_score["home"] - _o.final_score["away"])
+            _hold_base_margin = statistics.fmean(_hold_margins)
         if _target_mode == "flat":
             # A CONSTANT rating shift (no pilot, so no pilot noise): `flat_shift_points` / INITIAL_SLOPE.
             _flat = _total_target.flat_shift_points()
@@ -1757,6 +1778,11 @@ def build_projection(
 
     if symmetric:
         rating_source += "+neutral_site_symmetric"
+    if _hold_base_margin is not None:
+        _delta = _hold_base_margin - statistics.fmean(h - a for h, a in zip(home_scores, away_scores))
+        home_scores = [h + _delta / 2.0 for h in home_scores]
+        away_scores = [a - _delta / 2.0 for a in away_scores]
+        print(f"[ncaaf_total_target] game={game_id} hold_margin delta={_delta:+.3f}", flush=True)
     margins = [h - a for h, a in zip(home_scores, away_scores)]
     totals = [h + a for h, a in zip(home_scores, away_scores)]
     home_win_rate = sum(1 for m in margins if m > 0) / seeds

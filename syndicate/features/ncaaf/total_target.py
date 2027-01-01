@@ -113,3 +113,14 @@ def own_target(table: dict[str, Any] | None, home: str, away: str, norm: Callabl
     if not h or not a or h[2] < MIN_GAMES or a[2] < MIN_GAMES:
         return None
     return (h[0] + a[1]) / 2.0 + (a[0] + h[1]) / 2.0
+
+
+HOLD_ENV = "SYNDICATE_NCAAF_TOTAL_TARGET_HOLD_MARGIN"
+
+
+def hold_margin_enabled(environ=None) -> bool:
+    """Inside a non-off mode, keep each game's mean margin at what the unshifted sim gives (default ON; `=off`
+    restores the raw shifted margin). Irrelevant while the mode is off."""
+    import os
+    src = os.environ if environ is None else environ
+    return str(src.get(HOLD_ENV) or "on").strip().lower() not in {"0", "false", "no", "off"}

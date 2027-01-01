@@ -19,8 +19,14 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--flat", type=float, default=2.3)
     ap.add_argument("--seeds", type=int, default=300)
+    ap.add_argument("--seed-offset", type=int, default=0, help="EVEN number added to every sim seed (noise check)")
+    ap.add_argument("--modes", default="off,flat,own")
     a = ap.parse_args()
+    import dataclasses
     import scripts.generate_smartsim2_ncaaf_projections as gen
+    if a.seed_offset:
+        _sim = gen.simulate_game
+        gen.simulate_game = lambda inp, **kw: _sim(dataclasses.replace(inp, seed=inp.seed + a.seed_offset), **kw)
     from syndicate.features.ncaaf import total_target as tt
 
     blend = json.loads(a.blend.read_text())["weeks"]
@@ -38,7 +44,7 @@ def main():
         table = tt.build_team_table(allg, season=2026, asof_iso=asof, norm=gen.norm)
         goal = tt.own_target(table, g["home"], g["away"], gen.norm)
         row = {"goal": goal}
-        for mode in ("off", "flat", "own"):
+        for mode in a.modes.split(","):
             os.environ.pop(tt.MODE_ENV, None)
             if mode != "off":
                 os.environ[tt.MODE_ENV] = mode

@@ -109,3 +109,16 @@ def test_close_anchor_takes_precedence(monkeypatch):
     base_anchor_only = _proj(seeds=60, market_total=None)
     monkeypatch.delenv(tt.MODE_ENV)
     assert _proj(seeds=60, market_total=None).total_mean == base_anchor_only.total_mean
+
+
+def test_hold_margin_pins_the_mean_margin_to_the_unshifted_sim(monkeypatch):
+    base = _proj()
+    monkeypatch.setenv(tt.MODE_ENV, "flat")
+    monkeypatch.setenv(tt.FLAT_ENV, "6")
+    held = _proj()
+    assert abs(held.margin_mean - base.margin_mean) < 0.01           # held exactly (rounding only)
+    assert held.total_mean > base.total_mean + 1.0                    # and the total still moved
+    monkeypatch.setenv(tt.HOLD_ENV, "off")
+    raw = _proj()
+    assert raw.total_mean == pytest.approx(held.total_mean, abs=0.01)  # same total either way
+    assert abs(raw.margin_mean - base.margin_mean) > 0.01              # REACHABLE: off != on
