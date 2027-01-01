@@ -1,12 +1,17 @@
 {
   "name": "season-fix-0101",
   "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
-  "overlays": {},
+  "overlays": {
+    "scripts/run_refresh_worker.py": "c41d212841e6d7f03615bddee1dd38f457c7a087",
+    "scripts/refresh_odds_sources.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_ncaaf_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_nfl_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a"
+  },
   "betting_change": false,
   "files": [
     {
       "path": "syndicate/features/shared/football_season.py",
-      "new_sha256": "0df957aff7f867c935b04089f0883f8a230a234b4a6ced9e3eb01fb7fde6ce34",
+      "new_sha256": "681dad1b9d196477f9418732ade47f4a68564b202d176cfc725ea6a1c176c181",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
