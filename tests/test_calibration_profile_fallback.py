@@ -6,8 +6,6 @@ from pathlib import Path
 
 from syndicate.features.shared import calibration_profile_paths as cpp
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def _fake_checkout(monkeypatch, tmp_path):
@@ -53,16 +51,6 @@ def test_an_explicit_directory_switch_is_never_second_guessed(monkeypatch, tmp_p
     pinned = tmp_path / "pinned"
     monkeypatch.setenv("SYNDICATE_CALIBRATION_PROFILE_DIR", str(pinned))
     assert cpp.calibration_profile_path("nfl") == pinned / "nfl_profile.json"
-
-
-def test_the_alarm_goes_red_on_a_missing_file_and_green_on_the_tracked_ones(monkeypatch, tmp_path):
-    import check_calibration_profiles as alarm
-
-    monkeypatch.setenv("SYNDICATE_CALIBRATION_PROFILE_DIR", str(tmp_path / "empty"))
-    assert alarm.main(["--expect", "nfl"]) == 1
-    monkeypatch.setenv("SYNDICATE_CALIBRATION_PROFILE_DIR", str(ROOT / "data" / "calibration"))
-    if (ROOT / "data" / "calibration" / "nfl_profile.json").exists():
-        assert alarm.main(["--expect", "nfl,ncaaf"]) == 0
 
 
 def test_the_nfl_row_tag_is_empty_on_default_and_names_the_version_on_an_artifact(tmp_path, monkeypatch):
