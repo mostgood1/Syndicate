@@ -193,3 +193,14 @@ Kinds: history_l5 and history_l10. s = `stat_season` if `games_prior_season` >= 
 Family: 2 tests per sport, Holm at 0.05 within the sport, one-sided positive. Unit, outcome, bootstrap (2,000 draws, game-clustered, seed 20270101), halves, side-bias report and PASS/FAIL rules: as the NBA `history` section. A pass is read once on the forward holdout (games from 2027-01-01).
 Smallest visible effect is stated from the fire counts when the features are counted, before any outcome (the fit script prints counts first, then outcomes).
 Tries: NHL +2, NFL +2 (ledger updated).
+
+### NHL and NFL `history` result (training files; `scripts/sport_reason_fit_history_nhl_nfl.py`; run 2027-01-01 ~06:50Z)
+Fire counts printed before outcomes: NHL l5 26,777 and l10 26,513 of 42,285 plays; NFL l5 2,671 and l10 2,691 of 6,598. Side bias: NHL overs finish -1.51 points, NFL -0.38.
+| sport / kind | fires | games | win | added | 95% interval | p | Holm p | halves | DK / best | registered verdict | price-matched (audit) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| NHL l5 | 26,777 | 512 | 69.6% | +1.98 | +1.35 to +2.57 | .000 | .000 | +2.48/+1.50 | -4.8% / -2.4% | PASS | -0.05 [-0.70, +0.56] |
+| NHL l10 | 26,513 | 512 | 69.9% | +2.02 | +1.39 to +2.63 | .000 | .000 | +2.70/+1.39 | -4.7% / -2.3% | PASS | +0.18 [-0.44, +0.79] |
+| NFL l5 | 2,671 | 128 | 51.3% | -0.13 | -2.34 to +2.00 | .54 | .57 | -3.73/+1.47 | -6.0% / -3.1% | CAN'T TELL | -2.43 |
+| NFL l10 | 2,691 | 128 | 52.1% | +0.57 | -1.64 to +2.77 | .29 | .57 | -4.14/+2.63 | -4.7% / -1.8% | CAN'T TELL | -0.60 |
+By side (bias-adjusted): NHL unders +1.1 (l5) and +1.2 (l10), overs +1.9; NFL unders +1.4 (l5) and +2.6 (l10), overs -0.7 and -0.3.
+Reading: NHL passes the registered rule, but it is not a finding. About 72% of the fires are unders, mostly on low lines, and the price-matched audit (same market, line, side and chance bucket, against plays that did not fire) is about zero (-0.05 and +0.18). The pass is the price mix of the fires, the same trap as the NBA combined score. The audit was added after the registered result was read, so it is disclosed as an audit and not as part of the rule. Returns are negative at the books (-4.7% DK, -2.3% best). NFL: can't tell, the two halves disagree in sign and the audit is negative. No weight is recorded and no forward test is registered for either. Windows 20 and "vs opponent" are untested for NHL and NFL (no logs in the tables): a gap.
