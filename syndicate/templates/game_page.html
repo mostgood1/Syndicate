@@ -165,18 +165,20 @@
     </div>
     <aside>
       <div class="desk-only">{{ college_block(g, 'out') }}</div>
+      {% if g.record_box %}<h2>How we have done <small>our pregame record</small></h2>
+      <div class="card">{% for l in g.record_box %}<div class="row"><div><span class="sub">{{ l }}</span></div></div>{% endfor %}</div>{% endif %}
       {% if g.teams.away.top or g.teams.home.top %}
       <h2>Players <small>by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list{% else %}, from our sim file{% endif %}</small></h2>
       <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>
       {% endif %}
-      {% set has_info = g.records.away or g.records.home or g.box_pending or g.box or g.news or (g.college and g.college.weather) or not g.college %}
+      {% set has_info = g.records.away or g.records.home or g.box_pending or g.box or g.news or (g.college and g.college.weather) or (not g.college and sport not in ('ncaab', 'wncaab')) %}
       {% if has_info %}<h2>Game info</h2>
       <div class="card" style="padding:10px 16px">
         {% if g.records.away or g.records.home %}<div class="row"><div><b>Standings</b>{% for side in ['away','home'] %}{% set r = g.records[side] %}{% if r %}<span class="sub">{{ g[side + '_short'] }} {{ r.overall }}{% if r.streak %} · {{ r.streak }}{% endif %}{% if r.last10 %} · last 10: {{ r.last10 }}{% endif %}{% if r.seed %} · seed {{ r.seed }}{% endif %}</span>{% endif %}{% endfor %}</div></div>{% endif %}
         {% if g.box_pending %}<div class="row"><div><b>Box score</b><div class="note">Box score has not reached this page yet.</div></div></div>{% endif %}{% if g.box %}<div class="row"><div><b>Box score</b><table style="margin-top:6px"><tr><th></th><th>{{ g.away_code }}</th><th>{{ g.home_code }}</th></tr>{% for r in g.box %}<tr><td>{{ r.label }}</td><td>{{ r.away }}</td><td>{{ r.home }}</td></tr>{% endfor %}</table></div></div>{% endif %}
         {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub">{% if n.label %}{{ n.label }}: {% endif %}<a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
         {% if g.college %}{% set c = g.college %}{% if c.weather %}<div class="row"><div><b>Weather</b><span class="sub">{% if c.weather.venue %}{{ c.weather.venue }}: {% endif %}{{ c.weather.text }}{% if c.weather.short %}. {{ c.weather.short }}{% endif %}</span>{% if c.weather.at %}<div class="note">Forecast collected {{ c.weather.at }}.</div>{% endif %}</div></div>{% endif %}
-        {% else %}<div class="dash">Who is out (shown only when two sources agree; none yet)</div>{% endif %}
+        {% elif sport not in ('ncaab', 'wncaab') %}<div class="dash">Who is out (shown only when two sources agree; none yet)</div>{% endif %}
       </div>
       {% endif %}
       <h2>Your bets on this game</h2>
