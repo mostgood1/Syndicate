@@ -8,6 +8,7 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function price(p) { return p == null ? "-" : (p > 0 ? "+" + p : String(p)); }
   function line(a) {
+    if (a.detail) return a.detail;
     var t = [];
     if (a.fanatics) t.push("Fanatics " + a.fanatics.line + ", under " + price(a.fanatics.under));
     if (a.alt) t.push(a.alt.book + " " + a.alt.line + ", under " + price(a.alt.under) + (a.alt.outlier ? " (may move soon)" : ""));
@@ -21,7 +22,7 @@
   function notify(a) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     var seen = get(NOTIFIED); if (seen.indexOf(a.key || a.id) >= 0) return; seen.push(a.key || a.id); put(NOTIFIED, seen);
-    var title = a.title, opts = { body: line(a) + (a.rule === "blowout_under_w" ? ". Fanatics has no women's lines. Not a bet call." : ". Fanatics first. Not a bet call."), tag: (a.key || a.id), data: { link: a.link } };
+    var title = a.title, opts = { body: line(a) + (a.detail ? ". Not a bet call." : a.rule === "blowout_under_w" ? ". Fanatics has no women's lines. Not a bet call." : ". Fanatics first. Not a bet call."), tag: (a.key || a.id), data: { link: a.link } };
     function direct() {      // desktop browsers; Chrome on Android refuses this constructor, so it ends here quietly
       try { var n = new Notification(title, opts); n.onclick = function () { window.focus(); location.href = a.link; }; } catch (e) { /* no notification possible here: the banner still shows */ }
     }
@@ -49,7 +50,9 @@
     open.forEach(function (a) {
       var row = el("div", "syn-alert"); row.style.cssText = "background:#10343a;color:#e8fff8;border-bottom:2px solid #4fe0c0;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
       var t = el("div", null); t.style.flex = "1 1 260px";
-      var h = el("strong", null, a.title); t.appendChild(h); t.appendChild(el("div", null, line(a))); row.appendChild(t);
+      var h = el("strong", null, a.parts ? "" : a.title);
+      if (a.parts) a.parts.forEach(function (p) { var sp = el("span", null, p.t); if (p.b) { sp.style.fontWeight = "900"; sp.style.fontSize = "1.15em"; sp.style.color = "#fff"; } h.appendChild(sp); });
+      t.appendChild(h); t.appendChild(el("div", null, line(a))); row.appendChild(t);
       var open_ = el("a", null, "Open the game card"); open_.href = a.link; open_.style.cssText = "color:#8ff5dc;font-weight:700"; row.appendChild(open_);
       var x = el("button", null, "Dismiss"); x.type = "button"; x.style.cssText = "background:none;border:1px solid #4fe0c0;color:#e8fff8;border-radius:8px;padding:4px 10px";
       x.onclick = function () { var d = get(DISMISS); d.push(a.key || a.id); put(DISMISS, d); paint(r); }; row.appendChild(x);

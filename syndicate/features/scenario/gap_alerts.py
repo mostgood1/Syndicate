@@ -20,7 +20,12 @@ from pathlib import Path
 GAP_MIN = 5.0                      # the default in every league (Amyn's number); the page can set 5, 7 or 10 per league
 THRESHOLDS = (5.0, 7.0, 10.0)
 GROW = 3.0
-FRESH_S = 120.0
+FRESH_S = 90.0                     # a book line older than this (seen-age) is not compared
+REGROW = 2.0                       # the same game and direction alerts again only if the gap grew by this much ...
+REMOVE = 3.0                       # ... or the market line moved by this much
+FOUL_MARGIN = 8
+FOUL_LEFT_S = 240.0
+HALF_SEEN: dict = {}               # game id -> when this process first saw it at the half (the book must post a line after that)
 EVIDENCE_MAX_AGE_S = 200.0         # a re-simulation refreshes about every 3 minutes; the age is always shown in the alert
 TAIL_BYTES = 700_000
 SPORTS = {"nba": "nbalive", "ncaab": "ncaamb", "wncaab": "ncaaw"}      # evidence folder -> slate key
@@ -144,10 +149,43 @@ def threshold_for(root, league: str) -> float:
     return v if v in THRESHOLDS else GAP_MIN
 
 
+def _line_age(r: dict):
+    return r.get("seen_age_s") if r.get("seen_age_s") is not None else r.get("age_s")
+
+
+def at_half(sport: str, state: dict, seg: str, now: float, gid, rows):
+    """(is_halftime, hold): at the end of the first half the alert is labelled Halftime and held until the chosen book has posted a line after the break began."""
+    per, left = int((state or {}).get("period") or 0), _num((state or {}).get("clockSeconds"))
+    end_first = (per == 1 and sport == "ncaab") or (per == 2 and sport != "ncaab")
+    if not (end_first and left is not None and left <= 0.5):
+        HALF_SEEN.pop(str(gid), None)
+        return False, False
+    first = HALF_SEEN.setdefault(str(gid), now)
+    return True, not any(r.get("age_s") is not None and r["age_s"] <= now - first for r in rows)
+
+
+def _foul_note(item: dict, direction: str) -> str:
+    st = item["state"]
+    try:
+        margin = abs(float(item["home_pts"]) - float(item["away_pts"]))
+        left = float(st.get("clockSeconds") or 0)
+        per = int(st.get("period") or 0)
+    except (TypeError, ValueError):
+        return ""
+    last = per >= (2 if item["sport"] == "ncaab" else 4)
+    if direction == "under" and last and left <= FOUL_LEFT_S and margin <= FOUL_MARGIN:
+        return " Late fouling can push this up: our number does not count end-game fouling."
+    return ""
+
+
 def alert_for(item: dict, now: float) -> dict | None:
-    """item: {sport, league, id, away, home, away_pts, home_pts, clock, state, seg, ours, ours_label, rows}. The alert for it, or None."""
+    """item: {sport, league, id, away, home, away_pts, home_pts, clock, state, seg, ours, ours_label, rows}. The alert for it, or None.
+    Not sent when our number is older than EVIDENCE_MAX_AGE_S, when the book line's age is over FRESH_S, or at the half until the book has posted a new line."""
     seg = item["seg"]
     if held(item["sport"], item["state"], seg) or not segment_open(item["sport"], item["state"], seg):
+        return None
+    oage = item.get("ours_age_s")
+    if oage is None or oage > EVIDENCE_MAX_AGE_S:
         return None
     pick = pick_market(item["rows"])
     if not pick:
@@ -157,21 +195,44 @@ def alert_for(item: dict, now: float) -> dict | None:
     thr = float(item.get("threshold") or GAP_MIN)
     if abs(gap) < thr:
         return None
+    half, hold = at_half(item["sport"], item["state"], seg, now, item["id"], [row])
+    if hold:
+        return None
     direction = "over" if gap > 0 else "under"
-    lvl = level_of(gap, thr)
     book = book_label(row, tier)
     price = row.get("over" if direction == "over" else "under")
     price_txt = f", {direction} {int(price):+d}" if price is not None else ""
+    lage = _line_age(row)
+    chk = f"checked {int(lage)} s ago" if lage is not None else "check time unknown"
     score = f"{item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}"
     word = "above" if gap > 0 else "below"
-    text = (f"{SEG_LABEL[seg]} total: our number {float(item['ours']):.1f} ({item['ours_label']}), {book} line {float(row['line']):g}{price_txt}. Our number is {abs(gap):.1f} points {word} the line (it leans {direction}). "
+    ours_s, line_s = f"{float(item['ours']):.1f}", f"{float(row['line']):g}"
+    lead = f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours {ours_s} vs Market {book} {line_s}"
+    text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the line (it leans {direction}). {score}, {item['clock']}. "
             f"{'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
-            f"Our number is {float(item.get('ours_age_s') or 0):.0f} seconds old. Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup). Not a bet call. Display only.")
-    return {"rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}:{lvl}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
+            f"Worth a look, at Watch level: this rule has no measured record yet, and a gap can mean the market knows something we do not (an injury, a lineup).{_foul_note(item, direction)} Not a bet call. Display only.")
+    parts = [{"t": f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours ", "b": False}, {"t": ours_s, "b": True}, {"t": f" vs Market {book} ", "b": False}, {"t": line_s, "b": True}, {"t": f" ({direction}{price_txt.replace(', ' + direction, '')}), {item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}, {item['clock']}", "b": False}]
+    return {"rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
+            "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
             "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1),
-            "threshold": thr, "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "fanatics": None, "alt": None,
-            "title": f"Our number vs the market ({SEG_LABEL[seg]}): {score}, {item['clock']}", "text": text,
-            "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
+            "threshold": thr, "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "book_key": row.get("book"), "line_age_s": lage, "ours_age_s": round(float(oage)), "fanatics": None, "alt": None,
+            "title": f"{lead} ({direction}), {score}, {item['clock']}", "parts": parts, "detail": f"{book} {line_s}{price_txt}, {chk}; our number {float(oage):.0f} s old",
+            "text": text, "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
+
+
+def regrow(last: dict | None, a: dict) -> bool:
+    """A second alert for the same game, segment and direction only when the gap grew by REGROW or the market line moved by REMOVE."""
+    if not last:
+        return True
+    return abs(float(a["gap"])) - abs(float(last.get("gap") or 0)) >= REGROW or abs(float(a["line"]) - float(last.get("line") or 0)) >= REMOVE
+
+
+def gkey_of(a: dict) -> str:
+    """The game-segment-direction key; alerts stored before it existed end in a level number that is dropped."""
+    if a.get("gkey"):
+        return a["gkey"]
+    k = str(a.get("key") or "")
+    return k.rsplit(":", 1)[0] if k.count(":") >= 5 else k
 
 
 # ---- reading the live files (the alert job only; the web never reads the evidence file)
@@ -402,7 +463,7 @@ def lead_under_alert(item: dict, now: float) -> dict | None:
     text = (f"{PAPER}. Lead {lead}; our live total {float(item['ours']):.1f} is {gap:.1f} under the middle of the books' lines ({mid:g}, {len(mids)} US sportsbooks). "
             f"{book} total {float(row['line']):g}{price_txt}. Not Fanatics (our feed has no Fanatics women's lines): check your {book} screen. Watch level, a paper test and not a proven rule. Not a bet call. Display only.")
     return {"rule": "women_lead_under", "key": f"women_lead_under:{item['league']}:{item['id']}", "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
-            "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": "g", "direction": "under", "gap": round(gap, 1),
+            "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": "g", "direction": "under", "gap": round(gap, 1), "lead": lead, "league": item["league"],
             "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "fanatics": None, "alt": {"book": book, "line": float(row["line"]), "under": under, "outlier": False},
             "title": f"Women's lead {lead}, our total under the books: {score}, {item['clock']}", "text": text, "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
 

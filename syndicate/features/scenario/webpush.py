@@ -125,7 +125,7 @@ def valid_subscription(sub) -> bool:
         return False
 
 
-def subscribe(root, sub: dict) -> dict:
+def subscribe(root, sub: dict, ua: str = "") -> dict:
     """Keep one phone's subscription (by endpoint). Only while push is switched on. Never returns the stored endpoints."""
     if not enabled(root):
         return {"ok": False, "why": "off"}
@@ -133,8 +133,12 @@ def subscribe(root, sub: dict) -> dict:
         return {"ok": False, "why": "bad subscription"}
     p = _dir(root) / SUBS
     subs = _load(p) or []
-    subs = [s for s in subs if s.get("endpoint") != sub["endpoint"]]
-    subs.append({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["keys"]["p256dh"], "auth": sub["keys"]["auth"]}, "added": time.time()})
+    import hashlib
+    uah = hashlib.sha256(str(ua or "").encode("utf-8")).hexdigest()[:16] if ua else None
+    host = urlparse(sub["endpoint"]).netloc
+    # a new sign-up from the same phone (same browser identity, same push service) replaces the older one, so one alert is one message
+    subs = [s for s in subs if s.get("endpoint") != sub["endpoint"] and not (uah and s.get("ua") == uah and urlparse(str(s.get("endpoint") or "")).netloc == host)]
+    subs.append({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["keys"]["p256dh"], "auth": sub["keys"]["auth"]}, "added": time.time(), **({"ua": uah} if uah else {})})
     subs = subs[-MAX_SUBS:]
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(subs), encoding="utf-8")

@@ -11,14 +11,15 @@ from syndicate.features.scenario import gap_alerts as GA
 def _item(ours=150.0, sport="wncaab", per=3, left=300, rows=None, seg="g"):
     rows = rows if rows is not None else [{"book": "fanatics", "line": 142.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]
     return {"sport": sport, "league": "ncaaw", "id": "7", "away": "A", "home": "B", "away_pts": 60, "home_pts": 55, "clock": "Q3 5:00", "state": {"period": per, "clockSeconds": left},
-            "seg": seg, "ours": ours, "ours_label": "the live re-simulation", "rows": rows}
+            "seg": seg, "ours": ours, "ours_label": "the live re-simulation", "ours_age_s": 30.0, "rows": rows}
 
 
 def test_gap_of_five_or_more_fires_and_names_everything():
     a = GA.alert_for(_item(), 1000.0)
     assert a and a["direction"] == "over" and a["gap"] == 7.5 and a["primary"] == "Fanatics" and a["level"] == "watch"
-    for must in ("our number 150.0", "Fanatics line 142.5", "over -110", "7.5 points above", "no measured record yet", "Not a bet call"):
+    for must in ("Ours 150.0 vs Market Fanatics 142.5", "over -110", "checked 5 s ago", "7.5 points above", "no measured record yet", "Not a bet call"):
         assert must in a["text"]
+    assert a["title"].startswith("Full game: Ours 150.0 vs Market Fanatics 142.5") and [p["t"] for p in a["parts"] if p["b"]] == ["150.0", "142.5"] and a["detail"].startswith("Fanatics 142.5, over -110, checked 5 s ago")
     assert GA.alert_for(_item(ours=146.0), 1000.0) is None                      # 3.5: below the line
     u = GA.alert_for(_item(ours=136.0), 1000.0)
     assert u["direction"] == "under" and "under -110" in u["text"] and "below" in u["text"]
@@ -45,9 +46,47 @@ def test_held_until_the_game_has_history_and_a_half_is_never_set_against_a_finis
     assert GA.alert_for(_item(sport="wncaab", per=3, seg="h1"), 1.0) is None
 
 
-def test_again_only_when_the_gap_grows_by_three():
-    keys = [GA.alert_for(_item(ours=o), 1.0)["key"] for o in (147.6, 149.0, 150.6, 153.6)]      # gaps 5.1, 6.5, 8.1, 11.1
-    assert keys[0] == keys[1] and keys[2] != keys[1] and keys[3] != keys[2]
+def test_again_only_when_the_gap_grows_by_two_or_the_line_moves_three():
+    a = GA.alert_for(_item(ours=147.6), 1.0)                                                    # gap 5.1
+    assert GA.regrow(None, a) and not GA.regrow(a, GA.alert_for(_item(ours=149.0), 1.0))         # 6.5: grew 1.4
+    assert GA.regrow(a, GA.alert_for(_item(ours=149.7), 1.0))                                   # 7.2: grew 2.1
+    moved = GA.alert_for(_item(ours=152.6, rows=[{"book": "fanatics", "line": 147.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]), 1.0)
+    assert abs(moved["gap"] - a["gap"]) < 0.2 and GA.regrow(a, moved)                       # same gap, the market moved 5
+
+
+def test_a_book_line_over_90_s_old_or_our_number_over_its_limit_sends_nothing():
+    old = [{"book": "fanatics", "line": 142.5, "over": -110, "under": -110, "age_s": 100, "seen_age_s": 95, "gone": False}]
+    assert GA.alert_for(_item(rows=old), 1.0) is None
+    ok = dict(old[0], seen_age_s=85)
+    assert GA.alert_for(_item(rows=[ok]), 1.0)
+    assert GA.alert_for({**_item(), "ours_age_s": 201.0}, 1.0) is None and GA.alert_for({**_item(), "ours_age_s": None}, 1.0) is None
+
+
+def test_halftime_is_labelled_and_held_until_the_book_posts_a_new_line():
+    GA.HALF_SEEN.clear()
+    fresh = lambda age: [{"book": "draftkings", "line": 142.5, "over": -110, "under": -110, "age_s": age, "seen_age_s": 5, "gone": False}]
+    it = lambda age: _item(ours=150.0, rows=fresh(age), per=2, left=0, sport="wncaab")
+    assert GA.alert_for(it(80), 1000.0) is None                                              # the line was posted 80 s ago, before the break began
+    assert GA.alert_for(it(80), 1030.0) is None
+    a = GA.alert_for(it(10), 1060.0)                                                         # posted after the break began
+    assert a and a["title"].startswith("Halftime, Full game: Ours") and a["parts"][0]["t"].startswith("Halftime")
+
+
+def test_late_fouling_note_only_on_a_close_under_in_the_last_four_minutes():
+    r = [{"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]
+    close = _item(ours=140.0, rows=r, per=4, left=200, sport="wncaab")
+    assert "Late fouling can push this up" in GA.alert_for(close, 1.0)["text"]
+    assert "Late fouling" not in GA.alert_for({**close, "away_pts": 70}, 1.0)["text"]         # 15-point margin
+    assert "Late fouling" not in GA.alert_for({**close, "state": {"period": 4, "clockSeconds": 400}}, 1.0)["text"]
+    assert "Late fouling" not in GA.alert_for(_item(ours=160.0, rows=r, per=4, left=200), 1.0)["text"]   # an over
+
+
+def _on(root, name):
+    """Switch a type on in the file directly (no priming), as a type that was already on."""
+    p = root / "scenario" / "alert_types.json"
+    cur = json.loads(p.read_text()) if p.exists() else {}
+    cur[name] = True
+    p.write_text(json.dumps(cur))
 
 
 def _root(tmp_path, ours=150.0, per=3, left=300, now=None):
@@ -69,7 +108,7 @@ def _root(tmp_path, ours=150.0, per=3, left=300, now=None):
 def test_default_off_then_its_own_switch_fires_once_through_the_shared_job(tmp_path):
     now = _root(tmp_path)
     assert BA.update(tmp_path, now)["fired"] == 0                                   # master on, this type off by default
-    BA.set_type(tmp_path, "gap_total", True)
+    _on(tmp_path, "gap_total")
     assert BA.update(tmp_path, now)["fired"] == 1 and BA.update(tmp_path, now + 15)["fired"] == 0
     a = BA.current(tmp_path, now)["alerts"][0]
     assert a["rule"] == "gap_total" and a["primary"] == "DraftKings" and a["seg"] == "g" and BA.current(tmp_path, now)["types"]["gap_total"]["on"] is True
@@ -91,7 +130,7 @@ def test_a_game_with_an_old_record_or_the_settled_half_gives_nothing(tmp_path):
 
 def test_threshold_per_league_blowouts_rank_first_and_close_gaps_group_into_one(tmp_path):
     now = _root(tmp_path)
-    BA.set_type(tmp_path, "gap_total", True)
+    _on(tmp_path, "gap_total")
     assert BA.set_threshold(tmp_path, "ncaaw", 10)["gap_total"]["thresholds"]["ncaaw"] == 10.0 and BA.types(tmp_path)["gap_total"]["thresholds"]["nbalive"] == 5.0
     assert BA.update(tmp_path, now)["fired"] == 0                                    # a 7.5 gap needs 10 in this league now
     BA.set_threshold(tmp_path, "ncaaw", 7)
@@ -118,7 +157,7 @@ def test_gap_pushes_to_phones_are_grouped_one_per_two_minutes(tmp_path, monkeypa
     sent = []
     monkeypatch.setattr(webpush, "broadcast", lambda root, p: sent.append(p) or {"sent": 1})
     now = _root(tmp_path)
-    BA.set_type(tmp_path, "gap_total", True)
+    _on(tmp_path, "gap_total")
     BA.update(tmp_path, now)
     assert len(sent) == 1 and sent[0]["id"].startswith("gap_group:")
     BA.update(tmp_path, now + 15)                                                     # nothing new: nothing sent
@@ -130,7 +169,7 @@ def test_half_and_quarter_alerts_wait_inside_their_segment_have_their_own_switch
     h = lambda **kw: _item(ours=77.0, rows=r(), seg="h1", **kw)
     assert GA.alert_for(h(sport="nba", per=1, left=500), 1.0) is None                    # 220 s into the half: wait for 5 minutes
     a = GA.alert_for(h(sport="nba", per=1, left=300), 1.0)                                # 420 s played
-    assert a["rule"] == "gap_total_h" and a["seg"] == "h1" and "1st half total" in a["text"] and "seconds old" in a["text"]
+    assert a["rule"] == "gap_total_h" and a["seg"] == "h1" and "1st half: Ours 77.0 vs Market DraftKings 70.5" in a["text"] and "s old" in a["text"]
     assert GA.alert_for(h(sport="nba", per=3, left=300), 1.0) is None                    # the first half is over
     q = lambda per, left: _item(ours=60.0, rows=[{**r()[0], "line": 53.5}], seg=f"q{per}", sport="nba", per=per, left=left)
     assert GA.alert_for(q(2, 600), 1.0) is None                                          # 120 s into the quarter
@@ -148,6 +187,46 @@ def test_the_segment_readings_come_from_the_same_record_and_skip_settled_segment
     ev.write_text(ev.read_text() + json.dumps(rec) + "\n")
     segs = sorted(i["seg"] for i in GA.items(tmp_path, now))
     assert segs == ["g", "h2", "q3"]
+
+
+def test_switching_a_type_on_marks_current_matches_as_seen_and_an_upgrade_does_not(tmp_path):
+    now = _root(tmp_path)
+    BA.set_type(tmp_path, "gap_total", True)                                          # explicit switch-on: the qualifying spot is marked seen, nothing fires
+    assert BA.update(tmp_path, now)["fired"] == 0 and BA.update(tmp_path, now + 15)["fired"] == 0
+    assert BA.current(tmp_path, now)["alerts"] == []
+    (tmp_path / "scenario" / "live_total_lines_wncaab.json").write_text(json.dumps({"games": {"7": {"g": {"books": [{"book": "draftkings", "line": 138.5, "over": -105, "under": -115, "at": dt.datetime.fromtimestamp(now, dt.timezone.utc).isoformat(), "seen": dt.datetime.fromtimestamp(now, dt.timezone.utc).isoformat(), "live": True, "gone": False}]}}}}))
+    assert BA.update(tmp_path, now + 30)["fired"] == 1                                # the market moved 4: a real change still alerts
+
+
+def test_gap_and_lead_alerts_for_one_women_game_are_one_alert_either_order(tmp_path):
+    mk = lambda rule, key, **kw: {"rule": rule, "key": key, "id": "7", "league": "ncaaw", "fired_at": 10.0, "title": "t", "text": "x.", "link": "/l", "status": "open", "primary": "DraftKings", **kw}
+    gap = mk("gap_total", "gap_total:ncaaw:7:g:under:0", seg="g", direction="under", gap=-7.0, line=162.5, priority=1, parts=[{"t": "a", "b": False}])
+    lead = mk("women_lead_under", "women_lead_under:ncaaw:7", lead=23, priority=2.5, text="Paper test.")
+    alerts = {gap["key"]: gap, lead["key"]: lead}
+    pair = BA._lead_partner(alerts, lead_a=lead)
+    assert pair and pair[0] is gap
+    BA._merge(*pair)
+    assert lead["merged_into"] == gap["key"] and gap["title"].endswith(", and a 23-point lead") and "Paper test." in gap["text"] and gap["priority"] == 2.5
+    gap["fired_at"] = lead["fired_at"] = time.time()
+    st = {"alerts": alerts, "updated": time.time()}
+    (tmp_path / "scenario").mkdir(); (tmp_path / "scenario" / "blowout_alerts.json").write_text('{"on": true}')
+    (tmp_path / "scenario" / BA.STATE).write_text(json.dumps(st))
+    shown = BA.current(tmp_path)["alerts"]
+    assert [a["key"] for a in shown] == [gap["key"]]
+
+
+def test_each_gap_alert_logs_the_line_45_s_later(tmp_path):
+    now = _root(tmp_path)
+    _on(tmp_path, "gap_total")
+    BA.update(tmp_path, now)
+    BA.update(tmp_path, now + 20)
+    log = lambda: [json.loads(x) for x in (tmp_path / "scenario" / BA.LOG).read_text().splitlines()]
+    assert not [e for e in log() if e["event"] == "gap_line_45"]
+    BA.update(tmp_path, now + 50)
+    e = [e for e in log() if e["event"] == "gap_line_45"]
+    assert len(e) == 1 and e[0]["fired_line"] == 142.5 and e[0]["line"] == 142.5 and e[0]["league"] == "ncaaw"
+    BA.update(tmp_path, now + 65)
+    assert len([e for e in log() if e["event"] == "gap_line_45"]) == 1
 
 
 def _w(ours, lead_home=80, lead_away=55, books=None, oage=100.0, sport="wncaab", lag=30.0, src="official"):

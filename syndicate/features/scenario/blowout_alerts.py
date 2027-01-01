@@ -31,6 +31,7 @@ def enabled(root) -> bool:
 
 
 TYPES_FILE = "alert_types.json"
+PRIME_FILE = "blowout_alerts_prime.json"
 # Each alert type has its own on/off switch (`scenario/alert_types.json` {"<type>": true|false}); the master switch above still turns everything off. Absent = the type's default.
 TYPE_INFO = {"blowout_under": ("Men's blowout under", True), "blowout_under_re": ("Men's blowout under: send again when Fanatics or DraftKings fits within 2 minutes", True), "blowout_under_w": ("Women's blowout under", True), "blowout_close": ("Men's getting close", True),
              "blowout_close_w": ("Women's getting close", True), "gap_total": ("Our number vs the market, full game (5+ points)", False),
@@ -77,12 +78,20 @@ def set_type(root, name: str, on: bool) -> dict:
     if name not in TYPE_INFO:
         raise ValueError("unknown alert type")
     p = Path(root) / "scenario" / TYPES_FILE
+    was = type_on(root, name)
     cur = _load(p)
     cur[name] = bool(on)
     tmp = p.with_suffix(".tmp")
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(cur, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, p)
+    if on and not was:          # switching a type ON marks the spots that qualify right now as already seen, so it does not flood; only an explicit switch-on does this, never an upgrade
+        pp = Path(root) / "scenario" / PRIME_FILE
+        prime = _load(pp)
+        prime[name] = time.time()
+        tmp = pp.with_suffix(".tmp")
+        tmp.write_text(json.dumps(prime, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, pp)
     return types(root)
 
 
@@ -328,6 +337,45 @@ def _re_alert(root, alerts: dict, have: dict, a: dict, now: float) -> int:
     return 1
 
 
+def _lead_partner(alerts: dict, gap_a: dict | None = None, lead_a: dict | None = None):
+    """Women's full-game under: the gap alert and the lead alert for one game are ONE alert. Returns the (gap, lead) pair or None."""
+    def ok_gap(x):
+        return str(x.get("rule")) == "gap_total" and x.get("seg") == "g" and x.get("direction") == "under" and x.get("league") == "ncaaw" and not x.get("merged_into")
+    if gap_a is not None:
+        lead = alerts.get(f"women_lead_under:ncaaw:{gap_a['id']}")
+        return (gap_a, lead) if lead and ok_gap(gap_a) else None
+    cands = [x for x in alerts.values() if ok_gap(x) and x.get("id") == lead_a.get("id")]
+    return (max(cands, key=lambda x: float(x.get("fired_at") or 0)), lead_a) if cands else None
+
+
+def _merge(gap_a: dict, lead: dict) -> None:
+    n = lead.get("lead")
+    if not n or gap_a.get("merged_lead"):
+        lead["merged_into"] = gap_a["key"]
+        return
+    add = f", and a {n}-point lead"
+    gap_a["title"] = str(gap_a.get("title") or "") + add
+    gap_a["parts"] = list(gap_a.get("parts") or []) + [{"t": add, "b": False}]
+    gap_a["text"] = str(gap_a.get("text") or "") + " Also: women's game with a " + str(n) + "-point lead. " + str(lead.get("text") or "")
+    gap_a["merged_lead"] = n
+    gap_a["priority"] = max(float(gap_a.get("priority") or 0), float(lead.get("priority") or 0))
+    lead["merged_into"] = gap_a["key"]
+
+
+def _line_45(root, alerts: dict, rule: str, row: dict, now: float) -> None:
+    """Log the book's line 45 s or more after a gap alert fired (same book), once, for the table of how the line moved."""
+    for av in alerts.values():
+        if av.get("rule") != rule or av.get("status") != "open" or "line_45" in av or av.get("id") != str(row.get("id")) or av.get("seg") != row.get("seg"):
+            continue
+        dt = now - float(av.get("fired_at") or now)
+        if dt < 45:
+            continue
+        r = next((x for x in row.get("rows") or [] if x.get("book") == av.get("book_key") and x.get("line") is not None), None)
+        if r or dt > 300:
+            av["line_45"] = {"at": now, "after_s": round(dt), "line": float(r["line"]) if r else None}
+            _log(root, {"event": "gap_line_45", "at": now, "key": av["key"], "league": av.get("league"), "seg": av.get("seg"), "direction": av.get("direction"), "fired_line": av.get("line"), **av["line_45"]})
+
+
 def update(root, now: float | None = None) -> dict:
     """One pass over every rule: fire new alerts (once per rule and game), note when Fanatics starts to qualify after a second-book-only alert, settle the finished games.
     Returns {"fired": n, "graded": n, "on": bool}."""
@@ -340,6 +388,9 @@ def update(root, now: float | None = None) -> dict:
     for old_key in [k for k, v in alerts.items() if "key" not in v]:      # a store written before rules existed
         v = alerts.pop(old_key); v.setdefault("rule", "blowout_under"); v["key"] = f"blowout_under:{v.get('id', old_key)}"; alerts[v["key"]] = v
     fired = graded = 0
+    seen = {k: v for k, v in (st.get("seen") or {}).items() if now - float(v.get("at") or 0) < SHOW_S}
+    primed = dict(st.get("primed") or {})
+    prime = _load(Path(root) / "scenario" / PRIME_FILE)
     rules = {r["name"]: r for r in RULES}
     for rule in RULES:
         if not type_on(root, rule["name"]):
@@ -349,10 +400,27 @@ def update(root, now: float | None = None) -> dict:
         except Exception as exc:  # noqa: BLE001 -- one rule failing must not stop the others
             _log(root, {"event": "rule_failed", "at": now, "rule": rule["name"], "error": f"{type(exc).__name__}: {exc}"[:200]})
             continue
+        priming = bool(prime.get(rule["name"])) and primed.get(rule["name"]) != prime.get(rule["name"])
+        is_gap = rule["name"].startswith("gap_total")
         for row in rule_rows:
+            if is_gap:
+                _line_45(root, alerts, rule["name"], row, now)
             a = rule["alert"](row, now)
             if not a:
-                _watch(root, st, row, rule["name"], now)
+                if not priming:
+                    _watch(root, st, row, rule["name"], now)
+                continue
+            gk = _gap().gkey_of(a) if is_gap else a["key"]
+            if priming:
+                seen[gk] = {"at": now, "gap": a.get("gap"), "line": a.get("line")}
+                continue
+            if is_gap:
+                same = [x for x in alerts.values() if _gap().gkey_of(x) == gk]
+                last = max(same, key=lambda x: float(x.get("fired_at") or 0)) if same else seen.get(gk)
+                if not _gap().regrow(last, a):
+                    continue
+                a["key"] = f"{gk}:{len(same)}"
+            elif a["key"] in seen and a["key"] not in alerts:
                 continue
             if a.get("clock_stopped") and not str(a.get("title") or "").startswith("Clock stopped"):
                 a["title"] = "Clock stopped, check the score: " + str(a.get("title") or "")
@@ -360,9 +428,18 @@ def update(root, now: float | None = None) -> dict:
             a.setdefault("sound", SOUND.get(a["priority"], "heads_up"))
             have = alerts.get(a["key"])
             if not have:
+                pair = None
+                if is_gap:
+                    pair = _lead_partner(alerts, gap_a=a)
+                elif rule["name"] == "women_lead_under":
+                    pair = _lead_partner(alerts, lead_a=a)
                 alerts[a["key"]] = a
+                if pair:
+                    _merge(*pair)
                 _log(root, {"event": "alert", "at": now, **a})
                 fired += 1
+                if a.get("merged_into"):      # the lead alert that joined a gap alert is not a second message
+                    continue
                 if str(a.get("rule") or "").startswith("gap_total"):      # gap alerts go to phones grouped (below); blowout pushes stay one per game
                     pending = st.setdefault("gap_pending", [])
                     pending.append(a["key"])
@@ -380,6 +457,8 @@ def update(root, now: float | None = None) -> dict:
             if rule["name"] == "blowout_under" and a.get("rule") == "blowout_under" and have and re_alert_on(root):
                 n = _re_alert(root, alerts, have, a, now)
                 fired += n
+        if priming:
+            primed[rule["name"]] = prime[rule["name"]]
     pend = [k for k in (st.get("gap_pending") or []) if k in alerts]
     if pend and now - float(st.get("gap_push_at") or 0) >= _gap().GROUP_S:      # one phone message per two minutes, listing every gap alert since the last one, biggest first
         grp = _gap().group([alerts[k] for k in pend])
@@ -399,13 +478,14 @@ def update(root, now: float | None = None) -> dict:
         res = rule["settle"](a, root)
         if res:
             a["status"], a["result"] = "final", res
-            _log(root, {"event": "result", "at": now, "key": key, "primary": a["primary"], **res})
+            extra = {k: a.get(k) for k in ("league", "seg", "gap", "ours", "line", "direction", "line_45", "merged_lead")} if str(a.get("rule") or "").startswith("gap_total") else {}
+            _log(root, {"event": "result", "at": now, "key": key, "primary": a["primary"], **extra, **res})
             graded += 1
         elif res is False and now - float(a.get("fired_at") or now) > 12 * 3600:
             a["status"] = "unknown"          # the game left the box without a final we saw
             _log(root, {"event": "result_unknown", "at": now, "key": key})
     st = {"updated": now, "code": code_info(), "alerts": alerts, "watch": {k: v for k, v in (st.get("watch") or {}).items() if now - float(v) < 3600},
-          "gap_pending": st.get("gap_pending") or [], "gap_push_at": st.get("gap_push_at")}
+          "gap_pending": st.get("gap_pending") or [], "gap_push_at": st.get("gap_push_at"), "seen": seen, "primed": primed}
     tmp = sp.with_suffix(".tmp")
     sp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(st, separators=(",", ":")), encoding="utf-8")
@@ -441,7 +521,7 @@ def current(root, now: float | None = None) -> dict:
     if not enabled(root):
         return {"on": False, "alerts": []}
     st = _load(Path(root) / "scenario" / STATE)
-    rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S]
+    rows = [a for a in (st.get("alerts") or {}).values() if now - float(a.get("fired_at") or 0) <= SHOW_S and not a.get("merged_into")]
     rows = _gap().group(rows)
     rows.sort(key=lambda a: (-float(a.get("priority") or PRIORITY.get(a.get("rule"), 2)), -float(a.get("fired_at") or 0)))
     out = {"on": True, "alerts": rows[:10], "updated": st.get("updated"), "code": st.get("code")}
