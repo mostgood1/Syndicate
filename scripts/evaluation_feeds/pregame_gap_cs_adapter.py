@@ -7,7 +7,8 @@ TRAIN = int(TRAIN_ARG)
 LAST = sys.argv[7] if len(sys.argv) > 7 else "2027-01-02"
 here = os.path.dirname(os.path.abspath(__file__))
 sp = importlib.util.spec_from_file_location("g", os.path.join(here, "pregame_gap_grader.py")); G = importlib.util.module_from_spec(sp); sp.loader.exec_module(G)
-G.NEED = int(os.environ.get("GAP_NEED", G.NEED))   # thin markets (women's college): set GAP_NEED=1 and say so
+G.NEED = int(os.environ.get("GAP_NEED", G.NEED))
+G.SCALE_TOTAL = float(os.environ.get("GAP_SCALE_TOTAL", G.SCALE_TOTAL))   # thin markets (women's college): set GAP_NEED=1 and say so
 ep = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 fin = json.load(open(FIN))
 import re
@@ -29,7 +30,24 @@ for day, v in json.load(open(CS)).items():
         if ga > e["gen_at"]: e.update(gen_at=ga, mm=None, tm=None)   # keep the LAST sheet built before kickoff (rule of 2027-01-01)
         if ga < e["gen_at"]: continue
         if r["market"] == "totals": e["tm"] = r["proj"]
-        elif r["market"] == "spreads" and r.get("home"): e["mm"] = r["proj"] if r["proj_side"] == r["home"] else -r["proj"]
+        elif r["market"] == "spreads" and r.get("home") and not os.environ.get("NO_SPREAD"): e["mm"] = r["proj"] if r["proj_side"] == r["home"] else -r["proj"]   # NO_SPREAD=1 for hockey (puck line is +-1.5)
+PWCS = {}   # event id -> (sheet time, home win probability) from the cheat sheet's own moneyline rows (stamped); last sheet built before kickoff
+if os.environ.get("CS_H2H"):
+    for _day, _v in json.load(open(os.environ["CS_H2H"])).items():
+        if not _v: continue
+        _ga = ep(_v["generated_at"])
+        for _r in _v["rows"]:
+            if not _r.get("commence") or ep(_r["commence"]) <= _ga + 300: continue
+            _p = _r["p_model"] if _r["side"] == "home" else 1 - _r["p_model"]
+            if _r["ev"] not in PWCS or _ga >= PWCS[_r["ev"]][0]: PWCS[_r["ev"]] = (_ga, _p)
+PW = {}
+if os.environ.get("PRED_DIR"):
+    import csv
+    _fld = os.environ.get("PWIN_FIELD", "p_home_ml")
+    for _p in glob.glob(os.path.join(os.environ["PRED_DIR"], "20*.csv")):
+        for _r in csv.DictReader(open(_p)):
+            try: PW[(_r["date"], _r["home"], _r["away"])] = float(_r[_fld])
+            except (KeyError, ValueError, TypeError): pass
 EVQ = collections.defaultdict(lambda: collections.defaultdict(list))
 want = set(stamped)
 for f in sorted(glob.glob(QG)):
@@ -56,6 +74,8 @@ def snap(ev, T):
         if sh and sa and sh[1] is not None and sa[1] is not None and abs(sh[1] + sa[1]) < 1e-9: d["spread"] = (sh[1], sh[2], sa[2])
         to, tu = get("totals", "over"), get("totals", "under")
         if to and tu and to[1] == tu[1] and to[1] is not None: d["total"] = (to[1], to[2], tu[2])
+        mh, ma = get("h2h", "home"), get("h2h", "away")
+        if mh and ma: d["ml"] = (mh[2], ma[2])
         if d: out[bk] = d
     return out
 frames = []; skip = collections.Counter()
@@ -68,7 +88,7 @@ for ev, e in stamped.items():
     x = c[0]
     if ev not in EVQ: skip["no recorder quotes"] += 1; continue
     md = int(date[5:7]) * 100 + int(date[8:10]) + (1200 if date[5:7] == "01" else 0)
-    frames.append(dict(sport=SPORT, season=2026, game=ev, date=date, week=md, group="regular", gen_at=e["gen_at"], kick=e["commence"], model_margin=e["mm"], model_total=e["tm"], model_pwin_home=None, margin=x["hs"] - x["as_"], total=x["hs"] + x["as_"],
+    frames.append(dict(sport=SPORT, season=2026, game=ev, date=date, week=md, group="regular", gen_at=e["gen_at"], kick=e["commence"], model_margin=e["mm"], model_total=e["tm"], model_pwin_home=(PWCS.get(ev, (None, None))[1] if PWCS else PW.get((date, e["home"], e["away"]))), margin=x["hs"] - x["as_"], total=x["hs"] + x["as_"],
                        snap={"pub": snap(ev, e["gen_at"]), "close": snap(ev, e["commence"] - 60)}, home=e["home"], away=e["away"]))
 # situation tags from the finals feed (rest days, favourite size, total size, month)
 played = collections.defaultdict(list)
@@ -88,6 +108,8 @@ for f_ in frames:
                                     "month": f_["date"][:7]}
     f_["tags"] = {k: v for k, v in f_["tags"].items() if v}
 json.dump(frames, open(OUT.replace(".txt", ".frames.json"), "w"))
+frames, _late, _flags = G.guard(frames)
+for _fl in _flags: print(_fl, flush=True)
 res = G.grade(frames, TRAIN); ver = G.verdicts(res["rows"])
 out = []; P = out.append
 P(f"{SPORT} 2026-27 pregame gap record from as-published numbers stamped before kickoff. Games graded {len(frames)}; dates {min(f['date'] for f in frames)}..{max(f['date'] for f in frames)}; train = date up to {TRAIN//100}-{TRAIN%100:02d}, check = later (up to {LAST}).")

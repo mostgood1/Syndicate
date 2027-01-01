@@ -104,6 +104,8 @@ for gid, g in games.items():
     pub = snap_at(ev, p["gen_at"]); close = snap_at(ev, g["start"] - 60)
     frames.append(dict(sport="ncaaf", season=2026, game=gid, date=dt.datetime.utcfromtimestamp(g["start"]).strftime("%Y-%m-%d"), week=p["week"], group=g["group"], gen_at=p["gen_at"], kick=g["start"],
                        model_margin=p["mm"], model_total=p["tm"], model_pwin_home=p["pw"], margin=g["hp"] - g["ap"], total=g["hp"] + g["ap"], snap={"pub": pub, "close": close}, home=g["home"], away=g["away"], profile=p.get("profile"), nsym=p.get("nsym"), flipped=p.get("flipped"), src=p.get("src") or "weekly_file", vfile=p.get("file")))
+frames, _late, _flags = G.guard(frames)
+for _fl in _flags: print(_fl, flush=True)
 res = G.grade(frames, TRAIN); ver = G.verdicts(res["rows"])
 out = []; P = out.append
 P(f"NCAAF 2026 pregame gap record. Games graded {len(frames)} (regular {sum(1 for f in frames if f['group']=='regular')}, postseason {sum(1 for f in frames if f['group']=='postseason')}); weeks {min(f['week'] for f in frames)}-{max(f['week'] for f in frames)}; dates {min(f['date'] for f in frames)}..{max(f['date'] for f in frames)}")

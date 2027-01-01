@@ -16,6 +16,7 @@ def band(v, bands):
 def novig(a, b):
     ia, ib = 1 / dec(a), 1 / dec(b); s = ia + ib; return ia / s
 NEED = 3
+SCALE_TOTAL = 1.0   # hockey totals are in goals: set 4.0 so the gap bands (2/4/7) read as half a goal, 1 goal, 1.75 goals
 def consensus(snap, mkt, idx=0, need=None):
     need = NEED if need is None else need
     vals = [v[mkt][idx] for b, v in snap.items() if b in US and v.get(mkt)]
@@ -39,7 +40,7 @@ def bets(fr, view, book):
         out.append(("spread", "favorite" if fav else "underdog", band(gap, BANDS_PTS), ret, gap))
     ct = consensus(snap, "total")
     if b.get("total") and ct is not None and fr.get("model_total") is not None:
-        gap = fr["model_total"] - ct; over = gap > 0; line, po, pu = b["total"]; px = po if over else pu
+        gap = (fr["model_total"] - ct) * SCALE_TOTAL; over = gap > 0; line, po, pu = b["total"]; px = po if over else pu
         res = (t - line) if over else (line - t)
         ret = None if res == 0 else ((dec(px) - 1) if res > 0 else -1.0)
         out.append(("total", "over" if over else "under", band(gap, BANDS_PTS), ret, gap))
@@ -51,6 +52,31 @@ def bets(fr, view, book):
         side = ("favorite" if (imp > .5) == home else "underdog")
         out.append(("moneyline", side, band(gap, BANDS_P), ret, gap))
     return out
+def guard(frames, view="pub", min_n=100):
+    """Two checks every grade runs (2027-01-01, after the NHL day-file leak). Returns (kept_frames, dropped_count, flags).
+    1. Refuse any prediction written at or after the start (gen_at >= kick): it may have seen the game.
+    2. Flag a sport whose number beats the line by an implausible margin: mean absolute miss lower than the line's by 0.5 points
+       (margin or total), or a win-probability Brier lower than the no-vig price's by 0.01, on at least min_n games."""
+    kept = [f for f in frames if f.get("gen_at") is None or f.get("kick") is None or f["gen_at"] < f["kick"]]
+    flags = []
+    for mk, a, b, sg in (("margin", "model_margin", "margin", "spread"), ("total", "model_total", "total", "total")):
+        d = []
+        for f in kept:
+            c = consensus(f["snap"].get(view) or {}, sg)
+            if c is None or f.get(a) is None: continue
+            line = -c if mk == "margin" else c
+            d.append(abs(f[b] - line) - abs(f[b] - f[a]))
+        if len(d) >= min_n and sum(d) / len(d) > 0.5: flags.append(f"IMPLAUSIBLE {mk}: our miss is {sum(d)/len(d):.2f} points smaller than the line's on {len(d)} games; check for a leak")
+    br = []
+    for f in kept:
+        p = f.get("model_pwin_home"); b_ = None
+        for bk in US:
+            m = (f["snap"].get("close") or {}).get(bk, {}).get("ml")
+            if m: b_ = novig(*m); break
+        if p is None or b_ is None or f.get("margin") in (None, 0): continue
+        y = 1.0 if f["margin"] > 0 else 0.0; br.append((b_ - y) ** 2 - (p - y) ** 2)
+    if len(br) >= min_n and sum(br) / len(br) > 0.01: flags.append(f"IMPLAUSIBLE win probability: Brier is {sum(br)/len(br):.4f} lower than the closing no-vig price on {len(br)} games; check for a leak")
+    return kept, len(frames) - len(kept), flags
 def grade(frames, train_weeks_max, books=("fanatics", "draftkings", "fanduel", "betmgm"), views=("pub", "close")):
     cells = collections.defaultdict(list)   # (view, book, group, market, side, band, period) -> [(game, ret)]
     for fr in frames:
