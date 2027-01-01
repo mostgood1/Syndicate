@@ -9,10 +9,15 @@ here = os.path.dirname(os.path.abspath(__file__))
 sp = importlib.util.spec_from_file_location("g", os.path.join(here, "pregame_gap_grader.py")); G = importlib.util.module_from_spec(sp); sp.loader.exec_module(G)
 ep = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 fin = json.load(open(FIN))
+import re
+_SPECIAL = {"grand canyon antelopes": "grand canyon lopes", "umkc kangaroos": "kansas city roos", "albany great danes": "ualbany great danes", "loyola (chi) ramblers": "loyola chicago ramblers", "loyola (md) greyhounds": "loyola maryland greyhounds", "st. thomas (mn) tommies": "st. thomas tommies", "sam houston state bearkats": "sam houston bearkats", "nicholls state colonels": "nicholls colonels", "boston univ. terriers": "boston university terriers", "gardner-webb bulldogs": "gardner-webb runnin bulldogs", "appalachian state mountaineers": "app state mountaineers", "long beach state 49ers": "long beach state beach", "florida int'l golden panthers": "florida international panthers", "n colorado bears": "northern colorado bears"}
+def norm(n):
+    n = (n or "").lower().strip(); n = re.sub(r"\bcsu\b", "cal state", n); n = re.sub(r"\but-", "ut ", n); n = re.sub(r"\bst\b(?!\.)", "state", n)
+    return _SPECIAL.get(n, n)
 fin_by = collections.defaultdict(list)
 for k, v in fin.items():
     if v.get("hs") is None: continue
-    fin_by[(v["h"].lower(), v["a"].lower())].append(dict(v, id=k, t=ep(v["d"] if "T" in v["d"] else v["d"] + "T12:00:00Z")))
+    fin_by[(norm(v["h"]), norm(v["a"]))].append(dict(v, id=k, t=ep(v["d"] if "T" in v["d"] else v["d"] + "T12:00:00Z")))
 stamped = {}
 for day, v in json.load(open(CS)).items():
     if not v: continue
@@ -57,7 +62,7 @@ for ev, e in stamped.items():
     if e["mm"] is None and e["tm"] is None: skip["stamped but no projection row"] += 1; continue
     date = dt.datetime.fromtimestamp(e["commence"] - 6 * 3600, dt.timezone.utc).strftime("%Y-%m-%d")
     if date > LAST: skip["after the held-back date"] += 1; continue
-    c = [x for x in fin_by.get(((e["home"] or "").lower(), (e["away"] or "").lower()), []) if abs(x["t"] - e["commence"]) < 2 * 86400]
+    c = [x for x in fin_by.get((norm(e["home"]), norm(e["away"])), []) if abs(x["t"] - e["commence"]) < 2 * 86400]
     if not c: skip["no final matched"] += 1; continue
     x = c[0]
     if ev not in EVQ: skip["no recorder quotes"] += 1; continue
