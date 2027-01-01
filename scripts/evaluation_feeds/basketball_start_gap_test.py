@@ -1,5 +1,5 @@
 import pandas as pd,numpy as np
-d0=pd.read_csv('ms/minute_samples.csv');d0=d0[(d0.seg=='full')].copy()
+d0=pd.read_csv('ms/minute_samples.csv').query("seg=='full'").copy()
 rng=np.random.default_rng(20270101);FITEND='2026-12-05'
 TOT={'nba':48.0,'ncaab':40.0,'wncaab':40.0}
 out=[];P=out.append

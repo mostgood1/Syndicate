@@ -20,9 +20,9 @@ for eid,(h,a,ob) in names.items():
             if s>best[0]: best=(s,v['close'])
     if best[0]>=0.82: cl[eid]=best[1]
 print('events with a closing line',len(cl),'of',len(names))
-d=prep('ncaab');d['close']=d.game.astype(str).map(cl);d=d[d.reading_age<=90]
+d_all=prep('ncaab');d_all['close']=d_all.game.astype(str).map(cl);d=d_all[d_all.reading_age<=90].copy()
 s0=d.drop_duplicates('game');print('games with both',s0.close.notna().sum(),'of',len(s0))
-d=d[d.close.notna()].copy()
+d.drop(d.index[d.close.isna()],inplace=True)
 d['g0c']=d.o0-d.close;d['gap_first']=d.gap-d.g0*d.share;d['gap_close']=d.gap-d.g0c*d.share
 print('first-live-line vs closing line at the start reading: mean diff',(d.m0-d.close).mean().round(3),'SD',(d.m0-d.close).std().round(2))
 for st in ('fit','check'):

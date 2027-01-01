@@ -1,8 +1,8 @@
 import pandas as pd,numpy as np
-d=pd.read_csv('minute_samples_books.csv');d=d[(d.seg=='full')&(d.reading_age<=90)].sort_values(['game','x'],ascending=[True,False]).drop_duplicates(['game','x'])
+d_all=pd.read_csv('minute_samples_books.csv');d_sel=d_all[(d_all.seg=='full')&(d_all.reading_age<=90)].sort_values(['game','x'],ascending=[True,False]).drop_duplicates(['game','x'])
 rng=np.random.default_rng(20270101)
-first=d.groupby('game').head(1);first=first[first.x>=37.0][['game','ours','mid']].rename(columns={'ours':'o0','mid':'m0'});first['g0']=first.o0-first.m0
-d=d.merge(first[['game','g0']],on='game');d['share']=d.x/40;d['gap_b']=d.gap-d.g0*d.share;d['set']=np.where(d.date<='2026-12-05','fit','check')
+first_all=d_sel.groupby('game').head(1);first=first_all[first_all.x>=37.0][['game','ours','mid']].rename(columns={'ours':'o0','mid':'m0'});first['g0']=first.o0-first.m0
+d=d_sel.merge(first[['game','g0']],on='game');d['share']=d.x/40;d['gap_b']=d.gap-d.g0*d.share;d['set']=np.where(d.date<='2026-12-05','fit','check')
 T=d[(d.gap.abs()>=5)&(d.gap_b.abs()>=5)&(np.sign(d.gap)==np.sign(d.gap_b))].copy()
 T=T.sort_values('x',ascending=False).groupby(['game','side']).head(1)   # first trigger per game and direction
 BK=['entry','fanatics','draftkings','betmgm','betrivers','fanduel','caesars','bovada']

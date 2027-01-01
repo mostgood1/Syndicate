@@ -1,5 +1,5 @@
 import pandas as pd,numpy as np,json
-d=pd.read_csv('bets_nf.csv');d=d[(d.phase=='live')&(d.age<=120)];rng=np.random.default_rng(20270101)
+d=pd.read_csv('bets_nf.csv').query("phase=='live' and age<=120");rng=np.random.default_rng(20270101)
 BOOK={'median_other':'middle','best_other':'best_other','fanatics':'fanatics'};LEAG={'nba':'NBA','ncaab':'NCAAB_M','wncaab':'NCAAB_W'}
 rows=[]
 for sp in LEAG:

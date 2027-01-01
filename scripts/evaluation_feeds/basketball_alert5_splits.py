@@ -1,6 +1,6 @@
 # splits of the 5-point alert season grade (input: bets_nf.csv = data_2026-12-31_gap_alert_bets_namefix.csv)
 import pandas as pd,numpy as np
-d=pd.read_csv('bets_nf.csv');d=d[d.phase=='live'].copy()
+d=pd.read_csv('bets_nf.csv').query("phase=='live'").copy()
 rng=np.random.default_rng(20270101)
 def L(sub,name):
     sub=sub.dropna(subset=['ret'])
