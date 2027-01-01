@@ -63,6 +63,24 @@ from syndicate.features.shared.nfl_game_projections import _is_degenerate_rating
 
 DATA_ROOT = default_nfl_source_root()
 SEEDS_PER_GAME = 300
+
+
+def sim_seeds_per_game() -> int:
+    """`SYNDICATE_NFL_SIM_SEEDS` overrides the per-game seed count; ABSENT (or not a positive integer) means
+    `SEEDS_PER_GAME` (300), so nothing changes until someone sets it. WHY IT EXISTS: seeds are fixed (1..n), so a
+    run repeats exactly, but the number is still an ESTIMATE with a sampling error of about stdev/sqrt(n): at 300
+    seeds the total's stdev is ~12.5, so +-0.72 (1 sigma), and the margin's ~14.1 gives +-0.81. Measured
+    2026-12-31, BAL@CIN wk17: total 48.27 (300) -> 47.06 (2400), margin 2.5 -> 3.21; LAC@KC margin 10.9 -> 9.45.
+    About 2400 seeds bring the 95% half-width of the total to ~0.5 points (~38 s per game, ~45 MB, one core).
+    Default OFF because the projection feeds more than the display."""
+    raw = str(os.environ.get("SYNDICATE_NFL_SIM_SEEDS") or "").strip()
+    try:
+        value = int(raw) if raw else SEEDS_PER_GAME
+    except ValueError:
+        return SEEDS_PER_GAME
+    return value if value > 0 else SEEDS_PER_GAME
+
+
 PROFILE_NAME = "nfl_v1"
 OFFENSIVE_PLAY_TYPES = frozenset({"pass", "run"})
 
@@ -1192,7 +1210,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--season", type=int, required=True)
     parser.add_argument("--week", type=int, required=True)
-    parser.add_argument("--seeds", type=int, default=SEEDS_PER_GAME)
+    parser.add_argument("--seeds", type=int, default=sim_seeds_per_game())
     parser.add_argument("--progress-log", type=Path, default=None)
     parser.add_argument("--injury-adjustment", action="store_true", help="Apply the real injury-rating adjustment (syndicate.features.nfl.injury_adjustment) -- OFF by default, backtested to hurt full-season win accuracy (60.98%% -> 56.44%% on real 2025 games with a modeled injury). Opt in only for further experimentation.")
     args = parser.parse_args()
