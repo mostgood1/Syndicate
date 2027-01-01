@@ -116,6 +116,7 @@ def test_a_big_margin_gap_carries_the_measured_warning_right_beside_it(tmp_path)
     r = FP.for_game("ncaaf", _root(tmp_path), g, NOW)
     lines = next(s for s in r["sections"] if s["h"] == "The gap")["lines"]
     i = next(k for k, x in enumerate(lines) if x.startswith("Margin:"))
-    assert lines[i + 1] == FP.BIG_GAP_LINE and "correlation -0.09" in lines[i + 1]
+    assert lines[i + 1] == FP.BIG_GAP_LINE and "correlation -0.09" in lines[i + 1] and lines[i + 1].startswith("A big gap on this model has not been a reason to bet")
+    assert r["big_gap"] is True and r["gaps"]["margin_points"] == 18.3
     small = FP.for_game("ncaaf", _root(tmp_path / "s"), _game(), NOW)         # 3.8 points: no warning
-    assert FP.BIG_GAP_LINE not in _text(small)
+    assert FP.BIG_GAP_LINE not in _text(small) and small["big_gap"] is False and small["gaps"]["margin_points"] == 3.8

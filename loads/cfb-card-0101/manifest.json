@@ -1660,7 +1660,7 @@
     },
     {
       "path": "syndicate/features/scenario/football_pregame.py",
-      "new_sha256": "3386102b1361583324337f982f9cdef1e86076cb7f201a7ca0553bf052394afd",
+      "new_sha256": "166170f0cbfedcfba9c4dc0f751b0ffedfdd1ee598fb3d4a844a32680e6ca16b",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
