@@ -127,7 +127,11 @@
         {% if g.records.away or g.records.home %}<div class="row"><div><b>Standings</b>{% for side in ['away','home'] %}{% set r = g.records[side] %}{% if r %}<span class="sub">{{ g[side + '_short'] }} {{ r.overall }}{% if r.streak %} · {{ r.streak }}{% endif %}{% if r.last10 %} · last 10: {{ r.last10 }}{% endif %}{% if r.seed %} · seed {{ r.seed }}{% endif %}</span>{% endif %}{% endfor %}</div></div>{% endif %}
         {% if g.box_pending %}<div class="row"><div><b>Box score</b><div class="note">Box score has not reached this page yet.</div></div></div>{% endif %}{% if g.box %}<div class="row"><div><b>Box score</b><table style="margin-top:6px"><tr><th></th><th>{{ g.away_code }}</th><th>{{ g.home_code }}</th></tr>{% for r in g.box %}<tr><td>{{ r.label }}</td><td>{{ r.away }}</td><td>{{ r.home }}</td></tr>{% endfor %}</table></div></div>{% endif %}
         {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub">{% if n.label %}{{ n.label }}: {% endif %}<a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
-        <div class="dash">Who is out (shown only when two sources agree; none yet)</div>
+        {% if g.college %}{% set c = g.college %}
+        {% if c.record %}<div class="row"><div><b>Our record in spots like this</b>{% for l in c.record %}<span class="sub">{{ l }}</span>{% endfor %}</div></div>{% endif %}
+        <div class="row"><div><b>Who is out</b>{% if c.out.read %}{% for t in c.out.teams %}<span class="sub">{{ t.team }}: {% for p in t.players %}{{ p.name }} ({{ p.pos }}) {{ p.status }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endfor %}{% endif %}<div class="note">{{ c.out.text }}</div></div></div>
+        {% if c.weather %}<div class="row"><div><b>Weather</b><span class="sub">{% if c.weather.venue %}{{ c.weather.venue }}: {% endif %}{{ c.weather.text }}{% if c.weather.short %}. {{ c.weather.short }}{% endif %}</span>{% if c.weather.at %}<div class="note">Forecast collected {{ c.weather.at }}.</div>{% endif %}</div></div>{% endif %}
+        {% else %}<div class="dash">Who is out (shown only when two sources agree; none yet)</div>{% endif %}
       </div>
       <h2>Your bets on this game</h2>
       <div class="card"><div class="note">None saved. Tap Slip on any line to track it.</div></div>
