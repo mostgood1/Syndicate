@@ -90,6 +90,10 @@ def _page(sport: str, eid: str) -> dict:
         if chip and sport not in COLLEGE:
             probe["away_code"] = (chip.get("away") or {}).get("abbr") or probe.get("away_code")
             probe["home_code"] = (chip.get("home") or {}).get("abbr") or probe.get("home_code")
+        if probe.get("status") in ("pre", "live") and sport not in ("ncaaf", "nfl"):
+            from syndicate.features.shared import game_page_college as GC
+            pchip = chip if (chip and (chip.get("intervals") or {}).get("source") != "live_resim") else _live_chip(sport, probe, live=False)
+            probe["shape_periods"] = GC.period_shape(pchip)       # the sim's expected points by period, from the rail's own pregame chip
         probe["live_grid"] = _live_grid(probe) if probe.get("status") == "live" else []
         probe["away_logo"] = logo_url(sport, probe["away"])
         probe["home_logo"] = logo_url(sport, probe["home"])

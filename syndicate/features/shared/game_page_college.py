@@ -158,3 +158,76 @@ def availability(root, sport: str, game: dict, now: float) -> dict | None:
                "age": p.get("age_minutes"), "source": p.get("source")} for p in (t.get("players") or []) if isinstance(p, dict)]
         teams.append({"team": t.get("name"), "players": ps, "none_listed": bool(t.get("none_listed")), "note": t.get("note")})
     return {"teams": teams, "footer": r.get("footer"), "age": r.get("read_age_minutes")}
+
+
+_SEG = re.compile(r"smartsim2_segment_distributions_(\d{4})_wk(\d+)\.json$")
+
+
+def _hist(block: dict, key: str) -> dict[float, int] | None:
+    raw = (block or {}).get(key)
+    if not isinstance(raw, dict) or not raw:
+        return None
+    try:
+        h = {float(k): int(v) for k, v in raw.items()}
+    except (TypeError, ValueError):
+        return None          # one bad key voids the whole histogram rather than quietly reweighting it
+    return h if sum(h.values()) > 0 else None
+
+
+def _mean(h: dict[float, int]) -> float:
+    return sum(k * v for k, v in h.items()) / sum(h.values())
+
+
+def _p(h: dict[float, int], test) -> float:
+    return sum(v for k, v in h.items() if test(k)) / sum(h.values())
+
+
+def football_shape(root, eid: str, home: str, away: str) -> dict | None:
+    """Game shape from the football sim's own saved segment histograms (`smartsim2_segment_distributions_<season>_wk<week>.json`, keyed by ESPN game id; margin is home minus away).
+    Expected halftime score, points by quarter, the chance of a 14+ and a 21+ margin either way, and of a total 10+ over or under our own number. No team pace: the sim has none,
+    and nothing is guessed. None when the file, the game or a histogram is missing."""
+    best = None
+    for d in (Path(root) / "ncaaf_source" / "data", Path(root)):
+        try:
+            for f in d.glob("smartsim2_segment_distributions_*_wk*.json"):
+                m = _SEG.search(f.name)
+                if m and (best is None or (int(m.group(1)), int(m.group(2))) > best[0]):
+                    best = ((int(m.group(1)), int(m.group(2))), f)
+        except OSError:
+            continue
+    if not best:
+        return None
+    try:
+        import json
+        doc = json.loads(best[1].read_text(encoding="utf-8"))
+        seg = ((doc.get("games") or {}).get(str(eid)) or {}).get("segments") or {}
+    except (OSError, ValueError, AttributeError):
+        return None
+    sims = int((((doc.get("games") or {}).get(str(eid)) or {}).get("sims")) or 0)
+
+    def score(name):
+        b = seg.get(name) or {}
+        t, m = _hist(b, "total_points_dist"), _hist(b, "margin_dist")
+        if not t or not m:
+            return None
+        tm, mm = _mean(t), _mean(m)
+        return {"home": (tm + mm) / 2, "away": (tm - mm) / 2, "total": tm}
+
+    full_t, full_m = _hist(seg.get("full") or {}, "total_points_dist"), _hist(seg.get("full") or {}, "margin_dist")
+    h1 = score("h1")
+    qs = [score(q) for q in ("q1", "q2", "q3", "q4")]
+    if not (h1 and full_t and full_m and all(qs)):
+        return None
+    mt = _mean(full_t)
+    return {"sims": sims, "home": home, "away": away,
+            "half": {"home": round(h1["home"]), "away": round(h1["away"])},
+            "quarters": [{"q": "Q%d" % (i + 1), "home": round(q["home"], 1), "away": round(q["away"], 1)} for i, q in enumerate(qs)],
+            "margin14": round(_p(full_m, lambda k: abs(k) >= 14) * 100), "margin21": round(_p(full_m, lambda k: abs(k) >= 21) * 100),
+            "total_high": round(_p(full_t, lambda k: k >= mt + 10) * 100), "total_low": round(_p(full_t, lambda k: k <= mt - 10) * 100), "total_mean": round(mt, 1)}
+
+
+def period_shape(chip: dict | None) -> list[dict] | None:
+    """Expected points by period from the rail chip's own interval projection (halves, quarters or periods as the sport has them); None when it has none."""
+    ps = (((chip or {}).get("intervals") or {}).get("periods")) or []
+    rows = [{"label": p.get("label"), "away": p.get("away"), "home": p.get("home"), "total": p.get("total")} for p in ps if isinstance(p, dict) and p.get("away") is not None and p.get("home") is not None]
+    return rows or None

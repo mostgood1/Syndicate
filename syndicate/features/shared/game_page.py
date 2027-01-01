@@ -895,7 +895,8 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         from syndicate.features.shared import game_page_college as GC
         cc = GC.football_card(sport, root, card["game"], now)
         sec = {x.get("h"): x.get("lines") or [] for x in ((cc or {}).get("sections") or [])}
-        college = {"card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
+        shape = GC.football_shape(root, eid, _abbr(g.get("home") or ""), _abbr(g.get("away") or ""))
+        college = {"shape": shape, "card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
                    "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x) and str(x) not in GC.summary(root, sport)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
     avail = None
     if sport not in ("ncaab", "wncaab"):

@@ -58,6 +58,21 @@
 <body>
   {% with active_sport_slug=sport, active_sport_name='' %}{% include 'shared/_standalone_app_header.html' %}{% endwith %}
 {% macro avail_teams(a) %}{% for tm in a.teams %}<div class="row"><div><b>{{ tm.team }}</b>{% for p in tm.players %}<span class="sub">{{ p.name }}, {{ p.pos }} · {{ p.status }}{% if p.detail %} ({{ p.detail }}){% endif %}{% if p.confirmation %} · {{ p.confirmation }}{% endif %}{% if p.age is not none %} · {{ p.age }} min old{% endif %}</span>{% endfor %}{% if tm.none_listed %}<span class="sub">{{ tm.note or 'Nobody listed. Not being listed is not the same as healthy.' }}</span>{% endif %}</div></div>{% endfor %}{% if a.footer %}<div class="note">{{ a.footer }}</div>{% endif %}{% endmacro %}
+{% macro shape_block(g) %}{% set sh = g.college.shape if g.college else None %}{% if sh %}
+      <h2>Game shape <small>from our football sim{% if sh.sims %}, {{ sh.sims }} games{% endif %}</small></h2>
+      <div class="card">
+        <div class="row"><div><b>Expected halftime</b><span class="sub">{{ g.home_short }} {{ sh.half.home }}, {{ g.away_short }} {{ sh.half.away }}{% if g.status != 'pre' %} · so far {{ g.away_short }} {{ g.away_pts }}, {{ g.home_short }} {{ g.home_pts }}{% endif %}</span></div></div>
+        <div class="row"><div><b>Points by quarter</b>{% for q in sh.quarters %}<span class="sub">{{ q.q }}: {{ g.home_short }} {{ q.home }}, {{ g.away_short }} {{ q.away }}</span>{% endfor %}</div></div>
+        <div class="row"><div><b>How lopsided</b><span class="sub">A 14+ point margin either way in {{ sh.margin14 }}% of our games; 21+ in {{ sh.margin21 }}%.</span><span class="sub">Total 10+ over our {{ sh.total_mean }} in {{ sh.total_high }}%; 10+ under in {{ sh.total_low }}%.</span></div></div>
+        <div class="note">Team pace is not in the football sim, so none is shown.</div>
+      </div>{% endif %}
+      {% if g.shape_periods %}
+      <h2>Game shape <small>our expected points by period</small></h2>
+      <div class="card"><table><tr><th></th>{% for p in g.shape_periods %}<th>{{ p.label }}</th>{% endfor %}</tr>
+        <tr><td>{{ g.away_short }}</td>{% for p in g.shape_periods %}<td>{{ '%.1f' % p.away }}</td>{% endfor %}</tr>
+        <tr><td>{{ g.home_short }}</td>{% for p in g.shape_periods %}<td>{{ '%.1f' % p.home }}</td>{% endfor %}</tr></table>
+        {% if g.status != 'pre' %}<div class="note">So far: {{ g.away_short }} {{ g.away_pts }}, {{ g.home_short }} {{ g.home_pts }} ({{ g.words }}).</div>{% endif %}</div>{% endif %}
+{% endmacro %}
   {% macro college_block(g, part) %}{% set c = g.college %}{% if c and c.card %}{% if part == 'top' %}
       {% set hr = c.hero %}
       {% if hr %}<h2>{{ 'Our number' if g.status == 'pre' else 'Our number before the game' }} <small>{{ c.card.made_at and 'from our simulation' or '' }}</small></h2>
@@ -99,6 +114,7 @@
         <div class="tiles">{% for tl in g.hero.tiles %}<div class="tile"><div class="th">{{ tl.h }}</div><div class="tb">{{ tl.big }}</div>{% if tl.sub %}<div class="ts">{{ tl.sub }}</div>{% endif %}{% if tl.book %}<div class="ts fan {{ 'stale' if tl.stale }}">{{ 'Fanatics last seen' if tl.stale else 'Fanatics' }}: {{ tl.book }}</div><div class="ts">{{ tl.age }} ago{{ ' · old' if tl.stale }}</div>{% endif %}{% if tl.gap %}<div class="ts">{{ tl.gap }}</div>{% endif %}</div>{% endfor %}</div>
       </div>
       {% endif %}
+      {% if g.status == 'pre' %}{{ shape_block(g) }}{% endif %}
       {% if g.status == 'live' and g.ours.live %}{% set o = g.ours %}{% set old = (o.sim_age_s or 0) > 300 %}
       <h2>Our live number <small style="{{ 'color:var(--gold);font-weight:700' if old }}">{{ o.sim_ran_label }}{% if o.sim_age_s is not none %} · {{ 'just now' if o.sim_age_s < 60 else ((o.sim_age_s // 60) ~ ' min ago') if o.sim_age_s < 3600 else ((o.sim_age_s // 3600) ~ ' h ago') }}{% if old %} · OLD, a fresh one is due{% endif %}{% endif %}</small></h2>
       <div class="card" style="padding:16px">
@@ -109,6 +125,7 @@
         </div>
       </div>
       {% endif %}
+      {% if g.status == 'live' %}{{ shape_block(g) }}{% endif %}
       {% if g.status == 'live' %}
       <h2>{{ g.next_title }} <span class="tag">DESCRIPTION, NOT A PREDICTION</span></h2>
       <div class="card">{% if g.next_drive.available %}

@@ -411,3 +411,24 @@ def test_injury_box_uses_the_shared_reader_and_hides_without_it(tmp_path, monkey
     assert a["teams"][1]["players"][0]["confirmation"] == "one source, not confirmed" and a["teams"][0]["none_listed"] is True
     mod.for_game = lambda *a, **k: {"available": False, "reason": "stale"}
     assert gp.build("nba", "401000001", tmp_path, now=F.NOW)["avail"] is None
+
+
+def test_football_game_shape_reads_the_saved_segment_histograms_and_invents_no_pace(tmp_path):
+    import json
+
+    from syndicate.features.shared import game_page_college as GC
+
+    d = tmp_path / "ncaaf_source" / "data"
+    d.mkdir(parents=True)
+
+    def seg(tot, mar):
+        return {"total_points_dist": tot, "margin_dist": mar}
+    q = seg({"10": 5, "14": 5}, {"0": 5, "4": 5})
+    block = {"sims": 10, "segments": {"q1": q, "q2": q, "q3": q, "q4": q, "h1": seg({"20": 10}, {"4": 10}),
+                                      "full": seg({"30": 3, "45": 4, "60": 3}, {"-21": 2, "3": 5, "14": 3})}}
+    (d / "smartsim2_segment_distributions_2026_wk16.json").write_text(json.dumps({"games": {"401": block}}), encoding="utf-8")
+    sh = GC.football_shape(tmp_path, "401", "Notre Dame", "Iowa")
+    assert sh["half"] == {"home": 12, "away": 8} and sh["margin14"] == 50 and sh["margin21"] == 20 and sh["total_high"] == 30 and sh["total_low"] == 30 and "pace" not in json.dumps(sh)
+    assert GC.football_shape(tmp_path, "999", "A", "B") is None
+    assert GC.period_shape({"intervals": {"periods": [{"label": "1H", "away": 36.3, "home": 32.9}]}}) == [{"label": "1H", "away": 36.3, "home": 32.9, "total": None}]
+    assert GC.period_shape(None) is None
