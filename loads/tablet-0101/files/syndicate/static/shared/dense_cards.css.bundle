@@ -1,0 +1,1472 @@
+/* Measured 2026-08-14 (production, 1440x1200): NFL, NCAAF, NCAAB and soccer
+   scroll horizontally by exactly 28px at every width --
+   documentElement.scrollWidth 1468 vs clientWidth 1440. MLB and WNBA do not,
+   and the only difference is that mlb/cards_exact.css and
+   wnba/cards-parity.css each open with a `* { box-sizing: border-box }` while
+   the sports served by game_cards_board.html inherit no reset at all. Under
+   content-box, `.cards-game-card`'s `width: min(100%, 1540px)` plus 13px
+   padding and a 1px border lays out at 1448px inside a 1440px viewport, and
+   `.standalone-app-header`'s `width: min(1640px, 100vw - 16px)` plus 16px
+   padding at 1458px. syndicate.html:8 already carried this exact diagnosis as
+   a page-local hack; this is the same reset, at the shared stylesheet.
+
+   It lives here rather than in standalone_shell.css because THIS file is
+   linked unconditionally by game_cards_board.html, while standalone_shell.css
+   is behind `show_standalone_cards_header` and would miss any board whose
+   module is not cards/game_detail/season_review.
+
+   Scoped to `body.cards-body`: every board built through game_board_contract
+   carries that class (page_body_class defaults to "cards-body
+   syndicate-<sport>-cards-page"), while the other pages linking this
+   stylesheet were laid out under content-box. */
+body.cards-body,
+body.cards-body *,
+body.cards-body *::before,
+body.cards-body *::after {
+  box-sizing: border-box;
+}
+
+.cards-scoreboard {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(280px, 1fr);
+  gap: 10px;
+  overflow-x: auto;
+  margin-top: 10px;
+  padding-bottom: 2px;
+}
+
+.cards-scoreboard::-webkit-scrollbar {
+  height: 10px;
+}
+
+.cards-scoreboard::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(132, 166, 196, 0.18);
+}
+
+.cards-scoreboard-strip {
+  display: contents;
+}
+
+.cards-strip-card,
+.cards-game-card,
+.cards-market-tile,
+.cards-panel-card,
+.cards-table-wrap,
+.cards-loading-state,
+.cards-loading-strip {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.cards-strip-card {
+  display: grid;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--cards-line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(13, 28, 42, 0.96), rgba(8, 17, 28, 0.92));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.cards-strip-card:hover,
+.cards-strip-card:focus-visible {
+  border-color: rgba(154, 243, 222, 0.36);
+  transform: translateY(-1px);
+}
+
+.cards-strip-head,
+.cards-head-left,
+.cards-head-team,
+.cards-status-cluster,
+.cards-game-time-row,
+.cards-market-top,
+.cards-market-bottom,
+.cards-box-head,
+.cards-mini-metric,
+.cards-callout,
+.cards-data-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cards-strip-head {
+  color: var(--cards-text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  min-width: 0;
+}
+
+.cards-strip-head > * {
+  min-width: 0;
+}
+
+.cards-strip-head [data-role="strip-detail"] {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cards-head-left {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cards-head-matchup {
+  width: 100%;
+}
+
+.cards-head-team {
+  justify-content: flex-start;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.cards-head-team > div:last-child {
+  min-width: 0;
+}
+
+.cards-head-team-name {
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.05;
+  /* `anywhere` breaks a word even when the line has a legal wrap point, and
+     it also shrinks the element's min-content width, which is what let the
+     strip column get narrow enough to produce "New Engla nd Patrio ts" at
+     390px (nfl_mobile.png, 2026-08-14). `break-word` breaks a word only when
+     that word cannot fit on a line by itself, which is the behaviour this
+     rule was reaching for. The strip also stacks at <=767px now (see the
+     .cards-scoreboard override below), so the two together mean a full name
+     wraps between words instead of through them. */
+  overflow-wrap: break-word;
+  color: var(--cards-text);
+}
+
+/* `_game_card_generic.html` wraps the name in an <a> when the sport publishes
+   a team href, and only soccer does today (`_team_roster_href` in
+   soccer/cards.py). The class above set no colour, so the anchor fell through
+   to the user-agent default and rendered rgb(0, 0, 238) underlined against a
+   #0a1522 card -- measured on production 2026-08-15, both card-head names.
+   The `color` above fixes new sports by default; this rule carries the rest
+   of the reset and the hover affordance that replaces the underline.
+
+   NOTE for anyone re-reading the audit: this is NOT the "13px team names"
+   finding. That number came from the FIRST `.cards-head-team-name` in the
+   DOM, which on soccer is the bespoke strip below and on every other sport
+   is the shared one. The card head has always been 16px. Do not "raise" the
+   strip's 13px on the strength of that line -- see the rule under it. */
+a.cards-head-team-name {
+  color: var(--cards-text);
+  text-decoration: none;
+}
+
+a.cards-head-team-name:hover,
+a.cards-head-team-name:focus-visible {
+  color: var(--cards-accent-strong);
+  text-decoration: underline;
+}
+
+/* Soccer's compact scoreboard strip only (.cards-strip-card--soccer,
+   set in _scoreboard_strip_soccer.html) -- not the shared strip every other
+   sport uses. Full club names ("New England Revolution", "Columbus Crew")
+   at the shared 16px + overflow-wrap:anywhere were breaking mid-word across
+   2-3 lines in a ~380px card; single-line truncation at a smaller size
+   reads cleanly and the abbreviation + full card below still carry the
+   complete name. */
+.cards-strip-card--soccer .cards-head-team-name {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+.cards-score-divider {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  color: var(--cards-text-dim);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-weight: 700;
+}
+
+.cards-strip-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cards-text);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.cards-status-cluster {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  min-width: 220px;
+}
+
+.cards-game-time-row {
+  color: var(--cards-text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cards-game-time-value,
+.cards-game-link {
+  color: var(--cards-text);
+}
+
+.cards-start-time,
+.cards-mini-copy,
+.cards-market-sub,
+.cards-strip-meta,
+.cards-callout-copy,
+.cards-callout-list,
+.cards-table-copy,
+.cards-score-meta,
+.cards-live-line,
+.cards-sim-line {
+  color: var(--cards-text-soft);
+}
+
+.cards-status-badge,
+.cards-chip,
+.cards-overview-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cards-status-badge,
+.cards-chip {
+  border: 1px solid rgba(132, 166, 196, 0.22);
+  background: rgba(8, 18, 30, 0.82);
+  color: var(--cards-text-soft);
+}
+
+.cards-overview-badge {
+  border: 1px solid rgba(154, 243, 222, 0.28);
+  background: rgba(14, 47, 43, 0.48);
+  color: var(--cards-accent-strong);
+}
+
+.cards-game-link {
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cards-game-link:hover,
+.cards-game-link:focus-visible {
+  color: var(--cards-accent-strong);
+}
+
+.cards-score-ribbon {
+  padding: 12px 14px;
+  border: 1px solid rgba(132, 166, 196, 0.14);
+  border-radius: 16px;
+  background: rgba(10, 24, 38, 0.72);
+}
+
+.cards-score-meta {
+  display: grid;
+  gap: 4px;
+}
+
+.cards-live-line {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* `.cards-market-sub` ADDED 2026-08-27. It was in the COLOUR group above and
+   in NO font-size group, so it inherited the 16px body size -- rendering the
+   annotation LARGER than the 15px `.cards-market-main` value it annotates, and
+   forcing the market tiles to wrap and clip. Measured on production:
+   market-sub 16px here vs 10px on MLB's `cards_exact.css`.
+
+   Every sport on this stylesheet uses `.cards-market-sub` through
+   `_game_card_generic.html`, so this is a parity fix for all of them, not an
+   NCAAF-specific one -- the NCAAF market row simply made it visible.
+
+   CROSS-LANE EDIT, logged: this file is claimed by the OPEN lane
+   `soccer-board-mlb-parity` (UNOWNED, last checkpointed 2026-08-22). Additive
+   only -- one selector joins an existing rule; no existing declaration
+   changed. */
+.cards-sim-line,
+.cards-mini-copy,
+.cards-market-sub,
+.cards-strip-meta,
+.cards-strip-live,
+.cards-strip-lens,
+.cards-callout-copy,
+.cards-callout-list,
+.cards-table-copy {
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cards-strip-live,
+.cards-strip-lens {
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+.cards-strip-live {
+  border: 1px solid rgba(154, 243, 222, 0.16);
+  background: rgba(154, 243, 222, 0.06);
+}
+
+.cards-strip-lens {
+  border: 1px solid rgba(255, 196, 115, 0.18);
+  background: rgba(255, 196, 115, 0.08);
+}
+
+.cards-mini-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.cards-mini-metrics--strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cards-mini-metric,
+.cards-data-pair {
+  padding: 9px 10px;
+  border: 1px solid rgba(132, 166, 196, 0.14);
+  border-radius: 12px;
+  background: rgba(10, 21, 34, 0.88);
+}
+
+.cards-mini-metric span,
+.cards-data-pair span,
+.cards-market-label,
+.cards-table-kicker {
+  color: var(--cards-text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cards-mini-metric strong,
+.cards-data-pair strong,
+.cards-market-main {
+  color: var(--cards-text);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-size: 15px;
+  line-height: 1;
+  /* These carry odds, projections and probabilities on a surface that
+     re-renders every 30s. Measured 2026-08-14: font-variant-numeric computed
+     to `normal` on all five sports, so each poll re-flowed the digits and the
+     numbers visibly jittered. `tabular-nums` is already used on the layer-1
+     board, the portfolio and the cross-book page -- this is the card surface
+     catching up, not a new convention. */
+  font-variant-numeric: tabular-nums;
+}
+
+.cards-market-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 10px;
+}
+
+.cards-market-tile,
+.cards-panel-card {
+  border: 1px solid rgba(132, 166, 196, 0.14);
+  border-radius: 16px;
+  background: rgba(10, 24, 38, 0.78);
+}
+
+.cards-market-tile {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+}
+
+.cards-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
+  gap: 12px;
+}
+
+/* The game-lens panel is suppressed when the sport published no per-period
+   sim (see `shared_lens_rows`), which leaves the probability/top-plays stack
+   as the only child. Without this it would sit in the 1.55fr column and leave
+   the 0.95fr one blank -- i.e. it would replace one empty region with
+   another. */
+.cards-overview-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cards-panel-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.cards-panel-stack {
+  display: grid;
+  gap: 12px;
+}
+
+/* Added 2026-08-20 (`soccer-board-mlb-parity`). The stack was a ONE-COLUMN
+   grid at every width, so on a 1260px card three panel cards rendered at
+   1232px wide and stacked to 972px tall -- while the widest thing in any of
+   them was a two-column table about 200px across. That is the wasted space
+   the board was opened against: the card was paying for full width three
+   times over and using it once.
+
+   `auto-fit` + `minmax` rather than a fixed column count, so a panel with one
+   card still fills the row and a panel with three does not shrink them below
+   a readable 320px. Nothing changes below 760px, where one column is correct.
+
+   Measured on the soccer card before/after: active panel 996px -> see the
+   lane's closing reading. */
+/* The three numbers below were tuned by PROBING THE LIVE PAGE, not guessed
+   and not measured locally. The local mirror has no captured odds, so the
+   lens row is gated out and the overview grid collapses to a shape
+   production never renders -- a local reading said the stack was 1232px wide
+   when in production it is 464px. Injected candidate rules into the served
+   card and measured each one before writing any of them here.
+
+   What the probe found, on the production card at 1280px:
+
+     - `.cards-panel-card--overview-main` was 756 x 996 px holding TWELVE
+       leaf values. It was not that big because it had content; it was
+       stretching to the grid row height set by the stack beside it. That one
+       card was 753,000 px^2 of card for twelve numbers -- by a wide margin
+       the largest piece of wasted space on the board.
+     - The stack held 60 values in the NARROW 463px column while the sparse
+       card had the wide one. The ratio was backwards.
+
+   Effect, measured in sequence on the live card:
+
+     align-items only          card 1379px, visible 996px, density  57
+     + column rebalance        card 1188px, visible 805px, density  71
+     + 255px stack columns     card  970px, visible 587px, density  97
+
+   `align-items: start` is what stops the stretch; the rebalance gives the
+   dense column the room; 255px is the largest minmax that still yields THREE
+   stack columns inside the widened area (813/3 = 271px). Verified at the
+   same time: no stat table scrolls, and body overflow is 0. */
+@media (min-width: 900px) {
+  .cards-overview-grid {
+    align-items: start;
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+  }
+}
+
+/* A single lens row was filling a 594px grid area for the same stretch
+   reason. Rows keep their natural height; the area no longer inflates them. */
+.cards-live-lens-grid {
+  align-content: start;
+}
+
+@media (min-width: 760px) {
+  .cards-panel-stack {
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+    align-items: start;
+  }
+
+  /* A card holding a wide stat table (the squad grid is 8 columns) should be
+     allowed to take the full row rather than be squeezed into one third of
+     it and scroll. Opt-in per card, not per panel. */
+  .cards-panel-stack > .cards-panel-card--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.cards-box-head {
+  align-items: flex-start;
+}
+
+.cards-table-title {
+  color: var(--cards-text);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.cards-callout-list {
+  display: grid;
+  gap: 8px;
+}
+
+.cards-callout {
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid rgba(132, 166, 196, 0.12);
+  border-radius: 12px;
+  background: rgba(8, 18, 30, 0.72);
+}
+
+.cards-callout strong {
+  color: var(--cards-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sport-compact-card {
+  display: grid;
+  gap: 10px;
+  padding: 10px 11px 11px;
+  border: 1px solid rgba(132, 166, 196, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(10, 21, 34, 0.96), rgba(8, 18, 30, 0.9));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
+.sport-compact-card--hit {
+  border-color: rgba(154, 243, 222, 0.38);
+  box-shadow: 0 0 0 1px rgba(154, 243, 222, 0.14), 0 10px 28px rgba(18, 104, 88, 0.18);
+}
+
+.sport-compact-card--miss {
+  border-color: rgba(255, 133, 133, 0.34);
+  box-shadow: 0 0 0 1px rgba(255, 133, 133, 0.1), 0 10px 28px rgba(128, 37, 37, 0.16);
+}
+
+.sport-compact-card--hit .sport-compact-card__badge,
+.sport-compact-card--hit .sport-compact-card__value,
+.sport-compact-card--hit .sport-compact-card__title,
+.sport-compact-card--hit .sport-compact-card__chip:last-child {
+  color: #9af3de;
+}
+
+.sport-compact-card--miss .sport-compact-card__badge,
+.sport-compact-card--miss .sport-compact-card__value,
+.sport-compact-card--miss .sport-compact-card__title,
+.sport-compact-card--miss .sport-compact-card__chip:last-child {
+  color: #ff9d9d;
+}
+
+.sport-compact-card__scoreboard,
+.sport-compact-card__identity,
+.sport-compact-card__headerline,
+.sport-compact-card__statusline,
+.sport-compact-card__top,
+.sport-compact-card__chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sport-compact-card__scoreboard,
+.sport-compact-card__identity {
+  justify-content: space-between;
+}
+
+.sport-compact-card__headerline {
+  justify-content: flex-start;
+}
+
+.sport-compact-card__identity--top {
+  padding: 10px;
+  border: 1px solid rgba(132, 166, 196, 0.12);
+  border-radius: 14px;
+  background: rgba(8, 18, 30, 0.64);
+}
+
+.sport-compact-card__context-row {
+  display: grid;
+  gap: 8px;
+}
+
+.sport-compact-card__context-row .sport-compact-card__scoreboard {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(132, 166, 196, 0.12);
+  border-radius: 14px;
+  background: rgba(8, 18, 30, 0.64);
+}
+
+.sport-compact-card__context-row .sport-compact-card__scoreboard,
+.sport-compact-card__identity-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.sport-compact-card__hero-metrics {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sport-compact-card__hero-box {
+  display: grid;
+  gap: 2px;
+  min-width: 72px;
+  padding: 8px 10px;
+  border: 1px solid rgba(132, 166, 196, 0.12);
+  border-radius: 14px;
+  background: rgba(8, 18, 30, 0.64);
+}
+
+.sport-compact-card__hero-label {
+  color: var(--cards-text-dim);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sport-compact-card__hero-value {
+  color: var(--cards-text);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sport-compact-card__context-row .sport-compact-card__scoreboard {
+  align-content: start;
+}
+
+.sport-compact-card__matchup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--cards-text);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sport-compact-card__matchup-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sport-compact-card__matchup-separator {
+  color: var(--cards-text-soft);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.sport-compact-card__identity-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sport-compact-card__statusline,
+.sport-compact-card__top,
+.sport-compact-card__chip-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.sport-compact-card__team-logo,
+.sport-compact-card__headshot {
+  flex: 0 0 auto;
+  object-fit: cover;
+}
+
+.sport-compact-card__team-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+}
+
+.sport-compact-card__headshot {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(132, 166, 196, 0.14);
+}
+
+.sport-compact-card__badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid rgba(132, 166, 196, 0.2);
+  background: rgba(8, 18, 30, 0.92);
+  color: var(--cards-text-dim);
+}
+
+.sport-compact-card__clock,
+.sport-compact-card__meta,
+.sport-compact-card__summary {
+  color: var(--cards-text-soft);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sport-compact-card__title,
+.sport-compact-card__value {
+  color: var(--cards-text);
+  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+}
+
+.sport-compact-card__title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sport-compact-card__value {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sport-compact-card__chip-row {
+  gap: 6px;
+}
+
+.sport-compact-card__chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(132, 166, 196, 0.18);
+  background: rgba(8, 18, 30, 0.88);
+  color: var(--cards-text-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.sport-compact-card__link {
+  color: var(--cards-accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sport-compact-card__link:hover,
+.sport-compact-card__link:focus-visible {
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .sport-compact-card__matchup {
+    gap: 6px;
+  }
+}
+
+.cards-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.cards-table-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.cards-table-wrap {
+  padding: 12px;
+  border: 1px solid rgba(132, 166, 196, 0.12);
+  border-radius: 14px;
+  background: rgba(8, 18, 30, 0.72);
+}
+
+.cards-table-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cards-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+
+.cards-table-row-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.cards-table-row-name,
+.cards-table-row-value {
+  color: var(--cards-text);
+  font-weight: 700;
+}
+
+.cards-table-row-value {
+  text-align: right;
+}
+
+.cards-game-card {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 1540px);
+  padding: 13px;
+  border: 1px solid var(--cards-line);
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(13, 27, 43, 0.96), rgba(7, 16, 26, 0.98));
+  box-shadow: var(--cards-shadow);
+}
+
+.cards-game-card[hidden],
+.cards-strip-card[hidden] {
+  display: none;
+}
+
+.cards-tabs {
+  display: inline-flex;
+  /* Wraps because a card's tab set is now derived from the panels it
+     actually has (see _game_card_ncaaf.html) rather than hardcoded to three,
+     so a game with a blend trial and a matchup comparison carries more of
+     them. Without this the rail widened past the card at narrow widths. */
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 3px;
+  border: 1px solid var(--cards-line);
+  border-radius: 999px;
+  background: rgba(5, 14, 24, 0.58);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.cards-tabs-rail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.cards-tab {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 11px;
+  color: var(--cards-text-soft);
+  background: transparent;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Touch targets. Measured 2026-08-14 at 390px: every sport's tabs were 28px
+   tall (WNBA 38px), against WCAG 2.5.5's 44x44 -- the height was the failing
+   axis everywhere, never the width. Raising the target rather than the font
+   size keeps the existing 10px label and the rail's proportions; the pill is
+   still 44px of hit area because the padding grows with it. Desktop keeps
+   the compact rail: a mouse does not need 44px. */
+@media (max-width: 743px) {
+  .cards-tab {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+}
+
+.cards-tab.is-active {
+  color: var(--cards-bg);
+  background: linear-gradient(135deg, var(--cards-accent-strong), #ffbf69);
+}
+
+.cards-panel {
+  display: none;
+}
+
+.cards-panel.is-active {
+  display: block;
+}
+
+.cards-prob-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.cards-prob-row {
+  display: grid;
+  gap: 4px;
+}
+
+.cards-prob-label {
+  color: var(--cards-text-dim);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cards-prob-bar,
+.cards-run-dist-bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+/* The `50%` fallbacks are deliberately gone. They were a second, quieter
+   copy of the contract's 50/50 default: if the width variable never got set,
+   the bar still rendered a confident centred split. 0% renders nothing, which
+   is what an unset probability should look like. The template no longer emits
+   the bar at all in that case, so this is the belt to that pair of braces. */
+.cards-prob-away {
+  width: var(--away-pct, 0%);
+  background: linear-gradient(135deg, rgba(255, 107, 107, 0.95), rgba(255, 138, 91, 0.9));
+}
+
+/* Three-way markets (soccer). Without a draw segment the bar had to
+   renormalise a home/draw/away split into two sides, which is how one card
+   came to show HOME WIN 77.3% in the tiles and Home win 81.1% in the bar. */
+.cards-prob-draw {
+  width: var(--draw-pct, 0%);
+  background: linear-gradient(135deg, rgba(147, 169, 188, 0.85), rgba(110, 133, 153, 0.8));
+}
+
+.cards-prob-home {
+  width: var(--home-pct, 0%);
+  background: linear-gradient(135deg, rgba(154, 243, 222, 0.95), rgba(78, 205, 196, 0.9));
+}
+
+.cards-run-dist-bar {
+  padding: 2px;
+}
+
+.cards-run-dist-bar.is-empty {
+  opacity: 0.45;
+}
+
+.cards-run-dist-bin {
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 191, 105, 0.95), rgba(255, 138, 91, 0.9));
+}
+
+.cards-live-lens-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cards-live-lens-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid rgba(132, 166, 196, 0.14);
+  border-radius: 14px;
+  background: rgba(10, 21, 34, 0.9);
+}
+
+.cards-table-copy,
+.cards-empty-copy,
+.cards-subcopy {
+  color: var(--cards-text-soft);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.cards-box-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cards-box-grid--stack {
+  grid-template-columns: 1fr;
+}
+
+.cards-panel-card--nested {
+  background: rgba(8, 18, 30, 0.58);
+}
+
+@media (max-width: 1080px) {
+  .cards-overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cards-tabs-rail,
+  .cards-box-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 743px) {
+  /* Measured 2026-08-14 at 390x844 (nfl_mobile.png): the strip kept
+     `grid-auto-flow: column` at every width, so on a 390px viewport it stayed
+     a horizontally scrolling row of ~260px cards. Each card then splits into
+     two team columns of ~90px, which is narrower than the team name, and
+     names broke mid-word -- "New Engla nd Patrio ts", "Seattle Seaha wks".
+     Note for anyone re-reading the audit: this is the STRIP, not
+     `.cards-grid`, which has been `grid-template-columns: 1fr` all along.
+     Row flow gives each strip card the full column width, and the names then
+     wrap on word boundaries with no other change. */
+  .cards-scoreboard {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
+  }
+
+  .cards-head-matchup,
+  .cards-status-cluster {
+    min-width: 0;
+  }
+
+  .cards-status-cluster {
+    justify-items: start;
+  }
+
+  /* The card head kept the matchup and the kickoff/venue cluster side by side
+     at every width. Measured locally at 375px: head 328px split 189/129, so
+     each team block got 68px and the name inside it 30px -- "North Carolina"
+     cannot be rendered in 30px by any wrapping rule, which is the other half
+     of the mid-word breaking (the first half was the strip, above). Stacking
+     them gives the matchup the full card width and each team ~150px.
+     `min-width: 220px` on the cluster is what forced the split; it is a
+     desktop constraint and is dropped here. */
+  .cards-strip-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .cards-head-matchup {
+    flex: 1 1 100%;
+  }
+
+  .cards-status-cluster {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .cards-mini-metrics--strip,
+  .cards-market-row,
+  .cards-summary-grid,
+  .cards-live-lens-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Every digit on the card, not an enumerated list of the classes that carry
+   them. The 2026-08-14 "tabular figures" fix named three classes and was
+   correct about all three; measured through `scripts/ui_layout_probe.py`
+   against production on 2026-08-15, the digits it did NOT reach were
+   mlb 1388, nfl 468, ncaaf 432, soccer 60 leaf elements still computing
+   `font-variant-numeric: normal` -- `.cards-chip`, `.cards-callout-copy`,
+   `.cards-subcopy`, `.cards-linescore-stat` and a long tail below them.
+
+   A hand-maintained class list is the wrong shape for this: it went stale
+   against NCAAF (`.cards-market-main`, 0 elements on a sport serving 16
+   cards) inside one day, and it goes stale again at every renderer fork.
+   `font-variant-numeric` inherits and affects only digit glyphs, so setting
+   it once on the card subtree covers anything a future template adds and
+   changes nothing about the prose it passes through. The board repaints on a
+   30s poll; proportional digits re-flow on every repaint. */
+.cards-game-card,
+.cards-strip-card {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form controls do not inherit font properties: the UA stylesheet sets a
+   `font:` shorthand on <button>/<input>/<select>, which resets
+   `font-variant-numeric` to normal. Measured on production 2026-08-15 after
+   the rule above went live: `.cards-game-card` and `.cards-prop-filter-shell`
+   both computed `tabular-nums`, and `button.cards-filter-pill` inside them
+   computed `normal` with fontFamily `Arial` -- the UA shorthand winning. That
+   accounted for all 143 remaining non-tabular digits on MLB
+   (`.cards-prop-filter-count`, the count inside each filter pill), and MLB is
+   the only sport with in-card filter pills that carry counts. */
+.cards-game-card button,
+.cards-game-card input,
+.cards-game-card select,
+.cards-strip-card button,
+.cards-strip-card input,
+.cards-strip-card select {
+  font-variant-numeric: inherit;
+}
+
+
+/* --- Compact stat table for box-score sections -------------------------- */
+/* Added 2026-08-20 (`soccer-board-mlb-parity`). The generic card had no table
+   primitive, so a sport with nine numbers per player could only ever render
+   three of them in the name/detail/value list. MLB's own card renders real
+   tables and carries 566 leaf values in its box tab against soccer's 30.
+
+   Sized for DENSITY on purpose: 12px/1.25 with 2px vertical padding puts a
+   full 28-player squad in roughly the height the old six-row list took. The
+   wrapper scrolls horizontally on its own so a wide table never makes the
+   page body scroll sideways -- that was Lane E's finding (28px desktop
+   overflow) and it is not being reintroduced here. */
+.cards-statgrid-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cards-statgrid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards-statgrid th,
+.cards-statgrid td {
+  padding: 2px 6px;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.cards-statgrid thead th {
+  position: sticky;
+  top: 0;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.cards-statgrid tbody tr + tr th,
+.cards-statgrid tbody tr + tr td {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* The player column carries the only free text; everything right of it is a
+   number and reads far better right-aligned in a fixed-width column. */
+.cards-statgrid-name {
+  font-weight: 600;
+  max-width: 15ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cards-statgrid-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .cards-statgrid { font-size: 11px; }
+  .cards-statgrid th,
+  .cards-statgrid td { padding: 2px 4px; }
+  .cards-statgrid-name { max-width: 11ch; }
+}
+
+/* The top-play callout's NUMBER. The markup printed the row's label and its
+   caption and dropped `row.value` entirely, so "Model total" rendered with no
+   total. Right-aligned against the label so a column of them scans. */
+.cards-callout-value {
+  float: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-left: 8px;
+}
+
+/* Live score in the card head. Added 2026-08-20 after the live La Liga match
+   401882908 rendered status "Live", slate context "0-0", and no score in the
+   head at all -- the head had only ever drawn crests and an "@". */
+.cards-head-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.cards-head-score-sep {
+  opacity: 0.55;
+  font-weight: 500;
+}
+
+/* ATTACK MOMENTUM -- a drawn shape, not a table row.
+   Home above the axis, away below, mirroring the panel this is modelled on.
+   The SVG uses a non-uniform viewBox (preserveAspectRatio="none") so the
+   curve fills the card width at any breakpoint; stroke width is therefore
+   set in the scaled user space, not px. */
+.cards-momentum-card {
+  margin-bottom: 10px;
+}
+.cards-momentum-svg {
+  display: block;
+  width: 100%;
+  height: 74px;
+  overflow: visible;
+}
+.cards-momentum-home,
+.cards-momentum-away {
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cards-momentum-home { stroke: #d64545; }
+.cards-momentum-away { stroke: #3b82c4; }
+.cards-momentum-axis {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.cards-momentum-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.cards-momentum-key {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.cards-momentum-key--home { color: #d64545; }
+.cards-momentum-key--away { color: #3b82c4; }
+
+/* --- Live stacked scoreline head, momentum status, and chart furniture ---
+   The horizontal "A @ B" head answers "who is playing"; a LIVE card has to
+   answer "what is the score, who is on top, and how long is left". */
+.cards-strip-head--live {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cards-live-scoreline { flex: 1 1 auto; min-width: 0; }
+.cards-live-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+}
+.cards-live-crest { width: 18px; height: 18px; object-fit: contain; flex: 0 0 auto; }
+.cards-live-crest--text {
+  font-size: 11px; font-weight: 700; width: 18px; text-align: center;
+  color: var(--cards-muted, rgba(255,255,255,0.62));
+}
+.cards-live-team {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-weight: 600;
+}
+/* Tabular figures so 1-0 and 11-0 do not shift the column. */
+.cards-live-score {
+  flex: 0 0 auto;
+  font-size: 17px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.4em; text-align: right;
+}
+.cards-live-clock {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.cards-live-clock-time { font-size: 13px; font-weight: 700; color: #7ddc8f; }
+.cards-live-clock-period {
+  font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--cards-muted, rgba(255,255,255,0.62));
+}
+.cards-live-momentum {
+  display: flex; align-items: center; gap: 6px; margin-top: 5px;
+}
+.cards-live-momentum-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.32);
+}
+.cards-live-momentum-dot.is-home { background: #d64545; }
+.cards-live-momentum-dot.is-away { background: #3b82c4; }
+.cards-live-momentum-label {
+  font-size: 11px; font-weight: 600;
+  color: var(--cards-muted, rgba(255,255,255,0.72));
+}
+/* Half-time tick and the "now" marker: both structural, both muted so they
+   never compete with the trace itself. */
+.cards-momentum-tick {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1; vector-effect: non-scaling-stroke;
+}
+.cards-momentum-now {
+  stroke: rgba(125, 220, 143, 0.75);
+  stroke-width: 1; stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+/* Goals sit on the scorer's side of the axis. */
+.cards-momentum-goal { fill: #f4f4f5; stroke: rgba(0, 0, 0, 0.45); stroke-width: 0.5; }
+.cards-momentum-goal.is-own { fill: #9aa0a6; }
+.cards-momentum-axis-labels {
+  display: flex; justify-content: space-between;
+  font-size: 10px; letter-spacing: 0.04em;
+  color: var(--cards-muted, rgba(255,255,255,0.5));
+  margin-top: 2px;
+}
+
+/* --- Compact (scoreboard strip) live card ---
+   The strip is the row you scan; when a match is live it has to carry the
+   score and the clock, which the old "away @ home" head did not. */
+.cards-strip-live-head {
+  display: flex; justify-content: flex-end; margin-bottom: 2px;
+}
+.cards-strip-live-clock {
+  font-size: 11px; font-weight: 700; color: #7ddc8f;
+  font-variant-numeric: tabular-nums;
+}
+.cards-strip-live-rows { display: flex; flex-direction: column; gap: 2px; }
+.cards-strip-live-row { display: flex; align-items: center; gap: 6px; }
+.cards-strip-live-crest { width: 15px; height: 15px; object-fit: contain; flex: 0 0 auto; }
+.cards-strip-live-crest--text {
+  width: 15px; text-align: center; font-size: 9px; font-weight: 700;
+  color: var(--cards-muted, rgba(255,255,255,0.6));
+}
+.cards-strip-live-team {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cards-strip-live-score {
+  flex: 0 0 auto; font-size: 14px; font-weight: 700;
+  font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: right;
+}
+.cards-strip-momentum {
+  display: flex; align-items: center; gap: 5px; margin-top: 4px;
+}
+.cards-strip-momentum-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(255,255,255,0.3); flex: 0 0 auto;
+}
+.cards-strip-momentum-dot.is-home { background: #d64545; }
+.cards-strip-momentum-dot.is-away { background: #3b82c4; }
+.cards-strip-momentum-label {
+  font-size: 10px; font-weight: 600;
+  color: var(--cards-muted, rgba(255,255,255,0.68));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* --- Compact (scoreboard strip) PREGAME card ---
+   Same row shape as the live card above (crest / team / trailing number) so
+   the strip does not relearn its own layout between a match that has not
+   kicked off and one that has -- only the trailing number's MEANING changes,
+   from a live score to a sim-projected total, and the accent colour marks
+   that difference rather than the layout. */
+.cards-strip-pregame-head {
+  font-size: 11px; font-weight: 600;
+  color: var(--cards-muted, rgba(255,255,255,0.62));
+  margin-bottom: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cards-strip-pregame-rows { display: flex; flex-direction: column; gap: 2px; }
+.cards-strip-pregame-row { display: flex; align-items: center; gap: 6px; }
+.cards-strip-pregame-crest { width: 15px; height: 15px; object-fit: contain; flex: 0 0 auto; }
+.cards-strip-pregame-crest--text {
+  width: 15px; text-align: center; font-size: 9px; font-weight: 700;
+  color: var(--cards-muted, rgba(255,255,255,0.6));
+}
+.cards-strip-pregame-team {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Accent colour (not the live score's plain white) -- this number is a
+   projection, not a result, and should never be mistaken for one at a glance. */
+.cards-strip-pregame-total {
+  flex: 0 0 auto; font-size: 14px; font-weight: 700;
+  font-variant-numeric: tabular-nums; min-width: 1.6em; text-align: right;
+  color: var(--cards-accent-strong);
+}
+/* Two-up grid: BTTS/Goals on row one, Corners/Top-sim-score on row two,
+   matching the layout worked out for the card (the score fact runs long, so
+   it alone is allowed to span both columns rather than force every cell to
+   the width of the longest one). */
+/* NCAAF sizing on soccer's compact shape.
+
+   The pregame compact card is the RIGHT presentation -- crest, abbreviation,
+   that side's projected number, then a short facts footer -- but soccer's
+   scale (15px crest, 12px team label) reads small on a wider NCAAF card. These
+   bump it via a modifier so SOCCER'S OWN RENDERING IS UNTOUCHED; the base rules
+   above are global and shared, and editing them would have silently resized a
+   board belonging to another lane.
+
+   CROSS-LANE FILE, logged: `dense_cards.css` is claimed by the OPEN lane
+   `soccer-board-mlb-parity` (UNOWNED, checkpointed 2026-08-22). Additive only --
+   a new modifier scope, no existing declaration altered. */
+.cards-strip-card--ncaaf .cards-strip-pregame-head { font-size: 12px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-rows { gap: 4px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-row { gap: 8px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-crest { width: 22px; height: 22px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-crest--text { width: 22px; font-size: 11px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-team { font-size: 15px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-total { font-size: 18px; }
+.cards-strip-card--ncaaf .cards-strip-pregame-fact { font-size: 12px; }
+
+.cards-strip-pregame-facts {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 3px 10px; margin-top: 5px;
+}
+.cards-strip-pregame-fact {
+  font-size: 11px; font-weight: 600;
+  color: var(--cards-text, rgba(255,255,255,0.88));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cards-strip-pregame-fact--score { grid-column: 1 / -1; }
+.cards-strip-pregame-fact-label {
+  font-weight: 500; color: var(--cards-muted, rgba(255,255,255,0.6));
+}
+.cards-strip-pregame-fact-pct {
+  font-variant-numeric: tabular-nums; color: var(--cards-accent-strong);
+}
+
+/* --- FINAL card reconciliation --- how the pregame read (above) played out.
+   Same win/loss hues as `.cards-starter-ladder-badge` (MLB's reference), kept
+   to text rather than a full badge -- these sit inline in the facts grid, not
+   as a standalone pill. */
+.cards-strip-recon-score {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.03em;
+  color: var(--cards-muted, rgba(255,255,255,0.62));
+  margin-top: 4px; margin-bottom: 1px;
+}
+.cards-strip-recon-mark { margin-left: 4px; }
+.cards-strip-pregame-fact.is-hit .cards-strip-recon-mark { color: #56c989; font-weight: 700; }
+.cards-strip-pregame-fact.is-miss .cards-strip-recon-mark { color: #e86868; font-weight: 700; }
+.cards-strip-recon-actual {
+  color: var(--cards-muted, rgba(255,255,255,0.58));
+  font-weight: 500;
+}
