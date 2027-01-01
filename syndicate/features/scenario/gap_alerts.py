@@ -201,6 +201,26 @@ def record_line(table: dict, league: str, seg: str, lead: float = 0.0) -> str:
     return NO_RECORD
 
 
+RULE_BOOKS = {"draftkings": "DraftKings", "fanduel": "FanDuel", "fanatics": "Fanatics"}
+
+
+def rule_record_line(table: dict, book: str | None) -> str:
+    """Men's full game, an alert that PASSED the start-gap rule: that rule's own record for the book the alert names (all dates, quote up to 120 s old), from the file's `start_gap_rule_men` block. Always "Not proven".
+    A book without a row says so; another book's row is never borrowed, and the old all-gaps record is never printed on such an alert."""
+    key = str(book or "").lower().replace(" ", "").replace("_", "")
+    name = next((v for k, v in RULE_BOOKS.items() if k in key), None)
+    label = name or str(book or "this book")
+    rows = ((table.get("start_gap_rule_men") or {}).get("rows") or []) if isinstance(table, dict) else []
+    r = next((x for x in rows if name and x.get("book") == name.lower() and str(x.get("window") or "").startswith("all dates") and x.get("quote") == "fresh_le_120s" and int(x.get("games") or 0) >= 30), None)
+    if not r:
+        return f"Not proven: the game-driven rule has no record yet for {label}."
+    try:
+        ret, lo, hi, n = float(r["return_pct"]), float(r["lo95_pct"]), float(r["hi95_pct"]), int(r["games"])
+    except (KeyError, TypeError, ValueError):
+        return f"Not proven: the game-driven rule has no record yet for {label}."
+    return f"Not proven: under this game-driven rule {name} {'lost' if ret < 0 else 'made'} {abs(ret):.1f}% over {n} games (range {lo:+.0f}% to {hi:+.0f}%, saved games)."
+
+
 def early_men(item: dict) -> bool:
     """Men's game before the last 5 minutes."""
     if item.get("league") != "ncaamb":
@@ -365,6 +385,8 @@ def alert_for(item: dict, now: float) -> dict | None:
     word = "above" if gap > 0 else "below"
     fa = float(item.get("foul_add") or 0)
     rec = item.get("record") or NO_RECORD
+    if mens and dec and dec["phone"]:          # the gap comes from this game: show the record of THAT rule for the book named
+        rec = rule_record_line(item.get("rtab") or {}, row.get("book"))
     ours_s, line_s = f"{float(item['ours']):.1f}", f"{float(row['line']):g}"
     fan_txt = ""
     if tier == "mens_best":
@@ -374,7 +396,7 @@ def alert_for(item: dict, now: float) -> dict | None:
     mid_txt = ""
     if mens and mid_ok:
         need = float(item["ours"]) + (thr if direction == "under" else -thr)
-        mid_txt = (f" The test is on the middle of the US books ({float(item['mid']):g}); {book}'s own line is {abs(gap_row):.1f} points {'above' if gap_row > 0 else 'below'} our number."
+        mid_txt = (f" The test is on the middle of the US books ({float(item['mid']):g}); {book}'s own line is {abs(gap_row):.1f} points {'below' if gap_row > 0 else 'above'} our number."
                    + ("" if abs(gap_row) >= thr and (gap_row > 0) == (gap > 0) else f" Its line has moved so the gap to it is under {thr:g}: wait for {need:g} or {'higher' if direction == 'under' else 'lower'}."))
     text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the {'middle line' if mens and mid_ok else 'line'} (it leans {direction}).{mid_txt} {score}, {item['clock']}. "
             f"{fan_txt if tier == 'mens_best' else 'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
@@ -525,7 +547,7 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
                 out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
                             "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
                             "state": st, "seg": seg, "ours": got[0] + foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "minutes_left": minutes_left(sport, st) if league == "ncaamb" else None, "start": starts.get(str(eid)), "mid": middle_line(rows)[0], "nbooks": middle_line(rows)[1],
-                            "record": record_line(rtab, league, seg, abs(float(st.get("homeScore") or 0) - float(st.get("awayScore") or 0))), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "foul_table_on": bool(ftab.get(league)) and seg == "g", "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
+                            "rtab": rtab if league == "ncaamb" else None, "record": record_line(rtab, league, seg, abs(float(st.get("homeScore") or 0) - float(st.get("awayScore") or 0))), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "foul_table_on": bool(ftab.get(league)) and seg == "g", "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
     return out
 
 
@@ -548,7 +570,7 @@ def group(alerts: list[dict]) -> list[dict]:
         if len(g) == 1:
             out.append(g[0]); continue
         g = sorted(g, key=lambda a: -abs(float(a.get("gap") or 0)))
-        lines = [f"{a['away']} at {a['home']} ({SEG_LABEL.get(a.get('seg'), 'Full game')}, {a.get('clock')}): our {a['ours']:g} vs {a['primary']} {a['line']:g}, {abs(float(a['gap'])):.1f} {'above' if a['gap'] > 0 else 'below'}" for a in g]
+        lines = [f"{a['away']} at {a['home']} ({SEG_LABEL.get(a.get('seg'), 'Full game')}, {a.get('clock')}): our {a['ours']:g} vs {a['primary']} {a['line']:g}, {abs(float(a['gap'])):.1f} {'above' if a['gap'] > 0 else 'below'}" + (f". {a['record']}" if a.get("record") else "") for a in g]
         out.append({**g[0], "key": "gap_group:" + g[0]["key"], "grouped": len(g), "items": g, "fired_at": max(float(a["fired_at"]) for a in g),
                     "title": f"{len(g)} games where our number and the market differ (biggest first)", "text": " | ".join(lines) + ". Worth a look, at Watch level: no measured record yet. Not a bet call. Display only.",
                     "link": g[0]["link"]})

@@ -338,6 +338,14 @@ def _re_alert(root, alerts: dict, have: dict, a: dict, now: float) -> int:
     return 1
 
 
+def _phone_line(a: dict, body: bool = False) -> str:
+    """What the phone shows for a gap alert: the short detail (book line, price, how old, our number's age, the record line and the tags) first, so it is never cut off; the long text only when there is no detail."""
+    d = a.get("detail")
+    if not d:
+        return str(a.get("text") or "")[: (300 if body else 120)]
+    return str(d) if body else f"{a.get('away')} at {a.get('home')}: {d}"[:140]
+
+
 def _lead_partner(alerts: dict, gap_a: dict | None = None, lead_a: dict | None = None):
     """Women's full-game under: the gap alert and the lead alert for one game are ONE alert. Returns the (gap, lead) pair or None."""
     def ok_gap(x):
@@ -480,7 +488,9 @@ def update(root, now: float | None = None) -> dict:
     pend = [k for k in (st.get("gap_pending") or []) if k in alerts]
     if pend and now - float(st.get("gap_push_at") or 0) >= _gap().GROUP_S:      # one phone message per two minutes, listing every gap alert since the last one, biggest first
         grp = _gap().group([alerts[k] for k in pend])
-        g = grp[0] if len(grp) == 1 else {"title": f"{len(pend)} games where our number and the market differ", "text": " | ".join(x["text"][:120] for x in grp)[:300], "link": alerts[pend[0]]["link"]}
+        g = grp[0] if len(grp) == 1 else {"title": f"{len(pend)} games where our number and the market differ", "text": " | ".join(_phone_line(x) for x in grp)[:300], "link": alerts[pend[0]]["link"]}
+        if len(grp) == 1 and not g.get("grouped"):
+            g = {**g, "text": _phone_line(g, body=True)}
         try:
             from syndicate.features.scenario import webpush
             r = webpush.broadcast(root, {"id": "gap_group:" + pend[0], "title": g["title"], "body": g["text"][:300], "link": g["link"]})
