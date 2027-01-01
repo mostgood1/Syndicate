@@ -259,3 +259,11 @@ Reading: the earlier set looked like a lead (range above 0 on 158 games), but th
 | K | NBA teammate out, remaining top player over (points / rebounds / assists) | -12.1% (57), -25.3% [-46, -4] (58), -5.7% (58) | not opened | dead |
 Not run: NFL/college football props (no box-score join), NHL live props (no book time), NHL roles (decision engine's rule in test).
 Chance note: about 133 tries, so about 7 will look positive on the first set by luck; the foul-trouble under was one.
+
+## Part 15 (2027-01-01): college football live situations vs the market total (addendum L; `analyze10.py`, `cfb_meta.py`), entry late45p
+518 of 536 games joined to finals (the 175-game figure earlier was only the polls after the first half; here all of the game is used). Train = before 12-15. Cells read: 100 (48 score-state x slot, 4 fast/slow start, 48 ranked/conference group x slot), each as over and under. Cells with 8+ train games printed; the ones that matter:
+- Only one cell has its 90% range above 0 on train: lead 0-3 at the first Q3 poll, OVER, +15.6% [+0.7, +31.2] on 110 games (Fanatics own +0.7%). Its mirror under is -23.2%. With 100 cells about 5 are expected above zero by chance. Later games (the only cell I opened): 10 games, -2.7% [-61, +53]: too few, so NOT a watch.
+- Ranked games lean over at Q4 (+11.0% [-5.6, +28.4], 92; under -16.9% [-33.5, -0.8]) and E4 over +19.9% [-6.5, +47] (56), all ranges straddling 0. Unranked games and non-conference games lean the other way (non-conference Q4 over -28.1% [-53, -0.9], 32). Conference vs non-conference Q2/Q3 overs differ by about 30 points but both are small samples.
+- Lead 4-8 at Q1 over -20.8% [-32, -8], under +10.3%: the market total early in one-score games is a little high, but under is inside 0.
+- The blowout state (17+) and every fast/slow start cell: nothing (fast/slow start 15 and 18 games).
+Verdict: no cell passes the WATCH mark; the market total is not missing by a size that beats the vig in any situation here. The rank lean (ranked games go over late) is the only pattern that repeats across slots (Q3 +5%, Q4 +11%, E4 +20%) and is worth a forward watch, not a bet.
