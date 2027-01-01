@@ -1,0 +1,4 @@
+cheat-sheet events 523, matched to a served prediction row 489
+  margin (goals, home view) cheat sheet minus served model_spread: 273 games, mean +0.003, mean abs 0.244, differ by 0.1+ in 176, by 0.5+ in 33
+  total cheat sheet minus served model_total: 423 games, mean -0.001, mean abs 0.058, differ by 0.1+ in 68, by 0.5+ in 0
+  served win prob minus raw win prob (anchor effect): 489 rows, mean +0.0010, mean abs 0.0399, max abs 0.134
