@@ -63,3 +63,24 @@ Script `scripts/nhl_rest_travel_stage_bc.py`. Raw = `p_home_ml_raw` from the day
 - **Stage C (frozen rest terms added to raw):** Brier d vs raw **+0.0003 [-0.0031, +0.0038]**; vs close +0.0036 [-0.0007, +0.0079]; raw vs close +0.0033 [-0.0009, +0.0073]. The shift is sizeable (SD 3.9 points of win probability) but 459 games cannot resolve a Brier change this small (the paired CI half-width is +-0.0035).
 
 **Decision under the pre-registered rule: Stage C does NOT pass** (needs a CI95 upper bound below 0), so nothing is proposed as a load. Reading: the outcome evidence for a rest effect is real over five seasons, and the market already prices it where we do not, but one season-to-date slice cannot confirm the Brier gain. Not pre-registered, offered as the next step: use the market as the teacher (fit the rest terms on logit(raw)-logit(close) over many more games as they accrue) and re-test forward on the 12-14+ games.
+
+## Our false gaps with the closing line `[2027-01-01, coordinator 17:55Z; CHECK window 2026-10-07..12-13, 459 games; 12-14 onward still closed]`
+Script `scripts/nhl_rest_false_gaps.py`. A "gap" = the side our RAW number likes more than the no-vig close by at least 2, 3 or 5 points. Bet at the last pre-puck-drop price of Fanatics, and of the best bettable book (Fanatics, DraftKings, FanDuel, BetMGM, Caesars, BetRivers, Bovada; never exchanges or MyBookie). Raw is used, not the served 65/35 blend, so these are gaps in our model, not the board's own recommendations. CIs are game bootstraps and all are wide.
+
+Gap >= 3 points (242 of 459 games; our side wins 39.7%, we lean to the underdog):
+| group | bets | Fanatics ROI [CI95] | best book ROI [CI95] | win rate |
+|---|---|---|---|---|
+| all gaps | 242 | -7.8% [-22.4, +7.8] | -4.9% [-19.7, +10.0] | 39.7% |
+| a back-to-back on either club | 63 | **-19.2% [-46.9, +10.7]** | -17.1% [-46.5, +12.4] | 33.3% |
+| the back-to-back is on OUR side | 62 | -17.9% [-45.6, +13.6] | -15.8% [-46.1, +16.2] | 33.9% |
+| no back-to-back | 179 | -3.9% [-20.8, +14.2] | -0.6% [-17.9, +17.7] | 41.9% |
+| gap disappears with the frozen rest terms | 90 | +2.4% [-22.1, +27.0] | +5.4% [-19.7, +31.0] | 44.4% |
+| gap stays | 152 | -13.9% [-32.0, +4.4] | -10.9% [-30.9, +8.8] | 36.8% |
+Of the 242 gaps, 63 (26%) involve a back-to-back, and 90 (37%) vanish once the frozen rest terms are applied (46 of the 63 back-to-back gaps, 44 of the 179 others, so the terms also move gaps with no back-to-back, through 3-in-4, rest difference, travel and time zone). The 2-point and 5-point cuts tell the same story (2 points: back-to-back gaps 69, Fanatics -15.2%; 5 points: 45, -14.6%). **Reading:** the direction is what you suspected: the gaps where a club is tired are the worst of ours (about one win in three, -15% to -19% at Fanatics), and the gaps the rest terms remove break even while the ones that stay lose. But every interval spans 0, so this is a lead, not a proof. Roughly 60 bets a season-slice cannot settle a 15-point ROI difference.
+
+## Setting check, 2022-12-22 move `[2027-01-01]`
+From the saved NHL `predictions_<date>.csv` files (projections only, no outcomes read), weekly means 2026-09-28..2027-01-03:
+- average model total 6.14-6.23 every week (6.19 first weeks; 6.156 / 6.140 / 6.167 / 6.174 the four weeks around 12-22; no step);
+- average raw home win chance 0.495-0.535 every week (0.535 / 0.514 / 0.502 the weeks around 12-22; the week of 10-19 and the week of 12-28 are the lowest, both inside normal week-to-week noise at 35-55 games);
+- served (anchored) home win chance 0.488-0.536, the anchor weight is 0.35 on every row of every week and 100% of rows are `anchored` (no `no_market` rows after the move).
+**Nothing stepped on 12-22.** (No files exist for 12-23..12-25: no NHL games.) The NHL fitted settings are code constants (`adapters.py`, `projection.py`, `goalie_gsax.py`) and the season xG inputs the producer rebuilds daily; neither depends on a file that the laptop move could have dropped, and the weekly averages above confirm the behaviour is unchanged.
