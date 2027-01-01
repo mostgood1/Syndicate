@@ -121,7 +121,10 @@ def espn_games(paths: list[str], dates: list[str], fetch=_get) -> list[dict]:
 
 def _tv(comp: dict) -> list:
     """National and geo TV names from the scoreboard competition (the same call, no extra request). Empty when the feed has none."""
-    from syndicate.features.shared.game_page import parse_broadcasts
+    try:
+        from syndicate.features.shared.game_page import parse_broadcasts
+    except Exception:  # noqa: BLE001 -- the page files are not on this path yet: the board goes on without TV names
+        return []
     return parse_broadcasts(comp)
 
 
