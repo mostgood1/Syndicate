@@ -1,6 +1,6 @@
 """The NFL / NCAAF season a date belongs to. One rule, used everywhere a football season is taken from a date.
 
-WHY (2026-12-31, lane live-rail): `date.today().year` was used as the football season at ten places. A football season is named for the year it STARTS, so
+WHY (2026-12-31, lane live-rail): the plain calendar year of today's date was used as the football season at ten places. A football season is named for the year it STARTS, so
 January and February still belong to the season that began the previous autumn (NFL playoffs and the Super Bowl, the college playoff and title game). From
 January 1 the calendar year names a season with no schedule file, `nfl_target_week(2027)` and `ncaaf_target_week(2027)` return None, and the live re-sim
 ticks and the projection autoruns skip with `no_target_week` while real games are being played. The full suite failed at midnight UTC on the same line.
