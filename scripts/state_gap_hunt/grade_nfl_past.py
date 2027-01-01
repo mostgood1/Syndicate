@@ -59,7 +59,7 @@ for g in TR['games']:
         def ret(line, price): return 0.0 if tot == line else ((price / 100 if price > 0 else 100 / -price) if tot < line else -1.0)
         bk = min(lines, key=lambda b: (abs(lines[b][0] - med), -(lines[b][1] / 100 if lines[b][1] > 0 else 100 / -lines[b][1])))
         band = '17-23' if 17 <= r['lead'] <= 23 else '24+' if r['lead'] >= 24 else '10-16'
-        rows[(key, 'median')].append((g['id'], ret(*lines[bk]), ts - r['T'], band))
+        rows[(key, 'median')].append((g['id'], ret(*lines[bk]), ts - r['T'], band, med, len(lines), tot))
         for b, (l, p) in lines.items(): rows[(key, b)].append((g['id'], ret(l, p), ts - r['T'], band))
 random.seed(1)
 def boot(x, n=2000):
