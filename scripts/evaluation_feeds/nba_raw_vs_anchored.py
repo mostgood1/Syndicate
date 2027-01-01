@@ -54,3 +54,14 @@ for nm, raw, anc, mkt, cs, line, close, act in (("total", "t_raw", "t_anc", "t_m
         P(f"    {m} {len(s2):3d}g  raw {mae([r[act]-r[raw] for r in s2]):5.2f}  anchored {mae([r[act]-r[anc] for r in s2]):5.2f}  anchor line {mae([r[act]-r[mkt] for r in s2]):5.2f}  consensus {mae([r[act]-r[line] for r in s2]):5.2f}")
 P("\nweights seen: total_w " + str(sorted({r['tw'] for r in rows})) + ", margin_w " + str(sorted({r['mw'] for r in rows})))
 open(OUT, "w").write("\n".join(out) + "\n"); print("\n".join(out))
+# same-games comparison: cheat-sheet stamped number vs the sim-detail served number
+P("\n== same games only: cheat-sheet number vs sim-detail anchored number vs line ==")
+for nm, cs, anc, line, act in (("total", "t_cs", "t_anc", "t_line", "at"), ("margin", "m_cs", "m_anc", "m_line", "am")):
+    sub = [r for r in rows if all(r.get(k) is not None for k in (cs, anc, line))]
+    if len(sub) < 15: continue
+    P(f"  {nm}: {len(sub)} games")
+    for label, key in (("cheat-sheet number", cs), ("sim-detail anchored", anc), ("consensus when we published", line)):
+        P(f"    {label:30s} abs miss {mae([r[act]-r[key] for r in sub]):6.2f}  signed (number-final) {statistics.mean(r[key]-r[act] for r in sub):+6.2f}")
+    d = [r[cs] - r[anc] for r in sub]
+    P(f"    cheat sheet minus sim-detail anchored: mean {statistics.mean(d):+.2f}, abs {mae(d):.2f}, differ by 1+ in {sum(abs(x)>=1 for x in d)} games, by 3+ in {sum(abs(x)>=3 for x in d)}")
+open(OUT, "w").write("\n".join(out) + "\n"); print("\n".join(out[-12:]))

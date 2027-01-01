@@ -27,3 +27,15 @@ sim-detail games 521; matched to graded frames 306. Served/anchored = the daily 
     2026-12 143g  raw 12.70  anchored 11.21  anchor line 11.23  consensus 11.27
 
 weights seen: total_w [0.7], margin_w [0.95]
+
+== same games only: cheat-sheet number vs sim-detail anchored number vs line ==
+  total: 208 games
+    cheat-sheet number             abs miss  13.88  signed (number-final)  +4.05
+    sim-detail anchored            abs miss  13.13  signed (number-final)  +0.27
+    consensus when we published    abs miss  13.18  signed (number-final)  +1.07
+    cheat sheet minus sim-detail anchored: mean +3.78, abs 4.50, differ by 1+ in 170 games, by 3+ in 125
+  margin: 197 games
+    cheat-sheet number             abs miss  11.44  signed (number-final)  -1.42
+    sim-detail anchored            abs miss  11.07  signed (number-final)  -1.01
+    consensus when we published    abs miss  11.17  signed (number-final)  -1.31
+    cheat sheet minus sim-detail anchored: mean -0.41, abs 2.57, differ by 1+ in 148 games, by 3+ in 68
