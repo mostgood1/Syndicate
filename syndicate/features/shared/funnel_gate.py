@@ -127,7 +127,7 @@ def stage_for(row: Mapping[str, Any], sport: str, facts: Sequence[Mapping[str, A
     reg = reg or _registry()
     ck = row.get("check") if isinstance(row.get("check"), Mapping) else {}
     res: dict[str, Any] = {"funnel_stage": "all", "funnel_reason": None, "funnel_blocked": None, "funnel_context": context_for(sport, facts, reg)}
-    hit = next(((rid, r) for rid, r in (reg.get("reasons") or {}).items() if r["sport"] == sport and _matches(rid, r, row, facts, steady)), None)
+    hit = next(((rid, r) for rid, r in (reg.get("reasons") or {}).items() if r["sport"] == sport and r.get("lifts", True) and _matches(rid, r, row, facts, steady)), None)
     if not hit:
         return res
     rid, r = hit

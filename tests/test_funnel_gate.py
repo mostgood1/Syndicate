@@ -1,6 +1,22 @@
 from syndicate.features.shared import funnel_gate as fg
 
 
+def _lifting_reg():
+    """The live registry with the NBA line-jump lead switched back on, for the tests of the gate's mechanics."""
+    import copy
+    reg = copy.deepcopy(fg._registry()); reg["reasons"]["nba_line_jump_under"]["lifts"] = True
+    return reg
+
+
+R = _lifting_reg()
+
+
+def test_nba_line_jump_under_does_not_lift_a_play_by_default():
+    out = fg.stage_for(row(), "nba", [F("line_history", "for")], steady=True)
+    assert out["funnel_stage"] == "all" and out["funnel_reason"] is None
+    assert any(c["kind"] == "line_history" for c in out["funnel_context"])   # still shown as context
+
+
 def F(kind, stance, value="v", label=None):
     return {"kind": kind, "stance": stance, "label": label or kind, "value": value}
 
@@ -13,16 +29,16 @@ def row(side="under", market="player_assists", **ck):
 
 def test_nba_watch_then_opportunity_needs_price_and_grade():
     r = row()
-    out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True)
+    out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True, reg=R)
     assert out["funnel_stage"] == "opportunity"       # no forward test has passed, so not Place
     assert "forward test" in out["funnel_blocked"]
-    assert fg.stage_for(row(side="over"), "nba", [F("line_history", "for")], steady=True)["funnel_stage"] == "all"
-    assert fg.stage_for(r, "nba", [F("line_history", "for")], steady=False)["funnel_stage"] == "all"
+    assert fg.stage_for(row(side="over"), "nba", [F("line_history", "for")], steady=True, reg=R)["funnel_stage"] == "all"
+    assert fg.stage_for(r, "nba", [F("line_history", "for")], steady=False, reg=R)["funnel_stage"] == "all"
     low = row(p_posterior=0.50)
-    o = fg.stage_for(low, "nba", [F("line_history", "for")], steady=True)
+    o = fg.stage_for(low, "nba", [F("line_history", "for")], steady=True, reg=R)
     assert o["funnel_stage"] == "watch" and "does not clear" in o["funnel_blocked"]
     worse = row(reasons=["Not a bet. Our numbers for this market have been worse than the sportsbooks' this season."])
-    assert fg.stage_for(worse, "nba", [F("line_history", "for")], steady=True)["funnel_stage"] == "watch"
+    assert fg.stage_for(worse, "nba", [F("line_history", "for")], steady=True, reg=R)["funnel_stage"] == "watch"
 
 
 def test_fanatics_first_then_draftkings():
@@ -50,18 +66,19 @@ def test_default_off_touches_nothing(monkeypatch):
     rows = [row()]
     assert fg.stamp_rows(rows, "nba", lambda r: []) == {} and "funnel_stage" not in rows[0]
     monkeypatch.setenv(fg.ENV_SWITCH, "on")
+    monkeypatch.setattr(fg, "_registry", lambda: R)
     assert fg.stamp_rows(rows, "nba", lambda r: [F("line_history", "for")], lambda r: True)["opportunity"] == 1 and rows[0]["funnel_stage"] == "opportunity"
 
 
 def test_watch_without_our_number_never_reaches_opportunity_and_says_why():
     # a projection exists (mean next to the line) but no probability: the projection has not beaten the book
     r = row(p_model=None); r["projected"] = 35.7; r["line"] = 39.5
-    out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True)
+    out = fg.stage_for(r, "nba", [F("line_history", "for")], steady=True, reg=R)
     assert out["funnel_stage"] == "watch" and out["funnel_projection"] == {"value": 35.7, "line": 39.5}
     assert out["funnel_number_note"] == "Our projection here hasn't beaten the book, so it doesn't count toward the pick" and out["funnel_blocked"] == out["funnel_number_note"]
     # no projection at all
-    out = fg.stage_for(row(p_model=None), "nba", [F("line_history", "for")], steady=True)
+    out = fg.stage_for(row(p_model=None), "nba", [F("line_history", "for")], steady=True, reg=R)
     assert out["funnel_stage"] == "watch" and out["funnel_number_note"] == "No number from us yet" and "funnel_projection" not in out
     # with our number and a clearing price: Opportunity, no note
-    ok = fg.stage_for(row(), "nba", [F("line_history", "for")], steady=True)
+    ok = fg.stage_for(row(), "nba", [F("line_history", "for")], steady=True, reg=R)
     assert ok["funnel_stage"] == "opportunity" and "funnel_number_note" not in ok
