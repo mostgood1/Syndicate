@@ -327,3 +327,15 @@ def test_switch_file_turns_the_page_on_and_off_without_a_restart(tmp_path):
     (tmp_path / "scenario" / "game_page.switch").write_text("off\n")
     assert gp.switched_on(tmp_path, environ={}) is False
     assert gp.switched_on(tmp_path, environ={gp.SWITCH: "on"}) is True
+
+
+def test_status_route_reports_the_switch_and_is_never_404(monkeypatch, tmp_path):
+    monkeypatch.delenv("SYNDICATE_GAME_PAGE", raising=False)
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    from syndicate.app import app
+    c = app.test_client()
+    r = c.get("/api/game-page/status")
+    assert r.status_code == 200 and r.get_json() == {"on": False}
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "game_page.switch").write_text("on")
+    assert c.get("/api/game-page/status").get_json() == {"on": True}

@@ -60,6 +60,14 @@ def _live_grid(page: dict) -> list:
         return []
 
 
+@game_page_bp.route("/api/game-page/status")
+def game_page_status():
+    """Whether the page is switched on, for the links that point at it (always 200, never 404; reveals nothing else)."""
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    return jsonify({"on": bool(gp.switched_on(data_root()))})
+
+
 def _page(sport: str, eid: str) -> dict:
     from syndicate.features.shared.refresh_state_store import data_root
 
