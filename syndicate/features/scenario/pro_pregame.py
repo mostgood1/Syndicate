@@ -94,7 +94,7 @@ def for_game(sport, root, game, now):
         aw, an = f(r.get("anchor_weight")), str(r.get("anchor_state") or "")
         if an == "anchored" and aw:
             ours.append("That win chance is blended %d%% of the way toward the market's price, so it is not fully our own." % round(aw * 100))
-    if mt:      # the time the day's projection file was last written (its own modified time), never the time this page was built
+    if mt and mt <= now + 60:      # (a write time in the future is never shown) the time the day's projection file was last written (its own modified time), never the time this page was built
         ours.append("Our file for this day was last written %s." % FP._when(mt, now))
     secs = [{"h": "Our number", "lines": ours}]
     lines, books, gaps = game.get("lines") or {}, [], []

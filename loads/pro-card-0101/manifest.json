@@ -1727,7 +1727,7 @@
     },
     {
       "path": "syndicate/features/scenario/pro_pregame.py",
-      "new_sha256": "77f4a4e0926e9636187c771350f870c70953ca9087c54673045a532428b46800",
+      "new_sha256": "582f592ee32efae0e9fbcc9fe1d3ab44dd5cd34176792fc1e5bb8c0a6edb1c04",
       "live_sha256": "absent",
       "after_bundles": [],
       "worker_imported": true,

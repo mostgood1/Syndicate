@@ -76,3 +76,18 @@ def test_no_number_and_no_lines_says_neither_is_in_yet(tmp_path):
     bare = SL.board_card("nba", tmp_path, "55", NOW)["our_number"]["sections"][0]["lines"][0]
     assert "neither are the books' lines" in bare and "shown below" not in bare
     assert "shown below" in SL.board_card("nba", tmp_path, "56", NOW)["our_number"]["sections"][0]["lines"][0]
+
+
+def test_a_write_time_in_the_future_is_never_shown(tmp_path):
+    import os
+    day = time.strftime("%Y-%m-%d", time.gmtime(NOW))
+    start = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(NOW + 3600))
+    d = tmp_path / "nhl_source" / "data" / "processed"; d.mkdir(parents=True)
+    f = d / f"predictions_{day}.csv"
+    f.write_text("home,away,proj_home_goals,proj_away_goals,p_home_ml,anchor_weight,anchor_state,date\nPittsburgh Penguins,Minnesota Wild,2.7,3.4,0.396,0.35,anchored,%s\n" % day, encoding="utf-8")
+    os.utime(f, (NOW + 7200, NOW + 7200))
+    g = _game("77", "Pittsburgh Penguins", "Minnesota Wild", start)
+    g["league"] = "nhl"
+    _board(tmp_path, "nhl", [g])
+    t = "\n".join(x for s in SL.board_card("nhl", tmp_path, "77", NOW)["our_number"]["sections"] for x in s["lines"])
+    assert "last written" not in t and "Our projected score" in t
