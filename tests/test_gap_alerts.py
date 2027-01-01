@@ -296,14 +296,30 @@ def test_late_foul_table_hook_empty_means_no_change_and_a_row_adds_to_ours(tmp_p
     assert "includes +3 for late fouling" in a["text"]
 
 
-def test_each_alert_carries_its_leagues_record_from_the_data_file_halves_and_quarters_say_not_graded(tmp_path):
+def test_record_line_is_built_from_the_evaluation_file_rows(tmp_path):
+    R = lambda lg, seg, book, games, ret, lo, hi, band="under20": {"league": lg, "segment": seg, "book": book, "lead_band": band, "games": games, "return_pct": ret, "lo95_pct": lo, "hi95_pct": hi}
+    t = {"min_games_to_display": 30, "rows": [R("NCAAB_M", "full", "fanatics", 804, -10.6, -16.0, -5.0), R("NCAAB_M", "full", "middle", 1020, -3.2, -9.0, 2.0), R("NCAAB_W", "full", "middle", 164, 9.1, -4.0, 22.0),
+                                             R("NBA", "full", "middle", 111, -7.6, -24.0, 7.7), R("NBA", "q1", "middle", 16, 34.0, -2.0, 70.0), R("NCAAB_W", "h2", "middle", 90, 12.0, 3.0, 20.0)]}
+    assert GA.record_line(t, "ncaamb", "g") == "Look, don't bet: this rule lost 10.6% at Fanatics over 804 games (range -16% to -5%, saved games)."
+    assert GA.record_line(t, "ncaaw", "g").startswith("Not proven: this rule made 9.1% at the middle book over 164 games")
+    assert GA.record_line(t, "nbalive", "g").startswith("Not proven: this rule lost 7.6%")
+    assert GA.record_line(t, "nbalive", "q1") == GA.NO_RECORD                                  # 16 games: under 30, not shown
+    assert GA.record_line(t, "ncaaw", "h2").startswith("Good so far, not proven yet")
+    assert GA.record_line(t, "ncaaw", "g", lead=25) == GA.NO_RECORD == GA.record_line({}, "ncaaw", "q2") == GA.record_line(t, "ncaamb", "h1")
     (tmp_path / "scenario").mkdir()
-    (tmp_path / "scenario" / "gap_record.json").write_text(json.dumps({"ncaamb": {"g": "Look, don't bet: this rule lost 10.6% at Fanatics over 804 games."}, "ncaaw": {"g": "Promising, not proven: +9.1% over 164 games."}}))
-    t = GA.record_table(tmp_path)
-    assert GA.record_line(t, "ncaamb", "g").startswith("Look, don't bet") and GA.record_line(t, "ncaaw", "g").startswith("Promising")
-    assert GA.record_line(t, "ncaamb", "h1") == GA.NO_RECORD == GA.record_line(t, "nbalive", "g") == GA.record_line({}, "ncaaw", "q2")
+    (tmp_path / "scenario" / "gap_record.json").write_text(json.dumps(t))
+    assert GA.record_table(tmp_path)["rows"][0]["games"] == 804 and GA.record_table(tmp_path / "none") == {}
     a = GA.alert_for({**_item(), "record": GA.record_line(t, "ncaaw", "g")}, 1.0)
-    assert "Promising, not proven" in a["text"] and a["detail"].endswith("164 games.") and a["record"].startswith("Promising")
+    assert "Not proven" in a["text"] and "164 games" in a["detail"] and a["record"].startswith("Not proven")
+
+
+def test_mens_alerts_early_in_the_game_carry_the_market_is_closer_note():
+    r = [{"book": "draftkings", "line": 142.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}]
+    men = lambda per, left: {**_item(ours=150.0, rows=r, sport="ncaab", per=per, left=left), "league": "ncaamb"}
+    assert "Early in games the market's number has been closer than ours" in GA.alert_for(men(1, 700), 1.0)["text"]
+    assert "Early in games" in GA.alert_for(men(2, 900), 1.0)["text"]
+    assert "Early in games" not in GA.alert_for(men(2, 250), 1.0)["text"]
+    assert "Early in games" not in GA.alert_for(_item(ours=150.0, rows=r, per=3, left=300), 1.0)["text"]      # women's
 
 
 def test_mens_gap_alerts_are_not_pushed_when_their_setting_is_off_but_still_show(tmp_path, monkeypatch):
