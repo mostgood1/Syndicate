@@ -12,7 +12,7 @@
     {
       "path": "syndicate/templates/intelligence.html",
       "new_sha256": "020ffca69f367c496f11a4ceadad0497c8bb307216e72e29a221cfdc73366aff",
-      "live_sha256": "3fec7a6779a5e71f410332b4227be7a7d86fa09dd18e428d2c89bfdf5f232773",
+      "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
       "after_bundles": [
         "rail-watch-1231",
         "rail-lanes-1231",
@@ -23,7 +23,7 @@
     {
       "path": "syndicate/static/shared/board_cards.css",
       "new_sha256": "441925bc040440cdc9b5adef7ba64dc9602e6a60989741636a0e24c30f597f60",
-      "live_sha256": "7137cc2e4768593039923320e93e241b57ae72eacdf5a0668dafa65c29fe93b3",
+      "live_sha256": "61051cfb5914addaf1b2203ae956eb25f886d82d808f147ad92515ecb82e482c",
       "after_bundles": [
         "rail-card-size-1230b",
         "rail-lanes-1231",
