@@ -246,6 +246,17 @@ def _write_atomic(path: Path, rows: List[Tuple[str, float, float, int]]) -> None
     os.replace(tmp, path)
 
 
+STRICT_CUTOFF_ENV = "SYNDICATE_NHL_XG_STRICT_CUTOFF"
+
+
+def strict_cutoff_enabled() -> bool:
+    """DEFAULT OFF. On: ratings use only games dated strictly before today's ET date, so a rewrite made after
+    day D's games (00:50 ET) can no longer include day D's own result (measured 2027-01-01: worth 0.0031 Brier
+    in the saved raw number, `.syndicate/findings_2027-01-01_nhl_package_for_01_05.md`). The evening file people
+    bet from is built before the games and is unchanged either way."""
+    return str(os.environ.get(STRICT_CUTOFF_ENV) or "").strip().lower() in ("1", "true", "on", "yes")
+
+
 def refresh_inseason_team_xg(artifact_root: Path, *, today: Optional[date] = None, fetch: Optional[FetchJson] = None,
                              season_start: Optional[date] = None, base: str = "https://api-web.nhle.com/v1") -> Dict[str, Any]:
     """Rebuild `<root>/data/processed/team_xg_<season>.csv` from the cached + newly finished games.
@@ -254,6 +265,7 @@ def refresh_inseason_team_xg(artifact_root: Path, *, today: Optional[date] = Non
     try:
         if fetch is None:
             from syndicate.features.nhl.boxscore_log import fetch_json as fetch
+        today_given = today is not None
         today = today or date.today()
         season = season_code(today)
         start_year = int(season[:4])
@@ -265,7 +277,15 @@ def refresh_inseason_team_xg(artifact_root: Path, *, today: Optional[date] = Non
         if len(prior) < 30:
             status["reason"] = "prior team_xg_latest.csv missing or short; nothing written"
             return status
-        games, unreadable = finished_regular_games(fetch, start=season_start, end=today, base=base, cache_dir=cache)
+        end = today
+        if strict_cutoff_enabled():
+            from datetime import datetime as _dt
+            from zoneinfo import ZoneInfo
+
+            et_today = today if today_given else _dt.now(ZoneInfo("America/New_York")).date()
+            end = et_today - timedelta(days=1)
+            status["strict_cutoff_end"] = end.isoformat()
+        games, unreadable = finished_regular_games(fetch, start=season_start, end=end, base=base, cache_dir=cache)
         status.update(finished_regular_games=len(games), unreadable_days=len(unreadable))
         current: Dict[str, List[float]] = {}
         current_adj: Dict[str, List[float]] = {}
