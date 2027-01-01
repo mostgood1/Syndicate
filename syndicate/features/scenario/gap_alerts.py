@@ -374,7 +374,7 @@ def alert_for(item: dict, now: float) -> dict | None:
     mid_txt = ""
     if mens and mid_ok:
         need = float(item["ours"]) + (thr if direction == "under" else -thr)
-        mid_txt = (f" The test is on the middle of the US books ({float(item['mid']):g}); {book}'s own line is {abs(gap_row):.1f} points {'above' if gap_row > 0 else 'below'} our number."
+        mid_txt = (f" The test is on the middle of the US books ({float(item['mid']):g}); {book}'s own line is {abs(gap_row):.1f} points {'below' if gap_row > 0 else 'above'} our number."
                    + ("" if abs(gap_row) >= thr and (gap_row > 0) == (gap > 0) else f" Its line has moved so the gap to it is under {thr:g}: wait for {need:g} or {'higher' if direction == 'under' else 'lower'}."))
     text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the {'middle line' if mens and mid_ok else 'line'} (it leans {direction}).{mid_txt} {score}, {item['clock']}. "
             f"{fan_txt if tier == 'mens_best' else 'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
@@ -548,7 +548,7 @@ def group(alerts: list[dict]) -> list[dict]:
         if len(g) == 1:
             out.append(g[0]); continue
         g = sorted(g, key=lambda a: -abs(float(a.get("gap") or 0)))
-        lines = [f"{a['away']} at {a['home']} ({SEG_LABEL.get(a.get('seg'), 'Full game')}, {a.get('clock')}): our {a['ours']:g} vs {a['primary']} {a['line']:g}, {abs(float(a['gap'])):.1f} {'above' if a['gap'] > 0 else 'below'}" for a in g]
+        lines = [f"{a['away']} at {a['home']} ({SEG_LABEL.get(a.get('seg'), 'Full game')}, {a.get('clock')}): our {a['ours']:g} vs {a['primary']} {a['line']:g}, {abs(float(a['gap'])):.1f} {'above' if a['gap'] > 0 else 'below'}" + (f". {a['record']}" if a.get("record") else "") for a in g]
         out.append({**g[0], "key": "gap_group:" + g[0]["key"], "grouped": len(g), "items": g, "fired_at": max(float(a["fired_at"]) for a in g),
                     "title": f"{len(g)} games where our number and the market differ (biggest first)", "text": " | ".join(lines) + ". Worth a look, at Watch level: no measured record yet. Not a bet call. Display only.",
                     "link": g[0]["link"]})
