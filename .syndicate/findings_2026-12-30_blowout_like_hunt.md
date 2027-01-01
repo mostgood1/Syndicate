@@ -204,3 +204,13 @@ Script `scripts/state_gap_hunt/analyze4.py ncaaf [--holdout]`. Games with a stat
 | F2 under | -12.0%, 16 | -9.9%, 12 | too few |
 
 Reading: the 12-30 observation (+7% train, +24% held out) used the first poll at the end of Q3 (frac <= .40), not the first Q4 poll. Moving the trigger to Q4 removes it, so that observation did not hold at the registered trigger. The bowl and NFL weeks stay too thin for any football rule to reach 40 held-out games with a positive train. Trials so far in addendum F: 2 of 8 run.
+
+## Part 10 (2027-01-01): round 5, F3 and F6. Chance note for the whole round
+Chance: with about 120 registered cells, a 90% one-sided look passes by luck about 5% of the time, so expect about 6 cells to show a positive point return with a range above 0, and about 30 to show "train above 0 and held-out above 0" (the LEAD bar, about 25% by chance each). So a LEAD in this round is not news. Only a rule that reaches 150 held-out games with its range above 0 after a Bonferroni-style stricter bar (range at the 99.6% level, in practice a return above about +25% on 150 games) counts as passed. Rules that are negative on train were NOT opened on the later games.
+
+| rule | train | held out | verdict |
+|---|---|---|---|
+| F3 men's college, second half, both teams 7+ fouls in the half, 10+ min left, over at the median book | +7.1% [-26, +40], 23 games; Fanatics own +18.8%, 14 games | not opened (too few even if positive) | too few |
+| F6 NBA road team on a back-to-back, pregame total under at the median book, 60 min before start | -8.6% [-49, +32], 19 games; Fanatics own -4.9%, 12 | not opened (negative on train) | dead; control (neither team on a back-to-back) +8.2%, 57 games, so the back-to-back does not help |
+
+Pregame caveat: the quote log is change-only and has no heartbeat before the start, so F6 treats the latest quote inside the 90 minutes before start as standing (the registered under-60-seconds freshness cannot be tested for pregame). Scripts: `foul_join.py`, `analyze5.py`, `extract_pre.py`, `analyze6.py`. F3 for women (`wncaab`) not run: quarter fouls not pulled.
