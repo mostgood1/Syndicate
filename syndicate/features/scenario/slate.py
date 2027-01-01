@@ -136,7 +136,7 @@ def _fallback_note(row, age, label="total"):
     px = ""
     if row.get("over") is not None or row.get("under") is not None:
         px = f" (over {_fmt_price(row.get('over'))}, under {_fmt_price(row.get('under'))})"
-    when = f", {int(age)} s old" if age is not None else ""
+    when = (f", checked {int(age)} s ago" if row.get("at_is_checked") else f", {int(age)} s old") if age is not None else ""   # NHL rows carry our check time, not the book's move time
     return f"{name} {row.get('line'):g}{px}{when}. Fanatics has no {label} for this game."
 
 
@@ -148,7 +148,7 @@ def _quote(row, is_fan, now, max_age):
     seen, gone = _seen_age(row, now), bool(row.get("gone"))
     if age is not None and age > max_age and not (seen is not None and seen <= max_age and not gone):
         return {"fanatics": is_fan, "stale": True, "age_s": age, "book": row.get("book"), "line": row.get("line"), "seen_age_s": seen, "gone": gone,
-                "note": ("Old quote: " + _fallback_note(row, age)) if not is_fan else f"Fanatics' own quote is {age} s old."}
+                "note": ("Old quote: " + _fallback_note(row, age)) if not is_fan else (f"Fanatics' own quote was last checked {age} s ago." if row.get("at_is_checked") else f"Fanatics' own quote is {age} s old.")}
     q = {"fanatics": is_fan, "book": row.get("book"), "line": row.get("line"), "over": row.get("over"), "under": row.get("under"), "age_s": age, "stale": False,
          "seen_age_s": seen, "gone": gone}
     if not is_fan:
