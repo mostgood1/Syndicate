@@ -7,6 +7,7 @@ TRAIN = int(TRAIN_ARG)
 LAST = sys.argv[7] if len(sys.argv) > 7 else "2027-01-02"
 here = os.path.dirname(os.path.abspath(__file__))
 sp = importlib.util.spec_from_file_location("g", os.path.join(here, "pregame_gap_grader.py")); G = importlib.util.module_from_spec(sp); sp.loader.exec_module(G)
+G.NEED = int(os.environ.get("GAP_NEED", G.NEED))   # thin markets (women's college): set GAP_NEED=1 and say so
 ep = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 fin = json.load(open(FIN))
 import re
@@ -25,8 +26,8 @@ for day, v in json.load(open(CS)).items():
     for r in v["rows"]:
         if not r["commence"] or ep(r["commence"]) <= ga + 300: continue
         e = stamped.setdefault(r["ev"], dict(gen_at=ga, mm=None, tm=None, commence=ep(r["commence"]), home=r["home"], away=r["away"]))
-        if ga < e["gen_at"]: e.update(gen_at=ga, mm=None, tm=None)
-        if ga > e["gen_at"]: continue
+        if ga > e["gen_at"]: e.update(gen_at=ga, mm=None, tm=None)   # keep the LAST sheet built before kickoff (rule of 2027-01-01)
+        if ga < e["gen_at"]: continue
         if r["market"] == "totals": e["tm"] = r["proj"]
         elif r["market"] == "spreads" and r.get("home"): e["mm"] = r["proj"] if r["proj_side"] == r["home"] else -r["proj"]
 EVQ = collections.defaultdict(lambda: collections.defaultdict(list))
