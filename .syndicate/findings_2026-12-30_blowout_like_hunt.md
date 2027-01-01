@@ -191,3 +191,16 @@ Built from 2025-26 ESPN play-by-play wallclock, 1,326 NBA games, marks on the 5-
 - Slow-quarter under: a proxy using a constant 56.5 quarter line puts 322 games with a slow mark (an upper bound: real lines vary and a bet needs a fresh quote); scaling the saved-log rate (28 of 425 games) to 1,326 games gives about **87 games**. So expect **90 to 320**, most likely 100 to 150 with one mark per game-quarter being lower.
 **Reading:** the star under alone (about 90 games, 9.6k credits) sits just under the 100-game line and its sign was positive on only 29 games; the slow-quarter pull needs 29k to 72k credits for a likely 100+ games. Neither is justified before the 20-credit check says in-play quarter totals and props exist in the history. The women's blowout pull comes first.
 **Forward records:** both rules are registered as forward-only records on the saved log in `prereg_2026-12-30_nba_batch3_forward_records.md` (games from 12-25 on; read at 100 games or 2027-04-15, whichever first; probably underpowered by then).
+
+## Part 9 (2027-01-01): round 5, F1 and F2 (college football Q4), entry = late45p, registered in addendum F
+Script `scripts/state_gap_hunt/analyze4.py ncaaf [--holdout]`. Games with a state join and finals: 175 of 178. Only games with at least 4 fresh US books at a Q4 poll enter (52 train, 25 held out).
+
+| rule | train | held out | verdict |
+|---|---|---|---|
+| F1 Q4 over at the median book | -3.2% [-26, +17], 52 games | +14.3% [-17, +45], 25 games | too few; train negative, so not a lead |
+| F1 Q4 under (reverse) | -16.5%, 52 | -18.5%, 25 | dead |
+| F1 over, Fanatics own quote | -18.2%, 19 | -9.1%, 21 | dead |
+| F2 trailing team down 9-16, over | +5.3%, 16 | -3.9%, 12 | too few |
+| F2 under | -12.0%, 16 | -9.9%, 12 | too few |
+
+Reading: the 12-30 observation (+7% train, +24% held out) used the first poll at the end of Q3 (frac <= .40), not the first Q4 poll. Moving the trigger to Q4 removes it, so that observation did not hold at the registered trigger. The bowl and NFL weeks stay too thin for any football rule to reach 40 held-out games with a positive train. Trials so far in addendum F: 2 of 8 run.
