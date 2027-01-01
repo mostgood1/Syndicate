@@ -157,9 +157,30 @@ def _group(rule_id: str, lead: int, fanatics: bool) -> str:
     return ("men_fanatics_" if fanatics else "men_other_") + ("30" if strong else "20_29")
 
 
+_GROUP_KEY = {"men_fanatics_30": ("men", "fanatics", "30+"), "men_fanatics_20_29": ("men", "fanatics", "20-29"), "men_other_30": ("men", "other", "30+"), "men_other_20_29": ("men", "other", "20-29"),
+              "women_30": ("women", "other", "30+"), "women_20_29": ("women", "other", "20-29")}
+
+
+def _rec(group: str) -> tuple[dict[str, Any], dict | None]:
+    """The group's figures: the record file's row when it has a gradable one (the same file the Ask card reads), else the table above. Returns (figures, file row or None)."""
+    base = RECORDS[group]
+    try:
+        from syndicate.features.scenario import blowout_records as BR
+        row = BR.find(*_GROUP_KEY[group])
+        n = BR.numbers(row)
+    except Exception:  # noqa: BLE001 -- a record must never break the funnel
+        row, n = None, None
+    if not n:
+        return base, None
+    plan = BR.plan_text(row, "30+" if group.endswith("30") else "20 to 29")
+    return {**base, "games": n["games"], "ret": n["ret"], "lo": n["lo"], "hi": n["hi"], "plan": (plan.replace("Plan size for", "Plan size shown on Ask for") if plan else None)}, row
+
+
 def _record(group: str) -> dict[str, Any]:
-    r = RECORDS[group]
-    out = {"group": group, "label": r["label"], "basis": BASIS, "games": r["games"], "return_pct": r["ret"], "low_90": r["lo"], "high_90": r["hi"]}
+    r, row = _rec(group)
+    out = {"group": group, "label": r["label"], "basis": BASIS if row is None else f"{row.get('delay')}; {row.get('window')}", "games": r["games"], "return_pct": r["ret"], "low_90": r["lo"], "high_90": r["hi"]}
+    if row is not None:
+        out["status"] = row.get("status")
     if group.startswith("women"):
         out["note"] = DEVELOPMENT_NOTE
     if group.startswith("men_other"):
@@ -168,7 +189,7 @@ def _record(group: str) -> dict[str, Any]:
 
 
 def _needs(group: str, stage: str, status: Mapping[str, Any], conditions_on: bool) -> dict[str, list[dict[str, Any]]]:
-    r = RECORDS[group]
+    r, _row = _rec(group)
     st = status[group]
     opp = [
         {"need": "every_rule_condition_on_now", "status": "met" if conditions_on else "unmet"},
@@ -239,7 +260,7 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
     if conditions_on and group and bet is not None and bet["line_age_s"] is None:
         conditions_on, watch_kind = False, "quote_age_missing"   # the under-60-seconds condition cannot be shown, so it is not met: Watch only
     if conditions_on and group:
-        if RECORDS[group]["lo"] > 0:
+        if _rec(group)[0]["lo"] > 0:
             stage = "opportunity"
             watch_kind = None
         else:
@@ -265,7 +286,7 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
         "stage": stage, "watch_kind": watch_kind, "state": state, "label": label,
         "away": game.get("away"), "home": game.get("home"), "away_pts": ap, "home_pts": hp, "clock": game.get("clock"), "lead": lead, "left_s": left,
         "bet": bet, "record": record, "evidence": "past_record", "sport_reason": reason, "needs": needs,
-        "why_not_place": why_not_place, "plan_size_display_only": RECORDS[group]["plan"] if group and stage != "watch" else None,
+        "why_not_place": why_not_place, "plan_size_display_only": _rec(group)[0]["plan"] if group and stage != "watch" else None,
         "headline": (fl.get("title") or ""), "check": check, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
     }
 
