@@ -617,7 +617,14 @@ def main() -> int:
         root = Path(data_root())
     probe = Path(a.probe_dir).expanduser() if a.probe_dir else None
     if a.nhl:      # the alias map is what joins "Montréal" to "Montreal": make the repo importable whatever --root says (other leagues keep their old import behaviour)
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        here = Path(__file__).resolve().parents[1]      # an installed copy (for example under ml_refresh/scripts) has no package beside it: look where the fleet checkout is
+        for cand in (here, Path(os.environ.get("SYNDICATE_REPO_ROOT") or "/nonexistent"), Path.home() / "Syndicate"):
+            if (cand / "syndicate" / "features" / "shared" / "team_aliases.py").is_file():
+                sys.path.insert(0, str(cand))
+                print(f"nhl live total lines: club alias map from {cand}", flush=True)
+                break
+        else:
+            print("WARNING nhl live total lines: no repo with the club alias map found (tried beside the script, $SYNDICATE_REPO_ROOT, ~/Syndicate): clubs spelled differently will not join", flush=True)
     keyfn = canon_key if (a.normalize_names or a.nhl) else key      # ESPN and the odds feed spell NHL clubs differently ("St. Louis" / "St Louis", "Montreal" / "Montréal"): the alias map joins them
     while True:
         try:

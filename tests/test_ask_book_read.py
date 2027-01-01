@@ -179,3 +179,38 @@ def test_women_and_nba_tables_wait_until_six_minutes_are_played():
     assert "too early" in OR.similar_women("/nonexistent", 2870, 2.0, nba=True)["why"]
     assert "too early" in OR.similar_women("/nonexistent", 2390, 2.0)["why"]
     assert OR.similar_women("/nonexistent", 1440, 100.0, nba=True)["n"] > 100
+
+
+def _hrow(book, line, over, under, fan=False):
+    return {"book": book, "fanatics": fan, "line": line, "over": over, "under": under, "age_s": 10, "seen_age_s": 10}
+
+
+def test_hockey_best_only_from_main_number_and_never_mybookie():
+    rows = [_hrow("Fanatics", 5.5, -110, -110, True), _hrow("DraftKings", 5.5, -105, -115),
+            _hrow("MyBookie", 4.5, -200, 150), _hrow("BetMGM", 6.5, 140, -180)]
+    r = BR.total_read(rows, None, "g", None, None, 40, 3, rows[0], unit="goal")
+    assert r["main_line"] == 5.5
+    assert r["best"]["over"]["line"] == 5.5 and r["best"]["under"]["line"] == 5.5
+    assert r["best"]["over"]["book"] != "MyBookie" and r["best"]["under"]["book"] != "MyBookie"
+    assert {a["book"] for a in r["alternate_lines"]} == {"BetMGM"}     # MyBookie is not even offered as an alternate to lead
+    assert any(t.startswith("Alternate line, main is 5.5") for t in r["lines"])
+
+
+def test_hockey_main_falls_back_to_draftkings_then_other_sports_unchanged():
+    rows = [_hrow("DraftKings", 5.5, -105, -115), _hrow("BetMGM", 4.5, -150, 120)]
+    r = BR.total_read(rows, None, "g", None, None, 40, 3, None, unit="goal")
+    assert r["main_line"] == 5.5 and r["best"]["over"]["line"] == 5.5
+    r2 = BR.total_read(rows, None, "g", None, None, 40, 3, None, unit="point")
+    assert "alternate_lines" not in r2 and r2["best"]["over"]["line"] == 4.5
+
+
+def test_hockey_overtime_share_and_same_basis_need():
+    from syndicate.features.scenario import hockey_ot as OT
+    from syndicate.features.scenario import hockey_read as HR
+    tied_late, lead3_late, tied_early = OT.extra_goals(0, 2.0), OT.extra_goals(3, 2.0), OT.extra_goals(0, 50.0)
+    assert tied_late["extra"] > 0.8 and lead3_late["extra"] < 0.05 and 0.15 < tied_early["extra"] < 0.3 and tied_late["games"] >= 100
+    assert OT.extra_goals(0, None) is None and OT.extra_goals(0, 0) is None
+    g = {"home": "A", "away": "B", "home_pts": 2, "away_pts": 2, "period": 3}
+    txt = " ".join(HR.lines(g, 50.0, 10.0, 6.5))
+    assert "includes about 0.58" in txt and "overtime" in txt and "in the 10 minutes of regulation left" in txt
+    assert "overtime, so the regulation pace read does not apply" in " ".join(HR.lines(dict(g, period=4), 60.0, None, 6.5))
