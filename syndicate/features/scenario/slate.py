@@ -540,7 +540,7 @@ def board(sport: str, root, now: float | None = None) -> dict:
             "with_lines": sum(1 for g in games if g["has_lines"]), "no_rule": NO_RULE}
 
 
-CARD_ONLY = {"ncaab": "College basketball"}   # sports the single game page serves that the board tabs do not list (adding them to BOARDS would add a tab)
+CARD_ONLY = {"ncaab": "College basketball", "wncaab": "Women's college basketball"}   # sports the single game page serves that the board tabs do not list (adding them to BOARDS would add a tab)
 
 
 def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:

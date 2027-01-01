@@ -16,7 +16,7 @@ def _projections(sport: str, game: dict) -> dict:
     return gp.shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
 
 
-COLLEGE = ("ncaaf", "ncaab")
+COLLEGE = ("ncaaf", "ncaab", "wncaab")
 
 
 def _espn_codes(chip: dict, page: dict, sport: str) -> dict:

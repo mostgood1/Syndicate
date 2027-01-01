@@ -447,3 +447,13 @@ def test_football_game_shape_prefers_the_saved_point_means(tmp_path):
     (d / "smartsim2_segment_distributions_2026_wk16.json").write_text(json.dumps({"games": {"1": {"sims": 1, "segments": {"q1": q, "q2": q, "q3": q, "q4": q, "h1": h1, "full": full}}}}), encoding="utf-8")
     sh = GC.football_shape(tmp_path, "1", "Notre Dame", "Iowa")
     assert sh["half"] == {"home": 15.2, "away": 7.7} and sh["quarters"][0] == {"q": "Q1", "home": 6.8, "away": 3.1} and sh["margin14"] == 100
+
+
+def test_womens_college_basketball_has_a_page_with_quarters_and_its_own_title(tmp_path):
+    assert "wncaab" in gp.SPORTS and gp.TITLES["wncaab"].startswith("Women")
+    assert gp.period_label("wncaab", 3) == "Q3" and gp.period_label("wncaab", 5) == "OT" and gp.period_label("ncaab", 2) == "H2"
+    g = F.nba_game("pre")
+    g.update(league="wncaab", home="South Carolina Gamecocks", away="UConn Huskies")
+    F.write_board(tmp_path, "wncaab", [g])
+    page = gp.build("wncaab", "401000001", tmp_path, now=F.NOW)
+    assert page["available"] and page["title"] == "Women's college basketball" and page["avail"] is None
