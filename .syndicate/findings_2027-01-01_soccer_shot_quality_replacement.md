@@ -75,3 +75,26 @@ Read: no evidence the source hurts; weak, consistent evidence it helps; nothing 
 - **Pass mark:** in block A pooled, PROXY minus FROZEN on 1X2 log loss has its 95% CI upper bound below 0; AND totals (mean of the five lines) PROXY minus FROZEN point estimate at or below 0; AND no league has PROXY worse than FROZEN with its own CI entirely above 0. Block B is reported on the same three conditions as a secondary read; a block-A pass with a block-B fail is reported as "passes at the current horizon, not at the longer one".
 - The ORACLE row is reported to show the ceiling: how much of the oracle's gain over FROZEN each arm recovers.
 - Expect about 1,100 matches in block A (5 leagues, 60 days), so the CI half-width should be near 0.004 (this replay answers the width problem only for the proxy).
+
+---
+## RESULTS 2 — 2025-26 replay of the shots proxy (pre-registration 2 above; code `scripts/soccer_shotq_backtest/replay.py`, `analyse_replay.py`)
+
+Freeze 2025-10-31. Link fitted per league on 2024-25 (230-330 matches per league). Block A (11-01..12-30) has 337 scored matches, not the ~1,100 I forecast (2025-26 had fewer played days in the window than I assumed); block B (01-01..02-28) has 390.
+
+Pooled 1X2 log loss, minus FROZEN [95% CI]:
+| arm | block A | block B |
+|---|---|---|
+| PROXY | +0.0031 [−0.0018, +0.0080] | −0.0036 [−0.0115, +0.0038] |
+| GOALS | +0.0032 [−0.0032, +0.0094] | −0.0027 [−0.0117, +0.0069] |
+| ORACLE (live Understat) | +0.0042 [−0.0019, +0.0100] | −0.0044 [−0.0128, +0.0035] |
+
+Totals (five lines) PROXY − FROZEN: A −0.0007 [−0.0046, +0.0029], B −0.0030 [−0.0098, +0.0041]. Handicap: A +0.0039, B −0.0079 (CIs span 0).
+Versus the close (1X2): block A all arms +0.039..+0.043 behind; block B FROZEN +0.025, PROXY +0.022, ORACLE +0.021.
+
+**Verdict against the registered rule: block A FAILS (upper bound +0.0080, not below 0); block B would meet the totals and league conditions but not the CI condition; neither block passes.**
+**The read that matters: the ORACLE does not beat FROZEN in block A either (+0.0042).** Live Understat itself gave no gain in Nov-Dec 2025, so this window cannot show any source helping; a fail here is a fail of the test's power, not of the proxy. In block B the proxy recovers about 80% of the oracle's gain (−0.0036 of −0.0044), the same shape as the live test.
+One league stands out in block B: Bundesliga PROXY −0.0148 [−0.0296, −0.0008] (and GOALS −0.0269), the same league that leads the live FDXG read; it is also the league where PROXY beats GOALS in block A (−0.0059 [−0.0105, −0.0013]) and loses to it in block B (+0.0122), so I read it as noise, not as a lead.
+What this adds: the live and the replayed effect sizes agree in sign and size (−0.004) with the 11-18 result at k=8 (−0.0067 on 1,818 matches), and the only powered evidence remains that one. Nothing here supports or contradicts loading.
+
+Decision rule for the record: the deciding read of the live FDXG test is 2027-01-31 (see pre-registration 2); 01-15 is a progress check.
+Attribution: football-data.co.uk is named in this file and will be named in the fetch step's docstring (their disclaimer page asks for nothing else).
