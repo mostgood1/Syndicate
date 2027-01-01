@@ -47,7 +47,7 @@ def build(*games_json: str) -> list[dict]:
     gt = defaultdict(list)            # (team, season) -> [total goals in its games so far]
     out = []
     for g in games:
-        row = {"id": g["id"], "day": str(g["day"]), "home": g["home"], "away": g["away"], "hs": g["hs"], "as": g["as_"], "so": int(g.get("last") == "SO"), "season": season_of(g["day"])}
+        row = {"id": g["id"], "day": str(g["day"]), "home": g["home"], "away": g["away"], "hs": g["hs"], "as": g["as_"], "so": int(g.get("last") == "SO"), "last": g.get("last"), "season": season_of(g["day"])}
         ok = True
         ssn = row["season"]
         for side, team in (("h", g["home"]), ("a", g["away"])):
