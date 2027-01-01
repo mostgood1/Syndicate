@@ -428,6 +428,19 @@ def _screen(g: dict, screen: dict | None) -> dict:
 
 
 def card(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
+    """The live card, plus `refusal` (the live re-sim's own code when it refuses) and `our_age_s` (age of our last live reading) so a page can say 'Our number is paused' instead of showing nothing."""
+    out = _card_core(league, root, eid, now, screen)
+    if out.get("available"):
+        try:
+            from syndicate.features.scenario import gap_alerts as GA
+            st = GA.resim_status(root, league, eid, time.time() if now is None else now)
+            out["refusal"], out["our_age_s"] = st["refusal"], st["our_age_s"]
+        except Exception:  # noqa: BLE001  the card never breaks for this
+            pass
+    return out
+
+
+def _card_core(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
     cfg = SLATES.get(league)
     now = time.time() if now is None else now
     if not cfg:

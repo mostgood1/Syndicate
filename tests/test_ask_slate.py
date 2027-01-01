@@ -295,3 +295,18 @@ def test_bowl_listed_the_other_way_round_keeps_every_side_tied_to_the_team_name(
     assert c["away"] == "Florida Gators" and c["home"] == "Nebraska Cornhuskers" and (c["away_pts"], c["home_pts"]) == (7, 10) and all(not v["books"] for v in c["spreads"].values())
     ours = " ".join(c["segments"]["g"]["ours"])
     assert "Florida Gators 7, Nebraska Cornhuskers 10" in ours and "Florida Gators have the ball: 1st and 10" in ours and "Total yards: Florida Gators 150, Nebraska Cornhuskers 180" in ours
+
+
+def test_card_carries_the_live_resims_refusal_and_the_age_of_our_last_number(tmp_path):
+    from datetime import timedelta
+    g = _live(period=1, clock_seconds=600.0, home_pts=30, away_pts=28)
+    _write(tmp_path, {"games": {"1": g}}, {"games": {"1": {"g": {"books": _books()}}}})
+    assert SL.card("ncaamb", tmp_path, "1", NOW)["refusal"] is None and SL.card("ncaamb", tmp_path, "1", NOW)["our_age_s"] is None      # no reading yet
+    day = (datetime.fromtimestamp(NOW, timezone.utc) + timedelta(hours=-6)).strftime("%Y-%m-%d")
+    d = tmp_path / "live_evidence" / "ncaab"; d.mkdir(parents=True)
+    obs = datetime.fromtimestamp(NOW - 95, timezone.utc).isoformat()
+    (d / f"{day}.jsonl").write_text(json.dumps({"event_id": "1", "observed_at": obs, "source": "live_resim", "refusal": "key_player_out", "state": {}}) + "\n", encoding="utf-8")
+    from syndicate.features.scenario import gap_alerts as GA
+    GA._RESIM_CACHE.clear()
+    c = SL.card("ncaamb", tmp_path, "1", NOW)
+    assert c["refusal"] == "key_player_out" and c["our_age_s"] == 95
