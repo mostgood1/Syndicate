@@ -1,9 +1,9 @@
 {
  "version": 1,
- "as_of": "2027-01-01T17:17Z",
+ "as_of": "2027-01-01T17:19Z",
  "sports": {
   "ncaaf": {
-   "summary": "2026 season, 320 games where our published projection pre-dated kickoff and the recorder had quotes. Against the consensus line our margin misses +0.91 points more and our total +2.00 more (regular season, price when we published). 0 of 392 cells hold up under the registered rule; the gap to the market has not told us which side wins.",
+   "summary": "2026 season, 320 games where our published projection pre-dated kickoff and the recorder had quotes. Against the consensus line our margin misses +0.91 points more and our total +2.00 more (regular season, price when we published). 0 of 392 cells hold up under the registered rule; the gap to the market has not told us which side wins. Across all gap sizes our spread side went 107-124 (-11.2% return, 90% range -22 to -1, 231 games) and our total side 107-127 (-12.6%, -22 to -3, 234 games), Fanatics, price when we published, regular season; two planned pooled tests, so those two ranges are the only ones not to be read as luck.",
    "accuracy": {
     "pub_regular": {
      "margin": {
@@ -95,13 +95,14 @@
      "roi_hi": 0.8959,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-2 (+26.6% return, 90% range -36 to +90) betting our favorite spread side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our favorite side of the spread went 4-2 over 6 games, a return of +27% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -112,19 +113,20 @@
      "games": 37,
      "wins": 15,
      "losses": 22,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.2213,
      "roi_lo": -0.4805,
      "roi_hi": 0.0379,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "15-22 (-22.1% return, 90% range -48 to +4) betting our favorite spread side when we were 2 to under 4 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 15-22 over 37 games (1 push not counted), a return of -22.1% per unit staked (90% range -48% to +4%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -141,13 +143,14 @@
      "roi_hi": 0.0656,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-23 (-18.2% return, 90% range -42 to +7) betting our favorite spread side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 17-23 over 40 games, a return of -18.2% per unit staked (90% range -42% to +7%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -158,19 +161,20 @@
      "games": 14,
      "wins": 5,
      "losses": 9,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.3114,
      "roi_lo": -0.7242,
      "roi_hi": 0.1078,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-9 (-31.1% return, 90% range -72 to +11) betting our favorite spread side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 5-9 over 14 games (1 push not counted), a return of -31% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -181,19 +185,20 @@
      "games": 28,
      "wins": 13,
      "losses": 15,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.112,
      "roi_lo": -0.3864,
      "roi_hi": 0.1653,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "13-15 (-11.2% return, 90% range -39 to +17) betting our favorite spread side when we were under 2 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 13-15 over 28 games (1 push not counted), a return of -11% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -210,13 +215,14 @@
      "roi_hi": 0.3636,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-4 (-18.2% return, 90% range -73 to +36) betting our underdog spread side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 3-4 over 7 games, a return of -18% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -227,19 +233,20 @@
      "games": 29,
      "wins": 11,
      "losses": 18,
-     "pushes": 0,
+     "pushes": 3,
      "roi": -0.2768,
      "roi_lo": -0.5433,
      "roi_hi": -0.0105,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "11-18 (-27.7% return, 90% range -54 to -1) betting our underdog spread side when we were 2 to under 4 points from the line, regular games, fanatics; worse."
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 11-18 over 29 games (3 pushes not counted), a return of -28% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -256,13 +263,14 @@
      "roi_hi": 0.2504,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "13-13 (-4.5% return, 90% range -34 to +25) betting our underdog spread side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 13-13 over 26 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -279,13 +287,14 @@
      "roi_hi": 0.2872,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-5 (-15.1% return, 90% range -58 to +29) betting our underdog spread side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 4-5 over 9 games, a return of -15% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -302,13 +311,14 @@
      "roi_hi": 0.4781,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "22-13 (+20.7% return, 90% range -6 to +48) betting our underdog spread side when we were under 2 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 22-13 over 35 games, a return of +20.7% per unit staked (90% range -6% to +48%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -319,19 +329,20 @@
      "games": 21,
      "wins": 9,
      "losses": 12,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.1815,
      "roi_lo": -0.5413,
      "roi_hi": 0.1799,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-12 (-18.1% return, 90% range -54 to +18) betting our over total side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 9-12 over 21 games (1 push not counted), a return of -18% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -348,13 +359,14 @@
      "roi_hi": 0.0522,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "7-13 (-32.7% return, 90% range -62 to +5) betting our over total side when we were 2 to under 4 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 7-13 over 20 games, a return of -33% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -371,13 +383,14 @@
      "roi_hi": 0.0876,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "13-17 (-17.1% return, 90% range -43 to +9) betting our over total side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 13-17 over 30 games, a return of -17.1% per unit staked (90% range -43% to +9%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -394,13 +407,14 @@
      "roi_hi": 0.4372,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-7 (+7.7% return, 90% range -28 to +44) betting our over total side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 9-7 over 16 games, a return of +8% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -411,19 +425,20 @@
      "games": 33,
      "wins": 19,
      "losses": 14,
-     "pushes": 0,
+     "pushes": 1,
      "roi": 0.1018,
      "roi_lo": -0.1861,
      "roi_hi": 0.3371,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "19-14 (+10.2% return, 90% range -19 to +34) betting our over total side when we were under 2 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our over side of the total went 19-14 over 33 games (1 push not counted), a return of +10.2% per unit staked (90% range -19% to +34%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -440,13 +455,14 @@
      "roi_hi": 0.2979,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-10 (-10.0% return, 90% range -41 to +30) betting our under total side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our under side of the total went 9-10 over 19 games, a return of -10% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -463,13 +479,14 @@
      "roi_hi": 0.296,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-14 (+4.7% return, 90% range -26 to +30) betting our under total side when we were 2 to under 4 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 17-14 over 31 games, a return of +4.7% per unit staked (90% range -26% to +30%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -486,13 +503,14 @@
      "roi_hi": 0.0453,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "8-14 (-30.2% return, 90% range -65 to +5) betting our under total side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 8-14 over 22 games, a return of -30% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -509,13 +527,14 @@
      "roi_hi": 0.1986,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "7-9 (-16.2% return, 90% range -52 to +20) betting our under total side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 7-9 over 16 games, a return of -16% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -532,13 +551,14 @@
      "roi_hi": -0.0467,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "9-17 (-34.1% return, 90% range -63 to -5) betting our under total side when we were under 2 points from the line, regular games, fanatics; worse."
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our under side of the total went 9-17 over 26 games, a return of -34% per unit staked. Too few games to judge."
     }
    ],
    "other_views": [
@@ -557,13 +577,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our favorite spread side when we were 10 or more points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our favorite side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -580,13 +601,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our favorite spread side when we were 4 to under 7 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 1-1 over 2 games, a return of -1% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -603,13 +625,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our favorite spread side when we were 7 to under 10 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -626,13 +649,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-2 betting our favorite spread side when we were under 2 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 1-2 over 3 games, a return of -36% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -649,13 +673,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-3 betting our underdog spread side when we were 10 or more points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 1-3 over 4 games, a return of -52% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -672,13 +697,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-2 betting our underdog spread side when we were 2 to under 4 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 0-2 over 2 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -695,13 +721,14 @@
      "roi_hi": 0.5156,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-4 (+6.7% return, 90% range -38 to +52) betting our underdog spread side when we were 4 to under 7 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 5-4 over 9 games, a return of +7% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -718,13 +745,14 @@
      "roi_hi": 0.6021,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-4.0% return, 90% range -68 to +60) betting our underdog spread side when we were 7 to under 10 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 3-3 over 6 games, a return of -4% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -741,13 +769,14 @@
      "roi_hi": 0.6141,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-3 (+7.1% return, 90% range -47 to +61) betting our underdog spread side when we were under 2 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 4-3 over 7 games, a return of +7% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -764,13 +793,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-0 betting our over total side when we were 10 or more points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 3-0 over 3 games, a return of +92% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -787,13 +817,14 @@
      "roi_hi": 0.5871,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-4.9% return, 90% range -68 to +59) betting our over total side when we were 2 to under 4 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 3-3 over 6 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -810,13 +841,14 @@
      "roi_hi": 0.9259,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-1 (+53.7% return, 90% range -23 to +93) betting our over total side when we were 4 to under 7 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 4-1 over 5 games, a return of +54% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -833,13 +865,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our over total side when we were 7 to under 10 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 1-1 over 2 games, a return of -7% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -856,13 +889,14 @@
      "roi_hi": 0.5806,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-5.2% return, 90% range -69 to +58) betting our over total side when we were under 2 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our over side of the total went 3-3 over 6 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -879,13 +913,14 @@
      "roi_hi": 0.5897,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-5.1% return, 90% range -68 to +59) betting our under total side when we were 2 to under 4 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 3-3 over 6 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -902,13 +937,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our under total side when we were 4 to under 7 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -925,13 +961,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our under total side when we were 7 to under 10 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 1-1 over 2 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -948,13 +985,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-3 betting our under total side when we were under 2 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our under side of the total went 1-3 over 4 games, a return of -52% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -971,13 +1009,14 @@
      "roi_hi": 0.6237,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-3 (+8.0% return, 90% range -47 to +62) betting our favorite spread side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our favorite side of the spread went 4-3 over 7 games, a return of +8% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -994,13 +1033,14 @@
      "roi_hi": 0.0652,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "18-23 (-17.1% return, 90% range -40 to +7) betting our favorite spread side when we were 2 to under 4 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 18-23 over 41 games, a return of -17.1% per unit staked (90% range -40% to +7%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1017,13 +1057,14 @@
      "roi_hi": 0.1051,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "18-22 (-13.7% return, 90% range -38 to +11) betting our favorite spread side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 18-22 over 40 games, a return of -13.7% per unit staked (90% range -38% to +11%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1040,13 +1081,14 @@
      "roi_hi": 0.3985,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "10-9 (+0.5% return, 90% range -39 to +40) betting our favorite spread side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 10-9 over 19 games, a return of +0% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1063,13 +1105,14 @@
      "roi_hi": 0.0598,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "15-21 (-20.4% return, 90% range -47 to +6) betting our favorite spread side when we were under 2 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 15-21 over 36 games, a return of -20.4% per unit staked (90% range -47% to +6%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1086,13 +1129,14 @@
      "roi_hi": 0.1119,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-5 (-44.6% return, 90% range -100 to +11) betting our underdog spread side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 2-5 over 7 games, a return of -45% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1103,19 +1147,20 @@
      "games": 39,
      "wins": 14,
      "losses": 25,
-     "pushes": 0,
+     "pushes": 2,
      "roi": -0.3162,
      "roi_lo": -0.556,
      "roi_hi": -0.0724,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "14-25 (-31.6% return, 90% range -56 to -7) betting our underdog spread side when we were 2 to under 4 points from the line, regular games, draftkings; worse."
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 14-25 over 39 games (2 pushes not counted), a return of -31.6% per unit staked (90% range -56% to -7%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1132,13 +1177,14 @@
      "roi_hi": 0.4042,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-13 (+8.8% return, 90% range -17 to +40) betting our underdog spread side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 17-13 over 30 games, a return of +8.8% per unit staked (90% range -17% to +40%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1155,13 +1201,14 @@
      "roi_hi": 0.4942,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-4 (+5.9% return, 90% range -57 to +49) betting our underdog spread side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 5-4 over 9 games, a return of +6% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1172,19 +1219,20 @@
      "games": 52,
      "wins": 25,
      "losses": 27,
-     "pushes": 0,
+     "pushes": 2,
      "roi": -0.0829,
      "roi_lo": -0.3023,
      "roi_hi": 0.1386,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "25-27 (-8.3% return, 90% range -30 to +14) betting our underdog spread side when we were under 2 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 25-27 over 52 games (2 pushes not counted), a return of -8.3% per unit staked (90% range -30% to +14%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -1201,13 +1249,14 @@
      "roi_hi": 0.2256,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "12-13 (-8.2% return, 90% range -39 to +23) betting our over total side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 12-13 over 25 games, a return of -8% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1224,13 +1273,14 @@
      "roi_hi": -0.0755,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "12-23 (-34.7% return, 90% range -57 to -8) betting our over total side when we were 2 to under 4 points from the line, regular games, draftkings; worse."
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 12-23 over 35 games, a return of -34.7% per unit staked (90% range -57% to -8%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -1247,13 +1297,14 @@
      "roi_hi": 0.1668,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "16-18 (-10.6% return, 90% range -38 to +17) betting our over total side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 16-18 over 34 games, a return of -10.6% per unit staked (90% range -38% to +17%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -1270,13 +1321,14 @@
      "roi_hi": 0.5119,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "12-7 (+20.5% return, 90% range -10 to +51) betting our over total side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 12-7 over 19 games, a return of +21% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1293,13 +1345,14 @@
      "roi_hi": 0.2724,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-16 (-1.2% return, 90% range -30 to +27) betting our over total side when we were under 2 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our over side of the total went 17-16 over 33 games, a return of -1.2% per unit staked (90% range -30% to +27%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -1316,13 +1369,14 @@
      "roi_hi": 0.3084,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "11-11 (-3.8% return, 90% range -39 to +31) betting our under total side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our under side of the total went 11-11 over 22 games, a return of -4% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1339,13 +1393,14 @@
      "roi_hi": 0.2137,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "15-15 (-4.6% return, 90% range -30 to +21) betting our under total side when we were 2 to under 4 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 15-15 over 30 games, a return of -4.6% per unit staked (90% range -30% to +21%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -1362,13 +1417,14 @@
      "roi_hi": 0.074,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-14 (-25.6% return, 90% range -59 to +7) betting our under total side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 9-14 over 23 games, a return of -26% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1385,13 +1441,14 @@
      "roi_hi": 0.1975,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "11-13 (-12.3% return, 90% range -44 to +20) betting our under total side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 11-13 over 24 games, a return of -12% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1408,13 +1465,14 @@
      "roi_hi": -0.2413,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "11-29 (-47.5% return, 90% range -71 to -24) betting our under total side when we were under 2 points from the line, regular games, draftkings; worse."
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our under side of the total went 11-29 over 40 games, a return of -47.5% per unit staked (90% range -71% to -24%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1431,13 +1489,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our favorite spread side when we were 10 or more points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our favorite side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1454,13 +1513,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our favorite spread side when we were 4 to under 7 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 1-1 over 2 games, a return of -2% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1477,13 +1537,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our favorite spread side when we were 7 to under 10 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1500,13 +1561,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-2 betting our favorite spread side when we were under 2 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 1-2 over 3 games, a return of -36% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1523,13 +1585,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-3 betting our underdog spread side when we were 10 or more points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 1-3 over 4 games, a return of -52% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1546,13 +1609,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-2 betting our underdog spread side when we were 2 to under 4 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 0-2 over 2 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1569,13 +1633,14 @@
      "roi_hi": 0.5301,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-4 (+7.6% return, 90% range -36 to +53) betting our underdog spread side when we were 4 to under 7 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 5-4 over 9 games, a return of +8% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1592,13 +1657,14 @@
      "roi_hi": 0.5843,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-5.2% return, 90% range -68 to +58) betting our underdog spread side when we were 7 to under 10 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 3-3 over 6 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1615,13 +1681,14 @@
      "roi_hi": 0.6251,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-3 (+8.0% return, 90% range -46 to +63) betting our underdog spread side when we were under 2 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 4-3 over 7 games, a return of +8% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1638,13 +1705,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-0 betting our over total side when we were 10 or more points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 3-0 over 3 games, a return of +90% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1655,19 +1723,20 @@
      "games": 5,
      "wins": 2,
      "losses": 3,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.2277,
      "roi_lo": -1.0,
      "roi_hi": 0.5446,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-3 (-22.8% return, 90% range -100 to +54) betting our over total side when we were 2 to under 4 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 2-3 over 5 games (1 push not counted), a return of -23% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1684,13 +1753,14 @@
      "roi_hi": 0.9012,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-1 (+51.1% return, 90% range -24 to +90) betting our over total side when we were 4 to under 7 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 4-1 over 5 games, a return of +51% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1707,13 +1777,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our over total side when we were 7 to under 10 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 1-1 over 2 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1730,13 +1801,14 @@
      "roi_hi": 0.5922,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-4.5% return, 90% range -69 to +59) betting our over total side when we were under 2 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our over side of the total went 3-3 over 6 games, a return of -4% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1753,13 +1825,14 @@
      "roi_hi": 0.627,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-3 (-2.4% return, 90% range -67 to +63) betting our under total side when we were 2 to under 4 points from the line, postseason games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 3-3 over 6 games, a return of -2% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1776,13 +1849,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our under total side when we were 4 to under 7 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1799,13 +1873,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our under total side when we were 7 to under 10 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 1-1 over 2 games, a return of -7% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -1822,13 +1897,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-3 betting our under total side when we were under 2 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our under side of the total went 1-3 over 4 games, a return of -53% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1845,13 +1921,14 @@
      "roi_hi": 0.6307,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-3 (+8.5% return, 90% range -46 to +63) betting our favorite spread side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our favorite side of the spread went 4-3 over 7 games, a return of +9% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1862,19 +1939,20 @@
      "games": 40,
      "wins": 17,
      "losses": 23,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.1883,
      "roi_lo": -0.4281,
      "roi_hi": 0.0525,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-23 (-18.8% return, 90% range -43 to +5) betting our favorite spread side when we were 2 to under 4 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 17-23 over 40 games (1 push not counted), a return of -18.8% per unit staked (90% range -43% to +5%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1885,19 +1963,20 @@
      "games": 39,
      "wins": 18,
      "losses": 21,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.1163,
      "roi_lo": -0.3609,
      "roi_hi": 0.1326,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "18-21 (-11.6% return, 90% range -36 to +13) betting our favorite spread side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 18-21 over 39 games (1 push not counted), a return of -11.6% per unit staked (90% range -36% to +13%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1914,13 +1993,14 @@
      "roi_hi": 0.4135,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "10-9 (+1.2% return, 90% range -39 to +41) betting our favorite spread side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 10-9 over 19 games, a return of +1% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1937,13 +2017,14 @@
      "roi_hi": 0.0647,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "15-21 (-20.1% return, 90% range -46 to +6) betting our favorite spread side when we were under 2 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 15-21 over 36 games, a return of -20.1% per unit staked (90% range -46% to +6%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -1960,13 +2041,14 @@
      "roi_hi": 0.0801,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-5 (-46.5% return, 90% range -100 to +8) betting our underdog spread side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 2-5 over 7 games, a return of -47% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -1977,19 +2059,20 @@
      "games": 38,
      "wins": 13,
      "losses": 25,
-     "pushes": 0,
+     "pushes": 3,
      "roi": -0.3477,
      "roi_lo": -0.5967,
      "roi_hi": -0.0975,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "13-25 (-34.8% return, 90% range -60 to -10) betting our underdog spread side when we were 2 to under 4 points from the line, regular games, fanatics; worse."
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 13-25 over 38 games (3 pushes not counted), a return of -34.8% per unit staked (90% range -60% to -10%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -2006,13 +2089,14 @@
      "roi_hi": 0.4005,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-13 (+8.5% return, 90% range -18 to +40) betting our underdog spread side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 17-13 over 30 games, a return of +8.5% per unit staked (90% range -18% to +40%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -2029,13 +2113,14 @@
      "roi_hi": 0.5041,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-4 (+7.0% return, 90% range -57 to +50) betting our underdog spread side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 5-4 over 9 games, a return of +7% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2046,19 +2131,20 @@
      "games": 53,
      "wins": 26,
      "losses": 27,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.0654,
      "roi_lo": -0.2809,
      "roi_hi": 0.1541,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "26-27 (-6.5% return, 90% range -28 to +15) betting our underdog spread side when we were under 2 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 26-27 over 53 games (1 push not counted), a return of -6.5% per unit staked (90% range -28% to +15%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -2069,19 +2155,20 @@
      "games": 24,
      "wins": 11,
      "losses": 13,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.1247,
      "roi_lo": -0.4432,
      "roi_hi": 0.194,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "11-13 (-12.5% return, 90% range -44 to +19) betting our over total side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 11-13 over 24 games (1 push not counted), a return of -12% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2098,13 +2185,14 @@
      "roi_hi": -0.0724,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "12-23 (-34.4% return, 90% range -56 to -7) betting our over total side when we were 2 to under 4 points from the line, regular games, fanatics; worse."
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 12-23 over 35 games, a return of -34.4% per unit staked (90% range -56% to -7%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -2121,13 +2209,14 @@
      "roi_hi": 0.1734,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "16-18 (-10.4% return, 90% range -38 to +17) betting our over total side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 16-18 over 34 games, a return of -10.4% per unit staked (90% range -38% to +17%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -2144,13 +2233,14 @@
      "roi_hi": 0.6099,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "13-6 (+30.6% return, 90% range +0 to +61) betting our over total side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 13-6 over 19 games, a return of +31% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2167,13 +2257,14 @@
      "roi_hi": 0.2658,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "17-16 (-1.9% return, 90% range -31 to +27) betting our over total side when we were under 2 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our over side of the total went 17-16 over 33 games, a return of -1.9% per unit staked (90% range -31% to +27%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -2190,13 +2281,14 @@
      "roi_hi": 0.2981,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "11-11 (-4.7% return, 90% range -39 to +30) betting our under total side when we were 10 or more points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our under side of the total went 11-11 over 22 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2213,13 +2305,14 @@
      "roi_hi": 0.2134,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "15-15 (-4.4% return, 90% range -30 to +21) betting our under total side when we were 2 to under 4 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 15-15 over 30 games, a return of -4.4% per unit staked (90% range -30% to +21%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -2230,19 +2323,20 @@
      "games": 22,
      "wins": 9,
      "losses": 13,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.2151,
      "roi_lo": -0.5622,
      "roi_hi": 0.132,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-13 (-21.5% return, 90% range -56 to +13) betting our under total side when we were 4 to under 7 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 9-13 over 22 games (1 push not counted), a return of -22% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2259,13 +2353,14 @@
      "roi_hi": 0.1951,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "11-13 (-12.5% return, 90% range -44 to +20) betting our under total side when we were 7 to under 10 points from the line, regular games, fanatics; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 11-13 over 24 games, a return of -12% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2282,13 +2377,14 @@
      "roi_hi": -0.2382,
      "book": "fanatics",
      "group": "regular",
-     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "closing price (last quote before kickoff), fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "11-29 (-47.5% return, 90% range -71 to -24) betting our under total side when we were under 2 points from the line, regular games, fanatics; worse."
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our under side of the total went 11-29 over 40 games, a return of -47.5% per unit staked (90% range -71% to -24%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -2305,13 +2401,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-2 betting our favorite spread side when we were 2 to under 4 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 2-2 over 4 games, a return of -6% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2328,13 +2425,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our favorite spread side when we were 4 to under 7 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 1-1 over 2 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2351,13 +2449,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our favorite spread side when we were 7 to under 10 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2374,13 +2473,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-0 betting our favorite spread side when we were under 2 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 3-0 over 3 games, a return of +93% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2397,13 +2497,14 @@
      "roi_hi": 0.5381,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-3 (-23.1% return, 90% range -100 to +54) betting our underdog spread side when we were 10 or more points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 2-3 over 5 games, a return of -23% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2420,13 +2521,14 @@
      "roi_hi": 0.9035,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-1 (+51.0% return, 90% range -23 to +90) betting our underdog spread side when we were 2 to under 4 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 4-1 over 5 games, a return of +51% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2443,13 +2545,14 @@
      "roi_hi": 0.8921,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-1 (+50.3% return, 90% range -23 to +89) betting our underdog spread side when we were 4 to under 7 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 4-1 over 5 games, a return of +50% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2466,13 +2569,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our underdog spread side when we were 7 to under 10 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 1-1 over 2 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2483,19 +2587,20 @@
      "games": 6,
      "wins": 0,
      "losses": 6,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -1.0,
      "roi_lo": -1.0,
      "roi_hi": -1.0,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "0-6 (-100.0% return, 90% range -100 to -100) betting our underdog spread side when we were under 2 points from the line, postseason games, draftkings; worse."
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 0-6 over 6 games (1 push not counted), a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2512,13 +2617,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our over total side when we were 10 or more points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 1-1 over 2 games, a return of -1% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2535,13 +2641,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-2 betting our over total side when we were 2 to under 4 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 2-2 over 4 games, a return of -3% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2558,13 +2665,14 @@
      "roi_hi": 0.9317,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-2 (+38.1% return, 90% range -17 to +93) betting our over total side when we were 4 to under 7 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 5-2 over 7 games, a return of +38% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2581,13 +2689,14 @@
      "roi_hi": 0.8907,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-2 (+26.0% return, 90% range -37 to +89) betting our over total side when we were 7 to under 10 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 4-2 over 6 games, a return of +26% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2604,13 +2713,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-3 betting our over total side when we were under 2 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our over side of the total went 0-3 over 3 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2627,13 +2737,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our under total side when we were 2 to under 4 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 1-1 over 2 games, a return of -8% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2650,13 +2761,14 @@
      "roi_hi": 0.1455,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-4 (-61.8% return, 90% range -100 to +15) betting our under total side when we were 4 to under 7 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 1-4 over 5 games, a return of -62% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2673,13 +2785,14 @@
      "roi_hi": null,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our under total side when we were 7 to under 10 points from the line (postseason, draftkings); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2696,13 +2809,14 @@
      "roi_hi": 0.5143,
      "book": "draftkings",
      "group": "postseason",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-3 (-24.3% return, 90% range -100 to +51) betting our under total side when we were under 2 points from the line, postseason games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our under side of the total went 2-3 over 5 games, a return of -24% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2719,13 +2833,14 @@
      "roi_hi": 0.634,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-3 (+8.9% return, 90% range -46 to +63) betting our favorite spread side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our favorite side of the spread went 4-3 over 7 games, a return of +9% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2742,13 +2857,14 @@
      "roi_hi": 0.0044,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "15-23 (-24.8% return, 90% range -50 to +0) betting our favorite spread side when we were 2 to under 4 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 15-23 over 38 games, a return of -24.8% per unit staked (90% range -50% to +0%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -2765,13 +2881,14 @@
      "roi_hi": 0.0743,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "18-23 (-16.2% return, 90% range -40 to +7) betting our favorite spread side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 18-23 over 41 games, a return of -16.2% per unit staked (90% range -40% to +7%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -2782,19 +2899,20 @@
      "games": 14,
      "wins": 5,
      "losses": 9,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.3218,
      "roi_lo": -0.7284,
      "roi_hi": 0.0892,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "5-9 (-32.2% return, 90% range -73 to +9) betting our favorite spread side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our favorite side of the spread went 5-9 over 14 games (1 push not counted), a return of -32% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2805,19 +2923,20 @@
      "games": 28,
      "wins": 13,
      "losses": 15,
-     "pushes": 0,
+     "pushes": 1,
      "roi": -0.1122,
      "roi_lo": -0.3883,
      "roi_hi": 0.1672,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "13-15 (-11.2% return, 90% range -39 to +17) betting our favorite spread side when we were under 2 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 13-15 over 28 games (1 push not counted), a return of -11% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2834,13 +2953,14 @@
      "roi_hi": 0.3733,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "3-4 (-17.7% return, 90% range -73 to +37) betting our underdog spread side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 3-4 over 7 games, a return of -18% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2851,19 +2971,20 @@
      "games": 30,
      "wins": 12,
      "losses": 18,
-     "pushes": 0,
+     "pushes": 2,
      "roi": -0.2348,
      "roi_lo": -0.4948,
      "roi_hi": 0.0236,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "12-18 (-23.5% return, 90% range -49 to +2) betting our underdog spread side when we were 2 to under 4 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 12-18 over 30 games (2 pushes not counted), a return of -23.5% per unit staked (90% range -49% to +2%). We can't tell it apart from luck."
     },
     {
      "market": "spread",
@@ -2880,13 +3001,14 @@
      "roi_hi": 0.2496,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "13-13 (-4.6% return, 90% range -34 to +25) betting our underdog spread side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 13-13 over 26 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2903,13 +3025,14 @@
      "roi_hi": 0.2938,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "4-5 (-14.3% return, 90% range -57 to +29) betting our underdog spread side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 4-5 over 9 games, a return of -14% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -2920,19 +3043,20 @@
      "games": 35,
      "wins": 21,
      "losses": 14,
-     "pushes": 0,
+     "pushes": 1,
      "roi": 0.1434,
      "roi_lo": -0.1277,
      "roi_hi": 0.413,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "21-14 (+14.3% return, 90% range -13 to +41) betting our underdog spread side when we were under 2 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 21-14 over 35 games (1 push not counted), a return of +14.3% per unit staked (90% range -13% to +41%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -2949,13 +3073,14 @@
      "roi_hi": 0.2121,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "10-12 (-13.2% return, 90% range -48 to +21) betting our over total side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 10-12 over 22 games, a return of -13% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2972,13 +3097,14 @@
      "roi_hi": 0.1429,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "8-12 (-23.7% return, 90% range -62 to +14) betting our over total side when we were 2 to under 4 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 8-12 over 20 games, a return of -24% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -2995,13 +3121,14 @@
      "roi_hi": 0.1245,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "14-18 (-17.0% return, 90% range -41 to +12) betting our over total side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 14-18 over 32 games, a return of -17.0% per unit staked (90% range -41% to +12%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -3018,13 +3145,14 @@
      "roi_hi": 0.3516,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-8 (+1.0% return, 90% range -33 to +35) betting our over total side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 9-8 over 17 games, a return of +1% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3041,13 +3169,14 @@
      "roi_hi": 0.4028,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "20-14 (+12.5% return, 90% range -16 to +40) betting our over total side when we were under 2 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our over side of the total went 20-14 over 34 games, a return of +12.5% per unit staked (90% range -16% to +40%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -3064,13 +3193,14 @@
      "roi_hi": 0.3048,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "9-10 (-9.4% return, 90% range -40 to +30) betting our under total side when we were 10 or more points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our under side of the total went 9-10 over 19 games, a return of -9% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3087,13 +3217,14 @@
      "roi_hi": 0.3582,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "18-13 (+10.8% return, 90% range -20 to +36) betting our under total side when we were 2 to under 4 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 18-13 over 31 games, a return of +10.8% per unit staked (90% range -20% to +36%). We can't tell it apart from luck."
     },
     {
      "market": "total",
@@ -3110,13 +3241,14 @@
      "roi_hi": 0.0439,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "8-14 (-30.0% return, 90% range -65 to +4) betting our under total side when we were 4 to under 7 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 8-14 over 22 games, a return of -30% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3133,13 +3265,14 @@
      "roi_hi": 0.2512,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "8-9 (-9.8% return, 90% range -44 to +25) betting our under total side when we were 7 to under 10 points from the line, regular games, draftkings; can't tell."
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 8-9 over 17 games, a return of -10% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3156,13 +3289,14 @@
      "roi_hi": -0.0428,
      "book": "draftkings",
      "group": "regular",
-     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, draftkings's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
-     "verdict": "worse",
-     "line": "9-17 (-33.9% return, 90% range -63 to -4) betting our under total side when we were under 2 points from the line, regular games, draftkings; worse."
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our under side of the total went 9-17 over 26 games, a return of -34% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -3179,13 +3313,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-2 betting our favorite spread side when we were 2 to under 4 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 1-2 over 3 games, a return of -36% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -3202,13 +3337,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our favorite spread side when we were 4 to under 7 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -3225,13 +3361,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our underdog spread side when we were 10 or more points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 1-1 over 2 games, a return of -5% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -3248,13 +3385,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our underdog spread side when we were 2 to under 4 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 1-1 over 2 games, a return of -7% per unit staked. Too few games to judge."
     },
     {
      "market": "spread",
@@ -3271,13 +3409,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our underdog spread side when we were 4 to under 7 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3294,13 +3433,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-0 betting our over total side when we were 10 or more points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our over side of the total went 1-0 over 1 games, a return of +91% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3317,13 +3457,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-0 betting our over total side when we were 2 to under 4 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 2-0 over 2 games, a return of +91% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3340,13 +3481,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "2-0 betting our over total side when we were 4 to under 7 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 2-0 over 2 games, a return of +93% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3363,13 +3505,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our over total side when we were under 2 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our over side of the total went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3386,13 +3529,14 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "0-1 betting our under total side when we were 2 to under 4 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 0-1 over 1 games, a return of -100% per unit staked. Too few games to judge."
     },
     {
      "market": "total",
@@ -3409,13 +3553,766 @@
      "roi_hi": null,
      "book": "fanatics",
      "group": "postseason",
-     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void",
+     "price_basis": "price when we published, fanatics's own line, flat 1 unit, pushes void (not counted in games)",
      "seasons": [
       "2026"
      ],
      "source": "as_published",
      "verdict": "can't tell",
-     "line": "1-1 betting our under total side when we were 4 to under 7 points from the line (postseason, fanatics); too few games to judge."
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 1-1 over 2 games, a return of -5% per unit staked. Too few games to judge."
+    }
+   ]
+  },
+  "nfl": {
+   "summary": "2026 NFL: only 61 games have our number saved before kickoff (preseason weeks 1-3 plus a few Thursday games), because the weekly projection files are written after each week's games. Against the nflverse closing line our margin misses +0.42 points more [-0.36, +1.21] and our total +0.70 more, both ranges crossing zero. No cell has 30 games, so none can be judged. The 2025 season was rebuilt on 2026-08-01 (not as published): 273 games, our margin misses +0.90 more than the line [+0.45, +1.33] and our total +0.43 more; those are in other_views, flagged rebuilt.",
+   "cells_read": null,
+   "cells": [
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "favorite",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 2,
+     "wins": 0,
+     "losses": 2,
+     "pushes": 0,
+     "roi": -1.0,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our favorite side of the spread went 0-2 over 2 games, a return of -100% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "favorite",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 6,
+     "wins": 2,
+     "losses": 4,
+     "pushes": 0,
+     "roi": -0.3785,
+     "roi_lo": -1.0,
+     "roi_hi": 0.2429,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 2-4 over 6 games, a return of -38% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 18,
+     "wins": 6,
+     "losses": 12,
+     "pushes": 4,
+     "roi": -0.3576,
+     "roi_lo": -0.6829,
+     "roi_hi": -0.0257,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 6-12 over 18 games (4 pushes not counted), a return of -36% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 15,
+     "wins": 9,
+     "losses": 6,
+     "pushes": 0,
+     "roi": 0.1378,
+     "roi_lo": -0.2426,
+     "roi_hi": 0.5211,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 9-6 over 15 games, a return of +14% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 7,
+     "gap_max": 10,
+     "games": 4,
+     "wins": 2,
+     "losses": 2,
+     "pushes": 0,
+     "roi": -0.0375,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 2-2 over 4 games, a return of -4% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 12,
+     "wins": 7,
+     "losses": 5,
+     "pushes": 0,
+     "roi": 0.1256,
+     "roi_lo": -0.3543,
+     "roi_hi": 0.5985,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 7-5 over 12 games, a return of +13% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 8,
+     "wins": 4,
+     "losses": 4,
+     "pushes": 0,
+     "roi": -0.0455,
+     "roi_lo": -0.5297,
+     "roi_hi": 0.4496,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 4-4 over 8 games, a return of -5% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 5,
+     "wins": 2,
+     "losses": 3,
+     "pushes": 0,
+     "roi": -0.2296,
+     "roi_lo": -1.0,
+     "roi_hi": 0.5407,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 2-3 over 5 games, a return of -23% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 7,
+     "gap_max": 10,
+     "games": 3,
+     "wins": 1,
+     "losses": 2,
+     "pushes": 0,
+     "roi": -0.3978,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 1-2 over 3 games, a return of -40% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 5,
+     "wins": 4,
+     "losses": 1,
+     "pushes": 0,
+     "roi": 0.5178,
+     "roi_lo": -0.23,
+     "roi_hi": 0.9139,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our over side of the total went 4-1 over 5 games, a return of +52% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 10,
+     "gap_max": null,
+     "games": 3,
+     "wins": 2,
+     "losses": 1,
+     "pushes": 0,
+     "roi": 0.284,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our under side of the total went 2-1 over 3 games, a return of +28% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 15,
+     "wins": 9,
+     "losses": 6,
+     "pushes": 0,
+     "roi": 0.1505,
+     "roi_lo": -0.2361,
+     "roi_hi": 0.5367,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 9-6 over 15 games, a return of +15% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 7,
+     "wins": 1,
+     "losses": 6,
+     "pushes": 0,
+     "roi": -0.7361,
+     "roi_lo": -1.0,
+     "roi_hi": -0.2082,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 1-6 over 7 games, a return of -74% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 7,
+     "gap_max": 10,
+     "games": 2,
+     "wins": 1,
+     "losses": 1,
+     "pushes": 0,
+     "roi": -0.0098,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 1-1 over 2 games, a return of -1% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 13,
+     "wins": 8,
+     "losses": 5,
+     "pushes": 0,
+     "roi": 0.1752,
+     "roi_lo": -0.2667,
+     "roi_hi": 0.6157,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2026"
+     ],
+     "source": "as_published",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our under side of the total went 8-5 over 13 games, a return of +18% per unit staked. Too few games to judge."
+    }
+   ],
+   "other_views": [
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "favorite",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 1,
+     "wins": 1,
+     "losses": 0,
+     "pushes": 0,
+     "roi": 0.8929,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our favorite side of the spread went 1-0 over 1 games, a return of +89% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "favorite",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 6,
+     "wins": 1,
+     "losses": 5,
+     "pushes": 0,
+     "roi": -0.6818,
+     "roi_lo": -1.0,
+     "roi_hi": -0.0455,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were under 2 points from the line, our favorite side of the spread went 1-5 over 6 games, a return of -68% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 10,
+     "gap_max": null,
+     "games": 10,
+     "wins": 5,
+     "losses": 5,
+     "pushes": 0,
+     "roi": -0.053,
+     "roi_lo": -0.6178,
+     "roi_hi": 0.5075,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our underdog side of the spread went 5-5 over 10 games, a return of -5% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 95,
+     "wins": 54,
+     "losses": 41,
+     "pushes": 0,
+     "roi": 0.0849,
+     "roi_lo": -0.0756,
+     "roi_hi": 0.2432,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our underdog side of the spread went 54-41 over 95 games, a return of +8.5% per unit staked (90% range -8% to +24%). We can't tell it apart from luck."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 71,
+     "wins": 35,
+     "losses": 36,
+     "pushes": 0,
+     "roi": -0.0552,
+     "roi_lo": -0.2425,
+     "roi_hi": 0.1376,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 4 to under 7 points from the line, our underdog side of the spread went 35-36 over 71 games, a return of -5.5% per unit staked (90% range -24% to +14%). We can't tell it apart from luck."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 7,
+     "gap_max": 10,
+     "games": 29,
+     "wins": 10,
+     "losses": 19,
+     "pushes": 0,
+     "roi": -0.3379,
+     "roi_lo": -0.606,
+     "roi_hi": -0.0131,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our underdog side of the spread went 10-19 over 29 games, a return of -34% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "spread",
+     "phase": "pregame",
+     "side": "underdog",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 59,
+     "wins": 31,
+     "losses": 28,
+     "pushes": 1,
+     "roi": 0.0072,
+     "roi_lo": -0.2113,
+     "roi_hi": 0.2142,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our underdog side of the spread went 31-28 over 59 games (1 push not counted), a return of +0.7% per unit staked (90% range -21% to +21%). We can't tell it apart from luck."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 37,
+     "wins": 16,
+     "losses": 21,
+     "pushes": 0,
+     "roi": -0.1707,
+     "roi_lo": -0.4309,
+     "roi_hi": 0.0901,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our over side of the total went 16-21 over 37 games, a return of -17.1% per unit staked (90% range -43% to +9%). We can't tell it apart from luck."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 22,
+     "wins": 10,
+     "losses": 12,
+     "pushes": 0,
+     "roi": -0.1269,
+     "roi_lo": -0.4752,
+     "roi_hi": 0.2224,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our over side of the total went 10-12 over 22 games, a return of -13% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 7,
+     "gap_max": 10,
+     "games": 8,
+     "wins": 5,
+     "losses": 3,
+     "pushes": 0,
+     "roi": 0.1966,
+     "roi_lo": -0.286,
+     "roi_hi": 0.6814,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our over side of the total went 5-3 over 8 games, a return of +20% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "over",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 63,
+     "wins": 37,
+     "losses": 26,
+     "pushes": 0,
+     "roi": 0.1216,
+     "roi_lo": -0.0622,
+     "roi_hi": 0.3288,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our over side of the total went 37-26 over 63 games, a return of +12.2% per unit staked (90% range -6% to +33%). We can't tell it apart from luck."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 10,
+     "gap_max": null,
+     "games": 2,
+     "wins": 0,
+     "losses": 2,
+     "pushes": 0,
+     "roi": -1.0,
+     "roi_lo": null,
+     "roi_hi": null,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 10 or more points from the line, our under side of the total went 0-2 over 2 games, a return of -100% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 2,
+     "gap_max": 4,
+     "games": 49,
+     "wins": 20,
+     "losses": 29,
+     "pushes": 0,
+     "roi": -0.2182,
+     "roi_lo": -0.4478,
+     "roi_hi": -0.0148,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were 2 to under 4 points from the line, our under side of the total went 20-29 over 49 games, a return of -21.8% per unit staked (90% range -45% to -1%). We can't tell it apart from luck."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 4,
+     "gap_max": 7,
+     "games": 28,
+     "wins": 14,
+     "losses": 14,
+     "pushes": 0,
+     "roi": -0.0391,
+     "roi_lo": -0.3187,
+     "roi_hi": 0.2421,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 4 to under 7 points from the line, our under side of the total went 14-14 over 28 games, a return of -4% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 7,
+     "gap_max": 10,
+     "games": 5,
+     "wins": 2,
+     "losses": 3,
+     "pushes": 0,
+     "roi": -0.2356,
+     "roi_lo": -1.0,
+     "roi_hi": 0.5288,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": true,
+     "line": "When we were 7 to under 10 points from the line, our under side of the total went 2-3 over 5 games, a return of -24% per unit staked. Too few games to judge."
+    },
+    {
+     "market": "total",
+     "phase": "pregame",
+     "side": "under",
+     "gap_min": 0,
+     "gap_max": 2,
+     "games": 58,
+     "wins": 32,
+     "losses": 26,
+     "pushes": 0,
+     "roi": 0.0574,
+     "roi_lo": -0.1442,
+     "roi_hi": 0.2562,
+     "book": "closing line (nflverse)",
+     "group": "regular",
+     "price_basis": "closing line and its listed price (nflverse), flat 1 unit, pushes void (not counted in games)",
+     "seasons": [
+      "2025"
+     ],
+     "source": "rebuilt",
+     "verdict": "can't tell",
+     "too_few_games": false,
+     "line": "When we were under 2 points from the line, our under side of the total went 32-26 over 58 games, a return of +5.7% per unit staked (90% range -14% to +26%). We can't tell it apart from luck."
     }
    ]
   }

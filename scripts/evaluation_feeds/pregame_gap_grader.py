@@ -15,7 +15,9 @@ def band(v, bands):
         if lo <= v < hi: return nm
 def novig(a, b):
     ia, ib = 1 / dec(a), 1 / dec(b); s = ia + ib; return ia / s
-def consensus(snap, mkt, idx=0, need=3):
+NEED = 3
+def consensus(snap, mkt, idx=0, need=None):
+    need = NEED if need is None else need
     vals = [v[mkt][idx] for b, v in snap.items() if b in US and v.get(mkt)]
     return statistics.median(vals) if len(vals) >= need else None
 def boot(rets, n=2000, seed=20270101):
