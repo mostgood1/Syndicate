@@ -1295,7 +1295,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.css",
-      "new_sha256": "49a7665447335205eb9f682ad1a0770c7e0d077f9073a22763ced845db954fe1",
+      "new_sha256": "8c40d828d65efa8c4e7cd448d1d08d1748df04287b92214aaea2c2d62724c468",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
@@ -1307,7 +1307,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.js",
-      "new_sha256": "a42c05948460cd1a6401175d7a5658a22e7ed72a0c6e9348d6ec5b13be6a30bc",
+      "new_sha256": "309446b25d1ebafab5d05eaf09d32aa9772a329c5b1b89d6853a46715367609e",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",
@@ -1320,7 +1320,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "4e33263e01b07c5fd706f7b260a593ac28df8e4aa6b829f7d62bc2882b702f0b",
+      "new_sha256": "9042ac56222ab8fb600faf79059c253940ce84e01bce32597bb2417d8a8f5c51",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-desk-1231d",

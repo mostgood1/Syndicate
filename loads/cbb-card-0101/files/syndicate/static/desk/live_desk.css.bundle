@@ -67,7 +67,7 @@
 
 /* 1231c: the page opens on answers. The long intro shrinks to the title; the Ask box stays in view; the left column carries alerts, bets, live and next games,
    with the read panel at the top right from the start (computer) and one column on a phone. Desk off: none of these match. */
-.sy-desk__left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sy-desk__left { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sy-desk__left .sy-desk__bets { margin: 0; }
 .sy-desk__row--next .sy-desk__flag { background: rgba(128,128,128,.22); }
 .sy-desk__funnel { margin: 0 0 8px; }
@@ -101,3 +101,68 @@
 @container (max-width: 600px) { .sy-desk__reason { display: none; } .sy-desk__reason--ph { display: inline; } }
 .sy-desk__at { margin: 0 8px 0 0; opacity: .7; }
 .sy-desk__flag--watch { background: rgba(59,130,246,.22); }
+
+/* Tablet (an iPad in portrait or landscape, 744 to 1366 px): the read panel sits beside the list from 700 px of desk width, not 900; the list shows the short reason, the panel
+   the full one; chips wrap instead of scrolling sideways; touch targets are finger-sized and the Ask box text is 16 px so iPad Safari/Chrome never zoom the page on focus. Desk off: none of it matches. Two columns start at 600 px of desk width, so an iPad mini upright (744 wide, about 716 of desk) gets them too. */
+@container (min-width: 600px) {
+  .sy-desk__grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+  .sy-desk__panel { position: sticky; top: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }
+  .sy-desk__chips { flex-wrap: wrap; overflow-x: visible; }
+  .sc:has(.sy-desk) .cp-tabs { flex-wrap: wrap; overflow-x: visible; }
+}
+@container (min-width: 900px) { .sy-desk__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+@container (max-width: 899px) { .sy-desk__reason { display: none; } .sy-desk__reason--ph { display: inline; } }
+.sy-desk, .sy-desk__panel { overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .sy-desk__row { padding: 12px 12px; font-size: 15px; }
+  .sy-desk__chip, .sy-desk__stage, .sy-desk__go { min-height: 44px; }
+  .sc:has(.sy-desk) .cp-tabs button, .sc:has(.sy-desk) .cp-mkt button, .sy-desk__panel button { min-height: 44px; }
+  .sc:has(.sy-desk) .hero .ask input, .sc:has(.sy-desk) .hero .ask button { min-height: 48px; font-size: 16px; }
+  .sy-desk__panel input, .sy-desk__panel select, .sy-pl input, .sy-pl select, .sy-pl textarea { font-size: 16px; }
+}
+
+/* First screen (tablet): bets worth making, slim bets, compact live rows with our number, and one read that always has a game in it. */
+.sy-desk__r1 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; }
+.sy-desk__nums { font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.sy-desk__bet--slim { padding: 8px 10px; gap: 2px; }
+.sy-desk__bet--slim .sy-desk__betline { font-size: 14px; }
+.sy-desk__funneld { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; padding: 6px 10px; }
+.sy-desk__funneld > summary { cursor: pointer; font-size: 14px; min-height: 32px; }
+/* Ask's own league chips, its "All live games" button and its list title repeat what the desk list shows: the desk's panel is one game's read, never a second list. */
+.sy-desk__panel .cp-back, .sy-desk__panel .cp-head, .sy-desk__panel .cp-head + .cp-tabs { display: none; }
+.sy-desk__more2 > summary { cursor: pointer; min-height: 32px; }
+
+/* Order and density (tablet first screen): worth-betting box, live games, my bets, then the rest; every bet is one line; "I placed a bet" sits on the My bets header line. */
+.sy-desk__list--next { margin-top: 2px; }
+.sy-desk__headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+.sy-desk__headrow .sy-desk__head { margin: 4px 0; }
+.sy-desk__headrow .sy-pl { display: contents; }
+.sy-desk__headrow .sy-pl__msg, .sy-desk__headrow .sy-pl__body { flex: 1 0 100%; order: 3; }
+.sy-desk__headrow .sy-pl__open { margin: 0; }
+.sy-desk__betrow { display: flex; align-items: center; gap: 8px; }
+.sy-desk__betrow .sy-desk__betline { flex: 1 1 auto; min-width: 0; }
+.sy-desk__bet--slim { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; align-items: center; padding: 6px 10px; min-height: 44px; }
+.sy-desk__bet--slim > .sy-desk__betrow { grid-column: 1; }
+.sy-desk__bet--slim > .sy-desk__line { grid-column: 1; font-size: 13px; }
+.sy-desk__bet--slim > details { grid-column: 2; grid-row: 1 / span 2; }
+.sy-desk__bet--slim > details[open] { grid-column: 1 / -1; grid-row: auto; }
+.sy-desk__bet--slim > details > summary { list-style: none; cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid rgba(128,128,128,.55); border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.sy-desk__bet--slim > details > summary::-webkit-details-marker { display: none; }
+.sy-desk__betsay { font-size: 17px; font-weight: 700; }
+
+/* Read panel: the game's own numbers come first (our number, the book's line, the gap, the reason); "My screen shows" is one tap away. */
+.sy-desk__panel .cp { display: flex; flex-direction: column; }
+.sy-desk__panel .cp > * { order: 5; }
+.sy-desk__panel .cp > .cp-title, .sy-desk__panel .cp > .cp-bigscore, .sy-desk__panel .cp > .cp-bigscore + .cp-sub { order: 1; }
+.sy-desk__panel .cp > .cp-headline, .sy-desk__panel .cp > .cp-headnote, .sy-desk__panel .cp > .cp-flag { order: 2; }
+.sy-desk__panel .cp > .cp-read { order: 3; }
+.sy-desk__panel .cp > .cp-screen { order: 9; }
+.sy-desk__panel .cp-screen { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; padding: 6px 10px; }
+.sy-desk__panel .cp-screen > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-weight: 600; font-size: 14px; }
+.sy-desk__panel .cp-screen input, .sy-desk__panel .cp-screen select { box-sizing: border-box; min-height: 44px; padding: 6px 10px; font-size: 16px; border: 1px solid rgba(128,128,128,.6); border-radius: 8px; background: transparent; color: inherit; margin: 4px 6px 4px 0; max-width: 100%; }
+.sy-desk__panel .cp-screen button { min-height: 44px; }
+.sy-desk__panel .cp > .cp-basis, .sy-desk__panel .cp > .cp-updates { order: 8; }
+.sy-desk__panel .cp-norule, .sy-desk__panel .cp-backlist { display: none; }     /* until the sport has a tested rule and our number leads, the "no rule" sentence is not shown; the list is always beside the panel */
+.sy-desk__flag--low { background: rgba(128,128,128,.25); color: inherit; }
+.sy-desk__nums--off { font-weight: 400; opacity: .85; }
+.sy-desk__tag { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(34,197,94,.22); white-space: nowrap; vertical-align: middle; }

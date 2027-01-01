@@ -408,8 +408,10 @@
   // a score box's placeholder: the team's name without its last word (the mascot), so the label is not cut off
   function shortSide(n) { n = String(n == null ? "" : n); return /^\d+$/.test(n) ? n : (n.replace(/\s+\S+$/, "") || n); }
   function cpScreenBox(box, c) {
-    var w = el("div", "cp-screen"); var sc = CP.scr || {};
-    w.appendChild(el("div", "cp-h", "My screen shows" + (CP.scr ? " (card recalculated from what you typed)" : " (the feed runs behind: type what you see)")));
+    var w = el("details", "cp-screen"); var sc = CP.scr || {};
+    if (CP.scr || CP.scrOpen) w.open = true;     // folded until asked for; stays open while the card is recalculated from what you typed
+    w.addEventListener("toggle", function () { CP.scrOpen = w.open; });
+    w.appendChild(el("summary", "cp-h", "My screen shows" + (CP.scr ? " (card recalculated from what you typed)" : " (the feed runs behind: type what you see)")));
     function inp(ph, v, wd) { var i = document.createElement("input"); i.type = "text"; i.inputMode = "numeric"; i.placeholder = ph; i.value = v == null ? "" : v; i.style.width = wd; i.style.marginRight = "6px"; return i; }
     var gm = ((CP.list && CP.list.games) || []).filter(function (x) { return String(x.id) === String(c.id || CP.sel); })[0] || {};     // the list row carries the short names
     var ia = inp(c.away_short || gm.away_short || shortSide(c.away), sc.a, "9em"), ih = inp(c.home_short || gm.home_short || shortSide(c.home), sc.h, "9em"), ic = inp("clock 12:34", sc.clock, "6em");
@@ -562,7 +564,7 @@
       d.appendChild(t);
     } else d.appendChild(el("div", "cp-sub", "No fresh quotes."));
     box.appendChild(d);
-    box.appendChild(el("div", "cp-sub", "Updates by itself every 15 seconds. College quotes can be a minute or more behind the book."));
+    box.appendChild(el("div", "cp-sub cp-updates", "Updates by itself every 15 seconds. College quotes can be a minute or more behind the book."));
   }
   // ---- all-sports opening list: games and lines from saved data, Fanatics first, no picks ----
   var BD = { nba: 1, nhl: 1, ncaaf: 1, nfl: 1, soccer: 1 };
@@ -608,7 +610,7 @@
     box.appendChild(el("div", "cp-sub", r.no_rule));
   }
   function bdPaintCard(box, c) {
-    box.appendChild(cpBtn("Back to the list", "alt", function () { CP.sel = null; CP.card = null; cpPaint(); }));
+    box.appendChild(cpBtn("Back to the list", "alt cp-backlist", function () { CP.sel = null; CP.card = null; cpPaint(); }));
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "Loading...")); return; }
     var g = c.game; box.appendChild(el("h3", null, g.away + " @ " + g.home));
     box.appendChild(el("div", "cp-sub", g.status === "pre" ? "Starts " + bdStart(g) : g.away_pts + " - " + g.home_pts + "   " + (g.detail || "")));
@@ -641,7 +643,7 @@
       });
       box.appendChild(d);
     });
-    if (!c.season_record) { var nr = el("div", "cp-sub", c.no_rule); nr.style.fontSize = "0.8em"; nr.style.opacity = "0.7"; box.appendChild(nr); }      // small, and gone wherever a record is shown
+    if (!c.season_record) { var nr = el("div", "cp-sub cp-norule", c.no_rule); nr.style.fontSize = "0.8em"; nr.style.opacity = "0.7"; box.appendChild(nr); }      // small, and gone wherever a record is shown
   }
   function bdLoadCard() {
     return fetch("/api/ask/board_card?league=" + CP.league + "&id=" + encodeURIComponent(CP.sel)).then(function (r) { return r.json(); }).then(function (c) { CP.card = c; cpPaint(); }).catch(function () { /* keep */ });

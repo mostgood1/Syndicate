@@ -5,7 +5,8 @@
  * under the tapped row on a phone. It adds no server code and no new numbers: it reads the endpoints ask.js already
  * reads (/api/ask/board_tabs, /api/ask/slate, /api/ask/board) and moves ask.js's own card container (#aqCollege).
  *
- * Switch: /ask?desk=on turns it on in this browser (localStorage "syDesk"), /ask?desk=off turns it off. Absent = off.
+ * Switch: /ask?desk=on turns it on in this browser (localStorage "syDesk" = "1"), /ask?desk=off turns it off ("0"). With neither said, it is ON for a screen 700 px
+ * wide or more (a tablet or a computer) and OFF on a phone, so a new browser or a new sign-in gets the desk without anyone typing a link.
  * Hook: when ask.js exposes window.SyndicateAsk.open(league, id) the desk uses it; until then it falls back to the
  * existing buttons (league tab, then the game's button), which works on the loaded ask.js (bundle ask-fix-1231c).
  */
@@ -27,7 +28,7 @@
   var HOOK_LEAGUES = ["ncaamb", "ncaaw", "nbalive"];   // the leagues Ask's open() hook knows; the board sports open through Ask's own buttons
   var FLAG_RANK = { qualifies: 0, weaker: 1, fails_fanatics: 2, close: 3 };
   var POLL_MS = 20000;
-  var WIDE_PX = 900;
+  var WIDE_PX = 600;
 
   function money(p) { return p == null ? "price not saved" : (p > 0 ? "+" + p : String(p)); }
   function ago(s) {
@@ -39,6 +40,7 @@
   // ---- pure parts (run from node in tests/test_live_desk_js.py) ----
 
   var PRICE_OLD_S = 600;
+  var SUSPECT_GAP = 15, SUSPECT_FRAC = 0.09;     // a live total off by 15 points or 9% is more likely a wrong score, clock or line than an edge
   function leagueIndex(key) {
     for (var i = 0; i < LEAGUES.length; i++) if (LEAGUES[i].key === key) return i;
     return LEAGUES.length;
@@ -134,6 +136,9 @@
       flagState: flag ? flag.state : null,
       flagTitle: flag ? flag.title : "",
       watchTag: watch && !flag ? watch.tag : "", wuntil: watch ? watch.until : 1e9,
+      lineBad: !q || !!q.gone || !!q.stale || (q.age_s != null && q.age_s > PRICE_OLD_S),     // no usable total right now: do not open the read on this game by itself
+      scoreStale: age != null && age > 300,
+      quote: q, flagLines: flag && flag.lines ? flag.lines : [],
       rank: flag && FLAG_RANK[flag.state] != null ? FLAG_RANK[flag.state] - (flag.alt ? 0.5 : 0) : (watch ? 4 : 9)
     };
   }
@@ -362,18 +367,35 @@
     (answer.alerts || []).forEach(function (a) {
       if (!a || a.status !== "open" || a.id == null) return;
       out.push({ key: a.key || a.id, league: /_w$/.test(String(a.rule || "")) ? "ncaaw" : "ncaamb", id: String(a.id), title: a.title || "Alert", text: a.text || "",
-        fired_at: a.fired_at, fanatics: a.fanatics || null, alt: a.alt || null, stake: a.stake != null ? a.stake : (a.size != null ? a.size : null) });
+        fired_at: a.fired_at, fanatics: a.fanatics || null, alt: a.alt || null, stake: a.stake != null ? a.stake : (a.size != null ? a.size : null),
+        rule: a.rule || "", direction: a.direction || "", line: a.line != null ? a.line : null, primary: a.primary || "", ours: a.ours != null ? a.ours : null, threshold: a.threshold != null ? a.threshold : null,
+        record: a.record || "", detail: a.detail || "", paused: a.paused || "", seg: a.seg || "" });
     });
     return out;
   }
 
   // The numbers an alert carries, with their price and age, in words. Nothing is rounded or recomputed.
+  // The bet an alert is about, in one sentence, from the alert's own fields: "Under 147.5 at Fanatics -110". The price is read from the server's own detail line when no field carries it;
+  // nothing is guessed: a missing side, line or price is said plainly. `take` is the lowest line still worth taking for an under (highest for an over): our number plus (minus) the rule's gap.
+  function alertBet(a) {
+    var fan = a.fanatics && a.fanatics.line != null ? a.fanatics : null;
+    var dir = String(a.direction || (/under/i.test(a.rule || "") ? "under" : /over/i.test(a.rule || "") ? "over" : "")).toLowerCase();
+    var line = fan ? fan.line : a.line;
+    var book = fan ? "Fanatics" : (a.primary || (a.alt && a.alt.book) || "");
+    var price = fan ? (dir === "over" ? fan.over : fan.under) : null;
+    if (price == null && a.detail) { var m = new RegExp("\\b" + (dir || "(?:over|under)") + " ([+-]\\d{2,4})\\b", "i").exec(a.detail); if (m) price = Number(m[1]); }
+    var text = "";
+    if (dir && line != null) text = dir.charAt(0).toUpperCase() + dir.slice(1) + " " + line + (book ? " at " + book : "") + (price != null ? " " + (price > 0 ? "+" + price : price) : ", price not given: check your screen");
+    var take = null;
+    if (dir && a.ours != null && a.threshold != null && !isNaN(Number(a.ours)) && !isNaN(Number(a.threshold))) take = dir === "under" ? Math.round((Number(a.ours) + Number(a.threshold)) * 10) / 10 : Math.round((Number(a.ours) - Number(a.threshold)) * 10) / 10;
+    return { dir: dir, takeNum: take, lineNum: line == null ? null : Number(line), text: text, takeText: take == null ? "" : "Lowest line to take: " + (dir === "under" ? take + " or higher" : take + " or lower") + " (our number " + a.ours + ", the rule wants " + a.threshold + " points)", record: a.record ? String(a.record) : "",
+      paused: a.paused ? String(a.paused) : "", sizeText: a.stake != null ? "Suggested size: $" + a.stake : "No size is set for this rule: size it yourself." };
+  }
   function alertLines(a, nowMs) {
     var out = [];
     if (a.fanatics && a.fanatics.line != null) out.push("Fanatics total " + a.fanatics.line + ", under " + money(a.fanatics.under) + (a.fanatics.age_s != null ? " (quote " + ago(a.fanatics.age_s) + " old when it fired)" : ""));
     if (a.alt && a.alt.line != null) out.push(a.alt.book + " (not Fanatics) total " + a.alt.line + ", under " + money(a.alt.under) + (a.alt.outlier ? " (3+ points above the other books: may move soon)" : ""));
     if (a.fired_at != null && nowMs != null) { var m = Math.max(0, Math.round((nowMs / 1000 - a.fired_at) / 60)); out.push("Fired " + (m < 1 ? "under a minute" : m + " min") + " ago"); }
-    if (a.stake != null) out.push("Suggested size: $" + a.stake);
     return out;
   }
 
@@ -391,6 +413,152 @@
   function phoneReason(text) {
     var m = /scored (\d+(?:\.\d+)?) points a minute; the line needs (\d+(?:\.\d+)?) a minute from here/.exec(String(text || ""));
     return m ? "Needs " + m[2] + " points a minute for the over; the game is running " + m[1] + "." : "";
+  }
+  // Is the desk on? /ask?desk=on or ?desk=off decides and is remembered; else what this browser remembered; else the screen's width (700 px and up = on).
+  function deskWanted(search, stored, width) {
+    var q = (String(search || "").match(/[?&]desk=(on|off)\b/) || [])[1];
+    if (q === "on") return { on: true, store: "1" };
+    if (q === "off") return { on: false, store: "0" };
+    if (stored === "1") return { on: true, store: null };
+    if (stored === "0") return { on: false, store: null };
+    return { on: Number(width) >= 700, store: null };
+  }
+  // ---- the tablet first screen (pure parts) ----
+  // Our number, the books' number and the gap for one live game, straight from the game card's own headline (ours, market, gap, side). Nothing is recomputed except the size of the gap
+  // when the server leaves it out. No headline, no numbers.
+  function rowNumbers(card) {
+    var segs = card && card.segments;
+    if (!segs) return null;
+    var order = ["g"].concat(Object.keys(segs).filter(function (k) { return k !== "g"; }));
+    for (var i = 0; i < order.length; i++) {
+      var sg = segs[order[i]], h = sg && sg.headline;
+      if (!h || h.ours == null || h.market == null) continue;
+      var o = Number(h.ours), m = Number(h.market);
+      if (isNaN(o) || isNaN(m)) continue;
+      var gap = h.gap != null && !isNaN(Number(h.gap)) ? Math.abs(Number(h.gap)) : Math.abs(o - m);
+      var side = h.side ? String(h.side).toLowerCase() : (o < m ? "under" : o > m ? "over" : "");
+      var fan = sg.fanatics && !sg.fanatics.gone && sg.fanatics.line != null ? sg.fanatics.line : null;
+      var suspect = !!(h.suspect || h.bad_data || h.doubt) || Math.round(gap * 10) / 10 >= SUSPECT_GAP || (m > 0 && gap / m >= SUSPECT_FRAC);     // a flag the card sends, or a gap too big to be real: by size, never by its wording
+      return { seg: order[i], label: sg.label || "", ours: h.ours, market: h.market, gap: Math.round(gap * 10) / 10, side: side, fanatics: fan, suspect: suspect, note: h.note ? String(h.note) : "" };
+    }
+    return null;
+  }
+  // A live game whose card has no number of ours: never a blank row. The server's reason, when the card carries one (`refusal`, or `our_paused` with `reason`), in plain words; else the plain
+  // "paused for this game". With the last number we showed and its age when this page has seen one. `last` is {ours, at} (ms), `reason` the server's code or words.
+  var PAUSE_WORDS = { key_player_out: "a starter is off the floor", on_floor_incomplete: "the feed shows fewer than five players on the floor" };
+  function pausedText(reason, last, nowMs, ageS) {
+    var why = reason ? (PAUSE_WORDS[String(reason)] || String(reason).replace(/_/g, " ")) : "";
+    var t = "Our number is paused" + (why ? ": " + why : " for this game");
+    if (last && last.ours != null && nowMs != null) t += ". Last number " + last.ours + ", " + ago(Math.max(0, Math.round((nowMs - last.at) / 1000))) + " old";
+    else if (ageS != null) t += ". Last reading " + ago(ageS) + " old";
+    return t + ".";
+  }
+  function numbersText(n) {
+    return "Ours " + n.ours + " \u00b7 books " + n.market + " \u00b7 gap " + n.gap + (n.side ? " (" + n.side + ")" : "") + (n.suspect ? ": looks too big, check your screen" : "");
+  }
+  // What is worth betting now, in the server's own words: current alerts first, then live-rule bets at "Place", then games the server flags as qualifying for Fanatics.
+  // Each item names the game to open. Nothing here is a number of ours: it only collects what the server already called a bet.
+  function worthItems(curAlerts, rv, rows, ctx) {
+    var out = [], seen = {}, low = [];
+    function rowOf(l, id) { var hit = null; (rows || []).forEach(function (r) { if (r.league === l && r.id === String(id)) hit = r; }); return hit; }
+    function add(it) {
+      it.row = it.row || rowOf(it.league, it.id);
+      if (it.kind === "flag" && ctx && ctx.flags) it.flagInfo = ctx.flags[it.league + ":" + it.id] || null;
+      var wc = worthCard(it, ctx && ctx.nums);
+      if (wc.tooLow) { low.push({ league: it.league, id: it.id, need: wc.need }); return; }      // the line moved below the lowest line to take: not worth betting now
+      out.push(it);
+    }
+    (curAlerts || []).forEach(function (a) { var k = a.league + ":" + a.id; if (seen[k]) return; seen[k] = 1; add({ kind: "alert", league: a.league, id: String(a.id), title: a.title, alert: a }); });
+    if (rv && !rv.stale && rv.rows && rv.rows.place) rv.rows.place.forEach(function (r) {
+      var k = r.league + ":" + r.box_game_id; if (!r.box_game_id || seen[k]) return; seen[k] = 1;
+      add({ kind: "place", league: r.league, id: String(r.box_game_id), title: r.betText || r.label, reason: r.shortReason || r.reason, price: r.priceText, record: r.recText || "" });
+    });
+    (rows || []).forEach(function (r) {
+      var k = r.league + ":" + r.id; if (r.flagState !== "qualifies" || seen[k]) return; seen[k] = 1;
+      add({ kind: "flag", league: r.league, id: r.id, title: r.shortTitle, reason: r.flagTitle || "Qualifies for Fanatics", row: r });
+    });
+    out.tooLow = low;
+    return out;
+  }
+  // The order the read panel tries to open on when nobody has picked: a bet worth making, then the live game with the biggest gap between our number and the books, then any other
+  // live game in the list's order, then the next game to start. `nums` maps "league:id" to rowNumbers().
+  function openCandidates(worth, rows, nums, next) {
+    var out = [], seen = {};
+    function add(x, why) { var k = x.league + ":" + x.id; if (seen[k]) return; seen[k] = 1; out.push({ league: x.league, id: String(x.id), title: x.title || "", shortTitle: x.shortTitle || "", why: why }); }
+    function good(r) { var n = nums && nums[r.league + ":" + r.id]; return !r.lineBad && !r.scoreStale && !(n && n.suspect); }   // a stale line, a stale score or a gap the card itself doubts never picks the game
+    (worth || []).forEach(function (w) { add(w, "worth"); });
+    (rows || []).map(function (r, i) { return { r: r, i: i, g: (nums && nums[r.league + ":" + r.id]) ? nums[r.league + ":" + r.id].gap : -1 }; })
+      .filter(function (x) { return x.g >= 0 && good(x.r); }).sort(function (a, b) { return b.g - a.g || a.i - b.i; }).forEach(function (x) { add(x.r, "gap"); });
+    (rows || []).forEach(function (r) { if (good(r)) add(r, "live"); });
+    (next || []).forEach(function (r) { add(r, "next"); });      // no live game is fit to open: the next one to start, before any doubtful live game
+    (rows || []).forEach(function (r) { add(r, "live"); });
+    return out;
+  }
+  // The flagged game's bet, read from the card's own `flag.lines` (the server writes the side, price, record, plan size and status there, from blowout_records.json): "Under 141.5 at Fanatics -115",
+  // the lowest line to take (the score now plus the points a minute the rule needs, for the time left), the record line, the plan-size line. Nothing is invented: a missing line stays missing.
+  function flagBet(fl, points) {
+    var L = (fl && fl.lines) || [], out = { bet: "", dir: "under", lineNum: null, takeNum: null, take: "", record: "", recShort: "", size: "", paused: "" };
+    L.forEach(function (t) {
+      t = String(t);
+      var m = /^(.+?) total ([\d.]+), under ([+-]\d+)/.exec(t);
+      if (m && !out.bet) {
+        out.bet = "Under " + m[2] + " at " + m[1] + " " + m[3]; out.lineNum = Number(m[2]);
+        var need = /rule needs ([\d.]+)/.exec(t), head = /with (\d+):(\d+) left/.exec(String(L[0] || ""));
+        if (need && head && points != null && !isNaN(Number(points))) {
+          out.takeNum = Math.ceil((Number(points) + Number(need[1]) * (Number(head[1]) + Number(head[2]) / 60)) * 2) / 2;
+          out.take = "Take it at " + out.takeNum + " or higher";
+        }
+      } else if (/season/.test(t) && /return|Status/.test(t) && !out.record) out.record = t;
+      else if (/forward test|not proven/.test(t) && /^That record|^On this season/.test(t) && !out.record) out.record = t;
+      else if (/^(No plan size|Plan size)/.test(t) && !out.size) out.size = t;
+    });
+    // "90-55, +6.2% return, holds up": the wins and losses, the return and the server's own status word, from the record line's numbers
+    var w = /won (\d+) of (\d+) games/.exec(out.record), rt = /([+-]\d+(?:\.\d+)?)% return/.exec(out.record), st = /Status: ([^.]+)\./.exec(out.record);
+    var bits = [];
+    if (w) bits.push(w[1] + "-" + (Number(w[2]) - Number(w[1])));
+    if (rt) bits.push(rt[1] + "% return");
+    if (st) bits.push(st[1]); else if (/not proven/.test(out.record)) bits.push("not proven yet");
+    out.recShort = bits.join(", ");
+    // paused: the server's own word "paused" in a line, or the women's rule (the server sends its title as "Women's blowout-under spot"): only that rule is paused, a men's 20 to 29 lead is just unsized
+    var all = L.join(" ");
+    if (/\bpaused\b/i.test(all)) out.paused = "the server says this rule is paused";
+    else if (/^Women's/.test(String((fl && fl.title) || ""))) out.paused = "the women's rule is in its forward test: no result yet";
+    return out;
+  }
+  // Is the book's line still good enough for the bet? An under needs the line AT or above the lowest line to take, an over AT or below it. An unknown line or lowest line is not a reason to hide the bet.
+  function lineOk(dir, line, take) {
+    if (line == null || take == null || isNaN(Number(line)) || isNaN(Number(take))) return true;
+    return dir === "over" ? Number(line) <= Number(take) : Number(line) >= Number(take);
+  }
+  // One green card for every kind of "worth betting" item (an alert, a live-rule bet at Place, a game flagged as qualifying): the bet, the lowest line to take, our record, a paused rule, the size.
+  function worthCard(it, nums) {
+    var r = it.row || {}, q = r.quote || null, fresh = q && !q.gone && q.line != null ? Number(q.line) : null;     // the line NOW, from the live row, beats the line when the alert fired
+    var c;
+    // "Park 50 @ OMA 74, 2nd half 9:30": short names, the score and the clock; the rule's name is a small tag beside it, never part of the title
+    function head(fallback) { return r.awayShort && r.homeShort && r.hasScore ? r.awayShort + " " + r.awayPts + " @ " + r.homeShort + " " + r.homePts + (r.timeText ? ", " + r.timeText : "") : (r.shortTitle || fallback); }
+    if (it.kind === "alert") {
+      var ab = alertBet(it.alert), lineNow = fresh != null ? fresh : ab.lineNum;
+      c = { title: head(it.title), tag: it.alert.rule || "", bet: ab.text, dir: ab.dir, take: ab.takeNum == null ? "" : "Take it at " + ab.takeNum + (ab.dir === "over" ? " or lower" : " or higher"), takeNum: ab.takeNum, lineNow: lineNow, record: ab.record ? ab.record : "", paused: ab.paused,
+            more: [ab.takeText, ab.sizeText].filter(Boolean) };
+      if (fresh != null && ab.dir && ab.text) c.bet = ab.text.replace(/^(\w+) [\d.]+/, "$1 " + fresh);
+    } else if (it.kind === "place") {
+      c = { title: head(it.title.replace(/ total points.*$/, "")), tag: "live rule", bet: it.title + (it.price ? ": " + it.price : ""), dir: "", take: "", takeNum: null, lineNow: null, record: it.record || "", paused: "", more: [it.reason].filter(Boolean) };
+    } else {
+      var n = nums && nums[it.league + ":" + it.id] || null, fb = it.flagInfo ? flagBet(it.flagInfo.flag, it.flagInfo.points) : null;
+      var dir = (fb && fb.bet ? "under" : (/\b(under|over)\b/i.exec((r.flagTitle || "") + " " + (r.flagLines || []).join(" ")) || [])[1]) || "under";
+      var fan = q && !q.gone && q.line != null ? { line: q.line, over: q.over, under: q.under } : null;
+      var b = alertBet({ direction: dir, fanatics: q && q.fanatics ? fan : null, line: fan ? fan.line : null, primary: q && !q.fanatics ? bookName(q.book) : "", ours: n ? n.ours : null });
+      var bet = fb && fb.bet ? fb.bet : b.text;
+      if (fb && fb.bet && fresh != null) bet = bet.replace(/^(\w+) [\d.]+/, "$1 " + fresh);        // the live row's line, if it has moved since the card's lines were written
+      if (!(fb && fb.bet) && fan && !(q && q.fanatics) && bet && /price not given/.test(bet)) { var pr = dir === "over" ? fan.over : fan.under; if (pr != null) bet = bet.replace(/, price not given.*$/, " " + (pr > 0 ? "+" + pr : pr)); }
+      var rec = fb && fb.recShort ? fb.recShort : (fb ? "" : "loading");
+      if (fb && fb.size && /^No plan size/.test(fb.size)) rec += (rec ? " \u00b7 " : "") + "no plan size";
+      c = { title: head(it.title), tag: r.flagTitle ? r.flagTitle.replace(/^Qualifies: ?/i, "") : "", bet: bet || "Flagged as qualifying: the card is loading.", dir: dir, take: fb ? fb.take : "", takeNum: fb ? fb.takeNum : null, lineNow: fresh != null ? fresh : (fb ? fb.lineNum : null),
+            record: rec, paused: fb ? fb.paused : "", more: fb ? [fb.record, fb.size].filter(Boolean) : [] };
+    }
+    c.tooLow = !lineOk(c.dir, c.lineNow, c.takeNum);
+    c.need = c.tooLow ? "Line too low now: needs " + c.takeNum + (c.dir === "over" ? " or lower" : " or higher") : "";
+    return c;
   }
   function funnelWanted(search, stored) {
     var q = (String(search || "").match(/[?&]funnel=(on|off)\b/) || [])[1];
@@ -535,7 +703,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
+  var api = { pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -544,21 +712,21 @@
 
   function enabled() {
     try {
-      var q = new URLSearchParams(location.search).get("desk");
-      if (q === "on") localStorage.setItem("syDesk", "1");
-      else if (q === "off") localStorage.removeItem("syDesk");
-      return localStorage.getItem("syDesk") === "1";
+      var w = deskWanted(location.search, localStorage.getItem("syDesk"), window.innerWidth);
+      if (w.store === "1") localStorage.setItem("syDesk", "1");
+      else if (w.store === "0") localStorage.setItem("syDesk", "0");
+      return w.on;
     } catch (e) { return false; }
   }
   if (!enabled()) return;
 
-  var S = { alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
+  var S = { nums: {}, flags: {}, last: {}, off: {}, cardAt: {}, bad: {}, userPicked: false, alertsOn: false, alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
 
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
   function betKey(b) { return b.selection + "|" + b.odds + "|" + b.stake; }
   function loadAlerts() {
-    return getJSON("/api/ask/alerts").then(function (a) { S.alerts = alertRows(a); paintAlerts(); paintFunnel(); });
+    return getJSON("/api/ask/alerts").then(function (a) { S.alertsOn = !!(a && a.on === true); S.alerts = alertRows(a); paintAlerts(); paintFunnel(); });
   }
   function paintAlerts() {
     var box = S.alertBox;
@@ -566,33 +734,44 @@
     if (S.read && S.read.parentNode === box && S.panel) S.panel.appendChild(S.read);   // keep the open read when the box repaints
     box.textContent = "";
     var alerts = alertsNotInRules(S.alerts, F.rv);
-    if (!alerts.length) { box.hidden = true; return; }     // alerts off or none open: nothing at all
-    box.hidden = false;
     var now = Date.now(), cur = [], old = [];
     alerts.forEach(function (a) {
       var row = null;
       S.rows.forEach(function (r) { if (r.league === a.league && r.id === a.id) row = r; });
       (alertCurrent(a, !!row, now) ? cur : old).push({ a: a, row: row });
     });
-    box.appendChild(el("h2", "sy-desk__head", "Alerts now (" + cur.length + ")"));
-    if (!cur.length) box.appendChild(el("div", "sy-desk__empty", "No alert is current."));
-    cur.concat(old).forEach(function (x, i) {
-      var a = x.a, row = x.row, stale = i >= cur.length;
-      var c = el("div", "sy-desk__alert" + (stale ? " is-old" : ""));
-      if (stale) c.appendChild(el("div", "sy-desk__oldtag", "Earlier, don't bet from this"));
-      c.appendChild(el("div", "sy-desk__title", a.title));
-      alertLines(a, now).forEach(function (t) { c.appendChild(el("div", "sy-desk__line", t)); });
-      c.appendChild(el("div", "sy-desk__line", row ? "Now on the list: " + row.line : "That game is not on the live list now."));
-      if (a.text) { var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "What the server says")); d.appendChild(el("div", "sy-desk__line", a.text)); c.appendChild(d); }
+    var items = worthItems(cur.map(function (x) { return x.a; }), F.rv, S.rows, { nums: S.nums, flags: S.flags });
+    S.worth = items; S.tooLow = {};
+    (items.tooLow || []).forEach(function (x) { S.tooLow[x.league + ":" + x.id] = x.need; });
+    if (!S.alertsOn && !items.length) { box.hidden = true; return; }     // alerts off and nothing flagged: nothing at all (a guest, or the feature off)
+    box.hidden = false;
+    box.appendChild(el("h2", "sy-desk__head", "Worth betting now" + (items.length ? " (" + items.length + ")" : "")));
+    if (!items.length) {
+      box.appendChild(el("div", "sy-desk__empty", "Nothing worth betting right now."));
+      box.appendChild(el("div", "sy-desk__note", S.loaded ? "Checked " + S.rows.length + " live " + (S.rows.length === 1 ? "game" : "games") + ": no current alert, no live-rule bet to place and no game flagged as qualifying." : "Loading."));
+    }
+    var holder = box, extra = null;
+    items.forEach(function (it, i) {
+      if (i === 3) { extra = el("details", "sy-desk__more2"); extra.appendChild(el("summary", null, "See all " + items.length)); box.appendChild(extra); holder = extra; }
+      var c = el("div", "sy-desk__alert"), wc = worthCard(it, S.nums), a = it.alert || null, row = it.row || null;
+      var tl = el("div", "sy-desk__title", wc.title); if (wc.tag) tl.appendChild(el("span", "sy-desk__tag", wc.tag)); c.appendChild(tl);
+      if (wc.bet) c.appendChild(el("div", "sy-desk__betsay", wc.bet));
+      if (wc.take) c.appendChild(el("div", "sy-desk__line", wc.take));
+      if (wc.record) c.appendChild(el("div", "sy-desk__line", "Our record: " + wc.record + (wc.paused ? " \u00b7 rule paused" : "")));
+      var more = wc.more.slice();
+      if (wc.paused) more.unshift("Paused: " + wc.paused + ".");
+      if (a) { alertLines(a, now).forEach(function (t) { more.push(t); }); more.push(row ? "Now on the list: " + row.line : "That game is not on the live list now."); if (a.text) more.push("The server says: " + a.text); }
+      if (more.length) { var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "Record, size and details")); more.forEach(function (t) { d.appendChild(el("div", "sy-desk__line", t)); }); c.appendChild(d); }
       var b = el("button", "sy-desk__go", "Open the read here"); b.type = "button";
-      b.onclick = function () {
-        var rowEl = null;
-        [].forEach.call(S.list.querySelectorAll(".sy-desk__row"), function (y) { if (row && y.querySelector(".sy-desk__title") && y.querySelector(".sy-desk__title").textContent === row.shortTitle) rowEl = y; });
-        openGame(row || { league: a.league, id: a.id, title: "", shortTitle: "" }, rowEl || c);
-      };
+      b.onclick = function () { var row2 = null; S.rows.forEach(function (r) { if (r.league === it.league && r.id === it.id) row2 = r; }); openGame(row2 || { league: it.league, id: it.id, title: "", shortTitle: "" }, null); };
       c.appendChild(b);
-      box.appendChild(c);
+      holder.appendChild(c);
     });
+    if (old.length) {
+      var od = el("details", "sy-desk__more2"); od.appendChild(el("summary", null, "Earlier alerts, don't bet from these (" + old.length + ")"));
+      old.forEach(function (x) { var c2 = el("div", "sy-desk__alert is-old"); c2.appendChild(el("div", "sy-desk__title", x.a.title)); alertLines(x.a, now).forEach(function (t) { c2.appendChild(el("div", "sy-desk__line", t)); }); od.appendChild(c2); });
+      box.appendChild(od);
+    }
   }
   function loadBets() {
     return getJSON("/api/ask/college_bets").then(function (a) {
@@ -616,26 +795,33 @@
     if (!S.bets.length && !S.canLog) box.hidden = true;
     if (!S.bets.length && !S.canLog && !(S.settledBets || []).length) return;   // no bet (or not the owner): nothing at all
     if (S.bets.length || S.canLog) box.hidden = false;
-    if (S.bets.length || S.canLog) box.appendChild(el("h2", "sy-desk__head", "My live bets (" + S.bets.length + ")"));
-    if (S.canLog && window.SyPlaced) window.SyPlaced.mount(box, "desk", { open: false });   // always there for the owner, even with no bet yet
-    S.bets.forEach(function (b) {
-      var row = b.keep ? null : matchBet(b, S.rows), c = el("div", "sy-desk__bet");
-      c.appendChild(el("div", "sy-desk__title", b.selection));
-      c.appendChild(el("div", "sy-desk__line", "$" + b.stake + " at " + money(b.odds) + (b.book ? " at " + bookName(b.book) : "") + ". Saved by you; not placed by the app."));
+    var hd = null;
+    if (S.bets.length || S.canLog) { hd = el("div", "sy-desk__headrow"); hd.appendChild(el("h2", "sy-desk__head", "My live bets (" + S.bets.length + ")")); box.appendChild(hd); }
+    if (S.canLog && window.SyPlaced) window.SyPlaced.mount(hd || box, "desk", { open: false });   // the "I placed a bet" button sits on the header line
+    var holder = box;
+    S.bets.forEach(function (b, i) {
+      if (i === 3) { var more = el("details", "sy-desk__more2"); more.appendChild(el("summary", null, "See all " + S.bets.length + " bets")); box.appendChild(more); holder = more; }
+      var row = b.keep ? null : matchBet(b, S.rows), c = el("div", "sy-desk__bet sy-desk__bet--slim");
+      var top1 = el("div", "sy-desk__betrow");
+      top1.appendChild(el("div", "sy-desk__betline", b.selection + " \u00b7 $" + b.stake + " at " + money(b.odds) + (b.book ? " \u00b7 " + bookName(b.book) : "")));
+      c.appendChild(top1);
+      var det = el("details", "sy-desk__more2");
       if (b.keep) {
         c.appendChild(el("div", "sy-desk__line", b.grading));
-        if (window.SyPlaced && b.id) c.appendChild(window.SyPlaced.resultButtons({ id: b.id, final_source: b.finalSource }, loadBets));
+        det.appendChild(el("summary", null, "Mark it won or lost"));
+        if (window.SyPlaced && b.id) det.appendChild(window.SyPlaced.resultButtons({ id: b.id, final_source: b.finalSource }, loadBets));
+        c.appendChild(det);
       } else if (!row) {
         c.appendChild(el("div", "sy-desk__line" + (b.check ? " sy-desk__note--bad" : ""), b.check ? "Check this bet: we cannot find this game's start time in our schedules. Check your screen." : "Not live in our feed right now: check your screen."));
       } else {
-        c.appendChild(el("div", "sy-desk__score", row.scoreText));
-        c.appendChild(el("div", "sy-desk__clock", row.timeText));
-        if (row.ageText) c.appendChild(el("div", "sy-desk__age", row.ageText));
+        c.appendChild(el("div", "sy-desk__line", row.scoreText + " \u00b7 " + row.timeText + (row.ageText ? " \u00b7 " + row.ageText : "")));
         var res = S.betRes[betKey(b)], ls = betLines(res);
-        if (!ls.length) c.appendChild(el("div", "sy-desk__line", "No points or cash-out figure from our read right now."));
-        ls.forEach(function (l) { var d = el("div", "sy-desk__line"); d.appendChild(el("strong", null, l.label + ": ")); d.appendChild(document.createTextNode(l.text)); c.appendChild(d); });
+        det.appendChild(el("summary", null, "What it needs"));
+        if (!ls.length) det.appendChild(el("div", "sy-desk__line", "No points or cash-out figure from our read right now."));
+        ls.forEach(function (l) { var d = el("div", "sy-desk__line"); d.appendChild(el("strong", null, l.label + ": ")); d.appendChild(document.createTextNode(l.text)); det.appendChild(d); });
+        c.appendChild(det);
       }
-      box.appendChild(c);
+      holder.appendChild(c);
     });
     if ((S.settledBets || []).length && sbox) {
       var d = el("details", "sy-desk__more2"); d.appendChild(el("summary", null, "Settled bets (" + S.settledBets.length + ")" + netText(S.settledBets)));
@@ -674,22 +860,77 @@
         S.boardAges = boardAges(results, Date.now());
         S.loaded = true;
         paint();
-        return Promise.all([loadAlerts(), loadBets()]).then(function () {
+        return Promise.all([loadAlerts(), loadBets(), loadNumbers()]).then(function () {
+          paintAlerts();      // the green cards use our numbers, which have just arrived
           paint();
-          // Computer: the read panel opens on something useful once, the first live game, else the next game to start. The person's own pick is never replaced.
-          if (!S.autoOpened && !S.sel && !narrow()) {
-            var first = S.rows[0] || (S.next || [])[0];
-            if (first) { S.autoOpened = true; openGame(first, null); }
-          }
+          autoOpen();
         });
       });
+    });
+  }
+  // Our number, the books' number and the gap for each live game that has a card (men's, women's, NBA), from the same /api/ask/card the read panel uses. At most 10 games, each
+  // refreshed at most every 40 seconds. A game whose card has no headline simply shows no numbers.
+  var NUM_LEAGUES = ["ncaamb", "ncaaw", "nbalive"];
+  function loadNumbers() {
+    var todo = [], now = Date.now();
+    S.rows.forEach(function (r) {
+      var key = r.league + ":" + r.id;
+      if (NUM_LEAGUES.indexOf(r.league) < 0) return;
+      if (S.cardAt[key] && now - S.cardAt[key] < 40000) return;
+      S.cardAt[key] = now;
+      todo.push(r);
+    });
+    // every live game gets its number, in batches of 6 so a busy night does not open dozens of requests at once
+    var chain = Promise.resolve();
+    for (var i = 0; i < todo.length; i += 6) (function (batch) {
+      chain = chain.then(function () {
+        return Promise.all(batch.map(function (r) {
+          var key = r.league + ":" + r.id;
+          return getJSON("/api/ask/card?league=" + r.league + "&id=" + encodeURIComponent(r.id)).then(function (c) {
+            var nm = c && c.available ? rowNumbers(c) : null;
+            if (nm) { S.nums[key] = nm; S.last[key] = { ours: nm.ours, at: Date.now() }; delete S.off[key]; }
+            else { delete S.nums[key]; if (c && c.available) { var sg = c.segments && (c.segments.g || c.segments[Object.keys(c.segments)[0]]) || {}; S.off[key] = { reason: c.refusal || sg.refusal || (c.our_paused && c.our_paused.reason) || "", ageS: c.our_age_s != null ? c.our_age_s : null }; } }
+            if (c && c.available && c.flag && c.flag.lines) S.flags[key] = { flag: c.flag, points: c.points }; else delete S.flags[key];
+          });
+        }));
+      });
+    })(todo.slice(i, i + 6));
+    return chain;
+  }
+  // The read panel opens by itself on something real until the person picks a game: a bet worth making, else the live game with the biggest gap, else any live game, else the next to
+  // start. It keeps what it opened while that game is still listed and works; if the game ends, is not found, or its card stays empty, it moves to the next one.
+  function listed(key) {
+    var hit = false;
+    [S.rows, S.next || []].forEach(function (L) { L.forEach(function (r) { if (r.league + ":" + r.id === key) hit = true; }); });
+    return hit;
+  }
+  function unfit(key) {
+    var bad = false, n = S.nums[key];
+    S.rows.forEach(function (r) { if (r.league + ":" + r.id === key && (r.lineBad || r.scoreStale)) bad = true; });
+    return bad || !!(n && n.suspect);
+  }
+  function autoOpen() {
+    if (S.userPicked || narrow()) return;
+    var cands = openCandidates(S.worth || [], S.rows, S.nums, S.next || []).filter(function (x) { return !S.bad[x.league + ":" + x.id]; });
+    if (!cands.length) return;
+    var top = cands[0], cur = S.sel && listed(S.sel) && !S.bad[S.sel] && !(top.why !== "worth" && !S.userPicked && unfit(S.sel));     // an open game that turned out doubtful gives way
+    if (cur && !(top.why === "worth" && top.league + ":" + top.id !== S.sel && S.autoWhy !== "worth")) return;     // keep what is open, unless a bet worth making just appeared
+    S.autoWhy = top.why;
+    openGame(top, null, true);
+    [2500, 6000].forEach(function (ms) {
+      setTimeout(function () {
+        if (S.userPicked || S.sel !== top.league + ":" + top.id) return;
+        var blank = !String(S.read.textContent || "").replace(/\s+/g, "").length;
+        if (blank || S.read.querySelector(".cp-empty")) { S.bad[S.sel] = 1; S.sel = null; autoOpen(); }
+      }, ms);
     });
   }
 
   function narrow() { return !S.wrap || S.wrap.getBoundingClientRect().width < WIDE_PX; }
 
   // Open a game's read in ask.js's own card. Uses the hook when it exists, else the existing buttons.
-  function openGame(row, rowEl) {
+  function openGame(row, rowEl, auto) {
+    if (!auto) S.userPicked = true;
     S.sel = row.league + ":" + row.id;
     if (window.SyndicateAsk && window.SyndicateAsk.open && HOOK_LEAGUES.indexOf(row.league) >= 0) {
       window.SyndicateAsk.open(row.league, row.id);
@@ -724,12 +965,14 @@
     var list = S.list;
     if (!list) return;
     // lift the read out of the list while it repaints, then put it back under the selected row
+    var nlist = S.nextBox || list;
     if (S.read.parentNode === list) list.removeChild(S.read);
-    list.textContent = "";
+    if (nlist !== list && S.read.parentNode === nlist) nlist.removeChild(S.read);
+    list.textContent = ""; if (nlist !== list) { nlist.textContent = ""; nlist.hidden = true; }
     list.appendChild(el("h2", "sy-desk__head", "Live now" + (S.loaded ? " (" + S.rows.length + ")" : "")));
     if (S.loaded && S.rows.length) {
       var anyAge = S.rows.some(function (r) { return r.ageKnown; });
-      list.appendChild(el("div", "sy-desk__note", "Scores come from our feed, which can run behind the TV: check your screen before you bet." + (anyAge ? " A row shows the feed's age where the server gives one." : " The server gives no feed age for these games yet.")));
+      list.appendChild(el("div", "sy-desk__note", "Our feed can run behind the TV: check your screen before you bet."));
     }
     if (S.loaded && !S.rows.length) list.appendChild(el("div", "sy-desk__empty", "No game is live right now in any sport we read."));
     var selEl = null;
@@ -740,12 +983,18 @@
       b.setAttribute("aria-pressed", on ? "true" : "false");
       var top = el("span", "sy-desk__top");
       top.appendChild(el("span", "sy-desk__sport", r.sport));
-      if (r.flagTitle) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--" + r.flagState, r.flagTitle));
+      if (S.tooLow && S.tooLow[key]) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--low", S.tooLow[key]));      // flagged, but the line has moved below the lowest line to take
+      else if (r.flagTitle) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--" + r.flagState, r.flagTitle));
       else if (r.watchTag) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--watch", r.watchTag));
       b.appendChild(top);
-      if (r.hasScore) b.appendChild(teamsLine(r, true));
-      else { b.appendChild(teamsLine(r, false)); b.appendChild(el("span", "sy-desk__score", r.scoreText)); }
-      b.appendChild(el("span", "sy-desk__clock", r.timeText + (r.run ? " \u00b7 " + r.run : "") + (r.ageText ? " \u00b7 " + r.ageText : "")));
+      var r1 = el("span", "sy-desk__r1");
+      if (r.hasScore) r1.appendChild(teamsLine(r, true));
+      else { r1.appendChild(teamsLine(r, false)); r1.appendChild(el("span", "sy-desk__score", r.scoreText)); }
+      r1.appendChild(el("span", "sy-desk__clock", r.timeText + (r.run ? " \u00b7 " + r.run : "") + (r.ageText ? " \u00b7 " + r.ageText : "")));
+      b.appendChild(r1);
+      var nm = S.nums[key];
+      if (nm) b.appendChild(el("span", "sy-desk__nums", numbersText(nm)));
+      else if (S.off[key]) b.appendChild(el("span", "sy-desk__nums sy-desk__nums--off", pausedText(S.off[key].reason, S.last[key], Date.now(), S.off[key].ageS)));
       b.appendChild(el("span", "sy-desk__line", r.line));
       b.onclick = function () { openGame(r, b); };
       list.appendChild(b);
@@ -755,8 +1004,11 @@
       list.appendChild(el("div", "sy-desk__note", "Women's college: our feed has no Fanatics lines, so the line shown is another book's."));
     var nx = S.next || [];
     if (S.loaded && nx.length) {
-      list.appendChild(el("h2", "sy-desk__head", "Next to start today"));
-      nx.forEach(function (r) {
+      nlist.hidden = false;
+      nlist.appendChild(el("h2", "sy-desk__head", "Next to start today"));
+      var nholder = nlist;
+      nx.forEach(function (r, i) {
+        if (i === 4) { var nmore = el("details", "sy-desk__more2"); nmore.appendChild(el("summary", null, "See all " + nx.length + " next games")); nlist.appendChild(nmore); nholder = nmore; }
         var key = r.league + ":" + r.id, on = S.sel === key;
         var b = el("button", "sy-desk__row sy-desk__row--next" + (on ? " is-on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
         var top = el("span", "sy-desk__top"); top.appendChild(el("span", "sy-desk__sport", r.sport)); top.appendChild(el("span", "sy-desk__flag", r.timeText)); b.appendChild(top);
@@ -764,11 +1016,11 @@
         b.appendChild(el("span", "sy-desk__line", r.fanatics));
         if (r.read) b.appendChild(el("span", "sy-desk__line", r.read));
         b.onclick = function () { openGame(r, b); };
-        list.appendChild(b);
+        nholder.appendChild(b);
         if (on) selEl = b;
       });
     }
-    if (S.notStarted.length) list.appendChild(el("div", "sy-desk__more", "All of today's games not started: " + S.notStarted.join(" \u00b7 ") + ". Every game is under the sport tabs."));
+    if (S.notStarted.length) { nlist.hidden = false; nlist.appendChild(el("div", "sy-desk__more", "All of today's games not started: " + S.notStarted.join(" \u00b7 ") + ". Every game is under the sport tabs.")); }
     var oldAges = (S.boardAges || []).filter(function (x) { return x.old; });
     if (oldAges.length) list.appendChild(el("div", "sy-desk__more sy-desk__note--bad", staleLine(oldAges)));
     if (S.sel) placeRead(narrow() ? (selEl || openedRow) : null);
@@ -864,8 +1116,8 @@
   function paintFunnel() {
     var box = F.box; if (!box) return;
     box.textContent = "";
-    if (!F.view) { box.hidden = true; return; }
-    box.hidden = false;
+    if (!F.view) { box.hidden = true; if (F.wrapper) F.wrapper.hidden = true; return; }
+    box.hidden = false; if (F.wrapper) F.wrapper.hidden = false;
     var v = F.view, bar = el("div", "sy-desk__fun");
     v.stages.forEach(function (st) {
       var b = el("button", "sy-desk__stage" + (st.stage === F.st ? " is-on" : "") + (st.n + (st.games || 0) ? "" : " is-zero"));
@@ -974,19 +1226,29 @@
     if (!box) return false;
     var wrap = el("section", "sy-desk"); wrap.id = "syDesk";
     wrap.className += " sy-desk--funnel";   // the desk is on, so Ask's older funnel strip is hidden whether or not the new one shows
-    if (funnelOn()) { var fb = el("section", "sy-desk__funnel"); fb.hidden = true; F.box = fb; wrap.appendChild(fb); loadFunnel(); setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }
+    var fdet = null;
+    if (funnelOn()) {
+      // The scored-bets funnel is one tap away, folded under the list: the first screen is bets worth making, live games and the read.
+      fdet = el("details", "sy-desk__funneld"); fdet.hidden = true; F.wrapper = fdet;
+      fdet.appendChild(el("summary", null, "All scored bets (the funnel)"));
+      var fb = el("section", "sy-desk__funnel"); fb.hidden = true; F.box = fb; fdet.appendChild(fb);
+      loadFunnel(); setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000);
+    }
     // Computer: the left column holds alerts, unfinished bets, live games and the next games; the read panel is at the top right from the start.
     var tk = el("button", "sy-desk__ticket", "Build a ticket"); tk.type = "button";
     tk.onclick = function () { var b = document.querySelector ? document.querySelector("#aqForm button.alt") : null; if (b) b.click(); };
     wrap.appendChild(tk);
     var left = el("div", "sy-desk__left");
     var al = el("section", "sy-desk__bets"); al.hidden = true; S.alertBox = al; left.appendChild(al);
-    var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets; left.appendChild(bets);
+    var bets = el("section", "sy-desk__bets"); bets.hidden = true; S.betBox = bets;
     var grid = el("div", "sy-desk__grid");
     var list = el("div", "sy-desk__list"), panel = el("div", "sy-desk__panel");
     var fbk = el("div", "sy-desk__fallback sy-desk__bet"); fbk.hidden = true; S.fb = fbk; panel.appendChild(fbk);
     left.appendChild(list);
+    left.appendChild(bets);                    // My bets sit right under Live now
+    var nb = el("div", "sy-desk__list sy-desk__list--next"); nb.hidden = true; S.nextBox = nb; left.appendChild(nb);
     var sb = el("section", "sy-desk__bets"); sb.hidden = true; S.settledBox = sb; left.appendChild(sb);     // settled bets come last, folded
+    if (fdet) left.appendChild(fdet);
     grid.appendChild(left); grid.appendChild(panel); wrap.appendChild(grid);
     box.parentNode.insertBefore(wrap, box);
     panel.appendChild(box);
