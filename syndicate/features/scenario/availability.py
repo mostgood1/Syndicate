@@ -108,7 +108,12 @@ def _same_player(a, b):
 
 
 def _cls(status):
-    return "out" if str(status or "").strip().lower().startswith("out") else "maybe"
+    """The claim a status makes. 'Day-to-day' is ESPN's own wording and is NOT the league's 'questionable' or 'probable' (a probable player usually plays, a questionable one is close to a coin flip), so it has a class of its own."""
+    t = str(status or "").strip().lower()
+    for k in ("out", "doubtful", "questionable", "probable", "available"):
+        if t.startswith(k):
+            return k
+    return "day-to-day" if t.startswith("day") else t
 
 
 def _pretty_official(name):
@@ -188,6 +193,8 @@ def _merge_official(root, game, teams, now, out):
                 p["confirmed"] = True
                 p["confirmation"] = "confirmed by two sources (ESPN feed and the league's report)"
                 p["detail"] = p.get("detail") or o["detail"]
+            elif _cls(p["status"]) == "day-to-day":
+                p["confirmation"] = "not confirmed: ESPN feed says day-to-day, the league's report says %s (not the same claim)" % o["status"].lower()
             else:
                 p["confirmation"] = "the two sources disagree: ESPN feed says %s, the league's report says %s" % (str(p["status"]).lower(), o["status"].lower())
         for i, o in enumerate(mine):

@@ -112,7 +112,7 @@ def test_nba_two_sources_confirm_disagree_or_stand_alone_and_say_so(tmp_path):
     r = AV.for_game(tmp_path, "nba", g, NOW)
     by = {p["name"]: p for p in r["teams"]["away"]["players"]}
     assert by["Franz Wagner"]["confirmed"] is True and "confirmed by two sources" in by["Franz Wagner"]["confirmation"]
-    assert by["Paolo Banchero"]["confirmed"] is True                      # day-to-day and questionable are both "maybe"
+    assert by["Paolo Banchero"]["confirmed"] is False and by["Paolo Banchero"]["confirmation"] == "not confirmed: ESPN feed says day-to-day, the league's report says questionable (not the same claim)"
     assert by["Goga Bitadze"]["confirmed"] is False and "ESPN feed only" in by["Goga Bitadze"]["confirmation"]
     assert by["Wendell Carter Jr."]["confirmation"].startswith("on the league's official report only") and "Game Other" not in by and "Other Game" not in by
     assert "Injury Report:" not in json.dumps(r)
@@ -131,3 +131,8 @@ def test_nba_disagreement_shows_both_and_before_the_report_it_says_when_it_is_re
     r = AV.for_game(tmp_path / "x", "nba", g2, NOW)
     assert all(not p["confirmed"] and p["confirmation"] == "one source, not confirmed" for p in r["teams"]["away"]["players"])
     assert any("read from 60 minutes before the game" in n for n in r["notes"]) and "read from 60 minutes before the game" in "\n".join(AV.lines(r))
+
+
+def test_probable_and_questionable_are_never_the_same_claim():
+    assert AV._cls("Questionable") == AV._cls("questionable") != AV._cls("Probable") != AV._cls("Doubtful")
+    assert AV._cls("Out For Season") == "out" and AV._cls("Day-To-Day") == "day-to-day" != AV._cls("Questionable")
