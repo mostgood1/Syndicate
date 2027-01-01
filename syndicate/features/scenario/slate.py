@@ -578,6 +578,16 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
             out["our_number"] = ours
         if live:
             out["our_live"] = live
+    if sport in ("nba", "nhl"):      # our own number first, then the books' (display only; any failure leaves the card as it was)
+        try:
+            from syndicate.features.scenario import pro_pregame as PP
+            ours = PP.for_game(sport, root, game, now)
+        except Exception:  # noqa: BLE001
+            ours = None
+        if ours:
+            out["our_number"] = ours
+        elif game.get("status") == "pre":
+            out["our_number"] = {"available": False, "sections": [{"h": "Our number", "lines": ["Our number for this game is not in yet, so only the books' lines are shown below. It is added when our projection for the game's day is written."]}]}
     try:      # who is out, from the one shared reader (the game page calls the same function); nothing is shown when the feed has nothing for the game
         from syndicate.features.scenario import availability as AV
         av = AV.for_game(root, sport, game, now)
