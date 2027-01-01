@@ -30,7 +30,7 @@ for s in sims:
     if not f: continue
     sn = f["snap"].get("pub") or {}; cl = f["snap"].get("close") or {}
     sp = G.consensus(sn, "spread"); tl = G.consensus(sn, "total"); spc = G.consensus(cl, "spread"); tlc = G.consensus(cl, "total")
-    rows.append(dict(month=f["date"][:7], t_raw=s.get("model_total_raw"), t_anc=s["anchored_total"], t_mkt=s.get("market_total"), t_cs=f.get("model_total"), t_line=tl, t_close=tlc, at=f["total"],
+    rows.append(dict(date=f["date"], home=h, away=a, gen_at=f["gen_at"], month=f["date"][:7], t_raw=s.get("model_total_raw"), t_anc=s["anchored_total"], t_mkt=s.get("market_total"), t_cs=f.get("model_total"), t_line=tl, t_close=tlc, at=f["total"],
                      m_raw=s.get("model_margin_raw") if s.get("model_margin_raw") not in (0.0, None) else None, m_anc=s["anchored_margin"], m_mkt=(-s["market_spread"] if s.get("market_spread") is not None else None), m_cs=f.get("model_margin"), m_line=(-sp if sp is not None else None), m_close=(-spc if spc is not None else None), am=f["margin"], tw=s.get("total_w"), mw=s.get("margin_w")))
 out = []; P = out.append
 P(f"sim-detail games {len(sims)}; matched to graded frames {len(rows)}. Served/anchored = the daily file's final value; raw = model before the blend.")
@@ -65,3 +65,5 @@ for nm, cs, anc, line, act in (("total", "t_cs", "t_anc", "t_line", "at"), ("mar
     d = [r[cs] - r[anc] for r in sub]
     P(f"    cheat sheet minus sim-detail anchored: mean {statistics.mean(d):+.2f}, abs {mae(d):.2f}, differ by 1+ in {sum(abs(x)>=1 for x in d)} games, by 3+ in {sum(abs(x)>=3 for x in d)}")
 open(OUT, "w").write("\n".join(out) + "\n"); print("\n".join(out[-12:]))
+
+json.dump(rows, open(OUT.replace(".txt", ".rows.json"), "w"))
