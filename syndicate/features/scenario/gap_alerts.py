@@ -378,12 +378,14 @@ def alert_for(item: dict, now: float) -> dict | None:
                    + ("" if abs(gap_row) >= thr and (gap_row > 0) == (gap > 0) else f" Its line has moved so the gap to it is under {thr:g}: wait for {need:g} or {'higher' if direction == 'under' else 'lower'}."))
     text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the {'middle line' if mens and mid_ok else 'line'} (it leans {direction}).{mid_txt} {score}, {item['clock']}. "
             f"{fan_txt if tier == 'mens_best' else 'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
-            f"{rec}{(' ' + EARLY_NOTE) if early_men(item) else ''} Worth a look, at Watch level: a gap can mean the market knows something we do not (an injury, a lineup).{(f' Our number includes +{fa:g} for late fouling (measured table).') if fa else _foul_note(item, direction)} Not a bet call. Display only.")
+            f"{rec}{(' ' + EARLY_NOTE) if early_men(item) else ''} Worth a look, at Watch level: a gap can mean the market knows something we do not (an injury, a lineup).{(f' Our number includes +{fa:g} for late fouling (measured table).') if fa > 0 else ('' if item.get('foul_table_on') else _foul_note(item, direction))} Not a bet call. Display only.")
     parts = [{"t": f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours ", "b": False}, {"t": ours_s, "b": True}, {"t": f" vs Market {book} ", "b": False}, {"t": line_s, "b": True}, {"t": f" ({direction}{price_txt.replace(', ' + direction, '')}), {item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}, {item['clock']}", "b": False}]
     extra = {}
     if dec:
         st0 = item.get("start") or {}
-        extra = {"phone": dec["phone"], "start_tag": dec["tag"], "gap_b": dec["gap_b"], "g0": st0.get("g0"), "o0": st0.get("o0"), "m0": st0.get("m0"), "start_at": st0.get("at"), "minutes_left": item.get("minutes_left")}
+        fa0 = float(item.get("foul_add") or 0)
+        gb_raw = discounted(gap - fa0, item.get("start"), item.get("minutes_left")) if item.get("start") and item.get("minutes_left") is not None else None
+        extra = {"gap_nofoul": round(gap - fa0, 2), "gap_b_nofoul": round(gb_raw, 2) if gb_raw is not None else None, "foul_add": fa0, "phone": dec["phone"], "start_tag": dec["tag"], "gap_b": dec["gap_b"], "g0": st0.get("g0"), "o0": st0.get("o0"), "m0": st0.get("m0"), "start_at": st0.get("at"), "minutes_left": item.get("minutes_left")}
         if dec["tag"] == "created":
             extra["paper"] = True
         gbs = f"{dec['gap_b']:+.1f}" if dec["gap_b"] is not None else "n/a"
@@ -523,7 +525,7 @@ def items(root, now: float, provider: str | None = None, rule: str | None = None
                 out.append({"sport": sport, "league": league, "id": eid, "away": rec.get("away_name") or rec.get("away"), "home": rec.get("home_name") or rec.get("home"),
                             "away_pts": st.get("awayScore"), "home_pts": st.get("homeScore"), "clock": f"{'Q' if sport != 'ncaab' else 'half '}{per} {int(left // 60)}:{int(left % 60):02d}" if sport != "ncaab" else f"{'1st' if per == 1 else '2nd'} half {int(left // 60)}:{int(left % 60):02d}",
                             "state": st, "seg": seg, "ours": got[0] + foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "minutes_left": minutes_left(sport, st) if league == "ncaamb" else None, "start": starts.get(str(eid)), "mid": middle_line(rows)[0], "nbooks": middle_line(rows)[1],
-                            "record": record_line(rtab, league, seg, abs(float(st.get("homeScore") or 0) - float(st.get("awayScore") or 0))), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
+                            "record": record_line(rtab, league, seg, abs(float(st.get("homeScore") or 0) - float(st.get("awayScore") or 0))), "foul_add": foul_add(ftab, league, st, st.get("homeScore"), st.get("awayScore"), seg), "foul_table_on": bool(ftab.get(league)) and seg == "g", "ours_label": got[1], "ours_age_s": oage, "lag_s": lag, "score_source": st.get("scoreSource"), "rows": rows, "threshold": thr})
     return out
 
 

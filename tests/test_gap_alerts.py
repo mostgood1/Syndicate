@@ -428,3 +428,26 @@ def test_worked_examples_2_and_4_with_the_8_minute_hold_amendment_2():
     a = men(143.93, 137.5, 20.0, 0.03)                                                    # 2: the first 32.0-or-fewer reading with both gaps 5+
     assert a and a["phone"] is True and a["direction"] == "over" and abs(a["gap"] - 6.43) < 0.05 and abs(a["gap_b"] - 6.41) < 0.02
     assert men(152.72, 155.5, 38.35, 2.35) is None                                        # 4: the only 5+ discounted reading is inside the hold: no alert, not even paper
+
+
+def test_the_real_late_foul_table_negative_values_rows_to_420_s_and_text_only_when_above_zero():
+    import pathlib
+    t = json.loads(pathlib.Path("/home/syndicate-dev/.claude/projects/-home-syndicate-dev-repo--claude-worktrees-bridge-cse-016tfqQRgzkGowQTf35k8rga/ffb15a54-6b25-50db-9f60-98b917998cfb/tool-results/mcp-hearthbot-blob-1798767108575-h92pjk.json").read_text()) if pathlib.Path("/home/syndicate-dev/.claude/projects/-home-syndicate-dev-repo--claude-worktrees-bridge-cse-016tfqQRgzkGowQTf35k8rga/ffb15a54-6b25-50db-9f60-98b917998cfb/tool-results/mcp-hearthbot-blob-1798767108575-h92pjk.json").exists() else None
+    if t is None:
+        t = {"ncaamb": [{"max_left_s": 90, "max_margin": 3, "add": -2.0}, {"max_left_s": 420, "max_margin": 999, "add": -0.5}], "ncaaw": [{"max_left_s": 90, "max_margin": 3, "add": 0.5}, {"max_left_s": 420, "max_margin": 999, "add": 0.0}]}
+    st = lambda left: {"period": 2, "clockSeconds": left}
+    assert GA.foul_add(t, "ncaamb", st(60), 70, 69, "g") < 0                                # close men's game: subtracts
+    want = next((r["add"] for r in t["ncaamb"] if 400 <= r["max_left_s"] and 10 <= r["max_margin"]), 0.0)
+    assert GA.foul_add(t, "ncaamb", st(400), 70, 60, "g") == want and any(r["max_left_s"] == 420 for r in t["ncaamb"])      # rows reach 420 s
+    assert GA.foul_add(t, "ncaamb", st(430), 70, 60, "g") == 0.0                            # beyond the table
+    base = _item(ours=140.0, rows=[{"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "age_s": 20, "seen_age_s": 5, "gone": False}], per=4, left=200)
+    assert "includes +" not in GA.alert_for({**base, "foul_add": -2.0, "foul_table_on": True}, 1.0)["text"]
+    assert "includes +" not in GA.alert_for({**base, "foul_add": 0.0, "foul_table_on": True}, 1.0)["text"] and "Late fouling can push" not in GA.alert_for({**base, "foul_add": 0.0, "foul_table_on": True}, 1.0)["text"]
+    assert "includes +0.5 for late fouling" in GA.alert_for({**base, "foul_add": 0.5, "foul_table_on": True}, 1.0)["text"]
+
+
+def test_mens_gap_logs_with_and_without_the_foul_allowance():
+    r = [{"book": "draftkings", "line": 140.5, "over": -110, "under": -110, "age_s": 15, "seen_age_s": 10, "gone": False}]
+    it = {**_item(ours=147.5, rows=r, sport="ncaab", per=2, left=200), "league": "ncaamb", "mid": 140.5, "nbooks": 3, "minutes_left": 3.33, "start": {"g0": 1.0, "o0": 0, "m0": 0, "at": 0}, "foul_add": -1.5, "foul_table_on": True}
+    a = GA.alert_for(it, 1.0)
+    assert a["gap"] == 7.0 and a["gap_nofoul"] == 8.5 and a["foul_add"] == -1.5 and a["gap_b_nofoul"] is not None and a["gap_b"] is not None
