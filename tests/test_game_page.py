@@ -378,3 +378,17 @@ def test_real_live_nba_plays_never_show_a_zero_point_score():
     d = json.load(open(path))
     m = gp.momentum(gp.parse_plays(d), "San Antonio Spurs", "Charlotte Hornets", "nba", "live")
     assert m["recent"] and all(r["pts"] > 0 for r in m["recent"]) and m["margins"]
+
+
+def test_nfl_projection_on_new_years_day_asks_for_the_season_that_began_in_the_autumn(monkeypatch):
+    import syndicate.features.shared.nfl_game_projections as ngp
+    seen = []
+
+    class Idx:
+        def lookup(self, *a):
+            return {"margin_mean": -3.0, "total_mean": 44.0, "home_win_rate": 0.4}
+    monkeypatch.setattr(ngp, "load_nfl_game_projections", lambda d: seen.append(d) or Idx())
+    out = gp.shared_projection("nfl", "Home", "Away", "2027-01-01T18:00Z", "2027-01-01")
+    assert seen == ["2026-01-01"] and out
+    gp.shared_projection("nfl", "Home", "Away", "2026-12-27T18:00Z", "2026-12-27")
+    assert seen[-1] == "2026-12-27"

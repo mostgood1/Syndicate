@@ -190,7 +190,16 @@ def shared_projection(sport: str, home: Any, away: Any, commence: Any, slate_dat
         elif sport == "nfl":
             from syndicate.features.shared.nfl_game_projections import load_nfl_game_projections
 
-            entry = load_nfl_game_projections(slate_date).lookup(commence, home, away)
+            from datetime import date as _d
+
+            from syndicate.features.shared.football_season import football_season
+
+            # the loader takes its season from the YEAR of the date it is given, and January's games belong to the season that began in the autumn (PR 664): hand it that season's year
+            try:
+                season_date = f"{football_season(_d.fromisoformat(str(slate_date)[:10]))}-{str(slate_date)[5:10]}"
+            except ValueError:
+                season_date = slate_date
+            entry = load_nfl_game_projections(season_date).lookup(commence, home, away)
             if not entry or entry.get("margin_mean") is None or entry.get("total_mean") is None:
                 return {}
             total, margin, win = float(entry["total_mean"]), float(entry["margin_mean"]), entry.get("home_win_rate")
