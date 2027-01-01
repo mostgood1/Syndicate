@@ -198,3 +198,14 @@ def test_other_leagues_still_ignore_a_row_with_no_book_time_but_now_count_it():
     lines = [_nhl_row("Duke Blue Devils", "Campbell Fighting Camels", s, 150.5, -110, "2026-12-29T21:00:30+00:00") for s in ("over", "under")]
     drops: dict = {}
     assert list(W.fleet_quotes(lines, drops)) == [] and drops == {"no_book_updated_at": 2}
+
+
+def test_spread_row_with_no_book_time_is_skipped_for_every_league(monkeypatch):
+    """A college or NBA spread row with no book_updated_at used to be skipped; _at_of raises LookupError for it, which must not end the pass."""
+    monkeypatch.setattr(W, "NHL", False)
+    base = {"kind": "game", "market": "spreads", "segment": "full", "selection": "home", "line": -3.5, "price": -110, "bookmaker": "draftkings", "home_team": "Duke", "away_team": "Campbell", "commence_time": "2026-12-29T20:00:00+00:00"}
+    bad = json.dumps(dict(base, book_updated_at=None), separators=(",", ":"))
+    missing = json.dumps(dict(base), separators=(",", ":"))
+    good = json.dumps(dict(base, book_updated_at="2026-12-29T21:00:30+00:00"), separators=(",", ":"))
+    got = list(W.spread_quotes([bad, missing, good, bad]))
+    assert len(got) == 1 and got[0][4] == "draftkings"

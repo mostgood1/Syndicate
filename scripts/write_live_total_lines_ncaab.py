@@ -182,7 +182,7 @@ def spread_quotes(lines: list[str]):
             continue
         try:
             yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SPREAD_SEG[r["segment"]], book, r["selection"], float(r["line"]), r["price"], _at_of(r)[0])
-        except (KeyError, ValueError):
+        except (LookupError, ValueError, TypeError):   # LookupError covers KeyError and the "no_book_updated_at" from _at_of: one bad row is skipped, never ends the pass
             continue
 
 
