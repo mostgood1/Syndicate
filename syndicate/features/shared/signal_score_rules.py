@@ -176,6 +176,18 @@ def _rec(group: str) -> tuple[dict[str, Any], dict | None]:
     return {**base, "games": n["games"], "ret": n["ret"], "lo": n["lo"], "hi": n["hi"], "plan": (plan.replace("Plan size for", "Plan size shown on Ask for") if plan else None)}, row
 
 
+_PAUSE_KEY = {"blowout_under_women": "blowout_under_w", "blowout_under_men": "blowout_under"}
+
+
+def _paused_note(rule_id: str) -> str:
+    """The record file's own `paused_rules` note for this rule ("Paused: tracking on paper."), or "". Read with the alerts' reader; any failure means not paused."""
+    try:
+        from syndicate.features.scenario import blowout_records as BR
+        return BR.paused_note(_PAUSE_KEY.get(rule_id, ""))
+    except Exception:  # noqa: BLE001 -- a note must never break the funnel
+        return ""
+
+
 def _record(group: str) -> dict[str, Any]:
     r, row = _rec(group)
     out = {"group": group, "label": r["label"], "basis": BASIS if row is None else f"{row.get('delay')}; {row.get('window')}", "games": r["games"], "return_pct": r["ret"], "low_90": r["lo"], "high_90": r["hi"]}
@@ -267,6 +279,9 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
             watch_kind = "unproven_record"
         if stage == "opportunity" and status[group]["state"] == "passed":
             stage = "place"
+    paused = _paused_note(rid)
+    if paused and stage in ("opportunity", "place"):
+        stage, watch_kind = "watch", "paused"          # a paused rule is held at Watch whatever its record says; this can only lower a stage
     needs = _needs(group, stage, status, conditions_on) if group else None
     why_not_place = None
     if stage != "place":
@@ -283,7 +298,7 @@ def row_for(rule: Mapping[str, Any], game: Mapping[str, Any], box_game: Mapping[
     bet_key = f"{game_key}|{market}|{segment}|{side}|{player or ''}"
     return {
         "game_key": game_key, "bet_key": bet_key, "market": market, "segment": segment, "side": side, "player": player, "box_game_id": str(game.get("id")), "rule_id": rid, "sport": rule["sport"], "league": rule["league"],
-        "stage": stage, "watch_kind": watch_kind, "state": state, "label": label,
+        "stage": stage, "watch_kind": watch_kind, "state": state, "label": label, **({"paused_note": paused} if paused else {}),
         "away": game.get("away"), "home": game.get("home"), "away_pts": ap, "home_pts": hp, "clock": game.get("clock"), "lead": lead, "left_s": left,
         "bet": bet, "record": record, "evidence": "past_record", "sport_reason": reason, "needs": needs,
         "why_not_place": why_not_place, "plan_size_display_only": _rec(group)[0]["plan"] if group and stage != "watch" else None,

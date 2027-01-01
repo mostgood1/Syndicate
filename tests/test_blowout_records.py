@@ -91,3 +91,16 @@ def test_the_women_flag_is_the_funnel_group_and_the_file_note_is_carried(root):
                      [{"book": "draftkings", "line": 160.5, "over": -110, "under": -115, "age_s": 20, "seen_age_s": 10, "gone": False}], 1000.0)
     t = " ".join(f["lines"])
     assert "the under won 88 of 117 games, +40.0% return" in t and "+46.5%" not in t and "paused" in t and "Plan size" not in t
+
+
+def test_a_rule_the_alert_record_file_marks_paused_is_held_at_watch_with_its_note_and_nothing_is_raised(root):
+    from tests.test_signal_score_rules import NOW, _iso, _write
+    g = {"home": "W Home", "away": "W Away", "period": 4, "clock_seconds": 240, "home_pts": 50, "away_pts": 100, "state": "in",
+         "clock_moved_at": _iso(NOW - 3), "score_moved_at": _iso(NOW - 3), "updated": _iso(NOW - 3), "home_fouls_half": 1, "away_fouls_half": 2, "bonus_teams": 0}
+    _write(root, "live_box_wncaab.json", {"updated": _iso(NOW - 5), "games": {"w1": g}})
+    _write(root, "live_total_lines_wncaab.json", {"games": {"w1": {"g": {"books": [{"book": "betmgm", "line": 182.5, "over": -105, "under": -110, "at": _iso(NOW - 8), "live": True}]}}}})
+    women = lambda: [r for r in ssr.build(root, NOW)["rows"] if r["rule_id"] == "blowout_under_women"][0]
+    assert women()["stage"] == "opportunity" and "paused_note" not in women()
+    (root / "scenario" / "gap_record.json").write_text(json.dumps({"rows": [], "paused_rules": {"blowout_under_w": "Paused: tracking on paper."}}), encoding="utf-8")
+    r = women()
+    assert r["stage"] == "watch" and r["watch_kind"] == "paused" and r["paused_note"] == "Paused: tracking on paper." and r["plan_size_display_only"] is None

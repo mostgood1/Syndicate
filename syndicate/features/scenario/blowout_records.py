@@ -99,3 +99,17 @@ def lines(sport: str, book: str, band: str, label: str, lead_label: str, fallbac
     if p:
         out.append(p)
     return out
+
+
+def paused_note(rule: str, root=None) -> str:
+    """The alert record file's (scenario/gap_record.json) `paused_rules` note for a rule, or "" when it has none or the file is missing or broken. A note only: it never turns anything off."""
+    if not rule:
+        return ""
+    r = _root(root)
+    if r is None:
+        return ""
+    try:
+        from syndicate.features.scenario import gap_alerts as GA
+        return GA.paused_note(GA.record_table(r), rule)
+    except Exception:  # noqa: BLE001
+        return ""
