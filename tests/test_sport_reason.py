@@ -175,3 +175,18 @@ def test_tonight_facts():
     assert sr.blowout_fact(game, "ATL", {"ready": "False"}, -1, None)["stance"] == "neutral"
     ww = [{"teammate_status": "Out", "teammate": "X", "ready": "True", "n_without": "5", "n_with": "9", "pts_diff": "4.0", "minutes_diff": "3", "reb_diff": "0", "ast_diff": "0"}]
     assert sr.with_without_fact(ww, "player_points", 15.5, 1)["stance"] == "for"
+
+
+def test_nhl_with_without_names_map_to_codes_on_the_real_file():
+    import csv, os
+    from syndicate.features.shared import sport_reason as sr
+    assert sr.nhl_team_code("Montréal Canadiens") == "MTL" and sr.nhl_team_code("CGY") == "CGY" and sr.nhl_team_code("Nowhere") is None
+    fn = "/tmp/claude-1002/tn/src/tonight_with_without_nhl.csv"
+    if not os.path.exists(fn):
+        import pytest; pytest.skip("real file not on this machine")
+    import tempfile, shutil
+    d = tempfile.mkdtemp()
+    shutil.copy(fn, f"{d}/ww_nhl.csv")
+    t = sr.load_tonight_nhl(d)
+    assert t["ww_unmapped"] == set()
+    assert any(k[1] == "CGY" for k in t["ww_name"]) and any(k[1] == "MTL" for k in t["ww_name"])

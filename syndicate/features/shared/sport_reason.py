@@ -950,6 +950,27 @@ def _initial_last(name: str) -> str:
     return f"{parts[0][0]}. {parts[-1]}" if len(parts) >= 2 else str(name)
 
 
+NHL_CODES = {
+    "anaheim ducks": "ANA", "boston bruins": "BOS", "buffalo sabres": "BUF", "calgary flames": "CGY", "carolina hurricanes": "CAR",
+    "chicago blackhawks": "CHI", "colorado avalanche": "COL", "columbus blue jackets": "CBJ", "dallas stars": "DAL", "detroit red wings": "DET",
+    "edmonton oilers": "EDM", "florida panthers": "FLA", "los angeles kings": "LAK", "minnesota wild": "MIN", "montreal canadiens": "MTL",
+    "nashville predators": "NSH", "new jersey devils": "NJD", "new york islanders": "NYI", "new york rangers": "NYR", "ottawa senators": "OTT",
+    "philadelphia flyers": "PHI", "pittsburgh penguins": "PIT", "san jose sharks": "SJS", "seattle kraken": "SEA", "st. louis blues": "STL",
+    "st louis blues": "STL", "tampa bay lightning": "TBL", "toronto maple leafs": "TOR", "utah mammoth": "UTA", "utah hockey club": "UTA",
+    "vancouver canucks": "VAN", "vegas golden knights": "VGK", "washington capitals": "WSH", "winnipeg jets": "WPG",
+}
+
+
+def nhl_team_code(name: str | None) -> str | None:
+    """A full team name ("Calgary Flames", "Montréal Canadiens") to its code; a code passes through; anything else is None."""
+    import unicodedata
+    t = str(name or "").strip()
+    if t.upper() in NHL_CODES.values():
+        return t.upper()
+    k = "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn").lower()
+    return NHL_CODES.get(k)
+
+
 def load_tonight_nhl(dirpath: str) -> dict[str, Any]:
     d = load_tonight(dirpath, "nhl")
     d["share_ini"] = {(_initial_last(k[0]) if "." not in k[0][:3] else k[0], k[1]): v for k, v in d["share"].items()}
@@ -958,8 +979,14 @@ def load_tonight_nhl(dirpath: str) -> dict[str, Any]:
     fn = f"{dirpath}/nhl_dvp.json"
     d["dvp"] = _j.load(open(fn)) if _os.path.exists(fn) else {}
     d["ww_name"] = {}
+    d["ww_unmapped"] = set()
     for r in _read(f"{dirpath}/ww_nhl.csv"):
         d["ww_name"].setdefault((r["player"], r["team"]), []).append(r)
+        code = nhl_team_code(r["team"])
+        if code:
+            d["ww_name"].setdefault((r["player"], code), []).append(r)
+        else:
+            d["ww_unmapped"].add(r["team"])
     return d
 
 
@@ -995,7 +1022,7 @@ def nhl_prop_reason(row: Mapping[str, Any], *, tonight: Mapping[str, Any] | None
     if not facts:
         missing.append({"what": "role", "why": "no time-on-ice row for him in tonight's share-of-work table"})
     # TEAMMATES OUT: with/without
-    ww = [r for r in (tn.get("ww_name") or {}).get((who, row.get("team")), [])]
+    ww = [r for r in (tn.get("ww_name") or {}).get((who, code), [])] or [r for r in (tn.get("ww_name") or {}).get((who, row.get("team")), [])]
     outs = [r for r in ww if "out" in str(r.get("teammate_status")).lower() or "injured" in str(r.get("teammate_status")).lower()]
     ready = [r for r in outs if str(r.get("ready")).lower() == "true"]
     if ready:
