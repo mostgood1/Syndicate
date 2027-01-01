@@ -1,0 +1,30 @@
+{
+  "name": "sheets-empty-1231",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/templates/cheat_sheets.html",
+      "new_sha256": "25728ce2c4725a27a1d694248abc99f38ec3cbdf2bbf8e069ee307a4b4b8dc94",
+      "live_sha256": "d79410c563b0511959490ff035f46b0b8d8e4b9a57e103160b40054623f67455",
+      "after_bundles": [
+        "warnings-1225b"
+      ]
+    },
+    {
+      "path": "syndicate/blueprints/cheat_sheets.py",
+      "new_sha256": "d5b989b1e780e0a5e9affc5f62037bfe8620d9b0f5a2e6d8344590d17b353fda",
+      "live_sha256": "6cd9fc8954a144166cc6189a9b1b970d5e2d329e501de665f2de3de28e89a9f9",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Imported by the web app only; the diff adds 5 lines inside the page route cheat_sheets_page (read-time, on request) and no module-level name, so no worker code path changes. Rolling back leaves nothing behind.",
+      "worker_test": "tests/test_cheatsheet_empty_page_note_worker_safety.py::test_last_sheet_appears_only_inside_the_page_route"
+    }
+  ]
+}
