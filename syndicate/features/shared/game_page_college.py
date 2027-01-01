@@ -54,6 +54,16 @@ def summary(root, sport: str) -> list[str]:
     return [t] if t and "registered rule" not in t and "cells" not in t else []
 
 
+def record_title(root, sport: str) -> str:
+    """The record box's title: "How close we've been" when the file says the sport has an accuracy record only (no betting record), else "How we have done"."""
+    try:
+        from syndicate.features.scenario import record_cells as rc
+        kind = str((((rc._file(root).get("sports") or {}).get(sport)) or {}).get("record_type") or "")
+    except Exception:  # noqa: BLE001
+        kind = ""
+    return "How close we've been" if kind == "accuracy" else "How we have done"
+
+
 def football_card(sport: str, root, g: dict, now: float) -> dict | None:
     """The football card's own sections (our number, the books' number, the gap, why, how it has measured), so this page and the board card read one source."""
     try:

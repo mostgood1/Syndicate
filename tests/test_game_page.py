@@ -479,3 +479,22 @@ def test_college_pace_uses_each_teams_own_tempo_and_the_sims_formula(monkeypatch
     p = gp.college_pace("ncaab", {"home_id": "1", "away_id": "2", "start": "2027-01-01T01:00:00Z"})
     assert p == {"home": 70.0, "away": 64.0, "league": 67.0, "game": round(70.0 * 64.0 / 67.0, 1), "as_of": "2026-12-30"}
     assert gp.college_pace("ncaab", {"home_id": "1", "away_id": "9", "start": "2027-01-01T01:00:00Z"}) is None and gp.college_pace("nba", {"home_id": "1", "away_id": "2"}) is None
+
+
+def test_record_box_per_sport_from_the_shared_record_file_and_accuracy_only_title(tmp_path):
+    import json
+
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "season_record_cards.json").write_text(json.dumps({"version": 1, "sports": {
+        "nba": {"summary": "Since our Dec 8 update our NBA spread side went 29-34 at Fanatics (-12%).", "cells": []},
+        "wncaab": {"summary": "On 455 women's games this season we've missed the margin by about 10 points.", "record_type": "accuracy", "cells": [], "notes": "never shown"}}}), encoding="utf-8")
+    g = F.nba_game("pre")
+    F.write_board(tmp_path, "nba", [g])
+    page = gp.build("nba", "401000001", tmp_path, now=F.NOW)
+    assert page["record_box"] == ["Since our Dec 8 update our NBA spread side went 29-34 at Fanatics (-12%)."] and page["record_title"] == "How we have done"
+    w = F.nba_game("pre")
+    w.update(league="wncaab", home="South Carolina Gamecocks", away="UConn Huskies")
+    F.write_board(tmp_path, "wncaab", [w])
+    wp = gp.build("wncaab", "401000001", tmp_path, now=F.NOW)
+    assert wp["record_title"] == "How close we've been" and "never shown" not in json.dumps(wp["record_box"])
+    assert gp.build("nhl", "x", tmp_path)["available"] is False

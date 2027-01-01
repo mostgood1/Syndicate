@@ -185,7 +185,7 @@
     </div>
     <aside>
       <div class="desk-only">{{ college_block(g, 'out') }}</div>
-      {% if g.record_box %}<h2>How we have done <small>our pregame record</small></h2>
+      {% if g.record_box %}<h2>{{ g.record_title }} <small>{{ 'our pregame numbers' if g.record_title.startswith('How close') else 'our pregame record' }}</small></h2>
       <div class="card">{% for l in g.record_box %}<div class="row"><div><span class="sub">{{ l }}</span></div></div>{% endfor %}</div>{% endif %}
       {% if g.teams.away.top or g.teams.home.top %}
       <h2>Players <small>by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list{% else %}, from our sim file{% endif %}</small></h2>
