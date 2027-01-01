@@ -24,3 +24,6 @@ Supersedes the "Rule (frozen)" main test. **Main rule = today's gap 5+ AND disco
 - **Read** at 150 games of the BOTH rule (about 3 weeks at 7 games a day), not before 2027-01-21. **PASS:** return >= +3% with 95% lower bound > 0 AND above today's rule's return on the same window. FAIL: >= 150 games and upper bound < +2%. Otherwise CAN'T TELL. Then monthly.
 - **Stop:** the BOTH rule below -10% over its first 100 games is flagged at once.
 - Created-only triggers are read beside it; the look-back says they lose, and a forward result near zero or better than the main rule would change nothing.
+
+## AMENDMENT 2 (2027-01-01 ~01:50Z, before any forward game is read): the live version includes the 8-minute hold
+The graded main rule is the version that goes live: **both gaps 5+ (same sign), first trigger at or after 8:00 played (<= 32.0 minutes left)**. Records beside it: the same rule with no hold (first 8 minutes included), the first-8-minutes triggers alone, today's rule alone, and the created-only triggers (paper). Look-back for the main rule with the hold: 419 games, middle book +14.3% [+4.3, +24.7]. Pass, read size (150 games, not before 2027-01-21) and stop are unchanged. Fanatics and each named book remain their own lines.
