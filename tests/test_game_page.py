@@ -428,7 +428,22 @@ def test_football_game_shape_reads_the_saved_segment_histograms_and_invents_no_p
                                       "full": seg({"30": 3, "45": 4, "60": 3}, {"-21": 2, "3": 5, "14": 3})}}
     (d / "smartsim2_segment_distributions_2026_wk16.json").write_text(json.dumps({"games": {"401": block}}), encoding="utf-8")
     sh = GC.football_shape(tmp_path, "401", "Notre Dame", "Iowa")
-    assert sh["half"] == {"home": 12, "away": 8} and sh["margin14"] == 50 and sh["margin21"] == 20 and sh["total_high"] == 30 and sh["total_low"] == 30 and "pace" not in json.dumps(sh)
+    assert sh["half"] == {"home": 12.0, "away": 8.0} and sh["margin14"] == 50 and sh["margin21"] == 20 and sh["total_high"] == 30 and sh["total_low"] == 30 and "pace" not in json.dumps(sh)
     assert GC.football_shape(tmp_path, "999", "A", "B") is None
     assert GC.period_shape({"intervals": {"periods": [{"label": "1H", "away": 36.3, "home": 32.9}]}}) == [{"label": "1H", "away": 36.3, "home": 32.9, "total": None}]
     assert GC.period_shape(None) is None
+
+
+def test_football_game_shape_prefers_the_saved_point_means(tmp_path):
+    import json
+
+    from syndicate.features.shared import game_page_college as GC
+
+    d = tmp_path / "ncaaf_source" / "data"
+    d.mkdir(parents=True)
+    q = {"total_points_dist": {"10": 1}, "margin_dist": {"0": 1}, "home_points_mean": 6.8, "away_points_mean": 3.1}
+    h1 = {"total_points_dist": {"23": 1}, "margin_dist": {"7": 1}, "home_points_mean": 15.2, "away_points_mean": 7.7}
+    full = {"total_points_dist": {"47": 1}, "margin_dist": {"14": 1}}
+    (d / "smartsim2_segment_distributions_2026_wk16.json").write_text(json.dumps({"games": {"1": {"sims": 1, "segments": {"q1": q, "q2": q, "q3": q, "q4": q, "h1": h1, "full": full}}}}), encoding="utf-8")
+    sh = GC.football_shape(tmp_path, "1", "Notre Dame", "Iowa")
+    assert sh["half"] == {"home": 15.2, "away": 7.7} and sh["quarters"][0] == {"q": "Q1", "home": 6.8, "away": 3.1} and sh["margin14"] == 100

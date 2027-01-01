@@ -211,6 +211,9 @@ def football_shape(root, eid: str, home: str, away: str) -> dict | None:
         if not t or not m:
             return None
         tm, mm = _mean(t), _mean(m)
+        hm, am = b.get("home_points_mean"), b.get("away_points_mean")      # the sim's own saved means when it has them, else worked out from the two histograms
+        if isinstance(hm, (int, float)) and isinstance(am, (int, float)) and not isinstance(hm, bool) and not isinstance(am, bool):
+            return {"home": float(hm), "away": float(am), "total": tm}
         return {"home": (tm + mm) / 2, "away": (tm - mm) / 2, "total": tm}
 
     full_t, full_m = _hist(seg.get("full") or {}, "total_points_dist"), _hist(seg.get("full") or {}, "margin_dist")
@@ -220,7 +223,7 @@ def football_shape(root, eid: str, home: str, away: str) -> dict | None:
         return None
     mt = _mean(full_t)
     return {"sims": sims, "home": home, "away": away,
-            "half": {"home": round(h1["home"]), "away": round(h1["away"])},
+            "half": {"home": round(h1["home"], 1), "away": round(h1["away"], 1)},
             "quarters": [{"q": "Q%d" % (i + 1), "home": round(q["home"], 1), "away": round(q["away"], 1)} for i, q in enumerate(qs)],
             "margin14": round(_p(full_m, lambda k: abs(k) >= 14) * 100), "margin21": round(_p(full_m, lambda k: abs(k) >= 21) * 100),
             "total_high": round(_p(full_t, lambda k: k >= mt + 10) * 100), "total_low": round(_p(full_t, lambda k: k <= mt - 10) * 100), "total_mean": round(mt, 1)}
