@@ -222,3 +222,14 @@ Pregame caveat: the quote log is change-only and has no heartbeat before the sta
 | F5 goal before minute 15, over at minute 15 | -3.2% [-28, +21], 47 games | not opened (negative on train) | dead |
 
 Round 5 tally: F1, F2, F3, F4, F5, F6 run (6 of the 8 registered in addendum F); G1 to G9 (props) not run: they need box-score joins that were not built. Nothing passed. No held-out games were opened for a rule that was negative or too thin on train.
+
+## Part 12 (2027-01-01): NBA pregame props, addendum H, earlier games only (before 12-08), late45p-style confirmed entry, bootstrap over games
+| rule | games | return [90% range] | Fanatics own |
+|---|---|---|---|
+| H1 favourite 6+: top scorer points under | 132 | -7.2% [-20.4, +6.4] | -41.7% (19) |
+| H2 favourite 6+: top rebounder rebounds under | 131 | -4.6% [-18.9, +9.1] | -18.6% (32) |
+| H3 favourite 6+: top assister assists under | 132 | -1.5% [-16.2, +12.0] | +9.4% (36) |
+| H4 underdog 6+: top scorer points under | 129 | -0.2% [-13.9, +13.3] | +14.9% (18) |
+| H5 control: home top scorer points under | 263 | -7.6% [-17.5, +2.5] | -22.9% (39) |
+All five at or below zero on the earlier set, so the later games (12-08 to 12-24, 45 games) were NOT opened. Verdict: dead. The game-reason (blowout cuts minutes) is already in the prop line: the under on a favourite's star is no better than the control.
+Scripts: `extract_pre_props.py`, `box_fetch.py`, `props_common.py`, `props_counts.py`, `analyze8.py`.
