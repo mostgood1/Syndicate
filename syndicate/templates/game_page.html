@@ -92,6 +92,15 @@
     <div class="cols">
     <div>
       {% if g.status == 'pre' %}{{ college_block(g, 'top') }}{% endif %}
+      {% if g.status == 'live' and g.ours.live %}
+      <h2>Our live number <small>{{ g.ours.sim_ran_label }}</small></h2>
+      <div class="card" style="padding:16px">
+        <div class="tiles" style="grid-template-columns:repeat(2,1fr)">
+          {% for key, title in (('spread','Projected final margin'),('total','Projected final total')) %}{% set o = g.ours[key] %}{% if o %}{% set fq = (g.lines|selectattr('market','equalto',key)|first).fanatics %}<div class="tile"><div class="th">{{ title }}</div><div class="tb">{{ o.text if key == 'spread' else ('%.1f' % o.value) }}</div>{% if fq %}<div class="ts fan">Fanatics now: {{ fq.text }}</div><div class="ts">{{ (g.lines|selectattr('market','equalto',key)|first).fanatics.age }} ago</div>{% endif %}</div>{% endif %}{% endfor %}
+        </div>
+        <div class="note" style="padding:8px 0 0">{{ g.ours.wording }} · the same source as the rail's card.</div>
+      </div>
+      {% endif %}
       {% if g.status == 'live' %}
       <h2>{{ g.next_title }} <span class="tag">DESCRIPTION, NOT A PREDICTION</span></h2>
       <div class="card">{% if g.next_drive.available %}
@@ -105,7 +114,6 @@
         {% for r in g.live_grid %}<tr><td>{{ r.market|replace('totals','Total')|replace('spreads','Spread')|replace('h2h','Moneyline') }}{% if r.segment and r.segment != 'full' %} · {{ r.segment }}{% endif %} {{ r.side or '' }}</td><td>{{ r.ours if r.ours is not none else '-' }}{% if r.ours_kind == 'win chance' and r.ours is not none %} chance{% endif %}</td><td>{% if r.book %}<span class="{{ 'fan' if r.book == 'Fanatics' }}">{{ r.book }}</span> {{ r.line if r.line is not none else '' }} {{ r.price if r.price is not none else '' }}{% else %}-{% endif %}</td><td>{{ (r.changed_age_s|int ~ 's ago') if r.changed_age_s is not none else '-' }}</td></tr>{% endfor %}
       </table></div>{% endif %}
       {% endif %}
-      {% if g.status == 'live' and not g.has_lines and g.ours.live %}<h2>Lines <small>Fanatics first</small></h2><div class="card"><div class="row"><div><b>Book lines are missing for this game.</b><span class="sub">Our number: {{ g.ours.wording }} · {{ g.ours.sim_ran_label }}, the same source as the rail's card.</span></div></div></div>{% endif %}
       {% if not g.has_lines and g.status == 'pre' and g.lines_shown and not (g.college and g.college.card) %}
       <h2>Our line <small>the number to look for when a book posts</small></h2>
       <div class="card">{% for r in g.lines_shown %}<div class="row"><div><b>{{ r.label }}</b><span class="sub">{{ g.ours[r.market].text }}</span></div></div>{% endfor %}</div>

@@ -457,7 +457,7 @@ def drive_facts(sport: str, game: Mapping[str, Any], sit: Mapping[str, Any], pos
         if left_half < row["avg_seconds_used"] + 15:
             return [f"Too little time left in the half for a normal drive here (past drives from this spot used about {_mmss(row['avg_seconds_used'])}), so the rates are not shown."]
     pct = lambda x: f"{round(x * 100)}%"  # noqa: E731
-    label = "NFL rates; we have no college drive data yet. " if sport == "ncaaf" else ""
+    label = "These drive odds use NFL rates. " if sport == "ncaaf" else ""
     out = [f"{label}From this spot, past NFL drives ended in a touchdown {pct(row['touchdown'])} of the time, a field goal {pct(row['field_goal'])} and no points {pct(row['no_points'])} "
            f"({row['cases']:,} past drives, about {_mmss(row['avg_seconds_used'])} of game time)."]
     if poss:

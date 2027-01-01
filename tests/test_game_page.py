@@ -177,7 +177,7 @@ def test_drive_base_rate_rows_and_time_guard():
     g = {"status": "live", "away": "Florida Gators", "home": "Nebraska Cornhuskers", "away_pts": 7, "home_pts": 5, "period": 2, "clock": "3:21"}
     sit = {"possession_team": "Nebraska Cornhuskers", "down": 2, "distance": 7, "yards_to_endzone": 32, "down_distance": "2nd & 7 at FLA 32"}
     facts = gp.next_drive("ncaaf", {**g, "situation": sit}, {"total": 51.5})["facts"]
-    assert facts[0].startswith("NFL rates; we have no college drive data yet.") and "past drives" in facts[0] and "Nebraska 12" in facts[1] and "line 51.5" in facts[1]
+    assert facts[0].startswith("These drive odds use NFL rates.") and "past drives" in facts[0] and "Nebraska 12" in facts[1] and "line 51.5" in facts[1]
     late = gp.next_drive("nfl", {**g, "clock": "0:20", "situation": sit}, None)["facts"]
     assert "Too little time" in late[0]
 
