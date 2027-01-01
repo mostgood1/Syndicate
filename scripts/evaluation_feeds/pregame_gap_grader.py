@@ -1,0 +1,97 @@
+"""Shared grader: our record when our published pregame number disagreed with the line. One set of questions, splits and honesty rules for every sport.
+The SPORT ADAPTER builds a list of game dicts (see FRAME below); this module grades them.  Preregistration: .syndicate/prereg_2027-01-01_pregame_gap_record_all_sports.md
+FRAME (one dict per game): sport, season, game, date (YYYY-MM-DD), week (int), group ('regular'|'postseason'), gen_at (epoch), kick (epoch),
+  model_margin (home minus away), model_total, model_pwin_home, margin (actual home minus away), total (actual),
+  snap: {'pub': {book: {'spread': (line_home, px_home, px_away) , 'total': (line, px_over, px_under), 'ml': (px_home, px_away)}}, 'close': {...}}
+Usage as a library: grade(frames, train_weeks_max, books=('fanatics','draftkings',...)) -> dict with 'cells', 'accuracy', 'counts'."""
+import statistics, random, collections, math
+US = ("fanatics", "draftkings", "fanduel", "betmgm", "caesars")
+BANDS_PTS = ((0, 2, "under 2"), (2, 4, "2-4"), (4, 7, "4-7"), (7, 1e9, "7+"))
+BANDS_P = ((0, .05, "under 5 pts"), (.05, .10, "5-10 pts"), (.10, .20, "10-20 pts"), (.20, 1, "20+ pts"))
+dec = lambda p: 1 + p / 100 if p > 0 else 1 + 100 / -p
+def band(v, bands):
+    v = abs(v)
+    for lo, hi, nm in bands:
+        if lo <= v < hi: return nm
+def novig(a, b):
+    ia, ib = 1 / dec(a), 1 / dec(b); s = ia + ib; return ia / s
+def consensus(snap, mkt, idx=0, need=3):
+    vals = [v[mkt][idx] for b, v in snap.items() if b in US and v.get(mkt)]
+    return statistics.median(vals) if len(vals) >= need else None
+def boot(rets, n=2000, seed=20270101):
+    if len(rets) < 5: return None
+    r = random.Random(seed); m = len(rets); xs = sorted(sum(rets[r.randrange(m)] for _ in range(m)) / m for _ in range(n)); return xs[int(.05 * n)], xs[int(.95 * n)]
+def bets(fr, view, book):
+    """All bets for one game at one price view and one book: list of (market, side, band, ret, consensus_gap)."""
+    snap = fr["snap"].get(view) or {}; out = []
+    b = snap.get(book)
+    if not b: return out
+    m = fr["margin"]; t = fr["total"]
+    cl = consensus(snap, "spread")
+    if b.get("spread") and cl is not None and fr.get("model_margin") is not None:
+        gap = fr["model_margin"] + cl          # our margin minus the market's (market margin = -line)
+        home = gap > 0; line, ph, pa = b["spread"]; px = ph if home else pa; ln = line if home else -line
+        res = (m + ln) if home else (-m + ln)   # >0 cover
+        fav = (cl < 0) if home else (cl > 0)
+        ret = None if res == 0 else ((dec(px) - 1) if res > 0 else -1.0)
+        out.append(("spread", "favorite" if fav else "underdog", band(gap, BANDS_PTS), ret, gap))
+    ct = consensus(snap, "total")
+    if b.get("total") and ct is not None and fr.get("model_total") is not None:
+        gap = fr["model_total"] - ct; over = gap > 0; line, po, pu = b["total"]; px = po if over else pu
+        res = (t - line) if over else (line - t)
+        ret = None if res == 0 else ((dec(px) - 1) if res > 0 else -1.0)
+        out.append(("total", "over" if over else "under", band(gap, BANDS_PTS), ret, gap))
+    if b.get("ml") and fr.get("model_pwin_home") is not None:
+        ph_, pa_ = b["ml"]; imp = novig(ph_, pa_); gap = fr["model_pwin_home"] - imp; home = gap > 0; px = ph_ if home else pa_
+        won = (m > 0) if home else (m < 0)
+        if m == 0: ret = None
+        else: ret = (dec(px) - 1) if won else -1.0
+        side = ("favorite" if (imp > .5) == home else "underdog")
+        out.append(("moneyline", side, band(gap, BANDS_P), ret, gap))
+    return out
+def grade(frames, train_weeks_max, books=("fanatics", "draftkings", "fanduel", "betmgm"), views=("pub", "close")):
+    cells = collections.defaultdict(list)   # (view, book, group, market, side, band, period) -> [(game, ret)]
+    for fr in frames:
+        per = "train" if fr["week"] <= train_weeks_max else "check"
+        for view in views:
+            for book in books:
+                for (mk, sd, bd, ret, gap) in bets(fr, view, book):
+                    if ret is None: continue
+                    for pr in ("all", per):
+                        cells[(view, book, fr["group"], mk, sd, bd, pr)].append((fr["game"], ret))
+                        cells[(view, book, fr["group"], mk, "both", bd, pr)].append((fr["game"], ret))
+                        cells[(view, book, fr["group"], mk, "both", "all", pr)].append((fr["game"], ret))
+                        if mk in ("spread", "total") and 7 <= abs(gap) < 10: cells[(view, book, fr["group"], mk, sd, "7-10 (exclusive)", pr)].append((fr["game"], ret))
+                        if mk in ("spread", "total") and abs(gap) >= 10: cells[(view, book, fr["group"], mk, sd, "10+ (side)", pr)].append((fr["game"], ret))
+                        if mk in ("spread", "total") and abs(gap) >= 10: cells[(view, book, fr["group"], mk, "both", "10+ (cumulative)", pr)].append((fr["game"], ret))
+    rows = []
+    for k, v in sorted(cells.items()):
+        rets = [r for _, r in v]; ci = boot(rets)
+        rows.append(dict(view=k[0], book=k[1], group=k[2], market=k[3], side=k[4], band=k[5], period=k[6], games=len(rets), wins=sum(1 for r in rets if r > 0), ret=sum(rets) / len(rets), lo=ci[0] if ci else None, hi=ci[1] if ci else None))
+    # accuracy: our miss vs the consensus line's miss, same games
+    acc = {}
+    for view in views:
+        for grp in ("regular", "postseason"):
+            am, mm, at, mt = [], [], [], []
+            for fr in frames:
+                if fr["group"] != grp: continue
+                snap = fr["snap"].get(view) or {}
+                cl = consensus(snap, "spread"); ct = consensus(snap, "total")
+                if cl is not None and fr.get("model_margin") is not None: am.append(abs(fr["model_margin"] - fr["margin"])); mm.append(abs(-cl - fr["margin"]))
+                if ct is not None and fr.get("model_total") is not None: at.append(abs(fr["model_total"] - fr["total"])); mt.append(abs(ct - fr["total"]))
+            def d(a, b):
+                if len(a) < 5: return None
+                diffs = [x - y for x, y in zip(a, b)]; ci = boot(diffs); return dict(games=len(a), ours=statistics.mean(a), market=statistics.mean(b), diff=statistics.mean(diffs), lo=ci[0], hi=ci[1])
+            acc[(view, grp)] = dict(margin=d(am, mm), total=d(at, mt))
+    return dict(rows=rows, accuracy=acc)
+def verdicts(rows, min_train=30, train_ret=.05, check_ret=.03):
+    """The registered rule. rows from grade(); returns {(view, book, group, market, side, band): verdict} for cells that have a train period."""
+    idx = {(r["view"], r["book"], r["group"], r["market"], r["side"], r["band"], r["period"]): r for r in rows}; out = {}
+    for k, r in idx.items():
+        if k[-1] != "train": continue
+        key = k[:-1]; tr = r; ck = idx.get(key + ("check",))
+        if tr["games"] < min_train or tr["ret"] < train_ret: out[key] = "not proven (train n=%d, %+.1f%%)" % (tr["games"], 100 * tr["ret"]); continue
+        if not ck or ck["games"] < min_train: out[key] = "not proven (check n=%d too few)" % (ck["games"] if ck else 0); continue
+        if ck["ret"] < 0: out[key] = "loses in the check"; continue
+        out[key] = "HOLDS" if ck["ret"] >= check_ret and ck["lo"] is not None and ck["lo"] > 0 else "not proven (check %+.1f%%, lower %+.1f)" % (100 * ck["ret"], 100 * (ck["lo"] or 0))
+    return out

@@ -1,0 +1,119 @@
+"""NCAAF adapter for pregame_gap_grader: published projections (ncaaf_source/data/smartsim2_projections_2026_wk*.csv) + finals (historical_truth/games_2026*.json.gz) + recorder quotes (tracking/book_quotes, reduced to TSV by a fetch step).
+Usage: pregame_gap_ncaaf_adapter.py WORKDIR OUT_TXT [TRAIN_WEEKS_MAX]   (WORKDIR has proj/wk*.csv, games_2026.json.gz, games_post.json.gz, q/*.tsv)"""
+import sys, os, csv, glob, gzip, json, bisect, datetime as dt, collections, importlib.util
+W, OUT = sys.argv[1], sys.argv[2]; TRAIN = int(sys.argv[3]) if len(sys.argv) > 3 else 9
+here = os.path.dirname(os.path.abspath(__file__))
+sp = importlib.util.spec_from_file_location("g", os.path.join(here, "pregame_gap_grader.py")); G = importlib.util.module_from_spec(sp); sp.loader.exec_module(G)
+ep = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+games = {}
+for f, grp in (("games_2026.json.gz", "regular"), ("games_post.json.gz", "postseason")):
+    for g in json.load(gzip.open(f"{W}/{f}")):
+        if g.get("homePoints") is None or g.get("awayPoints") is None: continue
+        games[str(g["id"])] = dict(home=g["homeTeam"], away=g["awayTeam"], hp=g["homePoints"], ap=g["awayPoints"], start=ep(g["startDate"]), group="postseason" if g.get("seasonType") == "postseason" else grp, fbs=(g.get("homeClassification") == "fbs" and g.get("awayClassification") == "fbs"))
+proj = {}
+for f in sorted(glob.glob(f"{W}/proj/wk*.csv")):
+    for r in csv.DictReader(open(f)):
+        gid = r["game_id"]; ga = ep(r["generated_at"])
+        if gid in proj and proj[gid]["gen_at"] <= ga: continue
+        proj[gid] = dict(week=int(r["week"]), gen_at=ga, mm=float(r["margin_mean"]), tm=float(r["total_mean"]), pw=float(r["home_win_rate"]))
+# quotes
+EVQ = collections.defaultdict(lambda: collections.defaultdict(list)); EVI = {}
+for f in sorted(glob.glob(f"{W}/q/*.tsv")):
+    for l in open(f):
+        c, bua, ev, cm, h, a, bk, mk, sel, line, px = l.rstrip("\n").split("\t")
+        if bk not in G.US: continue
+        t = min(ep(c), ep(bua)) if bua else ep(c)
+        EVQ[ev][(bk, mk, sel)].append((t, float(line) if line else None, float(px))); EVI[ev] = (ep(cm), h.lower(), a.lower())
+for ev in EVQ:
+    for v in EVQ[ev].values(): v.sort()
+def team_ok(q, name): return q == name.lower() or q.startswith(name.lower() + " ")
+# match events -> games
+byday = collections.defaultdict(list)
+for gid, g in games.items():
+    if gid in proj: byday[int(g["start"] // 86400)].append(gid)
+evmap = {}
+for ev, (cm, h, a) in EVI.items():
+    best = None
+    for d in (int(cm // 86400) - 1, int(cm // 86400), int(cm // 86400) + 1):
+        for gid in byday.get(d, ()):
+            g = games[gid]
+            if abs(g["start"] - cm) > 43200: continue
+            if team_ok(h, g["home"]) and team_ok(a, g["away"]):
+                sc = len(g["home"]) + len(g["away"])
+                if best is None or sc > best[0]: best = (sc, gid)
+    if best: evmap.setdefault(best[1], []).append(ev)
+def snap_at(ev, T):
+    out = {}
+    for bk in G.US:
+        d = {}
+        def get(mk, sel):
+            L = EVQ[ev].get((bk, mk, sel))
+            if not L: return None
+            i = bisect.bisect_right([x[0] for x in L], T) - 1
+            return L[i] if i >= 0 else None
+        sh, sa = get("spreads", "home"), get("spreads", "away")
+        if sh and sa and sh[1] is not None and sa[1] is not None and abs(sh[1] + sa[1]) < 1e-9: d["spread"] = (sh[1], sh[2], sa[2])
+        to, tu = get("totals", "over"), get("totals", "under")
+        if to and tu and to[1] == tu[1] and to[1] is not None: d["total"] = (to[1], to[2], tu[2])
+        mh, ma = get("h2h", "home"), get("h2h", "away")
+        if mh and ma: d["ml"] = (mh[2], ma[2])
+        if d: out[bk] = d
+    return out
+frames = []; skip = collections.Counter()
+for gid, g in games.items():
+    p = proj.get(gid)
+    if not p: skip["no published projection"] += 1; continue
+    if p["gen_at"] >= g["start"]: skip["projection generated after kickoff"] += 1; continue
+    if not g["fbs"]: skip["not FBS vs FBS"] += 1; continue
+    evs = evmap.get(gid)
+    if not evs: skip["no recorder quotes matched"] += 1; continue
+    ev = evs[0]
+    pub = snap_at(ev, p["gen_at"]); close = snap_at(ev, g["start"] - 60)
+    frames.append(dict(sport="ncaaf", season=2026, game=gid, date=dt.datetime.utcfromtimestamp(g["start"]).strftime("%Y-%m-%d"), week=p["week"], group=g["group"], gen_at=p["gen_at"], kick=g["start"],
+                       model_margin=p["mm"], model_total=p["tm"], model_pwin_home=p["pw"], margin=g["hp"] - g["ap"], total=g["hp"] + g["ap"], snap={"pub": pub, "close": close}, home=g["home"], away=g["away"]))
+res = G.grade(frames, TRAIN); ver = G.verdicts(res["rows"])
+out = []; P = out.append
+P(f"NCAAF 2026 pregame gap record. Games graded {len(frames)} (regular {sum(1 for f in frames if f['group']=='regular')}, postseason {sum(1 for f in frames if f['group']=='postseason')}); weeks {min(f['week'] for f in frames)}-{max(f['week'] for f in frames)}; dates {min(f['date'] for f in frames)}..{max(f['date'] for f in frames)}")
+P("Skipped: " + str(dict(skip)))
+P("Train = published-file week <= %d; check = later regular-season weeks; bowls apart." % TRAIN)
+P("\n=== Accuracy: average miss, ours vs consensus line (same games) ===")
+for k, v in res["accuracy"].items():
+    for mk in ("margin", "total"):
+        d = v[mk]
+        if d: P(f"  {k[0]:5s} {k[1]:10s} {mk:6s} games {d['games']:3d} ours {d['ours']:.2f} market {d['market']:.2f} diff {d['diff']:+.2f} [90% {d['lo']:+.2f}, {d['hi']:+.2f}]")
+seen = 0
+for view in ("pub", "close"):
+    for book in ("fanatics", "draftkings", "fanduel", "betmgm"):
+        for grp in ("regular", "postseason"):
+            P(f"\n=== {view} price | {book} | {grp} ===")
+            rows = [r for r in res["rows"] if r["view"] == view and r["book"] == book and r["group"] == grp and r["period"] == "all" and r["games"] >= 5]
+            for r in rows:
+                seen += 1
+                tr = next((x for x in res["rows"] if (x["view"], x["book"], x["group"], x["market"], x["side"], x["band"]) == (view, book, grp, r["market"], r["side"], r["band"]) and x["period"] == "train"), None)
+                ck = next((x for x in res["rows"] if (x["view"], x["book"], x["group"], x["market"], x["side"], x["band"]) == (view, book, grp, r["market"], r["side"], r["band"]) and x["period"] == "check"), None)
+                f = lambda x: "  -  " if not x else f"{x['games']:3d}g {100*x['ret']:+5.1f}%"
+                v = ver.get((view, book, grp, r["market"], r["side"], r["band"]), "")
+                P(f"  {r['market']:9s} {r['side']:9s} {r['band']:12s} all {r['games']:3d}g {r['wins']:3d}w {100*r['ret']:+6.1f}% [{100*r['lo']:+5.1f},{100*r['hi']:+5.1f}] | train {f(tr)} | check {f(ck)} | {v}")
+P(f"\nCells printed (each counted as read): {seen}. Cells with a verdict HOLDS: {sum(1 for v in ver.values() if v=='HOLDS')} of {len(ver)} with a train period.")
+P("HOLDS list: " + str([k for k, v in ver.items() if v == 'HOLDS']))
+open(OUT, "w").write("\n".join(out) + "\n"); print("\n".join(out))
+json.dump(dict(frames=[{k: v for k, v in f.items()} for f in frames]), open(OUT + ".frames.json", "w"))
+
+# ---- shared record cards (format agreed with the question engine thread: scenario/season_record_cards.json)
+# cells = Fanatics, price when we published, regular season, NON-OVERLAPPING gap bands, sides favorite/underdog (spread) and over/under (total); everything else goes in other_views.
+EXC = {"under 2": (0, 2), "2-4": (2, 4), "4-7": (4, 7), "7-10 (exclusive)": (7, 10), "10+ (side)": (10, None)}
+def card(r, lo, hi, primary):
+    verdict = "holds up" if ver.get((r["view"], r["book"], r["group"], r["market"], r["side"], r["band"])) == "HOLDS" else ("worse" if r["hi"] is not None and r["hi"] < 0 else "can't tell")
+    rng = f"{lo:g} or more" if hi is None else (f"under {hi:g}" if lo == 0 else f"{lo:g} to under {hi:g}")
+    basis = ("price when we published" if r["view"] == "pub" else "closing price (last quote before kickoff)") + f", {r['book']}'s own line, flat 1 unit, pushes void"
+    return dict(market=r["market"], phase="pregame", side=r["side"], gap_min=lo, gap_max=hi, games=r["games"], wins=r["wins"], losses=r["games"] - r["wins"], pushes=0, roi=round(r["ret"], 4), roi_lo=round(r["lo"], 4) if r["lo"] is not None else None, roi_hi=round(r["hi"], 4) if r["hi"] is not None else None,
+                book=r["book"], group=r["group"], price_basis=basis, seasons=["2026"], source="as_published", verdict=verdict,
+                line=f"{r['wins']}-{r['games']-r['wins']} ({100*r['ret']:+.1f}% return, 90% range {100*r['lo']:+.0f} to {100*r['hi']:+.0f}) betting our {r['side']} {r['market']} side when we were {rng} points from the line, {r['group']} games, {r['book']}; {verdict}." if r["lo"] is not None else f"{r['wins']}-{r['games']-r['wins']} betting our {r['side']} {r['market']} side when we were {rng} points from the line ({r['group']}, {r['book']}); too few games to judge.")
+cards, other = [], []
+for r in res["rows"]:
+    if r["period"] != "all" or r["market"] == "moneyline" or r["side"] == "both" or r["band"] not in EXC or r["book"] not in ("fanatics", "draftkings"): continue
+    lo, hi = EXC[r["band"]]
+    (cards if (r["view"], r["book"], r["group"]) == ("pub", "fanatics", "regular") else other).append(card(r, lo, hi, True))
+acc = {f"{k[0]}_{k[1]}": v for k, v in res["accuracy"].items()}
+doc = dict(version=1, as_of=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), sports={"ncaaf": dict(summary=f"2026 season, {len(frames)} games where our published projection pre-dated kickoff and the recorder had quotes. Against the consensus line our margin misses {res['accuracy'][('pub','regular')]['margin']['diff']:+.2f} points more and our total {res['accuracy'][('pub','regular')]['total']['diff']:+.2f} more (regular season, price when we published). {sum(1 for v in ver.values() if v=='HOLDS')} of {len(ver)} cells hold up under the registered rule; the gap to the market has not told us which side wins.", accuracy=acc, cells_read=seen, cells=cards, other_views=other)})
+json.dump(doc, open(OUT.replace(".txt", "_cards.json"), "w"), indent=1, default=str)

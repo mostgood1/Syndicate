@@ -1,0 +1,24 @@
+NCAAF 2026 regular season, 239 games with a published pre-kick projection, a consensus line (price when we published) and prior-game features.
+
+== Does our gap to the market tell us anything? slope of (actual - market) on (ours - market); 1.0 = we are right, 0 = the gap is noise ==
+  margin: n 239  slope -0.04 [90% -0.34, +0.23]  corr -0.02
+  total: n 239  slope -0.25 [90% -0.47, -0.03]  corr -0.12
+
+== Residuals against features (slope per 1 unit of feature; 90% range). Counted tries: 2 residuals x 6 features x margin = 12, plus total 4. ==
+  home minus away average margin so far    | our miss (actual - ours)   slope -0.070 [-0.165, +0.029] corr -0.07
+  home minus away average margin so far    | market miss (actual - line) slope +0.019 [-0.071, +0.113] corr +0.02
+  home minus away share of 21+ wins        | our miss (actual - ours)   slope -5.844 [-11.745, +0.413] corr -0.10
+  home minus away share of 21+ wins        | market miss (actual - line) slope -0.701 [-6.176, +5.092] corr -0.01
+  home minus away schedule strength        | our miss (actual - ours)   slope -0.000 [-0.238, +0.236] corr -0.00
+  home minus away schedule strength        | market miss (actual - line) slope -0.000 [-0.224, +0.216] corr -0.00
+  sum of both teams' average margin        | our total miss             slope -0.151 [-0.249, -0.049] corr -0.16
+  sum of both teams' average margin        | market total miss          slope -0.024 [-0.111, +0.066] corr -0.03
+  sum of both teams' share of 21+ wins     | our total miss             slope -8.574 [-13.841, -2.554] corr -0.15
+  sum of both teams' share of 21+ wins     | market total miss          slope -2.715 [-7.586, +2.666] corr -0.05
+  sum of both teams' schedule strength     | our total miss             slope +0.072 [-0.152, +0.303] corr +0.03
+  sum of both teams' schedule strength     | market total miss          slope +0.069 [-0.131, +0.273] corr +0.04
+
+== Where our numbers sit relative to the market by type of game ==
+  home team weaker schedule (home SoS < away SoS by 3+): 74 games; our mean gap to the market -0.27; our miss 13.31 vs market miss 12.57
+  home team stronger schedule by 3+: 66 games; our mean gap to the market -1.43; our miss 12.44 vs market miss 10.95
+  either team 40%+ of games won by 21+ (both sum >= .8): 27 games; our mean gap to the market -0.07; our miss 10.89 vs market miss 9.25
