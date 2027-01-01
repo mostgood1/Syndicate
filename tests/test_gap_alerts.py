@@ -404,3 +404,14 @@ def test_mens_full_game_leads_with_the_better_of_draftkings_and_fanduel_then_bet
     assert GA.alert_for(men([r("fanatics", 142.5)]), 1.0)["primary"] == "Fanatics"
     w = GA.alert_for(_item(ours=136.0, rows=[r("fanatics", 142.5), r("draftkings", 144.5)]), 1.0)
     assert w["primary"] == "Fanatics"                                                      # women's and NBA unchanged
+
+
+def test_mens_decision_is_on_the_middle_line_and_the_chosen_books_own_line_is_shown_with_a_wait_number():
+    r = lambda b, line: {"book": b, "line": line, "over": -110, "under": -110, "age_s": 15, "seen_age_s": 10, "gone": False}
+    rows = [r("fanatics", 140.0), r("betmgm", 140.5), r("betrivers", 141.0), r("draftkings", 146.0), r("fanduel", 147.0)]
+    it = {**_item(ours=145.6, rows=rows, sport="ncaab", per=2, left=600), "league": "ncaamb", "mid": 141.0, "nbooks": 5}
+    assert GA.alert_for(it, 1.0) is None                                         # middle gap 4.6
+    it2 = {**it, "ours": 146.2}                                                  # middle gap 5.2; DraftKings 146.0 is only 0.2 away
+    a = GA.alert_for(it2, 1.0)
+    assert a["gap"] == 5.2 and a["primary"] == "DraftKings" and a["gap_book"] == 0.2 and "wait for 141.2 or lower" in a["text"] and "middle of the US books (141)" in a["text"]
+    assert GA.alert_for({**it, "ours": 145.0}, 1.0) is None                    # middle gap 4.0: no alert

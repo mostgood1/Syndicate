@@ -342,10 +342,12 @@ def alert_for(item: dict, now: float) -> dict | None:
     fan_row = None
     if mens:          # this alert type leads with the better of DraftKings and FanDuel, then BetMGM; Fanatics is shown after them as about break-even on this rule
         fan_row = next((r for k, r in _fresh_rows(item["rows"]) if "fanatics" in k), None)
-        mens_pick = mens_book_pick(item["rows"], float(item["ours"]) - float(row["line"]))
+        mid_ok = item.get("mid") is not None and int(item.get("nbooks") or 0) >= MIN_BOOKS
+        mens_pick = mens_book_pick(item["rows"], float(item["ours"]) - (float(item["mid"]) if mid_ok else float(row["line"])))
         if mens_pick:
             row, tier = mens_pick, "mens_best"
-    gap = float(item["ours"]) - float(row["line"])
+    gap_row = float(item["ours"]) - float(row["line"])
+    gap = float(item["ours"]) - float(item["mid"]) if mens and mid_ok else gap_row      # men's full game: the test is on the middle of the US books, as tested; the chosen book's line is shown after it
     thr = float(item.get("threshold") or GAP_MIN)
     dec = start_decision(gap, item.get("start"), item.get("minutes_left"), thr) if mens else None
     if abs(gap) < thr and not (dec and dec["tag"] == "created"):
@@ -369,7 +371,12 @@ def alert_for(item: dict, now: float) -> dict | None:
         fp = fan_row.get(direction) if fan_row else None
         fan_txt = "For this rule the better of DraftKings and FanDuel comes first; " + (f"Fanatics {float(fan_row['line']):g}{(' (' + direction + ' ' + format(int(fp), '+d') + ')') if fp is not None else ''} is about break-even here on this rule. " if fan_row else "Fanatics has no fresh line, and is about break-even here on this rule. ")
     lead = f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours {ours_s} vs Market {book} {line_s}"
-    text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the line (it leans {direction}). {score}, {item['clock']}. "
+    mid_txt = ""
+    if mens and mid_ok:
+        need = float(item["ours"]) + (thr if direction == "under" else -thr)
+        mid_txt = (f" The test is on the middle of the US books ({float(item['mid']):g}); {book}'s own line is {abs(gap_row):.1f} points {'above' if gap_row > 0 else 'below'} our number."
+                   + ("" if abs(gap_row) >= thr and (gap_row > 0) == (gap > 0) else f" Its line has moved so the gap to it is under {thr:g}: wait for {need:g} or {'higher' if direction == 'under' else 'lower'}."))
+    text = (f"{lead}{price_txt}, {chk}. Our number ({item['ours_label']}, {float(oage):.0f} s old) is {abs(gap):.1f} points {word} the {'middle line' if mens and mid_ok else 'line'} (it leans {direction}).{mid_txt} {score}, {item['clock']}. "
             f"{fan_txt if tier == 'mens_best' else 'Fanatics comes first for you; this is not a Fanatics line, so check your screen. ' if tier != 'fanatics' else 'Check that your Fanatics screen shows the same line. '}"
             f"{rec}{(' ' + EARLY_NOTE) if early_men(item) else ''} Worth a look, at Watch level: a gap can mean the market knows something we do not (an injury, a lineup).{(f' Our number includes +{fa:g} for late fouling (measured table).') if fa else _foul_note(item, direction)} Not a bet call. Display only.")
     parts = [{"t": f"{'Halftime, ' if half else ''}{SEG_LABEL[seg]}: Ours ", "b": False}, {"t": ours_s, "b": True}, {"t": f" vs Market {book} ", "b": False}, {"t": line_s, "b": True}, {"t": f" ({direction}{price_txt.replace(', ' + direction, '')}), {item['away']} {item['away_pts']}, {item['home']} {item['home_pts']}, {item['clock']}", "b": False}]
@@ -392,7 +399,7 @@ def alert_for(item: dict, now: float) -> dict | None:
         detail_add += (f" Fanatics {float(fan_row['line']):g}: about break-even here on this rule." if fan_row else " Fanatics: no fresh line; about break-even here on this rule.")
     return {**extra, "rule": GROUP[seg], "key": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "gkey": f"{GROUP[seg]}:{item['league']}:{item['id']}:{seg}:{direction}", "league": item["league"],
             "id": str(item["id"]), "fired_at": now, "away": item["away"], "home": item["home"],
-            "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1),
+            "away_pts": item["away_pts"], "home_pts": item["home_pts"], "clock": item["clock"], "state": "watch", "level": "watch", "seg": seg, "direction": direction, "gap": round(gap, 1), "gap_book": round(gap_row, 1),
             "threshold": thr, "ours": round(float(item["ours"]), 1), "line": float(row["line"]), "primary": book, "book_key": row.get("book"), "line_age_s": lage, "ours_age_s": round(float(oage)), "fanatics": None, "alt": None,
             "title": f"{lead} ({direction}), {score}, {item['clock']}", "parts": parts, "record": rec, "detail": f"{book} {line_s}{price_txt}, {chk}; our number {float(oage):.0f} s old. {rec}{detail_add}",
             "text": text, "link": f"/ask?league={item['league']}&game={item['id']}", "status": "open"}
