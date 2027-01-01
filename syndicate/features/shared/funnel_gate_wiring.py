@@ -1,4 +1,4 @@
-"""The one-line hook the cheat-sheet build calls to stamp the funnel gate on a sheet. DEFAULT OFF (SYNDICATE_FUNNEL_GATE), display only.
+"""The one-line hook the cheat-sheet build calls to stamp the funnel gate on a sheet. DEFAULT OFF (switch file <data_root>/scenario/funnel_gate.json {"on": true}, read at each build; missing or unreadable = off), display only.
 
     from syndicate.features.shared.funnel_gate_wiring import stamp_sheet
     stamp_sheet(sheet, "nba", data_root)            # after the rows are built; returns stage counts, {} when off or nothing to do
@@ -59,7 +59,7 @@ def _nba_lines(data_root: str | os.PathLike[str], date: str) -> dict[tuple[str, 
 
 
 def stamp_sheet(sheet: dict[str, Any], sport: str, data_root: str | os.PathLike[str], extras_dir: str | os.PathLike[str] | None = None) -> dict[str, int]:
-    if not fg.enabled():
+    if not fg.enabled(data_root):
         return {}
     rows = [r for r in (sheet.get("rows") or []) if str(r.get("side") or "").lower() in ("over", "under")]
     if not rows:

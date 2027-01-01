@@ -29,7 +29,17 @@ STEADY_MINUTES = 1.0
 STEADY_SNAP = 0.03
 
 
-def enabled() -> bool:
+SWITCH_FILE = Path("scenario") / "funnel_gate.json"
+
+
+def enabled(root: str | os.PathLike[str] | None = None) -> bool:
+    """With a data root: the file `<root>/scenario/funnel_gate.json` (`{"on": true}`), read at each build; missing or unreadable means off.
+    Without one: the environment switch (tests, scripts)."""
+    if root is not None:
+        try:
+            return json.loads((Path(root) / SWITCH_FILE).read_text(encoding="utf-8")).get("on") is True
+        except (OSError, ValueError, AttributeError):
+            return False
     return str(os.environ.get(ENV_SWITCH) or "").strip().lower() in {"1", "on", "true", "yes"}
 
 
