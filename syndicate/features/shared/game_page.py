@@ -277,6 +277,32 @@ def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, 
     return out
 
 
+BIG_GAP_POINTS = {"nba": 7.0, "ncaab": 7.0, "wncaab": 7.0}
+
+
+def big_gap_note(sport: str, ours: Mapping[str, Any], table: list[dict[str, Any]]) -> str | None:
+    """A warning under the tiles when our number sits far from Fanatics' (7+ points in basketball; football has its own from the football card). It says what the gap is and that a gap alone is
+    not a reason to bet; it claims no record, since none is measured for live lines by situation yet."""
+    lim = BIG_GAP_POINTS.get(sport)
+    if lim is None or not ours.get("available"):
+        return None
+    fan = {r["market"]: r["fanatics"] for r in table}
+    bits = []
+    sp, q = ours.get("spread"), fan.get("spread")
+    if sp and q and q.get("line") is not None:
+        d = abs(float(sp["home_margin"]) + float(q["line"]))
+        if d >= lim:
+            bits.append(f"our margin is {d:.1f} points from Fanatics'")
+    tt, q = ours.get("total"), fan.get("total")
+    if tt and q and q.get("line") is not None:
+        d = abs(float(tt["value"]) - float(q["line"]))
+        if d >= lim:
+            bits.append(f"our total is {d:.1f} points from Fanatics'")
+    if not bits:
+        return None
+    return "A big gap: " + " and ".join(bits) + ". A gap alone is not a reason to bet: the book may know something we do not (an injury, a lineup, a hot hand), and we have no live record by situation yet."
+
+
 def hero_tiles(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Our number as the page's hero for a game before it starts: the projected final, then margin / total / win chance, each beside Fanatics' line and the gap when there is one.
     Built from the same `ours` the lines table uses, so the two cannot disagree. None when we have no number (the page then shows nothing in its place)."""
@@ -537,8 +563,11 @@ def next_drive(sport: str, game: Mapping[str, Any], lines: Mapping[str, Any] | N
     elif sport in ("ncaab", "wncaab"):
         ml = _mins_left(game, 2, 20) if sport == "ncaab" else _mins_left(game, 4, 10)
         out["head"] = f"Next few possessions · {game.get('detail') or ''}".strip(" ·")
-        if ml is not None:
-            facts.append(f"About {ml * COLLEGE_BASKETBALL_POSS_PER_TEAM_MIN:.0f} possessions left for each team (about 68 per 40 minutes; assumption, not this game's pace).")
+        pace = game.get("pace")
+        if ml is not None and pace:
+            facts.append(f"About {ml * pace['game'] / 40:.0f} possessions left for each team: our ratings have {away} at {pace['away']:g} and {home} at {pace['home']:g} possessions per 40 minutes (league average {pace['league']:g}), so we expect about {pace['game']:g} in this game.")
+        elif ml is not None:
+            facts.append(f"About {ml * COLLEGE_BASKETBALL_POSS_PER_TEAM_MIN:.0f} possessions left for each team (about 68 per 40 minutes; a league average, not this game's pace: no team pace for it yet).")
         facts.append(f"Margin now: {away if a > h else home} by {abs(a - h)}." if a != h else "Tied.")
         if total is not None:
             facts.append(f"The game has {pts} points; the total line is {total:g}.")
@@ -872,7 +901,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         return {"available": False, "why": card.get("why") or "That game is not on the board right now."}
     g = card["game"]
     raw = next((x for x in (slate._board_file(root, sport).get("games") or []) if str(x.get("id")) == str(eid)), {})
-    g = {**g, "league_slug": sport, "period": raw.get("period"), "clock": raw.get("clock"), "situation": raw.get("situation") or {}, "plays": raw.get("plays")}
+    g = {**g, "league_slug": sport, "period": raw.get("period"), "clock": raw.get("clock"), "situation": raw.get("situation") or {}, "plays": raw.get("plays"), "pace": college_pace(sport, raw)}
     table = lines_table(g)
     ours = our_numbers(g, projections)
     if ours.get("sim_ran"):
@@ -907,7 +936,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         from syndicate.features.shared import game_page_college as GC
         record_box = GC.summary(root, sport) or None          # whichever sports the evaluation owner's file has; a sport that is not there yet shows no box
     shown = [r for r in table if r["fanatics"] or r["other"] or ours.get(r["market"])]
-    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "college": college, "avail": avail, "record_box": record_box, "lines_shown": shown, "hero": hero_tiles({**g, "status": g["status"]}, ours, table), "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
+    return {"available": True, "odds_event": raw.get("odds_event"), "pregame_read": pr, "pace": g.get("pace"), "college": college, "gap_note": big_gap_note(sport, ours, table), "avail": avail, "record_box": record_box, "lines_shown": shown, "hero": hero_tiles({**g, "status": g["status"]}, ours, table), "read_split": with_reason(split_read(list((pr or {}).get("sentences") or []), g.get("start")), sport_reasons(root, _slate_date(raw.get("start")), g, table), reason_line(pr)), "records": raw.get("records") or {}, "news": pick_news(raw.get("news") or [], raw.get("home_id"), raw.get("away_id"), TITLES[sport] if sport != "ncaaf" else "league"), "started_waiting": g["status"] == "pre" and _started(raw.get("start"), now), "box": box, "box_pending": g["status"] != "pre" and not box, "teams": players_and_ratings(pr, g.get("away"), g.get("home"), {"away": (raw.get("roster") or {}).get("away"), "home": (raw.get("roster") or {}).get("home")}), "sport": sport, "title": TITLES[sport], "id": str(eid), "status": g["status"], "away": g.get("away"), "home": g.get("home"), "away_short": _abbr(g.get("away")), "home_short": _abbr(g.get("home")), "away_code": ((pr or {}).get("away") or {}).get("code") or raw.get("away_abbr") or _abbr(g.get("away"))[:3].upper(),
             "home_code": ((pr or {}).get("home") or {}).get("code") or raw.get("home_abbr") or _abbr(g.get("home"))[:3].upper(),
             "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"), "start": g.get("start"), "start_label": start_label(g.get("start")), "words": clock_words(g),
             "lines": table, "has_lines": any(r["fanatics"] or r["other"] for r in table), "ours": ours, "read": read_cards(g, ours, table), "next_drive": next_drive(sport, g, cur), "next_title": {"nba": "Next possessions", "ncaab": "Next possessions", "wncaab": "Next possessions", "wnba": "Next possessions", "nhl": "Next few minutes"}.get(sport, "Next drive"), "momentum": mom,
@@ -920,6 +949,26 @@ def _started(start: Any, now: float) -> bool:
         return datetime.fromisoformat(str(start).replace("Z", "+00:00")).timestamp() <= now
     except ValueError:
         return False
+
+
+def college_pace(sport: str, raw: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Each team's own tempo from the ratings table the college sim uses (`live_team_model.table_for_game`, possessions per 40 minutes), and the pace this pairing implies
+    (tempo_home x tempo_away / league tempo, the sim's own formula). None when there is no table or either team is missing: the page then says the league average is an assumption."""
+    if sport not in ("ncaab", "wncaab") or not raw.get("home_id") or not raw.get("away_id"):
+        return None
+    try:
+        import datetime as _dt
+
+        from syndicate.features.ncaab import live_team_model as LT
+
+        day = _dt.date.fromisoformat(_slate_date(raw.get("start")))
+        table = LT.table_for_game(day, dirs=LT.ratings_dirs("wncaab" if sport == "wncaab" else "ncaab"))
+        home, away = table.teams.get(str(raw["home_id"])), table.teams.get(str(raw["away_id"]))
+        if home is None or away is None:
+            return None
+        return {"home": round(home.tempo, 1), "away": round(away.tempo, 1), "league": round(table.league_tempo, 1), "game": round(home.tempo * away.tempo / table.league_tempo, 1), "as_of": str(table.as_of)}
+    except Exception:  # noqa: BLE001 - a table that is missing or odd leaves the league-average wording
+        return None
 
 
 def _slate_date(start: Any) -> str:

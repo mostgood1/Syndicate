@@ -71,7 +71,7 @@
       <div class="card"><table><tr><th></th>{% for p in g.shape_periods %}<th>{{ p.label }}</th>{% endfor %}</tr>
         <tr><td>{{ g.away_short }}</td>{% for p in g.shape_periods %}<td>{{ '%.1f' % p.away }}</td>{% endfor %}</tr>
         <tr><td>{{ g.home_short }}</td>{% for p in g.shape_periods %}<td>{{ '%.1f' % p.home }}</td>{% endfor %}</tr></table>
-        {% if g.status != 'pre' %}<div class="note">So far: {{ g.away_short }} {{ g.away_pts }}, {{ g.home_short }} {{ g.home_pts }} ({{ g.words }}).</div>{% endif %}</div>{% endif %}
+        {% if g.pace %}<div class="note">Expected pace: about {{ g.pace.game }} possessions a team in 40 minutes ({{ g.away_short }} {{ g.pace.away }}, {{ g.home_short }} {{ g.pace.home }}, league average {{ g.pace.league }}).</div>{% endif %}{% if g.status != 'pre' %}<div class="note">So far: {{ g.away_short }} {{ g.away_pts }}, {{ g.home_short }} {{ g.home_pts }} ({{ g.words }}).</div>{% endif %}</div>{% endif %}
 {% endmacro %}
   {% macro college_block(g, part) %}{% set c = g.college %}{% if c and c.card %}{% if part == 'top' %}
       {% set hr = c.hero %}
@@ -112,6 +112,7 @@
       <div class="card" style="padding:16px">
         {% if g.hero.score %}<div style="font-size:26px;font-weight:800;margin-bottom:12px">{{ g.hero.score }} <small style="font-size:13px;font-weight:400;color:var(--muted)">our projected final</small></div>{% endif %}
         <div class="tiles">{% for tl in g.hero.tiles %}<div class="tile"><div class="th">{{ tl.h }}</div><div class="tb">{{ tl.big }}</div>{% if tl.sub %}<div class="ts">{{ tl.sub }}</div>{% endif %}{% if tl.book %}<div class="ts fan {{ 'stale' if tl.stale }}">{{ 'Fanatics last seen' if tl.stale else 'Fanatics' }}: {{ tl.book }}</div><div class="ts">{{ tl.age }} ago{{ ' · old' if tl.stale }}</div>{% endif %}{% if tl.gap %}<div class="ts">{{ tl.gap }}</div>{% endif %}</div>{% endfor %}</div>
+        {% if g.gap_note %}<div class="warn">{{ g.gap_note }}</div>{% endif %}
       </div>
       {% endif %}
       {% if g.status == 'pre' %}{{ shape_block(g) }}{% endif %}
@@ -123,6 +124,7 @@
           {% for key, title in (('spread','Margin'),('total','Total')) %}{% set ov = o[key] %}{% if ov %}{% set row = (g.lines|selectattr('market','equalto',key)|first) %}<div class="tile"><div class="th">{{ title }}</div><div class="tb">{{ (ov.short ~ ' by ' ~ ov.margin) if key == 'spread' and ov.margin else ('Even' if key == 'spread' else ov.text) }}</div>{% if row.fanatics %}<div class="ts fan {{ 'stale' if row.fanatics.stale }}">Fanatics {{ 'last seen' if row.fanatics.stale else 'now' }}: {{ row.fanatics.text }}</div><div class="ts">{{ row.fanatics.age }} ago{{ ' · old' if row.fanatics.stale }}</div>{% endif %}</div>{% endif %}{% endfor %}
           {% if o.ml %}<div class="tile"><div class="th">Win chance</div><div class="tb">{{ (o.ml.prob * 100)|round|int }}%</div><div class="ts">{{ o.ml.short }}</div></div>{% endif %}
         </div>
+        {% if g.gap_note %}<div class="warn">{{ g.gap_note }}</div>{% endif %}
       </div>
       {% endif %}
       {% if g.status == 'live' %}{{ shape_block(g) }}{% endif %}
@@ -162,7 +164,7 @@
 
 
       {% endif %}
-      {% if g.status != 'pre' %}
+      {% if g.status != 'pre' and g.momentum.available %}
       <h2>Momentum <small>{{ g.momentum.label or 'Describes the game so far; not a prediction' }}</small></h2>
       <div class="card">{% if g.momentum.available and g.momentum.margins %}
         <div class="row"><div><b>{{ g.momentum.head }}</b></div></div>
@@ -189,11 +191,11 @@
       <h2>Players <small>by minutes{% if g.teams.away.checked and g.teams.home.checked %}, checked against ESPN's list{% else %}, from our sim file{% endif %}</small></h2>
       <div class="card">{% for side in ['away','home'] %}{% set t = g.teams[side] %}<div class="row"><div><b>{{ g[side] }}</b>{% for p in t.top %}<span class="sub">{{ p.name }} · {{ p.text }}</span>{% endfor %}</div></div>{% endfor %}</div>
       {% endif %}
-      {% set has_info = g.records.away or g.records.home or g.box_pending or g.box or g.news or (g.college and g.college.weather) or g.avail %}
+      {% set has_info = g.records.away or g.records.home or g.box or g.news or (g.college and g.college.weather) or g.avail %}
       {% if has_info %}<h2>Game info</h2>
       <div class="card" style="padding:10px 16px">
         {% if g.records.away or g.records.home %}<div class="row"><div><b>Standings</b>{% for side in ['away','home'] %}{% set r = g.records[side] %}{% if r %}<span class="sub">{{ g[side + '_short'] }} {{ r.overall }}{% if r.streak %} · {{ r.streak }}{% endif %}{% if r.last10 %} · last 10: {{ r.last10 }}{% endif %}{% if r.seed %} · seed {{ r.seed }}{% endif %}</span>{% endif %}{% endfor %}</div></div>{% endif %}
-        {% if g.box_pending %}<div class="row"><div><b>Box score</b><div class="note">Box score has not reached this page yet.</div></div></div>{% endif %}{% if g.box %}<div class="row"><div><b>Box score</b><table style="margin-top:6px"><tr><th></th><th>{{ g.away_code }}</th><th>{{ g.home_code }}</th></tr>{% for r in g.box %}<tr><td>{{ r.label }}</td><td>{{ r.away }}</td><td>{{ r.home }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+        {% if g.box %}<div class="row"><div><b>Box score</b><table style="margin-top:6px"><tr><th></th><th>{{ g.away_code }}</th><th>{{ g.home_code }}</th></tr>{% for r in g.box %}<tr><td>{{ r.label }}</td><td>{{ r.away }}</td><td>{{ r.home }}</td></tr>{% endfor %}</table></div></div>{% endif %}
         {% if g.news %}<div class="row"><div><b>News</b>{% for n in g.news %}<span class="sub">{% if n.label %}{{ n.label }}: {% endif %}<a href="{{ n.link }}" rel="noopener" style="color:var(--teal)">{{ n.headline }}</a> · ESPN</span>{% endfor %}</div></div>{% endif %}
         {% if g.college %}{% set c = g.college %}{% if c.weather %}<div class="row"><div><b>Weather</b><span class="sub">{% if c.weather.venue %}{{ c.weather.venue }}: {% endif %}{{ c.weather.text }}{% if c.weather.short %}. {{ c.weather.short }}{% endif %}</span>{% if c.weather.at %}<div class="note">Forecast collected {{ c.weather.at }}.</div>{% endif %}</div></div>{% endif %}
         {% elif g.avail %}<h3 style="margin:10px 0 0;font-size:14px">Who is out</h3>{{ avail_teams(g.avail) }}{% endif %}

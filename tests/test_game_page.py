@@ -457,3 +457,25 @@ def test_womens_college_basketball_has_a_page_with_quarters_and_its_own_title(tm
     F.write_board(tmp_path, "wncaab", [g])
     page = gp.build("wncaab", "401000001", tmp_path, now=F.NOW)
     assert page["available"] and page["title"] == "Women's college basketball" and page["avail"] is None
+
+
+def test_big_gap_note_only_at_seven_points_and_never_claims_a_record():
+    ours = {"available": True, "spread": {"home_margin": 5.0}, "total": {"value": 150.0}}
+    table = [{"market": "spread", "fanatics": {"line": 4.0}}, {"market": "total", "fanatics": {"line": 140.0}}]      # book has the home side a 4-point underdog: gap 9; total gap 10
+    n = gp.big_gap_note("nba", ours, table)
+    assert "our margin is 9.0 points" in n and "our total is 10.0 points" in n and "not a reason to bet" in n and "record" in n
+    assert gp.big_gap_note("nba", {**ours, "spread": {"home_margin": -3.0}, "total": {"value": 141.0}}, table) is None
+    assert gp.big_gap_note("nhl", ours, table) is None
+
+
+def test_college_pace_uses_each_teams_own_tempo_and_the_sims_formula(monkeypatch):
+    import types
+
+    from syndicate.features.ncaab import live_team_model as LT
+
+    table = types.SimpleNamespace(teams={"1": types.SimpleNamespace(tempo=70.0), "2": types.SimpleNamespace(tempo=64.0)}, league_tempo=67.0, as_of="2026-12-30")
+    monkeypatch.setattr(LT, "table_for_game", lambda day, dirs=None: table)
+    monkeypatch.setattr(LT, "ratings_dirs", lambda league="ncaab": [])
+    p = gp.college_pace("ncaab", {"home_id": "1", "away_id": "2", "start": "2027-01-01T01:00:00Z"})
+    assert p == {"home": 70.0, "away": 64.0, "league": 67.0, "game": round(70.0 * 64.0 / 67.0, 1), "as_of": "2026-12-30"}
+    assert gp.college_pace("ncaab", {"home_id": "1", "away_id": "9", "start": "2027-01-01T01:00:00Z"}) is None and gp.college_pace("nba", {"home_id": "1", "away_id": "2"}) is None
