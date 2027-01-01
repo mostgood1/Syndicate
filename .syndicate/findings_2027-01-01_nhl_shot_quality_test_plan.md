@@ -35,3 +35,23 @@ Each headline cell is split by: back-to-back (team played the previous day vs no
 
 ## What a load would be
 A display or pricing layer reading the tables at request time is a separate, later decision (betting change: yes if it alters which bets are placed, sized or held, which restarts the scale-up gate count). This file proposes nothing until the holdout is read.
+
+## CHOOSE-window results and frozen choices (2027-01-01, before the holdout was requested)
+
+Fit 2026-10-07..11-14, scored on 2026-11-15..12-13. d = Brier(new) - Brier(base); negative = new better. Rows with no base value are dropped for that base. Penalty grid {0.1,1,10,100}; the pick is the best CHOOSE d. Most picks sit at the top of the grid (100): shrinking to zero was preferred, which is itself a sign there is little signal. The grid was not widened (it was frozen in the plan's code).
+
+| market | base | set | pen | rows | games | d Brier [CI95] | d log loss |
+|---|---|---|---|---|---|---|---|
+| sog | mp | A | 100 | 3783 | 195 | +0.00158 [+0.00078, +0.00242] | +0.00375 |
+| sog | fp | A | 100 | 3982 | 195 | +0.00048 [-0.00008, +0.00107] | +0.00098 |
+| goals | mp | B | 100 | 6652 | 194 | -0.00002 [-0.00023, +0.00019] | +0.00002 |
+| goals | fp | A | 100 | 8615 | 195 | -0.00002 [-0.00015, +0.00010] | -0.00042 |
+| points | mp | A | 100 | 3870 | 195 | -0.00109 [-0.00262, +0.00033] | -0.00245 |
+| points | fp | B | 100 | 3904 | 195 | -0.00004 [-0.00122, +0.00115] | -0.00012 |
+| total | mp | B | 100 | 174 | 162 | +0.00348 [-0.00076, +0.00780] | +0.00702 |
+| total | fp | B | 100 | 420 | 195 | +0.00374 [-0.00327, +0.01015] | +0.00745 |
+
+Team totals: the recorder carries no team-total rows at all, so that headline cell is not testable from recorded data. Game totals: 174 rows with our model and 420 with the market only on CHOOSE (about one game total per game), so that cell is underpowered whatever it shows.
+Goalie-confirmed split: not testable (the tables carry no as-of-row-time goalie state). Situation results on CHOOSE are in the run output; the headline reading is on the holdout.
+
+FROZEN: code at the commit that carries this section (, ), picks in the table above. The holdout is requested next and run ONCE.
