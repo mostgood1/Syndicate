@@ -219,6 +219,142 @@
     "current": "stated single definition of a pick (layer2_board._stamp_suggested) re-derived by about 8 other paths; realised return about zero: -0.7% [-2.9, +1.3] on 24.5k graded picks 10-14..12-23",
     "proposed": "Suggested earns Watch, never Opportunity or Place, until its registered first-3-hours read (2027-01-26) says otherwise."
    }
+  },
+  "sport_reason_score": {
+   "registered": "2026-12-31, before the score counts were run (weights suggested by the coordinator; Amyn: 'all of this data should matter')",
+   "module": "syndicate/features/shared/sport_reason.py",
+   "status": "starting guess; refit on a fixed schedule from past data with games held out, testing each kind for what it adds beyond the closing line; never refit after a good or bad night",
+   "weights": {"role": 1.0, "matchup": 1.0, "teammates_out": 0.75, "line_history": 0.75, "script": 0.75, "history": 0.5, "rest_travel": 0.5, "weather": 0.5, "one_on_one": 0.5, "number": 0.5},
+   "rule": "score = sum of (+1 for, -1 against, 0 neutral) x weight; a kind with no measured fact is a gap, not zero. watch: guard and score >= 1.0. opportunity: guard, score >= 2.0 and a price our own number clears. guard: neither role nor matchup argues against the play. Overlap: history counts only what role does not already use (meetings with tonight's opponent). A number that grades worse than the books cannot count for. Role needs minutes at or above his usual (over) or at or below (under).",
+   "strict_rule_kept": "sport_reason_rule stays as the comparison log"
+  },
+  "sport_reason_score_fitted": {
+   "registered": "2026-12-31, after the NBA fit (plan c3d68dcf7 before results, weights frozen 36acaac07 before the holdout); coordinator decision to record it default off",
+   "scope": "NBA props only",
+   "label": "fitted, NBA props, 12-31",
+   "enabled": false,
+   "weights": {"line_history": 1.0, "role": 0.0, "matchup": 0.0, "teammates_out": 0.0, "script": 0.0, "rest_travel": 0.0, "history": 0.5, "number": 0.5, "weather": 0.5, "one_on_one": 0.5},
+   "unfit": ["history", "number", "weather", "one_on_one"],
+   "evidence": "training 37,022 plays: line_history +2.7 points over the consensus chance, Holm p .027; holdout 12-14 to 12-30: +2.5, p .068; return at DraftKings negative, best price about 0%. Others did not add beyond the price.",
+   "display": "every fact stays visible on every play; kinds with weight 0 are labelled context",
+   "gates": "no gate reads this entry; with it NBA props cannot reach Opportunity on reasons alone (max score 1.5)"
+  },
+  "sport_reason_score_fitted_nhl": {
+   "registered": "2026-12-31, after the NHL fit (plan 40c8ba505 before the table was opened, weights frozen 0b125bc27 before the holdout)",
+   "scope": "NHL props only",
+   "label": "fitted, NHL props, 12-31",
+   "enabled": false,
+   "weights": {"role": 1.0, "matchup": 0.0, "script": 0.0, "rest_travel": 0.0, "line_history": 0.0, "history": 0.5, "number": 0.5, "weather": 0.5, "one_on_one": 0.5},
+   "untestable": ["teammates_out", "power_play"],
+   "unfit": ["history", "number", "weather", "one_on_one"],
+   "evidence": "training 42,285 plays: role +2.5 points over the consensus chance (Holm <.001); holdout 12-14 to 12-30, 7,257 plays: role +4.1, p .001, return +1.5% at DraftKings and +3.1% at the best price. line_history unders (primary) failed on training (-2.6), +8.6 on 85 holdout plays: open.",
+   "display": "every fact stays visible; kinds with weight 0 are labelled context",
+   "gates": "no gate reads this entry; with it NHL props reach Watch on role alone (score 1.0) and Opportunity needs a second weighted kind"
+  },
+  "sport_reason_score_combined_nba": {
+   "registered": "2027-01-01, plan section 'ONE combined score per sport' written before any outcome was read",
+   "scope": "NBA props only",
+   "label": "combined, NBA props, 1-1",
+   "enabled": false,
+   "weights": {
+    "role": 0.000703,
+    "matchup": 0.0,
+    "teammates_out": 0.000185,
+    "script": 0.0,
+    "rest_travel": 0.000188,
+    "line_history": 0.000596,
+    "history_hit": 0.000936,
+    "history_l10": 0.001647,
+    "history_opp": 0.0,
+    "matchup_pos": 0.000486
+   },
+   "weights_note": "non-negative ridge weights fitted by blocked cross-validation on the training dates (lambda 3000 per 1,000 plays, one-SE rule); only the ranking of the sum matters, the scale does not; top fifth of |score| = the test set",
+   "evidence": "training 37,022 plays: top fifth of out-of-fold scores 6,352 plays, added +1.33 [-0.26,+2.99], one-sided p .049 (PASS by the registered rule), but price-matched +0.05 [-1.55,+1.78] p .49 and DK -4.6% / best -1.9%; without line_history +1.34, p .070; 93% overlap. Forward holdout from 2027-01-01 not yet read.",
+   "display": "not shown; no gate reads this entry",
+   "gates": "none: recorded default off, read once on games from 2027-01-01 before anything may use it"
+  },
+  "sport_reason_score_combined_nhl": {
+   "registered": "2027-01-01, plan section 'ONE combined score per sport' written before any outcome was read",
+   "scope": "NHL props only",
+   "label": "combined, NHL props, 1-1",
+   "enabled": false,
+   "weights": {
+    "role": 0.001478,
+    "matchup": 0.000331,
+    "script": 0.0,
+    "rest_travel": 0.000882,
+    "line_history": 2.9e-05,
+    "history_hit": 0.001812
+   },
+   "weights_note": "non-negative ridge weights fitted by blocked cross-validation on the training dates (lambda 3000 per 1,000 plays, one-SE rule); only the ranking of the sum matters, the scale does not; top fifth of |score| = the test set",
+   "evidence": "training 42,285 plays: top fifth 8,069 plays, added +2.98 [+1.79,+4.17], p <.001 (PASS), price-matched +1.21 [+0.04,+2.43] p .025, DK -2.9% / best -1.4%; identical without line_history (its weight is 0). Forward holdout not yet read.",
+   "display": "not shown; no gate reads this entry",
+   "gates": "none: recorded default off, read once on games from 2027-01-01 before anything may use it"
+  },
+  "sport_reason_score_combined_nfl": {
+   "registered": "2027-01-01, plan section 'ONE combined score per sport' written before any outcome was read",
+   "scope": "NFL props only",
+   "label": "combined, NFL props, 1-1",
+   "enabled": false,
+   "weights": {
+    "role": 0.00022,
+    "matchup": 0.001091,
+    "script": 0.0,
+    "rest_travel": 6.6e-05,
+    "line_history": 0.001706,
+    "history_hit": 0.001636
+   },
+   "weights_note": "non-negative ridge weights fitted by blocked cross-validation on the training dates (lambda 3000 per 1,000 plays, one-SE rule); only the ranking of the sum matters, the scale does not; top fifth of |score| = the test set",
+   "evidence": "training 6,598 plays: top fifth 1,294 plays, added +1.32 [-2.28,+4.79], p .23 (CAN'T TELL), price-matched -0.07; without line_history -0.19. Forward holdout not yet read.",
+   "display": "not shown; no gate reads this entry",
+   "gates": "none: recorded default off, read once on games from 2027-01-01 before anything may use it"
+  },
+  "funnel_gate": {
+   "registered": "2026-12-31 18:17 CT, Amyn's card answer 'Only reasons that tested well' (relayed by the coordinator)",
+   "module": "syndicate/features/shared/funnel_gate.py",
+   "enabled": false,
+   "display_only": "nothing that places, sizes or gates an order reads this entry",
+   "watch": ["nhl_role", "nfl_line_jump_under"],
+   "opportunity": "Watch plus our shrunk chance (p_posterior) clears the price at Fanatics, else DraftKings, else the best book, in a market not graded worse than the books. Capped at Watch where the reason says so (NFL early lead).",
+   "place": "only when the reason's forward test is marked passed below; none is",
+   "blowout_unders": "keep their current stage (this gate does not touch them)",
+   "reasons": {
+    "nba_line_jump_under": {"sport": "nba", "kind": "line_history", "label": "His line jumped above his last five games and his minutes are steady (under)", "stage_cap": "opportunity", "lifts": false, "forward_test": {"status": "running", "from": "2027-01-01", "minimum": "600 plays over 60 games", "primary": true},
+     "track": "NOT LIFTING A PLAY (2027-01-01 audit): at the same price (same market, line, side and chance bucket) the training edge is +1.3 (interval -3.5 to +5.7), not separable from the price mix, and the later games read -2.0. Kept as shown context; the forward test keeps running. Earlier reading: NBA, 37,022 training plays: unders after a line jump added +4.6 points over the market chance (+3.0 after removing the general under bias, not separable from noise once corrected); all line jumps +2.7 train, +2.5 holdout (p .07), return at DraftKings about 0, best price about +0.5%."},
+    "nhl_role": {"sport": "nhl", "kind": "role", "label": "His ice time is moving the play's way (more than usual for an over, less for an under)", "markets": ["GOALS", "ASSISTS", "POINTS"], "stage_cap": "opportunity", "forward_test": {"status": "running", "from": "2027-01-01", "minimum": "1,500 plays over 100 games", "primary": true},
+     "track": "NHL, 42,285 training plays: +1.2 points over the market chance at the same price (market, line, side and chance bucket; +2.9 before matching), not proven: the later games already read (+4.3) are not new proof. +2.5 (+1.3 at the same price) in the first fit, return +1.5% at DraftKings and +3.1% at the best price; about half of it sits in 10 players. Shots on goal showed nothing and stay context."},
+    "nfl_line_jump_under": {"sport": "nfl", "kind": "line_history", "label": "His line jumped above his last five games and his snap share is steady (under): early lead", "stage_cap": "watch", "early_lead": true, "forward_test": {"status": "registered", "from": "2027-01-02", "minimum": "150 plays over 40 games", "primary": true},
+     "track": "NFL early lead: +6.2 points on 440 training plays (price-matched +4.7), not confirmed: the 33-game holdout could only see effects above +17 (83 plays, +4.8)."}
+   },
+   "context_tracks": {
+    "nba": {"role": "tested: +1.4 train, -1.5 holdout: no edge beyond the price", "matchup": "tested: -0.2 train (team level only): no edge", "teammates_out": "tested: +1.3 on 47 games, -0.5 holdout: too few games", "script": "tested: +1.3 train (Holm .12), +1.5 holdout: not confirmed", "rest_travel": "tested: +0.2 train: no edge", "line_history": "tested: see the line-jump reason", "history": "not tested against opponent form; hit rate at the line +1.2 train, 0.0 holdout", "number": "no past values of our number: untested", "weather": "no NBA feed", "one_on_one": "no feed"},
+    "nhl": {"role": "tested: the fitted reason", "matchup": "tested: +0.2 train, -2.9 holdout: no edge", "teammates_out": "untestable: with/without filled on 2.6% of rows", "script": "tested: -0.3 train: no edge", "rest_travel": "tested: +0.7 train: no edge", "line_history": "tested: primary failed on training, +8.6 on 85 holdout plays: open", "history": "hit rate at the line +2.1 train, +1.3 holdout: not separable", "number": "no past values of our number: untested", "weather": "no feed", "one_on_one": "no feed"},
+    "nfl": {"role": "tested: +1.0 on 381 plays: can't tell", "matchup": "tested: +0.7 train, +5.1 holdout (p .02): unconfirmed", "teammates_out": "untestable: no with/without columns", "script": "untestable: almost no blowout snap history", "rest_travel": "tested: +0.1 train: no edge", "line_history": "tested: the early-lead reason", "history": "hit rate at the line +1.6 train, -2.2 holdout", "number": "no past values of our number: untested", "weather": "not decision-time in the past data: untested", "one_on_one": "no feed"}
+   }
+  },
+  "sport_reason_rule": {
+   "registered": "2026-12-31, BEFORE any count was run (Bet scoring owner; Amyn: 'this is EXACTLY the logic all these plays need')",
+   "module": "syndicate/features/shared/sport_reason.py",
+   "facts": "{kind: role|matchup|script|line_history|history|against|number, stance: for|against|neutral, label, value, n}; any fact with stance against shows under 'Against it'",
+   "side_supported": "True only when at least two of role, matchup, script and line_history support the side AND neither role nor matchup argues against it. False when that is not met but at least two of the four have data. None when fewer than two have data. Absent input is unknown, never zero.",
+   "never_counted": "history (L5/L10/L20, vs tonight's opponent; hit rates are already in the price) and number (our chance vs the market and how the market graded). History may count for a stat only after a past-data test shows it adds beyond the line.",
+   "thresholds": {
+    "role_margin_of_line": 0.15,
+    "line_move_vs_previous": 0.25,
+    "dvp_top_rank_of_32": 8,
+    "big_spread": 7,
+    "small_spread": 3
+   },
+   "worst_price": "the price at which the market's own fair chance still leaves a 2% edge; our number shown beside, never loosening it; no worst line until a distribution is stored",
+   "same_bet_groups": "plays sharing game, team and kind of volume (run or pass) are one group, 'pick one', and count once in any tally",
+   "forward_paper_test": {
+    "set_before_grading": true,
+    "min_graded_plays_per_sport_and_kind": 60,
+    "min_distinct_games": 20,
+    "log": "every play that passes, first-sighting price, tagged with the kinds that supported it; graded by kind (role, matchup, script, line_history) separately",
+    "record": "percentages only, no stakes"
+   },
+   "display_only": true
   }
  },
  "rules": [

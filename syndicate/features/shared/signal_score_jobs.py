@@ -103,6 +103,8 @@ def lists_main(argv=None) -> int:
         lookup = lcc.lookup_from(lcc.load_latest(root, date))
     out = ssc.refresh_counts(date, now=now, reports_root=a.reports_root, data_root=root, live_chance=lookup)
     print(f"signal_score_job: {json.dumps({k: v for k, v in out.items() if k != 'totals'}, default=str)}", flush=True)
+    from syndicate.features.shared import funnel_stage_counts as fsc
+    print(f"signal_score_job: funnel {json.dumps(fsc.refresh(root, date, now), default=str)}", flush=True)     # the gate's own stages; off unless its switch file is on
     return 0
 
 

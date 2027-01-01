@@ -508,6 +508,8 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # Converter-SHAPED names that are not scalar prob<->odds converters. Each needs
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
+    # ADDED 2027-01-01 (bet scoring owner): display of the worst price still worth taking.
+    "syndicate/features/shared/sport_reason.py:_american": "decimal price in, American price out for the display of the worst price still worth taking on a reason row; no probability is derived from it",
     # ADDED 2026-12-25 (lane scenario-engine): ticket conversation, display and a stateless what-if only.
     "syndicate/features/scenario/hedge.py:american_of_dec": "decimal price in, American price out, for the hedge and cash-out arithmetic shown in the Ask conversation; no probability is derived from it",
     "syndicate/features/scenario/live_nba_talk.py:american_of": "decimal price in, American price out for display text in the live NBA ticket conversation; no probability is derived from it",
