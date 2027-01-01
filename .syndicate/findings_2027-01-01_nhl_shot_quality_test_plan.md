@@ -54,4 +54,4 @@ Fit 2026-10-07..11-14, scored on 2026-11-15..12-13. d = Brier(new) - Brier(base)
 Team totals: the recorder carries no team-total rows at all, so that headline cell is not testable from recorded data. Game totals: 174 rows with our model and 420 with the market only on CHOOSE (about one game total per game), so that cell is underpowered whatever it shows.
 Goalie-confirmed split: not testable (the tables carry no as-of-row-time goalie state). Situation results on CHOOSE are in the run output; the headline reading is on the holdout.
 
-FROZEN: code at the commit that carries this section (, ), picks in the table above. The holdout is requested next and run ONCE.
+FROZEN: code at the commit that carries this section (scripts/nhl_shot_quality_build.py and scripts/nhl_shot_quality_test.py), picks in the table above. The holdout is requested next and run ONCE.
