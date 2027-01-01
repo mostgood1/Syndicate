@@ -9,6 +9,8 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
+from syndicate.features.scenario import blowout_records as BR
+
 LEAD_MIN = 20
 CLOSE_LEAD = 18
 LEFT_MIN_S, LEFT_MAX_S = 180.0, 360.0
@@ -134,7 +136,8 @@ def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
     gap = (line - pts) / mins
     lines = [f"Fits at {name}: under {line:g} at {under:+d} ({gap:.1f} points a minute above the score; the rule needs {RATE_MIN:g}; last moved {int(r['age_s'])} s ago"
              + (f", checked {int(r['seen_age_s'])} s ago" if r.get("seen_age_s") is not None else "") + ").",
-             ALT_RECORD_STRONG if lead >= STRONG_LEAD else ALT_RECORD_WEAK, ALT_RECORD_NOTE, STAKE_STRONG if lead >= STRONG_LEAD else STAKE_WEAK]
+             *BR.lines("men", "other", "30+" if lead >= STRONG_LEAD else "20-29", "At the highest other sportsbook line (not Fanatics)", "30+" if lead >= STRONG_LEAD else "20 to 29",
+                       [ALT_RECORD_STRONG if lead >= STRONG_LEAD else ALT_RECORD_WEAK, ALT_RECORD_NOTE, STAKE_STRONG if lead >= STRONG_LEAD else STAKE_WEAK])]
     outlier = bool(others) and line - max(others) >= ALT_OUTLIER_PTS
     if outlier:
         lines.append(f"{name}'s total is {line - max(others):g} points above every other book's right now, so it may move soon. Check it before you act.")
@@ -218,7 +221,8 @@ def _flag(g: dict, fan: dict | None, now: float, others: list[dict] | None) -> d
     return {"state": "qualifies" if strong else "weaker",
             "title": "Blowout-under spot: qualifies at Fanatics" if strong else "Blowout-under spot, weaker (lead 20 to 29): not proven",
             "lines": [head, f"Fanatics total {float(line):g}, under {_int(under):+d} (last moved {int(age)} s ago" + (f", checked {int(seen)} s ago" if seen is not None else "") + f"): {gap:.1f} points a minute above the score (the rule needs {RATE_MIN:g}).",
-                      RECORD_STRONG if strong else RECORD_WEAK, STAKE_STRONG if strong else STAKE_WEAK, CHECK, "Display only: this never places a bet."]}
+                      *BR.lines("men", "fanatics", "30+" if strong else "20-29", "At Fanatics", "30+" if strong else "20 to 29", [RECORD_STRONG if strong else RECORD_WEAK, STAKE_STRONG if strong else STAKE_WEAK]),
+                      CHECK, "Display only: this never places a bet."]}
 
 
 # ---- Women's college: 4th quarter, 2:00 to 6:00 left, lead 20+, total at least 3.8 points a minute above the score, under -125 or better, line under 60 s old.
@@ -293,6 +297,6 @@ def flag_women(g: dict, rows: list[dict] | None, now: float | None = None) -> di
     out = {"state": "qualifies" if strong else "weaker", "book": nm, "line": line, "under": under, "age_s": r.get("age_s"), "seen_age_s": r.get("seen_age_s"),
            "title": f"Women's blowout-under spot: qualifies at {nm}" if strong else f"Women's blowout-under spot at {nm}, weaker (lead 20 to 29): not proven",
            "lines": [head, f"{nm} total {line:g}, under {under:+d} ({age}): {gap:.1f} points a minute above the score; the rule needs {W_RATE_MIN:g}.",
-                     W_RECORD_STRONG if strong else W_RECORD_WEAK, W_STAKE_STRONG if strong else W_STAKE_WEAK, W_NO_FANATICS,
+                     *BR.lines("women", "other", "30+" if strong else "20-29", "At the highest sportsbook line", "30+" if strong else "20 to 29", [W_RECORD_STRONG if strong else W_RECORD_WEAK, W_STAKE_STRONG if strong else W_STAKE_WEAK]), W_NO_FANATICS,
                      f"Check that your {nm} screen shows the same line and price. Display only: the app places no bet."]}
     return done(out)
