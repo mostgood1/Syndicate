@@ -256,3 +256,19 @@
 .sy-desk__l5h{font-weight:700;margin-top:4px}.sy-desk__l5{font-size:14px}
 .sy-desk__mktl>span:last-child{flex:1 1 60%}
 .sy-desk__note{font-size:14px;margin:2px 0;opacity:.9}
+
+/* table words never break mid-word; the bet form, Total/Spread and Full game sit on one row under the call, the bet button below the blocks */
+.sy-desk__tbl th,.sy-desk__tbl td{overflow-wrap:normal;word-break:normal;hyphens:none}
+.sy-desk__tbl tbody th{min-width:84px}.sy-desk__tbl--nw tbody th{min-width:56px;width:22%}.sy-desk__tbl--nw td:nth-child(3){white-space:normal}.sy-desk__org .sy-desk__facts{grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:4px 12px}.sy-desk__org .sy-desk__facts dd{margin:0;font-size:14px;font-weight:600}
+.sy-desk__facts dt,.sy-desk__facts dd{overflow-wrap:break-word}
+section.cp.sy-desk__orged{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px}
+section.cp.sy-desk__orged>*{flex:0 0 auto;width:100%;min-width:0;box-sizing:border-box;order:5}
+section.cp.sy-desk__orged>.sy-desk__orgtop{order:0}
+section.cp.sy-desk__orged>.cp-back{order:1}
+section.cp.sy-desk__orged>.cp-mkt,section.cp.sy-desk__orged>.cp-tabs{width:auto;order:2;margin:4px 0}
+section.cp.sy-desk__orged>.sy-desk__org{order:3}
+section.cp.sy-desk__orged>.cp-placed{order:4}
+section.cp.sy-desk__orged>.sy-desk__moreall{order:6}
+.sy-desk__blk .sy-desk__mktk{display:inline-block;min-width:7.5em;margin-right:6px}
+section.cp.sy-desk__orged>.cp-mkt,section.cp.sy-desk__orged>.cp-tabs{gap:6px}
+section.cp.sy-desk__orged .cp-mkt button,section.cp.sy-desk__orged .cp-tabs button{padding:0 14px}

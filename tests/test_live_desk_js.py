@@ -1036,9 +1036,9 @@ def test_the_opened_read_is_blocks_built_only_from_card_facts():
     assert b["header"]["away"].startswith("Drake") and b["header"]["homePts"] == 93
     assert b["call"]["kind"] == "wait"                                   # no bet listed by the desk: said as on paper
     assert [r["market"] for r in b["numbers"]] == ["Total"]               # an empty market is left out, never a row of dashes
-    assert b["numbers"][0]["ours"] == "176" and b["numbers"][0]["gap"] == "under by 2.5"
+    assert b["numbers"][0]["ours"] == "176" and b["numbers"][0]["gap"] == "2.5"
     assert b["range"].startswith("Our range for the final total: 168 to 183")
-    assert [x[0] for x in b["best"]] == ["Fanatics", "Best under", "Best over"] and b["best"][1][1] == "Caesars 179.5"
+    assert [x[0] for x in b["best"]] == ["Best under", "Best over"] and b["best"][0][1] == "Caesars 179.5"
     assert [t["name"][:5] for t in b["matchup"]["teams"]] == ["Drake", "Murra"]   # away first, like the header
     assert len(b["why"]) <= 3 and any("19 turnovers" in w for w in b["why"])
     assert b["pace"]["sentence"].startswith("On pace for about 178")
@@ -1100,6 +1100,6 @@ def test_lines_no_block_takes_are_shown_as_plain_text_never_dropped():
     women = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 3, "points": 3, "clock": "Q1 9:23", "segments": {"g": {"read": ["A at B: 0 to 3. Pace read only, not a bet call."], "ours": ["Both numbers lean under."], "books": [], "fanatics": None, "headline": {"ours": 139, "market": 163.5, "gap": 24.5, "side": None}}}}
     w = _node("d.readBlocks(%s,{})" % json.dumps(women))
     assert w["notes"] == ["Both numbers lean under.", "A at B: 0 to 3. Pace read only, not a bet call."]
-    assert w["numbers"][0]["gap"] == "24.5 apart"                            # never a side the card did not name
+    assert w["numbers"][0]["gap"] == "24.5"                            # never a side the card did not name
     none = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 0, "clock": "Q1 9:23", "segments": {"g": {}}}
     assert _node("d.readBlocks(%s,{})" % json.dumps(none))["numbers"] is None    # nothing to show: no row of dashes

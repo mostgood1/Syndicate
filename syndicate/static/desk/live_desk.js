@@ -133,7 +133,7 @@
   }
   function hside0(hl) { return hl.side || ""; }     // a side only when the card names one: a gap too big for the table is "no side called"
   function gapWords(hl, short) { var n = oneDec(Math.abs(num(hl.gap) != null ? num(hl.gap) : hl.ours - hl.market)); return hside0(hl) ? hside0(hl) + " by " + n : n + " apart" + (short ? "" : ", no side called"); }
-  function headName(n) { return shortTeam(n).replace(/\bState\b/, "St"); }     // table headings: "Murray St", "Drake"
+  function headName(n) { var h = shortTeam(n).replace(/\bState\b/, "St"), w = h.split(" "); return h.length > 12 && w.length > 1 ? (w[0].length <= 3 && w.length > 2 ? w[0] + " " + w[1] : w[0]) : h; }     // table headings: "Murray St", "Drake"
   function orderAwayHome(list, card) {      // Ask's text lists home first; the page reads away first, like the header
     if (!list || list.length !== 2 || !card.away) return list;
     var a = String(card.away), f = function (t) { return a.indexOf(t.name) === 0 || t.name.indexOf(a) === 0 || shortTeam(a) === shortTeam(t.name); };
@@ -188,7 +188,7 @@
       out.call = { kind: "nobet", text: "No bet on this game right now", facts: hl && hl.ours != null && hl.market != null ? [["On paper", "ours " + hl.ours + ", books " + hl.market + ", " + gapWords(hl)]] : [] };
     }
     // numbers: one row per market; a dash where we hold nothing
-    var rows = [], gapTxt = hl && hl.ours != null && hl.market != null ? gapWords(hl, true) : "";
+    var rows = [], gapTxt = hl && hl.ours != null && hl.market != null ? String(oneDec(Math.abs(num(hl.gap) != null ? num(hl.gap) : hl.ours - hl.market))) : "";
     if (fan || (hl && hl.ours != null)) rows.push({ market: "Total", fanatics: fan ? String(fan.line) : "", sub: fan ? "over " + money(fan.over) + ", under " + money(fan.under) : "", ours: hl && hl.ours != null ? String(hl.ours) : "", gap: gapTxt });
     var sp = card.spreads && card.spreads.g && card.spreads.g.fanatics && !card.spreads.g.fanatics.gone ? card.spreads.g.fanatics : null;
     if (sp && sp.line != null) rows.push({ market: "Spread", fanatics: String(sp.line), sub: sp.price != null ? money(sp.price) : "", ours: "", gap: "" });     // a market we hold nothing for is left out, not shown as dashes
@@ -198,10 +198,9 @@
     // best lines: Fanatics first, then the best under and best over at the other books
     if (seg.books && seg.books.length) {
       var bl = [], lo = bestTotal(seg.books.filter(function (b) { return !b.gone; }), "over"), hi = bestTotal(seg.books.filter(function (b) { return !b.gone; }), "under");
-      if (fan) bl.push(["Fanatics", String(fan.line), "over " + money(fan.over) + ", under " + money(fan.under)]);
       if (hi) bl.push(["Best under", bookName(hi.book) + " " + hi.line, money(hi.price)]);
       if (lo) bl.push(["Best over", bookName(lo.book) + " " + lo.line, money(lo.price)]);
-      if (bl.length > (fan ? 1 : 0)) out.best = bl;
+      if (bl.length) out.best = bl;
     }
     // why: reasons that are not shown anywhere else on the page, each from a fact in the card
     var soFar0 = orderAwayHome((seg.ours || []).map(parseSoFarLine).filter(Boolean), card);
@@ -354,10 +353,16 @@
     if (m && q) { var d = oneDec(m.total - num(q.line)); gap = Math.abs(d) < 0.05 ? "the same as the book" : Math.abs(d) + " " + (d > 0 ? "higher" : "lower") + " than the book"; }
     out.call = { kind: "nobet", text: "No bet here", facts: m ? [["Our total", m.total + (q ? (q.fanatics ? ", Fanatics " : ", " + bookName(q.book) + " (not Fanatics) ") + q.line + ", " + gap : ", no book line yet")]] : [["Our number", "not written yet"]] };
     var rows = [];
-    if (m || q) rows.push({ market: "Total", fanatics: q && q.fanatics ? String(q.line) : q ? q.line + " (" + bookName(q.book) + ")" : "", sub: q && q.over != null ? "over " + money(q.over) + ", under " + money(q.under) : "", ours: m ? String(m.total) : "", gap: m && q ? gap.replace(" than the book", "").replace("the same as the book", "same") : "" });
-    if (m) rows.push({ market: "Spread", fanatics: "", sub: "", ours: m.fav + " by " + m.by, gap: "" });
+    if (m || q) rows.push({ market: "Total", fanatics: q && q.fanatics ? String(q.line) : q ? q.line + " (" + bookName(q.book) + ")" : "", sub: q && q.over != null ? "over " + money(q.over) + ", under " + money(q.under) : "", ours: m ? String(m.total) : "", gap: m && q ? (Math.abs(oneDec(m.total - num(q.line))) < 0.05 ? "same" : String(Math.abs(oneDec(m.total - num(q.line))))) : "" });
+    if (m) rows.push({ market: "Spread", fanatics: "", sub: "", ours: headName(m.fav) + " by " + m.by, gap: "" });
     if (win) rows.push({ market: "Winner", fanatics: "", sub: "", ours: headName(win.team) + " " + win.pct + "%", gap: "" });
     out.numbers = rows.length ? rows : null;
+    out.ourRows = [];
+    if (m) out.ourRows.push(["Projected score", headName(m.away) + " " + m.as + ", " + headName(m.home) + " " + m.hs]);
+    if (spread) out.ourRows.push(["Usual miss on the total", "about " + spread.total + " points"]);
+    var rr = /within (\d+) points of the result (\d+)% of the time over (\d+) games; the line's own number, (\d+)%/.exec(card.season_record && card.season_record.lines && card.season_record.lines[0] || "");
+    if (rr) out.ourRows.push(["Our record against the line's", "Ours " + rr[2] + "%, the line's " + rr[4] + "% within " + rr[1] + " points (" + rr[3] + " games)"]);
+    (secs["Our number"] || []).forEach(function (t) { var mm = /^Made (.+?)\.?$/.exec(t); if (mm) out.ourRows.push(["Made", mm[1]]); });
     if (m) out.our.push("Projected score: " + headName(m.away) + " " + m.as + ", " + headName(m.home) + " " + m.hs);
     if (spread) out.our.push("Our " + spread.n + " simulated games moved about " + spread.margin + " points either way on the margin and " + spread.total + " on the total.");
     (secs["Our number"] || []).forEach(function (t) { if (/^Played at a neutral site|^Made /.test(t)) out.our.push(t); });
@@ -1400,7 +1405,7 @@
     }
     var top = o; o = body;
     if (B.numbers) {
-      var brd = B.kind === "board", nb = block("Numbers");
+      var brd = B.kind === "board", nb = block("Numbers"), noOurs = !brd && !B.numbers.some(function (r) { return r.ours; });
       if (brd) {      // stacked, so nothing runs off a phone: the market, Fanatics on one line, the best at other books on the next
         B.numbers.forEach(function (r) {
           var m = el("div", "sy-desk__mkt"); m.appendChild(el("div", "sy-desk__mktn", r.market));
@@ -1415,15 +1420,17 @@
       if (!brd) {
         [].forEach.call(nt.querySelectorAll("tbody tr"), function (tr, i) { var sub = B.numbers[i].sub; if (sub) { var cell = tr.children[1]; cell.appendChild(el("div", "sy-desk__sub", sub)); } });
         nb.appendChild(nt);
+        if (noOurs) nb.appendChild(el("div", "sy-desk__fine", "We have no live number for this game."));
         if (B.range) nb.appendChild(el("div", "sy-desk__fine", B.range));
         o.appendChild(nb);
       }
     }
     if ((B.kind === "board" || B.kind === "pregame") && (B.our.length || B.record)) {
       var ob = block("Our number and record");
-      B.our.forEach(function (t) { ob.appendChild(el("div", null, t)); });
+      if (B.ourRows && B.ourRows.length) { var od = el("dl", "sy-desk__facts"); B.ourRows.forEach(function (f) { od.appendChild(el("dt", null, f[0])); od.appendChild(el("dd", null, f[1])); }); ob.appendChild(od); if (!/^\s*$/.test(B.record) && !B.ourRows.some(function (f) { return /Our record/.test(f[0]); })) ob.appendChild(el("div", "sy-desk__fine", B.record)); }
+      else { B.our.forEach(function (t) { ob.appendChild(el("div", null, t)); });
       if (B.recordRows) { ob.appendChild(tb(B.recordRows, ["Our record at Fanatics", ""])); if (B.recordNote) ob.appendChild(el("div", "sy-desk__fine", B.recordNote)); }
-      else if (B.record) ob.appendChild(el("div", "sy-desk__fine", B.record));
+      else if (B.record) ob.appendChild(el("div", "sy-desk__fine", B.record)); }
       o.appendChild(ob);
     }
     if (B.best) { var bb = block("Best lines"); bb.appendChild(tb(B.best, B.kind === "board" ? ["", "Book", "Price"] : ["", "Line", "Price"])); o.appendChild(bb); }
@@ -1503,7 +1510,7 @@
     more.appendChild(el("summary", null, "More: every book and the full read"));
     [].forEach.call(cp.children, function (ch) { var cl = " " + (ch.className || "") + " "; if (!keepCls.some(function (k) { return cl.indexOf(" " + k + " ") >= 0; })) moving.push(ch); });
     moving.forEach(function (ch) { more.appendChild(ch); });
-    cp.insertBefore(pt.top, cp.firstChild); cp.appendChild(fresh); cp.appendChild(more);
+    cp.classList.add("sy-desk__orged"); cp.insertBefore(pt.top, cp.firstChild); cp.appendChild(fresh); cp.appendChild(more);
   }
   function orgRead() {
     if (S.read && S.read.querySelector && !S.read.querySelector(".cp-fan")) { orgBoard(); return; }
@@ -1533,7 +1540,7 @@
     more.appendChild(el("summary", null, "More: the full read, books and bet form"));
     [].forEach.call(cp.children, function (ch) { var cl = " " + (ch.className || "") + " "; if (!keepCls.some(function (k) { return cl.indexOf(" " + k + " ") >= 0; })) moving.push(ch); });
     moving.forEach(function (ch) { more.appendChild(ch); });
-    cp.insertBefore(pt.top, cp.firstChild);      // teams, score, clock and the call first; the bet form and the Total/Spread switch come right under them
+    cp.classList.add("sy-desk__orged"); cp.insertBefore(pt.top, cp.firstChild);      // teams, score, clock and the call first; the bet form and the Total/Spread switch come right under them
     var anchor = null; [].forEach.call(cp.children, function (ch) { if (/(^| )(cp-placed|cp-mkt|cp-tabs)( |$)/.test(ch.className || "")) anchor = ch; });
     cp.insertBefore(fresh, anchor ? anchor.nextSibling : null); cp.appendChild(more);
   }
