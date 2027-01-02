@@ -430,6 +430,8 @@ def test_football_game_shape_reads_the_saved_segment_histograms_and_invents_no_p
     sh = GC.football_shape(tmp_path, "401", "Notre Dame", "Iowa")
     assert sh["half"] == {"home": 12.0, "away": 8.0} and sh["margin14"] == 50 and sh["margin21"] == 20 and sh["total_high"] == 30 and sh["total_low"] == 30 and "pace" not in json.dumps(sh)
     assert GC.football_shape(tmp_path, "999", "A", "B") is None
+    sh2 = GC.football_shape(tmp_path, "401", "Notre Dame", "Iowa", 35.0)      # measured from Our number's total, not the histogram's own mean (45)
+    assert sh2["total_mean"] == 35.0 and sh2["total_high"] == 70 and sh2["total_low"] == 0
     assert GC.period_shape({"intervals": {"periods": [{"label": "1H", "away": 36.3, "home": 32.9}]}}) == [{"label": "1H", "away": 36.3, "home": 32.9, "total": None}]
     assert GC.period_shape(None) is None
 

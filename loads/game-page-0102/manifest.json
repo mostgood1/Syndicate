@@ -1,5 +1,5 @@
 {
-  "name": "game-page-0101",
+  "name": "game-page-0102",
   "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
   "overlays": {
     "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689",
@@ -1280,7 +1280,7 @@
     },
     {
       "path": "syndicate/features/shared/game_page.py",
-      "new_sha256": "e7cb47e35d2ca60fe78398a12643f64b44abbf943a8376a8b99d1d2f8825e983",
+      "new_sha256": "1acbe660de8ef2d425005122f057d7ca790c8e3c6ba6f8aac3365671340ca745",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
@@ -1292,7 +1292,7 @@
     },
     {
       "path": "syndicate/features/shared/game_page_college.py",
-      "new_sha256": "e332474f7e2921c98918ca754fc1c82c702fc827e7b16a139c52a08a3510e53f",
+      "new_sha256": "d09d9aa655b6a0215b05978729eeae4483a7e40238261660e4b30655d8077c47",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
