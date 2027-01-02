@@ -42,6 +42,76 @@ def enabled(environ: Mapping[str, str] | None = None) -> bool:
 SWITCH_FILE = "scenario/game_page.switch"
 
 
+def available_ids(root) -> dict:
+    """{sport: [game id, ...]} for every game that has a row on the saved board file, i.e. every game whose page will answer (a link shows only for these, so nobody lands on a 404).
+    Reads only the writer's saved files; nothing is computed."""
+    import json
+    from pathlib import Path
+    out = {}
+    for sp in SPORTS:
+        try:
+            d = json.loads((Path(root) / "scenario" / ("slate_board_%s.json" % sp)).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ids = [str(g.get("id")) for g in (d.get("games") or []) if isinstance(g, dict) and g.get("id")]
+        if ids:
+            out[sp] = ids
+    return out
+
+
+def _team_key(sport: str, value: Any) -> str:
+    from syndicate.features.shared import team_aliases as TA
+
+    try:
+        canon = TA.canonical_team(sport, value)
+    except Exception:  # noqa: BLE001  a lookup never breaks a link
+        canon = None
+    return TA.normalize(canon or value)
+
+
+def _same_team(sport: str, a: Any, b: Any) -> bool:
+    ka, kb = _team_key(sport, a), _team_key(sport, b)
+    if not ka or not kb:
+        return False
+    return ka == kb or kb.startswith(ka + " ") or ka.startswith(kb + " ")      # 'Florida' / 'Florida Gators'
+
+
+def resolve_board_id(sport: str, away: Any, home: Any, start: Any, rows: list, window_hours: float = 4.0) -> str | None:
+    """The game page's id (the ESPN id on the saved board) for a game named by a surface whose own ids are not ESPN's: sport, BOTH teams (codes, short or full names, spelled either way), and
+    the start time within `window_hours` (compared as moments in time, so a late game that crosses midnight UTC still matches). Exactly one board game must fit; none or two give None (no link)."""
+    from datetime import datetime
+
+    def moment(v):
+        try:
+            return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+        except (TypeError, ValueError):
+            return None
+
+    want = moment(start)
+    found = []
+    for r in rows or []:
+        if not isinstance(r, Mapping) or not r.get("id"):
+            continue
+        if not (_same_team(sport, away, r.get("away")) and _same_team(sport, home, r.get("home"))):
+            continue
+        got = moment(r.get("start"))
+        if want is not None and got is not None and abs(want - got) > window_hours * 3600:
+            continue
+        found.append(str(r["id"]))
+    return found[0] if len(found) == 1 else None
+
+
+def board_rows(root, sport: str) -> list:
+    import json
+    from pathlib import Path
+
+    try:
+        d = json.loads((Path(root) / "scenario" / ("slate_board_%s.json" % sport)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [g for g in (d.get("games") or []) if isinstance(g, dict)]
+
+
 def switched_on(root: Any = None, environ: Mapping[str, str] | None = None) -> bool:
     """On when the env switch says so OR the switch FILE `<data root>/scenario/game_page.switch` holds `on`. The file needs no restart (a web reload cannot add an env key, and the
     data root is the one place every web worker already reads live), so turning the page on or off is one file write; absent = off."""
@@ -928,7 +998,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         return {"available": False, "why": "That sport has no game page yet."}
     card = slate.board_card(sport, root, eid, now)
     if not card.get("available"):
-        return {"available": False, "why": card.get("why") or "That game is not on the board right now."}
+        return {"available": False, "over_or_gone": True, "why": "This game is no longer on the board. Games leave it after they finish, so it may be over. Its final score is on the scoreboard."}
     g = card["game"]
     raw = next((x for x in (slate._board_file(root, sport).get("games") or []) if str(x.get("id")) == str(eid)), {})
     g = {**g, "league_slug": sport, "period": raw.get("period"), "clock": raw.get("clock"), "situation": raw.get("situation") or {}, "plays": raw.get("plays"), "pace": college_pace(sport, raw)}
@@ -970,7 +1040,15 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         except (TypeError, ValueError):
             _tot = None
         shape = GC.football_shape(root, eid, _abbr(g.get("home") or ""), _abbr(g.get("away") or ""), _tot)
-        college = {"shape": shape, "card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
+        _old = None
+        try:
+            _made = __import__("datetime").datetime.fromisoformat(str((cc or {}).get("made_at") or "").replace("Z", "+00:00")).timestamp()
+            _h = (now - _made) / 3600
+            if _h >= 6:
+                _old = "Our number was made %d hours ago, so it may be out of date. It is redone when the week's file is rewritten." % round(_h)
+        except (ValueError, TypeError):
+            pass
+        college = {"old_note": _old, "shape": shape, "card": cc, "hero": GC.name_the_book(GC.tiles(cc), table), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
                    "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x) and str(x) not in GC.summary(root, sport)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
     avail = None
     if sport not in ("ncaab", "wncaab"):
@@ -1033,3 +1111,57 @@ def _num(x: Any) -> float | None:
         return float(x)
     except (TypeError, ValueError):
         return None
+
+
+# ---- one choice of OUR number for a game, used by the page route and by anything that shows the page's facts (the Ask card extras), so the two cannot disagree ----
+def projections(sport: str, game: dict) -> dict:
+    """OUR projection from the loaders the rail and the NBA page share (`game_page.shared_projection`); {} when there is none."""
+    from syndicate.features.shared.timezone import central_today_iso
+
+    return shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
+
+
+def espn_codes(chip: dict, page: dict, sport: str) -> dict:
+    """For college, ESPN's team abbreviation (the page's own) wins everywhere, including inside the projection text; the chip's label (FLO) never overrides it."""
+    if sport not in COLLEGE or not chip:
+        return chip
+    return {**chip, "away": {**(chip.get("away") or {}), "abbr": page.get("away_code")}, "home": {**(chip.get("home") or {}), "abbr": page.get("home_code")}}
+
+
+def live_chip(sport: str, page: dict, live: bool = True) -> dict | None:
+    """The rail's own live chip for this game (same cached scoreboard build the rail reads), with its interval projection refreshed at serve time as the scoreboard does. None when absent."""
+    try:
+        from syndicate.features.shared.game_chip_intervals import attach_interval_projections
+        from syndicate.features.shared.game_chip_scoreboard import build_game_chips
+        from syndicate.features.shared.timezone import central_today_iso
+
+        date = central_today_iso()
+        chips = build_game_chips(date, [sport])
+        chip = match_chip(chips, page)
+        if chip is None:
+            return None
+        attach_interval_projections([chip], date, live_only=live)
+        return chip
+    except Exception as exc:  # noqa: BLE001 -- an extra
+        print(f"GAME_PAGE_CHIP_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
+        return None
+
+
+
+def build_with_numbers(sport: str, eid: str, root: str | Path, *, now: float | None = None) -> tuple[dict[str, Any], dict | None]:
+    """The page dict with OUR numbers in, and the rail chip used (or None). Live: the live chip. Pregame: NBA/NFL shared loaders, then the rail's pregame chip (NHL, college, soccer).
+    Exactly what the page route did inline; NBA/NHL pregame still fall back to `pro_pregame.numbers` inside `build` when no projection exists."""
+    probe = build(sport, eid, root, now=now)
+    chip = None
+    if probe.get("available"):
+        is_live = probe.get("status") == "live"
+        chip = live_chip(sport, probe) if is_live else None
+        proj = chip_projection(espn_codes(chip, probe, sport)) if chip else {}
+        if not proj and not is_live:
+            proj = projections(sport, probe)
+            if not proj:
+                chip = live_chip(sport, probe, live=False)
+                proj = chip_projection(espn_codes(chip, probe, sport)) if chip else {}
+        if proj:
+            probe = build(sport, eid, root, now=now, projections=proj)
+    return probe, chip

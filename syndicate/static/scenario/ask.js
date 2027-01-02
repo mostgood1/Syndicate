@@ -614,6 +614,7 @@
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "Loading...")); return; }
     var g = c.game; box.appendChild(el("h3", null, g.away + " @ " + g.home));
     box.appendChild(el("div", "cp-sub", g.status === "pre" ? "Starts " + bdStart(g) : g.away_pts + " - " + g.home_pts + "   " + (g.detail || "")));
+    if (window.SyGamePage) window.SyGamePage.link(box, CP.league, g.id, "Full game page");   // right under the teams and score; shows only when the page is on and has this game
     cpPlacedForm(box, g.away, g.home);
     if (!g.has_lines) box.appendChild(el("div", "cp-sub", "No lines saved for this game yet."));
     var BC = window.SyBoardCard, an = BC && BC.ageNote(g.lines);

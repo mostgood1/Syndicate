@@ -78,7 +78,8 @@ def test_route_404_when_off_and_renders_when_on(tmp_path, monkeypatch):
     app.register_blueprint(bp.game_page_bp)
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     F.write_board(tmp_path, "nba", [F.nba_game()])
-    monkeypatch.setattr(bp, "_projections", lambda s, g: {})
+    monkeypatch.setattr(gp, "projections", lambda s, g: {})
+    monkeypatch.setattr(gp, "live_chip", lambda *a, **k: None)
     monkeypatch.delenv("SYNDICATE_GAME_PAGE", raising=False)
     assert app.test_client().get("/game/nba/401000001").status_code == 404
     monkeypatch.setenv("SYNDICATE_GAME_PAGE", "on")
@@ -279,9 +280,9 @@ def test_match_chip_by_id_and_by_college_names():
 def test_college_espn_abbreviation_wins_over_chip_label():
     from syndicate.blueprints import game_page as bp
     chip = {"away": {"abbr": "FLO", "name": "Florida"}, "home": {"abbr": "NEB", "name": "Nebraska"}}
-    out = bp._espn_codes(chip, {"away_code": "FLA", "home_code": "NEB"}, "ncaaf")
+    out = gp.espn_codes(chip, {"away_code": "FLA", "home_code": "NEB"}, "ncaaf")
     assert out["away"]["abbr"] == "FLA" and out["away"]["name"] == "Florida"
-    assert bp._espn_codes(chip, {"away_code": "X"}, "nba") is chip
+    assert gp.espn_codes(chip, {"away_code": "X"}, "nba") is chip
 
 
 def test_momentum_follows_score_changes_not_the_lagging_scoring_flag():
@@ -338,7 +339,7 @@ def test_status_route_reports_the_switch_and_is_never_404(monkeypatch, tmp_path)
     assert r.status_code == 200 and r.get_json() == {"on": False}
     (tmp_path / "scenario").mkdir()
     (tmp_path / "scenario" / "game_page.switch").write_text("on")
-    assert c.get("/api/game-page/status").get_json() == {"on": True}
+    assert c.get("/api/game-page/status").get_json() == {"on": True, "games": {}}
 
 def test_college_basketball_page_from_the_real_espn_scoreboard(tmp_path):
     import importlib.util, json, os
@@ -550,3 +551,139 @@ def test_nhl_page_uses_the_board_cards_own_number_when_no_rail_chip_matches(tmp_
     if n is None:
         import pytest; pytest.skip("day lookup differs in this harness")
     assert abs(n["margin"] - 0.3) < 1e-9 and abs(n["total"] - 6.3) < 1e-9 and n["win"] == 0.54
+
+
+def _numbers_setup(tmp_path, monkeypatch, sport, game, status=None):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    F.write_board(tmp_path, sport, [game])
+    monkeypatch.setattr(gp, "projections", lambda s, g: {})
+    seen = []
+
+    def fake_chip(s, page, live=True):
+        seen.append(live)
+        return {"home": {"abbr": "H"}, "away": {"abbr": "A"}, "tag": "live" if live else "pregame"}
+    monkeypatch.setattr(gp, "live_chip", fake_chip)
+    got = []
+    monkeypatch.setattr(gp, "chip_projection", lambda chip: got.append(chip["tag"]) or {})
+    return seen, got
+
+
+def test_build_with_numbers_pregame_falls_back_to_the_rail_chip_for_nhl_college_and_soccer(tmp_path, monkeypatch):
+    seen, got = _numbers_setup(tmp_path, monkeypatch, "nba", F.nba_game())
+    page, chip = gp.build_with_numbers("nba", "401000001", tmp_path)
+    assert page["available"] and chip["tag"] == "pregame" and seen == [False] and got == ["pregame"]      # no shared projection -> the pregame chip
+    assert gp.build_with_numbers("nba", "nope", tmp_path) == (gp.build("nba", "nope", tmp_path), None)     # a game not on the board: nothing is read
+
+
+def test_build_with_numbers_live_reads_the_live_chip_and_skips_the_fallback(tmp_path, monkeypatch):
+    g = F.nba_game()
+    g = {**g, "status": "in"} if "status" in g else g
+    seen, got = _numbers_setup(tmp_path, monkeypatch, "nba", g)
+    real = gp.build
+    monkeypatch.setattr(gp, "build", lambda *a, **k: {**real(*a, **k), "status": "live"})
+    page, chip = gp.build_with_numbers("nba", "401000001", tmp_path)
+    assert chip["tag"] == "live" and seen == [True] and got == ["live"]
+
+def test_injury_list_reads_plainly_and_folds_long_term_players(monkeypatch):
+    from syndicate.features.scenario import availability as av
+    from syndicate.features.shared import game_page_college as GC
+
+    def fake(root, sport, game, now=None):
+        ps = [{"name": "Long Term", "pos": "None", "status": "Out", "detail": "Injured Reserve", "confirmation": "one source", "age_minutes": 26368},
+              {"name": "Maybe Player", "pos": "G", "status": "Questionable", "detail": "ankle", "confirmation": "one source", "age_minutes": 95},
+              {"name": "Sure Out", "pos": None, "status": "Out", "detail": "knee", "confirmation": "two sources", "age_minutes": 20}]
+        return {"available": True, "teams": {"away": {"name": "Away", "players": ps}, "home": {"name": "Home", "players": []}}, "footer": "f"}
+    monkeypatch.setattr(av, "for_game", fake)
+    out = GC.availability("/x", "nba", {}, 1_800_000_000)
+    t = out["teams"][0]
+    assert [p["name"] for p in t["players"]] == ["Sure Out", "Maybe Player"] and [p["name"] for p in t["more"]] == ["Long Term"]
+    assert t["players"][0]["pos"] is None and t["more"][0]["pos"] is None
+    assert t["players"][1]["age"] == "2 h old" and t["players"][0]["age"] == "20 min old" and t["more"][0]["age"] == "18 days old"
+
+
+def _client(tmp_path, monkeypatch, sport, game, proj=None):
+    from flask import Flask
+
+    from syndicate.blueprints import game_page as bp
+
+    root = Path(__file__).resolve().parents[1] / "syndicate"
+    app = Flask("t", template_folder=str(root / "templates"), static_folder=str(root / "static"))
+    app.register_blueprint(bp.game_page_bp)
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("SYNDICATE_GAME_PAGE", "on")
+    F.write_board(tmp_path, sport, [game])
+    monkeypatch.setattr(gp, "projections", lambda s, g: proj or {})
+    monkeypatch.setattr(gp, "live_chip", lambda *a, **k: None)
+    return app.test_client()
+
+
+def test_no_number_of_ours_is_said_once_and_has_no_empty_column(tmp_path, monkeypatch):
+    html = _client(tmp_path, monkeypatch, "nba", F.nba_game()).get("/game/nba/401000001").get_data(as_text=True)
+    assert html.count("We don't have our own number for this game yet.") == 1
+    assert "No sim projection" not in html and "<th>Our line</th>" not in html and "Our number None" not in html
+
+
+def test_a_sim_time_that_is_missing_never_prints_none(tmp_path, monkeypatch):
+    proj = {"spreads": {"projected": 2.5}, "totals": {"projected": 48.3}, "h2h": {"projected": 2.5, "model_prob_over": 0.57}}      # no _sim_ran
+    html = _client(tmp_path, monkeypatch, "nfl", F.nfl_game(), proj).get("/game/nfl/401772001").get_data(as_text=True)
+    assert "Our number" in html and "Our number None" not in html and "None<" not in html and ">None " not in html.replace(">None saved", "")
+
+
+def test_a_game_off_the_board_says_so_plainly(tmp_path, monkeypatch):
+    r = _client(tmp_path, monkeypatch, "nba", F.nba_game()).get("/game/nba/999")
+    assert r.status_code == 404 and b"no longer on the board" in r.data and b"Game not found" not in r.data
+
+
+def test_football_tiles_name_fanatics_when_the_number_is_fanatics(monkeypatch):
+    from syndicate.features.shared import game_page_college as GC
+
+    hero = {"score": "x", "tiles": [{"h": "Total", "big": "47.4", "book": "Book: 45.5"}, {"h": "Margin", "big": "A by 14", "book": "Book: A by 11.0"}, {"h": "Win chance", "big": "85%", "book": "Book: 78.3%"}]}
+    table = [{"market": "total", "fanatics": {"line": 45.5}}, {"market": "spread", "fanatics": {"line": -10.5}}]
+    out = GC.name_the_book(hero, table)
+    assert out["tiles"][0]["book"] == "Fanatics: 45.5" and out["tiles"][1]["book"] == "Book: A by 11.0" and out["tiles"][2]["book"] == "Book: 78.3%"
+def test_status_lists_only_games_that_have_a_page(tmp_path, monkeypatch):
+    import json
+
+    from syndicate.features.shared import game_page as gp
+
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "slate_board_nba.json").write_text(json.dumps({"games": [{"id": "401"}, {"id": "402"}]}), encoding="utf-8")
+    (tmp_path / "scenario" / "slate_board_nhl.json").write_text("not json", encoding="utf-8")
+    assert gp.available_ids(tmp_path) == {"nba": ["401", "402"]}
+    assert gp.available_ids(tmp_path / "missing") == {}
+
+
+def _rows():
+    return [{"id": "401893048", "away": "Montreal Canadiens", "home": "Florida Panthers", "start": "2027-01-02T00:00:00Z"},
+            {"id": "401893050", "away": "Ottawa Senators", "home": "Washington Capitals", "start": "2027-01-02T00:00:00Z"},
+            {"id": "401893051", "away": "Montreal Canadiens", "home": "Florida Panthers", "start": "2027-01-03T23:30:00Z"}]      # a second game of the same pair a day later
+
+
+def test_a_board_row_is_matched_to_the_pages_espn_id_by_teams_and_start_time():
+    from syndicate.features.shared import game_page as gp
+
+    assert gp.resolve_board_id("nhl", "MTL", "FLA", "2027-01-01T23:45:00Z", _rows()) == "401893048"            # codes, and a start a little off
+    assert gp.resolve_board_id("nhl", "Montreal", "Florida Panthers", "2027-01-02T00:00:00Z", _rows()) == "401893048"   # short / full names
+    assert gp.resolve_board_id("nhl", "Ottawa Senators", "Washington Capitals", None, _rows()) == "401893050"      # no start: only one game has these teams
+    assert gp.resolve_board_id("nhl", "Boston Bruins", "Florida Panthers", "2027-01-02T00:00:00Z", _rows()) is None
+
+
+def test_same_day_repeat_and_midnight_utc_and_unknown_start():
+    from syndicate.features.shared import game_page as gp
+
+    rows = _rows()
+    assert gp.resolve_board_id("nhl", "Montreal Canadiens", "Florida Panthers", "2027-01-03T23:45:00Z", rows) == "401893051"     # the later game, by start time
+    assert gp.resolve_board_id("nhl", "Montreal Canadiens", "Florida Panthers", None, rows) is None                                # two fit and no start: no link
+    dh = [{"id": "1", "away": "A Team", "home": "B Team", "start": "2027-01-02T17:00:00Z"}, {"id": "2", "away": "A Team", "home": "B Team", "start": "2027-01-02T23:00:00Z"}]
+    assert gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T17:10:00Z", dh) == "1" and gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T23:10:00Z", dh) == "2"
+    assert gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T20:00:00Z", dh) is None                                      # between the two: neither
+    late = [{"id": "9", "away": "A Team", "home": "B Team", "start": "2027-01-03T00:30:00Z"}]                                       # 7:30 PM CT on the 2nd is after midnight UTC
+    assert gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T23:45:00Z", late) == "9"
+
+
+def test_resolve_route_is_empty_when_off_and_answers_when_on(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch, "nhl", {**F.nba_game(), "id": "401893048", "away": "Montreal Canadiens", "home": "Florida Panthers", "start": "2027-01-02T00:00:00Z"})
+    body = {"items": [{"k": "a", "sport": "nhl", "away": "MTL", "home": "FLA", "start": "2027-01-02T00:10:00Z"}, {"k": "b", "sport": "nhl", "away": "X", "home": "Y"}, {"k": "c", "sport": "mlb"}]}
+    assert c.post("/api/game-page/resolve", json=body).get_json() == {"ids": {"a": "401893048", "b": None}}
+    monkeypatch.delenv("SYNDICATE_GAME_PAGE")
+    assert c.post("/api/game-page/resolve", json=body).get_json() == {"ids": {}}
