@@ -167,7 +167,7 @@ def availability(root, sport: str, game: dict, now: float) -> dict | None:
         ps = [{"name": p.get("name"), "pos": p.get("pos"), "status": p.get("status"), "detail": p.get("detail"), "confirmation": p.get("confirmation"),
                "age": p.get("age_minutes"), "source": p.get("source")} for p in (t.get("players") or []) if isinstance(p, dict)]
         teams.append({"team": t.get("name"), "players": ps, "none_listed": bool(t.get("none_listed")), "note": t.get("note")})
-    return {"teams": teams, "footer": r.get("footer"), "age": r.get("read_age_minutes")}
+    return {"teams": teams, "footer": r.get("footer"), "age": r.get("read_age_minutes"), "notes": [str(x) for x in (r.get("notes") or []) if str(x).strip()]}
 
 
 _SEG = re.compile(r"smartsim2_segment_distributions_(\d{4})_wk(\d+)\.json$")

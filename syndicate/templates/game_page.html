@@ -57,7 +57,7 @@
 </head>
 <body>
   {% with active_sport_slug=sport, active_sport_name='' %}{% include 'shared/_standalone_app_header.html' %}{% endwith %}
-{% macro avail_teams(a) %}{% for tm in a.teams %}<div class="row"><div><b>{{ tm.team }}</b>{% for p in tm.players %}<span class="sub">{{ p.name }}, {{ p.pos }} · {{ p.status }}{% if p.detail %} ({{ p.detail }}){% endif %}{% if p.confirmation %} · {{ p.confirmation }}{% endif %}{% if p.age is not none %} · {{ p.age }} min old{% endif %}</span>{% endfor %}{% if tm.none_listed %}<span class="sub">{{ tm.note or 'Nobody listed. Not being listed is not the same as healthy.' }}</span>{% endif %}</div></div>{% endfor %}{% if a.footer %}<div class="note">{{ a.footer }}</div>{% endif %}{% endmacro %}
+{% macro avail_teams(a) %}{% for tm in a.teams %}<div class="row"><div><b>{{ tm.team }}</b>{% for p in tm.players %}<span class="sub">{{ p.name }}, {{ p.pos }} · {{ p.status }}{% if p.detail %} ({{ p.detail }}){% endif %}{% if p.confirmation %} · {{ p.confirmation }}{% endif %}{% if p.age is not none %} · {{ p.age }} min old{% endif %}</span>{% endfor %}{% if tm.none_listed %}<span class="sub">{{ tm.note or 'Nobody listed. Not being listed is not the same as healthy.' }}</span>{% endif %}</div></div>{% endfor %}{% for n in a.notes %}<div class="note">{{ n }}</div>{% endfor %}{% if a.footer %}<div class="note">{{ a.footer }}</div>{% endif %}{% endmacro %}
 {% macro shape_block(g) %}{% set sh = g.college.shape if g.college else None %}{% if sh %}
       <h2>Game shape <small>from our football sim{% if sh.sims %}, {{ sh.sims }} games{% endif %}</small></h2>
       <div class="card">
