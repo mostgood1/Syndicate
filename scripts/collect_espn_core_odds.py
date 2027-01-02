@@ -10,7 +10,7 @@ total, moneylines, and the provider's own open/close blocks as compact json. fet
 import argparse, csv, glob, gzip, json, os, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 
-ODDS = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/events/{i}/competitions/{i}/odds"
+ODDS = "https://sports.core.api.espn.com/v2/sports/football/leagues/{lg}/events/{i}/competitions/{i}/odds"
 SB = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates={s}&seasontype={t}&week={w}&groups=80&limit=300"
 COLS = ["game_id", "season", "provider", "provider_id", "details", "spread_home", "over_under", "over_odds", "under_odds",
         "ml_home", "ml_away", "spread_odds_home", "spread_odds_away", "open_json", "close_json", "fetched_at"]
@@ -60,10 +60,14 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--games-json")
     ap.add_argument("--from-scoreboard", action="store_true")
+    ap.add_argument("--league", default="college-football", choices=["college-football", "nfl"])
+    ap.add_argument("--ids-from-dir", help="a folder of <gameId>.json.gz files (e.g. raw/nfl/2024): use those ids")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--pause", type=float, default=2.0)
     a = ap.parse_args()
-    if a.games_json:
+    if a.ids_from_dir:
+        ids = sorted(os.path.basename(p)[:-8] for p in glob.glob(os.path.join(a.ids_from_dir, "*.json.gz")))
+    elif a.games_json:
         ids = sorted({str(x["id"]) for x in json.load(open(a.games_json)) if x.get("completed") and "fbs" in (x.get("homeClassification"), x.get("awayClassification"))})
     elif a.from_scoreboard:
         ids = scoreboard_ids(a.season)
@@ -77,7 +81,7 @@ def main():
     print("games %d to fetch %d" % (len(ids), len(todo)), flush=True)
     for n, gid in enumerate(todo, 1):
         try:
-            d = get(ODDS.format(i=gid))
+            d = get(ODDS.format(lg=a.league, i=gid))
         except urllib.error.HTTPError as e:
             print("HTTP %s on %s" % (e.code, gid), flush=True)
             if e.code in (403, 429):
@@ -96,7 +100,7 @@ def main():
         if n % 100 == 0:
             print("fetched %d/%d" % (n, len(todo)), flush=True)
         time.sleep(a.pause)
-    with open(os.path.join(a.out_dir, "lines_core_ncaaf_%d.csv" % a.season), "w", newline="") as f:
+    with open(os.path.join(a.out_dir, "lines_core_%s_%d.csv" % ("nfl" if a.league == "nfl" else "ncaaf", a.season)), "w", newline="") as f:
         w = csv.DictWriter(f, COLS)
         w.writeheader()
         for p in sorted(glob.glob(os.path.join(raw, "*.json.gz"))):
