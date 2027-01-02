@@ -277,7 +277,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout.py",
-      "new_sha256": "4e521076a74666fc6bfa9d9c05afdd27ec554e45f4f73d1144955fbe16e2ca42",
+      "new_sha256": "625941ff384e34851a84049dbdf73f9ba10067eb9593bff784d22a5cfe28b419",
       "live_sha256": "absent",
       "after_bundles": [
         "nba-injuries-0101",
@@ -293,7 +293,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout_alerts.py",
-      "new_sha256": "9c73fae99be479d5c068ff5e1780a80fde8d76d9ee0f009a4064d535ba276f5b",
+      "new_sha256": "d9974f609ddc028c19ecd973c33bd545915f7c1db1f2c9f2e16820a06cb45d25",
       "live_sha256": "absent",
       "after_bundles": [
         "nba-injuries-0101",
@@ -1481,7 +1481,7 @@
     },
     {
       "path": "syndicate/static/desk/live_desk.js",
-      "new_sha256": "2e701e28ef01daf55765390a33a9f7d71ebaa0370c202160d1d142de5d8b6abd",
+      "new_sha256": "4a91a1aab9acf3a408b1767d9b47ed16bfd3dd12c8849a5986a909345bd864c9",
       "live_sha256": "absent",
       "after_bundles": [
         "nba-injuries-0101",

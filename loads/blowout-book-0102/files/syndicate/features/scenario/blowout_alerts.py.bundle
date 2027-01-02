@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+from syndicate.features.scenario import blowout as BO
 from syndicate.features.scenario import slate as SL
 
 STATE = "blowout_alerts_ncaab.json"
@@ -123,8 +124,10 @@ def alert_for(row: dict, now: float) -> dict | None:
         fan_ref = {"line": q.get("line"), "age_s": q.get("age_s")}
     if alt:
         d = None if not fan_ref else float(alt["line"]) - float(fan_ref["line"])
+        far = d is not None and abs(d) > BO.FAR_APART_PTS
         parts.append(f"{alt['book']} total {float(alt['line']):g}, under {int(alt['under']):+d}" + (" (3+ points above the other books: may move soon)" if alt.get("outlier") else "")
-                     + (f" (Fanatics {float(fan_ref['line']):g}" + (f", {alt['book']}'s line is {d:g} higher" if d > 0.04 else "") + ")" if fan_ref else ""))
+                     + ((f" (Fanatics {float(fan_ref['line']):g}: these lines are far apart, check both on your screen; {alt['book']}'s is {BO._age_words(alt.get('age_s'))}, Fanatics' is {BO._age_words(fan_ref.get('age_s'))})" if far
+                         else f" (Fanatics {float(fan_ref['line']):g}" + (f", {alt['book']}'s line is {d:g} higher" if d > 0.04 else "") + ")") if fan_ref else ""))
     primary = "Fanatics" if fan else alt["book"]
     ls = fl.get("lines") or []
     head = (ls[0].split(" The game is in the spot")[0] if ls else "").strip()
