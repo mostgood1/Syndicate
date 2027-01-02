@@ -5866,7 +5866,7 @@
                 ${footer ? `<div class="game-mini-card__footer">${escapeHtml(footer)}</div>` : ""}
                 ${chip.state === "pregame" ? renderPregameGrades(chip.sport || game.sport) : ""}
                 <div class="game-mini-card__meta">${chipPlaysText(chip) || (game.count ? `${game.count} play${game.count === 1 ? "" : "s"}` : "no plays")}</div>
-                ${window.SyGamePage ? window.SyGamePage.html(chip.sport || game.sport, chip.game_key) : ""}
+                ${window.SyGamePage ? window.SyGamePage.html(chip.sport || game.sport, chip.game_key, null, { away: (chip.away || {}).name || (chip.away || {}).abbr, home: (chip.home || {}).name || (chip.home || {}).abbr, start: chip.start_time_utc }) : ""}
               </button>
             `;
           }

@@ -651,3 +651,39 @@ def test_status_lists_only_games_that_have_a_page(tmp_path, monkeypatch):
     (tmp_path / "scenario" / "slate_board_nhl.json").write_text("not json", encoding="utf-8")
     assert gp.available_ids(tmp_path) == {"nba": ["401", "402"]}
     assert gp.available_ids(tmp_path / "missing") == {}
+
+
+def _rows():
+    return [{"id": "401893048", "away": "Montreal Canadiens", "home": "Florida Panthers", "start": "2027-01-02T00:00:00Z"},
+            {"id": "401893050", "away": "Ottawa Senators", "home": "Washington Capitals", "start": "2027-01-02T00:00:00Z"},
+            {"id": "401893051", "away": "Montreal Canadiens", "home": "Florida Panthers", "start": "2027-01-03T23:30:00Z"}]      # a second game of the same pair a day later
+
+
+def test_a_board_row_is_matched_to_the_pages_espn_id_by_teams_and_start_time():
+    from syndicate.features.shared import game_page as gp
+
+    assert gp.resolve_board_id("nhl", "MTL", "FLA", "2027-01-01T23:45:00Z", _rows()) == "401893048"            # codes, and a start a little off
+    assert gp.resolve_board_id("nhl", "Montreal", "Florida Panthers", "2027-01-02T00:00:00Z", _rows()) == "401893048"   # short / full names
+    assert gp.resolve_board_id("nhl", "Ottawa Senators", "Washington Capitals", None, _rows()) == "401893050"      # no start: only one game has these teams
+    assert gp.resolve_board_id("nhl", "Boston Bruins", "Florida Panthers", "2027-01-02T00:00:00Z", _rows()) is None
+
+
+def test_same_day_repeat_and_midnight_utc_and_unknown_start():
+    from syndicate.features.shared import game_page as gp
+
+    rows = _rows()
+    assert gp.resolve_board_id("nhl", "Montreal Canadiens", "Florida Panthers", "2027-01-03T23:45:00Z", rows) == "401893051"     # the later game, by start time
+    assert gp.resolve_board_id("nhl", "Montreal Canadiens", "Florida Panthers", None, rows) is None                                # two fit and no start: no link
+    dh = [{"id": "1", "away": "A Team", "home": "B Team", "start": "2027-01-02T17:00:00Z"}, {"id": "2", "away": "A Team", "home": "B Team", "start": "2027-01-02T23:00:00Z"}]
+    assert gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T17:10:00Z", dh) == "1" and gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T23:10:00Z", dh) == "2"
+    assert gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T20:00:00Z", dh) is None                                      # between the two: neither
+    late = [{"id": "9", "away": "A Team", "home": "B Team", "start": "2027-01-03T00:30:00Z"}]                                       # 7:30 PM CT on the 2nd is after midnight UTC
+    assert gp.resolve_board_id("nfl", "A Team", "B Team", "2027-01-02T23:45:00Z", late) == "9"
+
+
+def test_resolve_route_is_empty_when_off_and_answers_when_on(tmp_path, monkeypatch):
+    c = _client(tmp_path, monkeypatch, "nhl", {**F.nba_game(), "id": "401893048", "away": "Montreal Canadiens", "home": "Florida Panthers", "start": "2027-01-02T00:00:00Z"})
+    body = {"items": [{"k": "a", "sport": "nhl", "away": "MTL", "home": "FLA", "start": "2027-01-02T00:10:00Z"}, {"k": "b", "sport": "nhl", "away": "X", "home": "Y"}, {"k": "c", "sport": "mlb"}]}
+    assert c.post("/api/game-page/resolve", json=body).get_json() == {"ids": {"a": "401893048", "b": None}}
+    monkeypatch.delenv("SYNDICATE_GAME_PAGE")
+    assert c.post("/api/game-page/resolve", json=body).get_json() == {"ids": {}}

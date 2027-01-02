@@ -59,6 +59,59 @@ def available_ids(root) -> dict:
     return out
 
 
+def _team_key(sport: str, value: Any) -> str:
+    from syndicate.features.shared import team_aliases as TA
+
+    try:
+        canon = TA.canonical_team(sport, value)
+    except Exception:  # noqa: BLE001  a lookup never breaks a link
+        canon = None
+    return TA.normalize(canon or value)
+
+
+def _same_team(sport: str, a: Any, b: Any) -> bool:
+    ka, kb = _team_key(sport, a), _team_key(sport, b)
+    if not ka or not kb:
+        return False
+    return ka == kb or kb.startswith(ka + " ") or ka.startswith(kb + " ")      # 'Florida' / 'Florida Gators'
+
+
+def resolve_board_id(sport: str, away: Any, home: Any, start: Any, rows: list, window_hours: float = 4.0) -> str | None:
+    """The game page's id (the ESPN id on the saved board) for a game named by a surface whose own ids are not ESPN's: sport, BOTH teams (codes, short or full names, spelled either way), and
+    the start time within `window_hours` (compared as moments in time, so a late game that crosses midnight UTC still matches). Exactly one board game must fit; none or two give None (no link)."""
+    from datetime import datetime
+
+    def moment(v):
+        try:
+            return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+        except (TypeError, ValueError):
+            return None
+
+    want = moment(start)
+    found = []
+    for r in rows or []:
+        if not isinstance(r, Mapping) or not r.get("id"):
+            continue
+        if not (_same_team(sport, away, r.get("away")) and _same_team(sport, home, r.get("home"))):
+            continue
+        got = moment(r.get("start"))
+        if want is not None and got is not None and abs(want - got) > window_hours * 3600:
+            continue
+        found.append(str(r["id"]))
+    return found[0] if len(found) == 1 else None
+
+
+def board_rows(root, sport: str) -> list:
+    import json
+    from pathlib import Path
+
+    try:
+        d = json.loads((Path(root) / "scenario" / ("slate_board_%s.json" % sport)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [g for g in (d.get("games") or []) if isinstance(g, dict)]
+
+
 def switched_on(root: Any = None, environ: Mapping[str, str] | None = None) -> bool:
     """On when the env switch says so OR the switch FILE `<data root>/scenario/game_page.switch` holds `on`. The file needs no restart (a web reload cannot add an env key, and the
     data root is the one place every web worker already reads live), so turning the page on or off is one file write; absent = off."""

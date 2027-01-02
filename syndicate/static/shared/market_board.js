@@ -497,6 +497,14 @@
     `;
   }
 
+  // the teams and start time the game-page link is matched on (this board's own game id is not ESPN's): the scoreboard chip when it has one, else the "Away @ Home" text
+  function gamePageHint(game) {
+    const chip = chipForGame(game);
+    if (chip && chip.away && chip.home) return { away: chip.away.name || chip.away.abbr, home: chip.home.name || chip.home.abbr, start: chip.start_time_utc };
+    const parts = String(game.matchup || "").split(" @ ");
+    return parts.length === 2 ? { away: parts[0].trim(), home: parts[1].trim(), start: null } : null;
+  }
+
   function renderGameSection(game) {
     const rows = (Array.isArray(game.rows) ? game.rows : []).filter((row) => matchesFilters(row, game));
     if (!rows.length) return "";
@@ -513,7 +521,7 @@
           <div class="board-card__title">${awayLogo}${escapeHtml(game.matchup || "")}${homeLogo}</div>
           <span class="board-badge board-badge--${gameStateBadgeClass(normalized)}">${escapeHtml(gameStateLabel(normalized))}</span>
         </div>
-        ${window.SyGamePage ? window.SyGamePage.html(sportSlug, gameKeyFor(game), "Game page") : ""}
+        ${window.SyGamePage ? window.SyGamePage.html(sportSlug, gameKeyFor(game), "Game page", gamePageHint(game)) : ""}
         <div class="board-grid">${rows.map((row) => renderRowCard(row, game.matchup || "")).join("")}</div>
       </section>
     `;

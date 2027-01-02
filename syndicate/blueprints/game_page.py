@@ -34,6 +34,29 @@ def game_page_status():
     return jsonify({"on": on, "games": gp.available_ids(root)} if on else {"on": False})
 
 
+@game_page_bp.post("/api/game-page/resolve")
+def game_page_resolve():
+    """For surfaces whose game ids are not ESPN's: {"items": [{"k", "sport", "away", "home", "start"}]} -> {"ids": {k: page id or null}}. Off = empty. Reads only the saved board files."""
+    from flask import request
+
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    root = data_root()
+    if not gp.switched_on(root):
+        return jsonify({"ids": {}})
+    body = request.get_json(silent=True) or {}
+    cache: dict = {}
+    ids = {}
+    for it in (body.get("items") or [])[:200]:
+        if not isinstance(it, dict) or it.get("sport") not in gp.SPORTS:
+            continue
+        sp = it["sport"]
+        if sp not in cache:
+            cache[sp] = gp.board_rows(root, sp)
+        ids[str(it.get("k"))] = gp.resolve_board_id(sp, it.get("away"), it.get("home"), it.get("start"), cache[sp])
+    return jsonify({"ids": ids})
+
+
 def _page(sport: str, eid: str) -> dict:
     from syndicate.features.shared.refresh_state_store import data_root
 
