@@ -1014,6 +1014,22 @@ def ask_funnel_list():
     return resp
 
 
+@scenario_bp.route("/api/ask/leads")
+def ask_leads():
+    """What the sport threads are testing: `scenario/leads.json` (schema lead_cards_v1) as written, for the desk's "What we're learning" box and its one-line game fits.
+    Read-only, one small file; a missing, broken or other-schema file answers an empty list, so the desk simply shows nothing."""
+    import json
+    try:
+        doc = json.loads((_funnel_root() / "scenario" / "leads.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = None
+    if not (isinstance(doc, dict) and doc.get("schema") == "lead_cards_v1" and isinstance(doc.get("leads"), list)):
+        doc = {"schema": None, "leads": []}
+    resp = jsonify(doc)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @scenario_bp.route("/api/ask/funnel/rules")
 def ask_funnel_rules():
     """The decision engine's rules file (signal_score/rules.json) as written, for the desk. Read-only; behind the funnel's own switch."""
