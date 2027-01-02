@@ -1033,3 +1033,57 @@ def _num(x: Any) -> float | None:
         return float(x)
     except (TypeError, ValueError):
         return None
+
+
+# ---- one choice of OUR number for a game, used by the page route and by anything that shows the page's facts (the Ask card extras), so the two cannot disagree ----
+def projections(sport: str, game: dict) -> dict:
+    """OUR projection from the loaders the rail and the NBA page share (`game_page.shared_projection`); {} when there is none."""
+    from syndicate.features.shared.timezone import central_today_iso
+
+    return shared_projection(sport, game.get("home"), game.get("away"), game.get("start"), central_today_iso())
+
+
+def espn_codes(chip: dict, page: dict, sport: str) -> dict:
+    """For college, ESPN's team abbreviation (the page's own) wins everywhere, including inside the projection text; the chip's label (FLO) never overrides it."""
+    if sport not in COLLEGE or not chip:
+        return chip
+    return {**chip, "away": {**(chip.get("away") or {}), "abbr": page.get("away_code")}, "home": {**(chip.get("home") or {}), "abbr": page.get("home_code")}}
+
+
+def live_chip(sport: str, page: dict, live: bool = True) -> dict | None:
+    """The rail's own live chip for this game (same cached scoreboard build the rail reads), with its interval projection refreshed at serve time as the scoreboard does. None when absent."""
+    try:
+        from syndicate.features.shared.game_chip_intervals import attach_interval_projections
+        from syndicate.features.shared.game_chip_scoreboard import build_game_chips
+        from syndicate.features.shared.timezone import central_today_iso
+
+        date = central_today_iso()
+        chips = build_game_chips(date, [sport])
+        chip = match_chip(chips, page)
+        if chip is None:
+            return None
+        attach_interval_projections([chip], date, live_only=live)
+        return chip
+    except Exception as exc:  # noqa: BLE001 -- an extra
+        print(f"GAME_PAGE_CHIP_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
+        return None
+
+
+
+def build_with_numbers(sport: str, eid: str, root: str | Path, *, now: float | None = None) -> tuple[dict[str, Any], dict | None]:
+    """The page dict with OUR numbers in, and the rail chip used (or None). Live: the live chip. Pregame: NBA/NFL shared loaders, then the rail's pregame chip (NHL, college, soccer).
+    Exactly what the page route did inline; NBA/NHL pregame still fall back to `pro_pregame.numbers` inside `build` when no projection exists."""
+    probe = build(sport, eid, root, now=now)
+    chip = None
+    if probe.get("available"):
+        is_live = probe.get("status") == "live"
+        chip = live_chip(sport, probe) if is_live else None
+        proj = chip_projection(espn_codes(chip, probe, sport)) if chip else {}
+        if not proj and not is_live:
+            proj = projections(sport, probe)
+            if not proj:
+                chip = live_chip(sport, probe, live=False)
+                proj = chip_projection(espn_codes(chip, probe, sport)) if chip else {}
+        if proj:
+            probe = build(sport, eid, root, now=now, projections=proj)
+    return probe, chip
