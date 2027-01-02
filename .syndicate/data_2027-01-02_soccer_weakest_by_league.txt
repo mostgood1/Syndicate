@@ -1,0 +1,11 @@
+Soccer win/draw/loss Brier, ours minus price (positive = we are worse), by league, ranked by points x games; 13 looked at
+  belgian_pro_league      68 games  +0.0667 [+0.0098,+0.1318]
+  championship           205 games  +0.0203 [-0.0026,+0.0439]
+  mls                    121 games  +0.0324 [-0.0002,+0.0614]
+  epl                    130 games  +0.0210 [+0.0025,+0.0378]
+  la_liga                101 games  +0.0256 [+0.0052,+0.0475]
+  serie_a                 97 games  +0.0175 [-0.0040,+0.0390]
+  eredivisie              88 games  +0.0141 [-0.0084,+0.0355]
+  bundesliga              80 games  +0.0140 [-0.0065,+0.0363]
+  primeira_liga           68 games  -0.0009 [-0.0279,+0.0266]
+  ligue_1                 71 games  -0.0183 [-0.0458,+0.0145]
