@@ -169,7 +169,7 @@ def test_weather_section_only_when_the_file_has_the_game_and_the_caution_only_wh
     (root / "scenario" / "card_cautions.json").write_text('{"ncaaf_totals_low": true}', encoding="utf-8")
     r = FP.for_game("ncaaf", root, _game(), NOW)
     t = _text(r)
-    assert "Forecast near kickoff at Rose Bowl: 59\u00b0F, wind 10 mph SW, 100% chance of precipitation, rain." in t and "the number above does not include weather" in t
+    assert "Forecast near kickoff at Rose Bowl: 59\u00b0F, wind 10 mph SW, 100% chance of precipitation, rain." in t and "the number above does not include weather" in t and "Read 4:15 AM CT Jan 1;" in t and "UTC" not in t
     assert "Our college totals are running about 2 points low right now." in t and [s["h"] for s in r["sections"]][0] == "Our number"
     (root / "scenario" / "card_cautions.json").write_text('{}', encoding="utf-8")
     import os; os.utime(root / "scenario" / "card_cautions.json", (NOW + 5, NOW + 5))

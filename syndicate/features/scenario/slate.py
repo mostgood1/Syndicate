@@ -428,6 +428,19 @@ def _screen(g: dict, screen: dict | None) -> dict:
 
 
 def card(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
+    """The live card, plus `refusal` (the live re-sim's own code when it refuses) and `our_age_s` (age of our last live reading) so a page can say 'Our number is paused' instead of showing nothing."""
+    out = _card_core(league, root, eid, now, screen)
+    if out.get("available"):
+        try:
+            from syndicate.features.scenario import gap_alerts as GA
+            st = GA.resim_status(root, league, eid, time.time() if now is None else now)
+            out["refusal"], out["our_age_s"] = st["refusal"], st["our_age_s"]
+        except Exception:  # noqa: BLE001  the card never breaks for this
+            pass
+    return out
+
+
+def _card_core(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
     cfg = SLATES.get(league)
     now = time.time() if now is None else now
     if not cfg:
@@ -565,6 +578,18 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
             out["our_number"] = ours
         if live:
             out["our_live"] = live
+    if sport in ("nba", "nhl"):      # our own number first, then the books' (display only; any failure leaves the card as it was)
+        try:
+            from syndicate.features.scenario import pro_pregame as PP
+            ours = PP.for_game(sport, root, game, now)
+        except Exception:  # noqa: BLE001
+            ours = None
+        if ours:
+            out["our_number"] = ours
+        elif game.get("status") == "pre":
+            from syndicate.features.scenario import football_pregame as _FP
+            has_lines = any(_FP._view_row((game.get("lines") or {}).get(k))[0] for k in ("spread", "total", "ml"))
+            out["our_number"] = {"available": False, "sections": [{"h": "Our number", "lines": ["Our number for this game is not in yet, so only the books' lines are shown below. It is added when our projection for the game's day is written." if has_lines else "Our number for this game is not in yet, and neither are the books' lines. Both are added when they are written."]}]}
     try:      # who is out, from the one shared reader (the game page calls the same function); nothing is shown when the feed has nothing for the game
         from syndicate.features.scenario import availability as AV
         av = AV.for_game(root, sport, game, now)
@@ -580,6 +605,8 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
         rl = RC.lines(root, sport, [])
         if rl:
             out["season_record"] = {"title": "Our record so far", "lines": rl}
+        elif sport in ("nba", "nhl") and game.get("status") == "pre":
+            out["season_record"] = {"title": "Our record so far", "lines": ["We do not have a graded %s record for this yet." % sport.upper()]}
     return out
 
 

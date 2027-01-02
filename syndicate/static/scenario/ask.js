@@ -457,7 +457,7 @@
     box.appendChild(cpBtn("\u2190 All games", "cp-back", function () { CP.sel = null; CP.card = null; CP.pregame = false; cpPaint(); }));
     if (!c || !c.available) { box.appendChild(el("div", "cp-empty", (c && c.why) || "Loading...")); return; }
     box.appendChild(el("div", "cp-title", c.away + " @ " + c.home));
-    box.appendChild(el("div", "cp-sub", "NOT LIVE. Tips " + cpTip(c) + "."));
+    box.appendChild(el("div", "cp-sub", "Starts at " + cpTip(c) + ". Not started yet."));
     cpPlacedForm(box, c.away, c.home);
     ((c.our_number && c.our_number.sections) || []).forEach(function (sec) { var oc = el("div", "cp-card"); oc.appendChild(el("div", "cp-flag-t", sec.h)); (sec.lines || []).forEach(function (t) { oc.appendChild(el("div", "cp-sub", t)); }); box.appendChild(oc); });
     if (c.season_record && c.season_record.lines) { var sr = el("div", "cp-card"); sr.appendChild(el("div", "cp-flag-t", c.season_record.title || "Our record so far")); c.season_record.lines.forEach(function (t) { sr.appendChild(el("div", "cp-sub", t)); }); box.appendChild(sr); }

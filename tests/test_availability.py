@@ -27,7 +27,7 @@ def test_nba_news_feed_is_one_source_never_confirmed_and_out_players_first(tmp_p
     assert r["available"] and [p["name"] for p in r["teams"]["home"]["players"]] == ["A Player", "B Player"]
     assert all(not p["confirmed"] and p["confirmation"] == "one source, not confirmed" for t in r["teams"].values() for p in t["players"])
     assert [p["name"] for p in r["teams"]["away"]["players"]] == ["Z Other"] and r["footer"] == AV.FOOTER
-    assert "Atlanta Hawks: A Player (?) out, Foot, one source, not confirmed" in "\n".join(AV.lines(r))
+    assert "Atlanta Hawks: A Player out, Foot, one source, not confirmed" in "\n".join(AV.lines(r))
 
 
 def test_an_old_feed_or_a_sport_without_one_is_not_available(tmp_path):

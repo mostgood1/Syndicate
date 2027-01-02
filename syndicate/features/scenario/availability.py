@@ -167,7 +167,7 @@ def lines(av, limit=6):
         if not ps:
             out.append("%s: no one listed." % t.get("name"))
             continue
-        bits = ["%s (%s) %s%s, %s" % (p["name"], p.get("pos") or "?", str(p["status"]).lower(), ", " + p["detail"] if p.get("detail") else "", p["confirmation"]) for p in ps[:limit]]
+        bits = ["%s%s %s%s, %s" % (p["name"], " (%s)" % p["pos"] if p.get("pos") else "", str(p["status"]).lower(), ", " + p["detail"] if p.get("detail") else "", p["confirmation"]) for p in ps[:limit]]
         out.append("%s: %s%s." % (t.get("name"), "; ".join(bits), " (+%d more)" % (len(ps) - limit) if len(ps) > limit else ""))
         if t.get("note"):
             out.append("%s: %s" % (t.get("name"), t["note"]))

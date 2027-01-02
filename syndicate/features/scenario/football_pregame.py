@@ -145,6 +145,17 @@ def _small(path, loader):
     return _SMALL[str(path)][1]
 
 
+def _ct(ts):
+    """'2027-01-01T10:15:54Z' -> '4:15 AM CT Jan 1' (Central, never UTC on a card)."""
+    try:
+        t = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        if not t.tzinfo:
+            t = t.replace(tzinfo=timezone.utc)
+        return t.astimezone(CENTRAL).strftime("%-I:%M %p CT %b %-d")
+    except (TypeError, ValueError):
+        return "at an unknown time"
+
+
 def _caution(root):
     """A plain caution about our college totals, shown only while `scenario/card_cautions.json` carries {"ncaaf_totals_low": true}; clearing the key turns it off with no code change."""
     d = _small(Path(root) / "scenario" / "card_cautions.json", lambda p: json.loads(p.read_text(encoding="utf-8")))
@@ -175,7 +186,7 @@ def _weather(root, gid, now):
         bits.append(str(r["short_forecast"]).lower())
     if not bits:
         return None
-    return "Forecast near kickoff at %s: %s. Read %s UTC; the number above does not include weather." % (r.get("venue") or "the stadium", ", ".join(bits), str(r.get("collected_at") or "?")[:16].replace("T", " "))
+    return "Forecast near kickoff at %s: %s. Read %s; the number above does not include weather." % (r.get("venue") or "the stadium", ", ".join(bits), _ct(r.get("collected_at")))
 
 
 def _view_row(view):
@@ -223,7 +234,7 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
     if msd is not None and tsd is not None and seeds:
         ours.append("Spread of results: across our %d simulated games the margin typically moved about %.1f points either way and the total about %.1f." % (int(seeds), msd, tsd))
     if win is not None and seeds:
-        ours.append("Win chance: %s won %d of %d simulated games (%.1f%%). This is a raw count from the simulation, not adjusted to past results." % (home, round(win * seeds), int(seeds), win * 100))
+        ours.append("Win chance: %s%s won %d of %d simulated games (%.1f%%). This is a raw count from the simulation, not adjusted to past results." % ("about even, " if 0.45 <= win <= 0.55 else "", home, round(win * seeds), int(seeds), win * 100))
     if made:
         ours.append("Made %s." % _when(made, now))
     cau = _caution(root)
@@ -277,9 +288,11 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
     if wx:
         secs.append({"h": "Weather", "lines": [wx]})
     secs.append({"h": "Why our number is what it is", "lines": _why(r.get("rating_source"))})
-    secs.append({"h": "How this number has measured", "lines": [MEASURED]})
     from syndicate.features.scenario import record_cells as RC
-    return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs, "gaps": gap_vals, "big_gap": gap_vals.get("margin_points", 0) >= BIG_GAP, "record_lines": RC.lines(root, "ncaaf", spots)}
+    rl = RC.lines(root, "ncaaf", spots)
+    if not rl:          # the record box says how this number has measured, with a bigger and newer sample: the older backtest line is shown only when there is no record box
+        secs.append({"h": "How this number has measured", "lines": [MEASURED]})
+    return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs, "gaps": gap_vals, "big_gap": gap_vals.get("margin_points", 0) >= BIG_GAP, "record_lines": rl}
 
 
 def live_for_game(root, g: dict, now: float) -> dict | None:

@@ -107,7 +107,7 @@ def for_game(slate_key, root, row, now):
     if e.get("msd") is not None and e.get("tsd") is not None and n:
         ours.append("Spread of results: across our %d simulated games the margin typically moved about %.1f points either way and the total about %.1f." % (n, e["msd"], e["tsd"]))
     if prob is not None and n:
-        ours.append("Win chance: %s won %d of %d simulated games (%.1f%%). This is a raw count from the simulation, not adjusted to past results." % (home, round(prob * n), n, prob * 100))
+        ours.append("Win chance: %s%s won %d of %d simulated games (%.1f%%). This is a raw count from the simulation, not adjusted to past results." % ("about even, " if 0.45 <= prob <= 0.55 else "", home, round(prob * n), n, prob * 100))
     if e.get("neutral_site"):
         ours.append("Played at a neutral site: no home-court advantage in this number.")
     try:
@@ -120,7 +120,8 @@ def for_game(slate_key, root, row, now):
     gaps = []
     if q and not q.get("stale") and not q.get("gone") and _f(q.get("line")) is not None:
         ln = _f(q["line"])
-        who = "Fanatics" if q.get("fanatics") else "%s (not Fanatics)" % (q.get("book") or "Another book")
+        from syndicate.features.scenario.slate import book_name
+        who = "Fanatics" if q.get("fanatics") else "%s (not Fanatics)" % (book_name(q.get("book")) if q.get("book") else "Another book")
         secs.append({"h": "The books' number", "lines": ["%s total: %.1f." % (who, ln)]})
         d = tot - ln
         gaps.append("Total: we are %.1f points %s than the book." % (abs(d), "higher" if d >= 0 else "lower") if abs(d) >= 0.05 else "Total: we match the book.")
@@ -128,9 +129,10 @@ def for_game(slate_key, root, row, now):
         secs.append({"h": "The books' number", "lines": [NO_LINE]})
     if gaps:
         secs.append({"h": "The gap", "lines": gaps})
-    secs.append({"h": "How this number has measured", "lines": [MEASURED]})
     from syndicate.features.scenario import record_cells as RC
     rl = RC.lines(root, league, [])
+    if not rl:          # the record box says how this number has measured, with a bigger and newer sample: the older check is shown only when there is no record box
+        secs.append({"h": "How this number has measured", "lines": [MEASURED]})
     title = "How close we've been" if RC.kind(root, league) == "accuracy" else "Our record so far"
     return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs,
             "record": {"title": title, "lines": rl} if rl else None, "words": words,
