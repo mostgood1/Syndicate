@@ -139,7 +139,9 @@ def test_a_failed_write_is_retried_once_after_the_delay(tmp_path, snapshot, monk
     calls: list[Path] = []
     slept: list[float] = []
     monkeypatch.setattr(lp.subprocess, "run", _fake_tar(calls, [2, 0]))
-    monkeypatch.setattr(lp.time, "sleep", slept.append)
+    import threading      # only this thread's sleeps (time.sleep is process-wide)
+    me, real_sleep = threading.get_ident(), lp.time.sleep
+    monkeypatch.setattr(lp.time, "sleep", lambda s: slept.append(s) if threading.get_ident() == me else real_sleep(s))
     offdisk, staging = tmp_path / "OneDrive" / "SyndicateBackup", tmp_path / "stage"
     result = lp.archive_offdisk(snapshot, offdisk, 2, staging=staging, retries=1, retry_delay=300.0)
     assert result["ok"] and result["attempts"] == 2
@@ -216,7 +218,10 @@ def test_a_failed_copy_is_retried_without_recompressing(tmp_path, snapshot, monk
     calls: list[Path] = []
     slept: list[float] = []
     monkeypatch.setattr(lp.subprocess, "run", _fake_tar(calls, [0]))
-    monkeypatch.setattr(lp.time, "sleep", slept.append)
+    # Count only THIS thread's sleeps: `time.sleep` is process-wide, so another test's background thread would add its own 2.0 (seen on CI 2027-01-02).
+    import threading
+    me, real_sleep = threading.get_ident(), lp.time.sleep
+    monkeypatch.setattr(lp.time, "sleep", lambda s: slept.append(s) if threading.get_ident() == me else real_sleep(s))
     offdisk, staging = tmp_path / "OneDrive" / "SyndicateBackup", tmp_path / "stage"
     _cross_volume(monkeypatch, staging)
     copies = _flaky_copy(monkeypatch, 1)
