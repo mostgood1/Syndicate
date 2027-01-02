@@ -1042,7 +1042,7 @@ def test_the_opened_read_is_blocks_built_only_from_card_facts():
     assert [t["name"][:5] for t in b["matchup"]["teams"]] == ["Drake", "Murra"]   # away first, like the header
     assert len(b["why"]) <= 3 and any("19 turnovers" in w for w in b["why"])
     assert b["pace"]["sentence"].startswith("On pace for about 178")
-    assert b["soFar"]["fouls"]["bonus"].startswith("neither team")
+    assert b["soFar"]["fouls"] is None                                   # 0 and 0 fouls with 5:00 left is a feed gap, not shown
     assert "++" not in json.dumps(b)
 
 
@@ -1058,10 +1058,34 @@ BOARD_NBA = Path(__file__).parent / "desk_fixtures" / "board_read_nba.json"
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_a_board_read_shows_fanatics_against_the_best_other_book_and_never_invents_a_pick():
     b = _node("d.boardBlocks(require(%s))" % json.dumps(str(BOARD_NBA)))
-    assert b["call"]["kind"] == "nobet" and "pick" in b["call"]["text"].lower()
+    assert b["call"]["kind"] == "nobet" and b["call"]["text"] == "No bet here"
+    assert b["header"]["clock"].endswith(" CT")                           # Central time, not the feed's Eastern text
+    assert b["recordRows"] == [["Spread", "29-34, \u221212%"], ["Total", "42-34, +6%"]]
+    for row in b["numbers"]:                                              # only books Amyn can use are named as best elsewhere
+        for bad in ("Pinnacle", "Betfair", "Matchbook", "Circa", "Bovada"):
+            assert bad not in row["other"]
     assert [r["market"] for r in b["numbers"]] == ["Total", "Spread", "Winner"]
-    assert b["numbers"][0]["fanatics"] == "217" and "Pinnacle" in b["numbers"][0]["other"]
+    assert b["numbers"][0]["fanatics"] == "217" and "FanDuel" in b["numbers"][0]["other"]
     assert b["pace"] is None and b["trends"] is None                    # nothing is made up for a sport that has no pace or trends yet
     assert any("over/under record" in g for g in b["gaps"])
     assert b["range"].startswith("Across 10 books")
     assert _node("d.boardBlocks({available:false})")["numbers"] is None
+
+
+TRENDS_SAMPLE = Path(__file__).parent / "desk_fixtures" / "trends_sample.json"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_trends_show_sample_sizes_name_non_fanatics_lines_and_switch_off_when_stale():
+    t = _node("d.trendBlocks(require(%s),{away:'Cleveland Cavaliers',home:'Charlotte Hornets'},Date.parse('2027-01-02T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))
+    assert t["off"] == ""
+    rows = {r[0]: r for r in t["table"]["rows"]}
+    assert rows["Against the spread"][1] == "20-12-1 (33 games)" and rows["Against the spread"][2] == "15-17-2 (34 games)"
+    assert any("middle_book" in f for f in t["fine"])                       # a closing line that is not Fanatics' is named
+    assert t["last5"][0]["games"][0]["text"] == "W 101-94 vs BOS" and "spread -3" in t["last5"][0]["games"][0]["note"]
+    assert t["moves"]["who"] == "Fanatics" and t["moves"]["rows"][0][1:3] == ["-2.5", "-3"]
+    assert [r[0] for r in t["h2h"]] == ["This season", "Last season"]
+    stale = _node("d.trendBlocks(require(%s),{},Date.parse('2027-01-04T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))
+    assert stale["off"].startswith("Trends are off") and "table" not in stale
+    assert _node("d.trendBlocks(Object.assign({},require(%s),{built_ok:false}),{},Date.parse('2027-01-02T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))["off"]
+    assert _node("d.trendBlocks(null,{},0)") is None

@@ -248,3 +248,10 @@
 .sy-desk__orgtop{display:block;margin:6px 0 0}
 .sy-desk__tbl tbody th{min-width:72px}.sy-desk__tbl--nw td:nth-child(3),.sy-desk__tbl--nw td:nth-child(4){white-space:nowrap}
 .sy-desk__blk{overflow-x:auto;max-width:100%}
+.sy-desk__mkt{padding:6px 0;border-bottom:1px solid rgba(136,146,160,.25)}
+.sy-desk__mktn{font-weight:700;margin-bottom:2px}
+.sy-desk__mktl{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;font-size:14px}
+.sy-desk__mktk{min-width:74px;opacity:.7;font-size:13px}
+.sy-desk__mktsub{font-size:12px;opacity:.7;padding-left:82px;margin:1px 0 3px}
+.sy-desk__l5h{font-weight:700;margin-top:4px}.sy-desk__l5{font-size:14px}
+.sy-desk__mktl>span:last-child{flex:1 1 60%}
