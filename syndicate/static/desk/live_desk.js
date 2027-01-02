@@ -703,7 +703,7 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
+  var api = { pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadsList: leadsList, leadFits: leadFits, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -720,7 +720,7 @@
   }
   if (!enabled()) return;
 
-  var S = { nums: {}, flags: {}, last: {}, off: {}, cardAt: {}, bad: {}, userPicked: false, alertsOn: false, alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
+  var S = { leads: null, leadBox: null, nums: {}, flags: {}, last: {}, off: {}, cardAt: {}, bad: {}, userPicked: false, alertsOn: false, alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
 
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
@@ -996,6 +996,7 @@
       if (nm) b.appendChild(el("span", "sy-desk__nums", numbersText(nm)));
       else if (S.off[key]) b.appendChild(el("span", "sy-desk__nums sy-desk__nums--off", pausedText(S.off[key].reason, S.last[key], Date.now(), S.off[key].ageS)));
       b.appendChild(el("span", "sy-desk__line", r.line));
+      fitChips(b, r);
       b.onclick = function () { openGame(r, b); };
       list.appendChild(b);
       if (on) selEl = b;
@@ -1015,6 +1016,7 @@
         b.appendChild(teamsLine(r, false));
         b.appendChild(el("span", "sy-desk__line", r.fanatics));
         if (r.read) b.appendChild(el("span", "sy-desk__line", r.read));
+        fitChips(b, r);
         b.onclick = function () { openGame(r, b); };
         nholder.appendChild(b);
         if (on) selEl = b;
@@ -1024,6 +1026,7 @@
     var oldAges = (S.boardAges || []).filter(function (x) { return x.old; });
     if (oldAges.length) list.appendChild(el("div", "sy-desk__more sy-desk__note--bad", staleLine(oldAges)));
     if (S.sel) placeRead(narrow() ? (selEl || openedRow) : null);
+    paintLearning();
     paintFallback();
   }
   // The read panel is never blank: if Ask's own card is missing, hidden or slow, show the game's score, its line and "read not ready" in its place.
@@ -1220,6 +1223,76 @@
     });
   }
 
+
+  // ---- LEADS: what the sport threads are testing, read from ONE small file (`scenario/lead_cards.json`, schema lead_cards_v1, served at /api/ask/leads). Display only.
+  // A lead has a stage from the funnel's own set: place (a bet), opportunity (worth a look), watch (tracked on paper), dropped. Only "place" ever looks like a bet; a lead with no record
+  // shows "not tested yet". The file says which games fit each lead (`fits`), so a new lead appears without a code change or a load.
+  var LEAD_STAGES = { place: "A bet", opportunity: "Worth a look", watch: "On paper, not a bet", dropped: "Dropped" };
+  var LEAD_ORDER = { place: 0, opportunity: 1, watch: 2, dropped: 3 };
+  function leadStage(l) { var k = String((l && l.stage) || "").toLowerCase(); return LEAD_STAGES[k] ? k : "watch"; }   // anything the file says that we do not know is the quietest stage, never a bet
+  function leadRecord(l) {
+    var r = l && l.record;
+    if (r && r.text) return String(r.text);      // the worker may say it in plain words (a rate, a difference); the page never rewrites it
+    if (!r || r.games == null || r.hits == null || !(r.games > 0)) return "not tested yet";
+    var t = r.hits + " of " + r.games + " so far";
+    if (r.return_pct != null) t += ", " + (r.return_pct > 0 ? "+" : "") + Number(r.return_pct).toFixed(1) + "% return";
+    return t;
+  }
+  function leadLine(l) {
+    var st = leadStage(l);
+    if (st === "dropped") return "Dropped" + (l.dropped_why ? ": " + l.dropped_why : "");
+    return LEAD_STAGES[st] + ": " + leadRecord(l);
+  }
+  function leadsList(doc) {
+    var ls = doc && doc.schema === "lead_cards_v1" && Array.isArray(doc.leads) ? doc.leads.filter(function (l) { return l && l.id && l.title; }) : [];
+    return ls.slice().sort(function (a, b) { return LEAD_ORDER[leadStage(a)] - LEAD_ORDER[leadStage(b)]; });
+  }
+  function leadFits(doc, league, id) {
+    if (!doc || doc.schema !== "lead_cards_v1") return [];
+    var byId = {}; leadsList(doc).forEach(function (l) { byId[l.id] = l; });
+    var out = [];
+    (doc.fits || []).forEach(function (f) {
+      if (f && f.league === league && String(f.game_id) === String(id) && byId[f.lead] && leadStage(byId[f.lead]) !== "dropped") out.push({ lead: byId[f.lead], why: f.why || "" });
+    });
+    return out.sort(function (a, b) { return LEAD_ORDER[leadStage(a.lead)] - LEAD_ORDER[leadStage(b.lead)]; });
+  }
+  function leadLearned(doc) {
+    var ls = leadsList(doc), n = { place: 0, opportunity: 0, watch: 0, dropped: 0 };
+    ls.forEach(function (l) { n[leadStage(l)]++; });
+    return { list: ls, counts: n };
+  }
+
+
+  function fitChips(b, r) {
+    leadFits(S.leads, r.league, r.id).slice(0, 2).forEach(function (f) {
+      var lc = el("span", "sy-desk__lead sy-desk__lead--" + leadStage(f.lead));
+      lc.appendChild(el("b", null, f.lead.title + ". "));
+      lc.appendChild(document.createTextNode((f.why ? f.why + " " : "") + leadLine(f.lead) + "."));
+      b.appendChild(lc);
+    });
+  }
+  function paintLearning() {
+    var box = S.leadBox; if (!box) return;
+    var lr = leadLearned(S.leads);
+    box.textContent = "";
+    if (!lr.list.length) { box.hidden = true; return; }
+    box.hidden = false;
+    var sum = el("summary", null, "What we're learning: " + lr.counts.place + " to bet, " + lr.counts.opportunity + " worth a look, " + lr.counts.watch + " on paper, " + lr.counts.dropped + " dropped");
+    var det = el("details", "sy-desk__learn"); det.appendChild(sum);
+    det.appendChild(el("div", "sy-desk__note", "Only \"A bet\" is a bet. The rest are ideas we are testing."));
+    lr.list.forEach(function (l) {
+      var st = leadStage(l), it = el("div", "sy-desk__leadrow sy-desk__leadrow--" + st);
+      var hd = el("div", "sy-desk__leadhead"); hd.appendChild(el("b", null, l.title)); hd.appendChild(el("span", "sy-desk__leadpill sy-desk__lead--" + st, LEAD_STAGES[st])); it.appendChild(hd);
+      if (l.plain) it.appendChild(el("div", "sy-desk__leadtxt", l.plain));
+      it.appendChild(el("div", "sy-desk__leadrec", st === "dropped" ? leadLine(l) : "Record: " + leadRecord(l) + (l.updated ? " \u00b7 updated " + l.updated : "")));
+      det.appendChild(it);
+    });
+    det.open = S.learnOpen != null ? S.learnOpen : !!(S.wrap && S.wrap.getBoundingClientRect().width >= 900);      // open on a computer, folded on a tablet or phone, and it stays as the reader left it
+    det.addEventListener("toggle", function () { S.learnOpen = det.open; });
+    box.appendChild(det);
+  }
+  function loadLearning() { return getJSON("/api/ask/leads").then(function (d) { S.leads = d && d.schema === "lead_cards_v1" ? d : null; paintLearning(); if (S.loaded) paint(); }); }
+
   function mount() {
     var box = document.getElementById("aqCollege");
     if (document.getElementById("syDesk")) return true;
@@ -1247,6 +1320,7 @@
     left.appendChild(list);
     left.appendChild(bets);                    // My bets sit right under Live now
     var nb = el("div", "sy-desk__list sy-desk__list--next"); nb.hidden = true; S.nextBox = nb; left.appendChild(nb);
+    var lb = el("section", "sy-desk__bets"); lb.hidden = true; S.leadBox = lb; left.appendChild(lb);      // what we are learning, under the next games
     var sb = el("section", "sy-desk__bets"); sb.hidden = true; S.settledBox = sb; left.appendChild(sb);     // settled bets come last, folded
     if (fdet) left.appendChild(fdet);
     grid.appendChild(left); grid.appendChild(panel); wrap.appendChild(grid);
@@ -1262,6 +1336,7 @@
     S.wrap = wrap; S.list = list; S.panel = panel; S.read = box;
     paint();
     load();
+    loadLearning(); setInterval(function () { if (!document.hidden) loadLearning(); }, 60000);
     setInterval(function () { if (!document.hidden) load(); }, POLL_MS);
     return true;
   }
