@@ -45,14 +45,37 @@ def test_an_unavailable_card_is_not_touched_and_a_failing_builder_never_raises(t
     assert "trends" in card and "page" not in card            # trends still arrive; the broken extra is skipped
 
 
-def test_page_facts_come_from_the_game_pages_own_builder(tmp_path, monkeypatch):
+def test_page_facts_come_from_the_game_pages_shared_builder(tmp_path, monkeypatch):
     from syndicate.features.shared import game_page as gp
     root = _root(tmp_path, DOC)
-    monkeypatch.setattr(gp, "shared_projection", lambda *a, **k: {})
-    monkeypatch.setattr(gp, "build", lambda sport, eid, root, **k: {"available": True, "ours": {"available": True, "total": {"text": "217.5"}}, "gap_note": "A big gap", "avail": {"teams": []}, "college": {"shape": {"x": 1}}})
+    seen = []
+    monkeypatch.setattr(gp, "build_with_numbers", lambda sport, eid, root, **k: seen.append(sport) or ({"available": True, "ours": {"available": True, "total": {"text": "217.5"}}, "gap_note": "A big gap", "avail": {"teams": []}, "college": {"shape": {"x": 1}}}, None))
+    CX._PAGE.clear()
     out = CX.page_facts(root, "nba", "E1", 0.0)
     assert out == {"ours": {"available": True, "total": {"text": "217.5"}}, "gap_note": "A big gap", "avail": {"teams": []}, "shape": {"x": 1}}
-    assert CX.page_facts(root, "soccer", "E1", 0.0) is None          # soccer has no game-page builder wired here
+    assert CX.page_facts(root, "soccer", "E1", 0.0) is not None and seen == ["nba", "soccer"]       # soccer now goes through the same builder
+
+
+def test_a_slow_build_never_holds_a_card_and_two_requests_share_one_build(tmp_path, monkeypatch):
+    import threading
+    import time as _t
+    gate, calls = threading.Event(), []
+    def slow(root, league, eid, now):
+        calls.append(1); gate.wait(5); return {"ours": {"n": 1}}
+    monkeypatch.setattr(CX, "_page_facts", slow)
+    CX._PAGE.clear(); CX._FLIGHT.clear()
+    root = _root(tmp_path, DOC)
+    t0 = _t.time()
+    a = CX.page_facts(root, "nba", "E1", 100.0, wait_s=0.2)
+    b = CX.page_facts(root, "nba", "E1", 100.5, wait_s=0.2)
+    assert a is None and b is None and _t.time() - t0 < 1.5        # the card is served without extras
+    assert len(calls) == 1                                          # the second request did not start a second build
+    gate.set()
+    for _ in range(50):
+        if not CX._FLIGHT:
+            break
+        _t.sleep(0.05)
+    assert CX.page_facts(root, "nba", "E1", 101.0) == {"ours": {"n": 1}} and len(calls) == 1      # the next poll reads it from the cache
 
 
 def test_page_facts_are_cached_for_twenty_seconds(tmp_path, monkeypatch):

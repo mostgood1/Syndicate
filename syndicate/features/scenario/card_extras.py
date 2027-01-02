@@ -9,7 +9,9 @@ game page builder, leaves the card exactly as it was. It reads files the workers
 from __future__ import annotations
 
 import json
+import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor, TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +21,7 @@ LEAGUES = {
     "nhl": ("nhl", "nhl", "nhl"), "nhllive": ("nhl", "nhl", "nhl"),
     "nfl": ("nfl", "nfl", "nfl"),
     "ncaaf": ("ncaaf", "ncaaf", "ncaaf"), "ncaaflive": ("ncaaf", "ncaaf", "ncaaf"),
-    "soccer": ("soccer", "soccer", None),
+    "soccer": ("soccer", "soccer", "soccer"),
     "ncaamb": ("ncaab_men", "ncaab", "ncaab"), "ncaaw": ("ncaab_women", "wncaab", "wncaab"),
 }
 _CACHE: dict[str, tuple[float, Any]] = {}
@@ -64,37 +66,53 @@ def trends(root: Any, league: str, eid: str) -> dict[str, Any] | None:
 
 
 _PAGE_TTL_S = 20.0          # the card routes are polled every 15 s on a live game; the game page's builder runs at most about that often per game
+_WAIT_S = 1.0               # a card request never waits longer than this for the builder; a slower build finishes in the background and the next poll reads it from the cache
 _PAGE: dict[tuple[str, str, str], tuple[float, Any]] = {}
+_FLIGHT: dict[tuple[str, str, str], Future] = {}      # one build per game at a time: a second request for the same game waits on the first one's result
+_LOCK = threading.Lock()
+_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="card-extras")
 
 
-def page_facts(root: Any, league: str, eid: str, now: float) -> dict[str, Any] | None:
-    """`_page_facts`, cached for 20 seconds per game (the result, and a None, both)."""
+def _build_and_store(key: tuple[str, str, str], root: Any, league: str, eid: str, now: float) -> Any:
+    try:
+        val = _page_facts(root, league, eid, now)
+        with _LOCK:
+            if len(_PAGE) > 200:
+                _PAGE.clear()
+            _PAGE[key] = (now, val)
+        return val
+    finally:
+        with _LOCK:
+            _FLIGHT.pop(key, None)
+
+
+def page_facts(root: Any, league: str, eid: str, now: float, wait_s: float | None = None) -> dict[str, Any] | None:
+    """`_page_facts`, cached for 20 seconds per game (the result, and a None, both). Built once at a time per game, and waited on for at most about a second:
+    if the build is slower, this returns the last cached value (or None) and the build fills the cache for the next poll."""
     key = (str(root), league, str(eid))
     hit = _PAGE.get(key)
     if hit and 0 <= now - hit[0] < _PAGE_TTL_S:
         return hit[1]
-    val = _page_facts(root, league, eid, now)
-    if len(_PAGE) > 200:
-        _PAGE.clear()
-    _PAGE[key] = (now, val)
-    return val
+    with _LOCK:
+        fut = _FLIGHT.get(key)
+        if fut is None:
+            fut = _POOL.submit(_build_and_store, key, root, league, eid, now)
+            _FLIGHT[key] = fut
+    try:
+        return fut.result(timeout=_WAIT_S if wait_s is None else wait_s)
+    except FutureTimeout:
+        return hit[1] if hit else None
 
 
 def _page_facts(root: Any, league: str, eid: str, now: float) -> dict[str, Any] | None:
-    """Our number, the gap note, who is out and (football) the game shape, from the game page's own builder."""
+    """Our number, the gap note, who is out and (football) the game shape, from the game page's own shared builder (the same call the page route makes, so the two cannot disagree).
+    That call may build the rail's chip projection, which is why `page_facts` bounds the wait."""
     spec = LEAGUES.get(league)
     if not spec or not spec[2]:
         return None
     from syndicate.features.shared import game_page as gp
-    from syndicate.features.shared.timezone import central_today_iso
 
-    sport = spec[2]
-    from syndicate.features.scenario import slate as SL
-    raw = next((g for g in (SL._board_file(root, sport).get("games") or []) if str(g.get("id")) == str(eid)), None)
-    if not raw:
-        return None
-    proj = gp.shared_projection(sport, raw.get("home"), raw.get("away"), raw.get("start"), central_today_iso())
-    page = gp.build(sport, eid, root, now=now, projections=proj)
+    page, _chip = gp.build_with_numbers(spec[2], eid, root, now=now)
     if not page.get("available"):
         return None
     out: dict[str, Any] = {"ours": page.get("ours"), "gap_note": page.get("gap_note"), "avail": page.get("avail")}
