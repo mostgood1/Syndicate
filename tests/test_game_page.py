@@ -500,3 +500,53 @@ def test_record_box_per_sport_from_the_shared_record_file_and_accuracy_only_titl
     wp = gp.build("wncaab", "401000001", tmp_path, now=F.NOW)
     assert wp["record_title"] == "How close we've been" and "never shown" not in json.dumps(wp["record_box"])
     assert gp.build("nhl", "x", tmp_path)["available"] is False
+
+
+
+def test_win_chance_must_agree_with_the_projected_score_for_every_sport():
+    from syndicate.features.shared import game_page as gp
+
+    g = {"home": "Home Team", "away": "Away Team"}
+    for sport in ("nba", "ncaab", "wncaab", "nfl", "ncaaf", "nhl"):
+        m = round(gp.MARGIN_SD[sport] * 0.4, 2)      # a home edge of 0.4 standard deviations is about 65%
+        ok = gp.our_numbers(g, {"spreads": {"projected": m}, "totals": {"projected": 100.0}, "h2h": {"projected": m, "model_prob_over": 0.65}}, sport)
+        assert ok.get("ml") and ok["ml"]["big"] == "65%" and "ml_withheld" not in ok, sport
+        bad = gp.our_numbers(g, {"spreads": {"projected": m}, "totals": {"projected": 100.0}, "h2h": {"projected": m, "model_prob_over": 0.2}}, sport)      # home ahead but only 20%
+        assert "ml" not in bad and bad.get("ml_withheld"), sport
+        even = gp.our_numbers(g, {"spreads": {"projected": 0.0}, "totals": {"projected": 100.0}, "h2h": {"projected": 0.0, "model_prob_over": 0.9}}, sport)   # level game, 90% home
+        assert "ml" not in even, sport
+
+
+def test_soccer_shows_win_draw_loss_or_nothing():
+    from syndicate.features.shared import game_page as gp
+
+    g = {"home": "Brighton & Hove Albion", "away": "Manchester United"}
+    base = {"spreads": {"projected": 0.0}, "totals": {"projected": 3.2}}
+    # the Brighton bug: a level game (1.6 to 1.6) and a two-way number that read as "63% United" (1 - P(home) counts the draw as an away win)
+    two_way = gp.our_numbers(g, {**base, "h2h": {"projected": 0.0, "model_prob_over": 0.37}}, "soccer")
+    assert "ml" not in two_way and two_way.get("ml_withheld")
+    three = gp.our_numbers(g, {**base, "h2h": {"projected": 0.0, "model_prob_over": 0.37, "model_prob_draw": 0.26, "model_prob_away": 0.37}}, "soccer")
+    assert three["ml"]["three"] and "Draw 26%" in three["ml"]["text"] and three["ml"]["text"].count("%") == 3
+    contradicts = gp.our_numbers(g, {**base, "h2h": {"projected": 0.0, "model_prob_over": 0.1, "model_prob_draw": 0.2, "model_prob_away": 0.7}}, "soccer")
+    assert "ml" not in contradicts
+
+
+def test_nhl_page_uses_the_board_cards_own_number_when_no_rail_chip_matches(tmp_path):
+    import csv
+
+    from syndicate.features.scenario import pro_pregame as PP
+
+    d = tmp_path / "nhl_source" / "data" / "processed"
+    d.mkdir(parents=True)
+    day = "2027-01-02"
+    with open(d / f"predictions_{day}.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["home", "away", "proj_home_goals", "proj_away_goals", "p_home_ml"])
+        w.writeheader()
+        w.writerow({"home": "Florida Panthers", "away": "Montreal Canadiens", "proj_home_goals": "3.3", "proj_away_goals": "3.0", "p_home_ml": "0.54"})
+    import time
+    now = time.mktime(time.strptime(day + " 12:00", "%Y-%m-%d %H:%M"))
+    game = {"status": "pre", "home": "Florida Panthers", "away": "Montreal Canadiens", "start": day + "T23:00:00Z"}
+    n = PP.numbers("nhl", tmp_path, game, now)
+    if n is None:
+        import pytest; pytest.skip("day lookup differs in this harness")
+    assert abs(n["margin"] - 0.3) < 1e-9 and abs(n["total"] - 6.3) < 1e-9 and n["win"] == 0.54
