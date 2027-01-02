@@ -1,0 +1,114 @@
+{
+ "available": true,
+ "updated": "2026-12-31T18:09:38+00:00",
+ "sentences": [
+  "Simulation run 18:09 UTC against the books' line read at 17:21 UTC; it is re-run when the line moves, so a later run can differ by a point or two.",
+  "Our simulation has San Antonio Spurs by 7.1 (the middle 80% of 100 simulated games runs from San Antonio Spurs by 29.0 to Charlotte Hornets by 11.0).",
+  "Our total is 209.1, ranging 187 to 229.",
+  "Part of that is the books' own number: the simulation pulls its raw result toward the market line it read (205.5 total, home +8.5). Raw, before the pull, it was San Antonio Spurs by 16.1 and a 214.7 total; the pull weighs the books 0.7 on the total and 0.95 on the margin. So our number agreeing with the books is partly by construction.",
+  "San Antonio Spurs without David Jones Garcia, De'Aaron Fox, Jayden Quaintance, Keldon Johnson, Maliq Brown (from the simulation's own out list as of 2026-12-30; not confirmed by a second source here).",
+  "Charlotte Hornets without Coby White, Grant Williams, Kon Knueppel, Michael Ajayi, Pj Hall (from the simulation's own out list as of 2026-12-30; not confirmed by a second source here).",
+  "Neither team is on a back to back.",
+  "Pace 100.5 (San Antonio Spurs) vs 97.3 (Charlotte Hornets).",
+  "Ratings, offense / defense: San Antonio Spurs 115.4 / 107.0; Charlotte Hornets 111.5 / 113.1."
+ ],
+ "our": {
+  "margin": -7.1,
+  "margin_range": {
+   "p10": -29.0,
+   "p50": -5.0,
+   "p90": 11.0
+  },
+  "total": 209.1,
+  "total_range": {
+   "p10": 186.6,
+   "p50": 210.0,
+   "p90": 229.10000000000002
+  },
+  "home_mean": 100.89,
+  "away_mean": 107.84,
+  "p_home_win": 0.31,
+  "p_home_cover": 0.57,
+  "p_total_over": 0.58
+ },
+ "anchor": {
+  "state": "on",
+  "total_weight": 0.7,
+  "margin_weight": 0.95,
+  "model_total_raw": 214.73655091176997,
+  "model_margin_raw": -16.060650701047763,
+  "anchored_total": 208.27096527353098,
+  "anchored_margin": -8.853853718713822,
+  "market_total": 205.5,
+  "market_spread": 8.5,
+  "market_as_of": "2026-12-31T17:21:07.471036+00:00",
+  "market_source": "props_snapshot_consensus"
+ },
+ "home": {
+  "code": "CHA",
+  "pace": 97.34067859885832,
+  "off_rtg": 111.464012333057,
+  "def_rtg": 113.07553098727485,
+  "back_to_back": false,
+  "out": [
+   "Coby White",
+   "Grant Williams",
+   "Kon Knueppel",
+   "Michael Ajayi",
+   "Pj Hall"
+  ],
+  "top": [
+   {
+    "name": "Brandon Miller",
+    "min": 36.7,
+    "pts": 21.0
+   },
+   {
+    "name": "Naz Reid",
+    "min": 37.4,
+    "pts": 18.8
+   },
+   {
+    "name": "Grayson Allen",
+    "min": 31.2,
+    "pts": 14.9
+   }
+  ]
+ },
+ "away": {
+  "code": "SAS",
+  "pace": 100.53031544390244,
+  "off_rtg": 115.35016997403096,
+  "def_rtg": 107.00109770220875,
+  "back_to_back": false,
+  "out": [
+   "David Jones Garcia",
+   "De'Aaron Fox",
+   "Jayden Quaintance",
+   "Keldon Johnson",
+   "Maliq Brown"
+  ],
+  "top": [
+   {
+    "name": "Victor Wembanyama",
+    "min": 30.4,
+    "pts": 30.5
+   },
+   {
+    "name": "Dylan Harper",
+    "min": 27.8,
+    "pts": 18.1
+   },
+   {
+    "name": "Stephon Castle",
+    "min": 31.6,
+    "pts": 17.5
+   }
+  ]
+ },
+ "similar": {
+  "available": false,
+  "why": "similar past games by spread and total are not shown on this card yet"
+ },
+ "no_rule": "No NBA betting rule has passed a test yet, so this is context for your own decision, not a pick."
+}
