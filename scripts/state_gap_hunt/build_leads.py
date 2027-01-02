@@ -39,11 +39,11 @@ watch('nfl-week18-rested-starters', 'nfl', "NFL week 18, teams resting starters"
     "Why it might work: teams with nothing to play for rest starters, the inactive list comes about 90 minutes before kickoff, and the line may move late or not enough. Not tested: two Saturday games today are the first forward games; past final weeks can be read from drives (who stopped playing) with the closing lines we hold (2022: 284 games, 2025: 108 games).",
     "Not tested yet; too few games so far.", "not tested, too few games", "not applicable", "not tested", old_prices="not applicable")
 watch('altitude-second-half', 'nba', "Altitude home games, second half", "Home side or under after a visiting team's second-half fade at Denver or Utah",
-    "Why it might work: visiting teams tire in thin air, so the second half should favour the home side more than the halftime line says. Not tested: NBA 2026 has roughly 30 Denver and Utah home games in our live files; college (Wyoming, Air Force, Colorado) can be added from the same files.",
-    "Not tested yet; roughly 30 NBA games so far, too few to judge alone.", "not tested, roughly 30 games", "not applicable", "not tested", old_prices="not applicable")
+    "Why it might work: visiting teams tire in thin air, so the second half should favour the home side more than the halftime line says. Tested on saved games (see below); NBA has only about 30 Denver and Utah home games; college (Wyoming, Air Force, Colorado) can be added from the same files.",
+    "Tested on train games, too few: NBA 21 altitude games with live quotes (home side +3.3%, range -34.6% to +40.7%); college 71 games (home +2.7%, range -14.0% to +22.4%); sea-level home courts 291 and 1,539 games for comparison, no edge.", "NBA 21 games, college 71; range crosses 0", "not applicable", "not tested", old_prices="not applicable")
 watch('cold-shooting-regression', 'ncaamb', "College cold shooting in the first 10 minutes", "Over the live total when both teams shoot 20% or worse from three early",
-    "Why it might work: a team that starts 3-for-16 from three is not a bad shooting team, it regresses, yet the live line follows the low score. Not tested: needs the shot-by-shot plays (free, about 1 hour to pull for the 2,900 men's games) joined to the live totals we hold.",
-    "Not tested yet.", "not tested", "not applicable", "not tested", old_prices="not applicable")
+    "Why it might work: a team that starts 3-for-16 from three is not a bad shooting team, it regresses, yet the live line follows the low score. Tested with free shot-by-shot plays for 2,868 men's games joined to the live totals we hold.",
+    "First 10 minutes, 12+ threes: cold (20% or worse) only 13 games with live quotes, over -11.9%; hot (45%+) 28 games, under -26.0%. Too few to judge; later games not opened.", "13 cold, 28 hot games; too few", "not applicable", "no edge so far", old_prices="not applicable")
 watch('crew-foul-live-total', 'ncaamb', "Officials' foul rate and the live second-half total", "Over or under the live second-half total by crew foul rate and first-half fouls",
     "Why it might work: a crew that calls many fouls adds free throws late, and the live line only sees the first half's points. Not started: it waits for the missing-data thread's test of crews against the closing total, so it does not repeat that test.",
     "Not started; crews for 1,782 men's games are held, not yet used for live lines.", "not started", "not applicable", "not tested", old_prices="not applicable")
@@ -69,17 +69,17 @@ doc['leads'] = [L[i] for i in order]; doc['updated'] = TODAY
 doc['dropped_count'] = sum(1 for l in doc['leads'] if l['stage'] == 'dropped'); doc['dropped_span'] = 'since December 30'
 doc['source'] = 'leads_2027-01-02 (edges thread) and blowout_records_v2c_20270102'
 doc['fits'] = [
- dict(lead='men-blowout-under', league='ncaamb', game_id='401918105', state='later', why="Syracuse favoured by 16.5 over Georgia Tech, 11:00 AM CT: a 20-point lead is plausible"),
- dict(lead='men-blowout-under', league='ncaamb', game_id='401918100', state='later', why="Duke favoured by 16.5 over California, 1:15 PM CT"),
- dict(lead='men-blowout-under', league='ncaamb', game_id='401921292', state='later', why="American favoured by 15.5 over Holy Cross, 1:00 PM CT"),
- dict(lead='men-blowout-under', league='ncaamb', game_id='401925719', state='later', why="Florida A&M favoured by 15.5 over Bethune-Cookman, 2:30 PM CT"),
- dict(lead='men-blowout-under', league='ncaamb', game_id='401924917', state='later', why="UNLV favoured by 16.5 over North Dakota, 7:00 PM CT"),
- dict(lead='nba-under-half-lead', league='nba', game_id='401910249', state='later', why="Phoenix favoured by 13.5 over Sacramento, 8:00 PM CT"),
- dict(lead='nba-under-half-lead', league='nba', game_id='401910247', state='later', why="Oklahoma City favoured by 11.5 over Utah, 7:00 PM CT"),
- dict(lead='nfl-q4-under-24', league='nfl', game_id='401873160', state='later', why="Jacksonville vs Washington, 3:30 PM CT: a 24-point lead is rare (about 1 game in 11)"),
- dict(lead='nfl-q4-under-24', league='nfl', game_id='401873158', state='later', why="Kansas City at the Chargers, 7:00 PM CT: a 24-point lead is rare (about 1 game in 11)"),
- dict(lead='nfl-week18-rested-starters', league='nfl', game_id='401873160', state='later', why="Week 18: watch the inactive list about 90 minutes before the 3:30 PM CT kickoff"),
- dict(lead='nfl-week18-rested-starters', league='nfl', game_id='401873158', state='later', why="Week 18: watch the inactive list about 90 minutes before the 7:00 PM CT kickoff"),
+ dict(lead='men-blowout-under', league='ncaamb', game_id='401918105', state='later', why="Syracuse (home) is the favorite at -16.5 over Georgia Tech, 11:00 AM CT; DraftKings -16.5, Fanatics -16.5. A 20-point lead is plausible"),
+ dict(lead='men-blowout-under', league='ncaamb', game_id='401918100', state='later', why="Duke (home) is the favorite at -16.5 over California, 1:15 PM CT; DraftKings -16.5, Fanatics -17.0 (12 books carry it)"),
+ dict(lead='men-blowout-under', league='ncaamb', game_id='401921292', state='later', why="American (home) is the favorite at -15.5 over Holy Cross, 1:00 PM CT; DraftKings -15.5, Fanatics -16.0"),
+ dict(lead='men-blowout-under', league='ncaamb', game_id='401925719', state='later', why="Bethune-Cookman (away) is the favorite at -15.5 over Florida A&M, 2:30 PM CT; DraftKings -15.5, Fanatics -15.5"),
+ dict(lead='men-blowout-under', league='ncaamb', game_id='401924917', state='later', why="UNLV (home) is the favorite over North Dakota, 7:00 PM CT; DraftKings -16.5, Fanatics -16.0"),
+ dict(lead='nba-under-half-lead', league='nba', game_id='401910249', state='later', why="Phoenix (home) is the favorite at -13.5 over Sacramento, 8:00 PM CT; DraftKings -13.5, Fanatics -13.0"),
+ dict(lead='nba-under-half-lead', league='nba', game_id='401910247', state='later', why="Oklahoma City (home) is the favorite at -11.5 over Utah, 7:00 PM CT (DraftKings)"),
+ dict(lead='nfl-q4-under-24', league='nfl', game_id='401873160', state='later', why="Jacksonville (home) is the favorite at -6.5 over Washington, 3:30 PM CT (DraftKings); a 24-point lead is rare (about 1 game in 11)"),
+ dict(lead='nfl-q4-under-24', league='nfl', game_id='401873158', state='later', why="Kansas City (away) is the favorite at -7 over the Chargers, 7:00 PM CT (DraftKings); a 24-point lead is rare (about 1 game in 11)"),
+ dict(lead='nfl-week18-rested-starters', league='nfl', game_id='401873160', state='later', why="Jacksonville has the 3 seed and Washington needs a win to stay alive, so no one is expected to rest; no resting starter reported. Check the inactive list about 90 minutes before the 3:30 PM CT kickoff"),
+ dict(lead='nfl-week18-rested-starters', league='nfl', game_id='401873158', state='later', why="Kansas City (10-5) clinches a playoff spot with a win and the Chargers are out at 3-12, so no one is expected to rest; no resting starter reported. Check the inactive list about 90 minutes before the 7:00 PM CT kickoff"),
  dict(lead='altitude-second-half', league='nba', game_id='401910242', state='later', why="Knicks at Denver, 4:00 PM CT: visitors at altitude"),
 ]
 json.dump(doc, open(P, 'w'), indent=1); print(len(doc['leads']), 'leads', doc['dropped_count'], 'dropped')
