@@ -24,10 +24,14 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the page's ESPN parsers live in syndicate.features.shared.game_page
+
 SPORTS = {
     "nba": {"title": "NBA", "espn": ["basketball/nba"], "src": "nba_source", "dated": "utc"},
     "nhl": {"title": "NHL", "espn": ["hockey/nhl"], "src": "nhl_source", "dated": "utc"},
     "ncaaf": {"title": "College football", "espn": ["football/college-football"], "src": "ncaaf_source", "dated": "slate"},
+    "ncaab": {"title": "College basketball", "espn": ["basketball/mens-college-basketball"], "src": "ncaab_source", "dated": "utc"},
+    "wncaab": {"title": "Women's college basketball", "espn": ["basketball/womens-college-basketball"], "src": "wncaab_source", "dated": "utc"},
     "nfl": {"title": "NFL", "espn": ["football/nfl"], "src": "nfl_source", "dated": "slate"},
     "soccer": {"title": "Soccer", "espn": ["soccer/eng.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/uefa.champions", "soccer/usa.1"],
                "src": "soccer_source", "dated": "slate"},
@@ -81,9 +85,9 @@ def same_team(a: str, b: str, sport: str | None = None) -> bool:
     return difflib.SequenceMatcher(None, na, nb).ratio() >= 0.86
 
 
-def _get(url: str) -> dict:
+def _get(url: str, timeout: float = 25) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=25) as r:   # nosec: ESPN public feed
+    with urllib.request.urlopen(req, timeout=timeout) as r:   # nosec: ESPN public feed
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -110,8 +114,132 @@ def espn_games(paths: list[str], dates: list[str], fetch=_get) -> list[dict]:
             pts = lambda c: int(c["score"]) if str(c.get("score") or "").isdigit() else None  # noqa: E731
             out.append({"id": str(e["id"]), "league": p.split("/")[-1], "start": e.get("date"), "state": state, "detail": st.get("shortDetail"), "period": (e.get("status") or {}).get("period"),
                         "clock": (e.get("status") or {}).get("displayClock"), "final": state == "post", "home": (home.get("team") or {}).get("displayName"), "away": (away.get("team") or {}).get("displayName"),
-                        "home_pts": pts(home) if state != "pre" else None, "away_pts": pts(away) if state != "pre" else None})
+                        "home_pts": pts(home) if state != "pre" else None, "away_pts": pts(away) if state != "pre" else None,
+                        "tv": _tv(comp), "situation": _situation(comp), "espn_path": p,
+                        "home_id": str((home.get("team") or {}).get("id")), "away_id": str((away.get("team") or {}).get("id")),
+                        "home_abbr": (home.get("team") or {}).get("abbreviation"), "away_abbr": (away.get("team") or {}).get("abbreviation")})
     return out
+
+
+def _tv(comp: dict) -> list:
+    """National and geo TV names from the scoreboard competition (the same call, no extra request). Empty when the feed has none."""
+    try:
+        from syndicate.features.shared.game_page import parse_broadcasts
+    except Exception:  # noqa: BLE001 -- the page files are not on this path yet: the board goes on without TV names
+        return []
+    return parse_broadcasts(comp)
+
+
+def _situation(comp: dict) -> dict:
+    """Football's live situation from the scoreboard competition (possession, down and distance, red zone); {} for other sports or when absent."""
+    sit = comp.get("situation") or {}
+    if not sit:
+        return {}
+    poss = str(sit.get("possession") or "")
+    team = next((((c.get("team") or {}).get("displayName")) for c in comp.get("competitors") or [] if str((c.get("team") or {}).get("id")) == poss), None)
+    return {"possession_team": team, "down_distance": sit.get("downDistanceText") or sit.get("shortDownDistanceText"), "is_red_zone": bool(sit.get("isRedZone"))}
+
+
+_EXTRAS: dict = {}
+STANDINGS_TTL_S, NEWS_TTL_S = 3 * 3600, 3600
+RETRY_S = 300
+
+
+def league_extras(path: str, fetch=_get, now: float | None = None) -> dict:
+    """{"standings": {team id: record}, "news": [...]} for one ESPN league: one standings call every 3 h and one news call every hour per league (free feeds, no key). A failed call keeps the last good copy."""
+    from syndicate.features.shared.game_page import parse_news, parse_standings
+
+    now = time.time() if now is None else now
+    ex = _EXTRAS.setdefault(path, {"standings": {}, "news": [], "st_at": 0.0, "nw_at": 0.0})
+    if now - ex["st_at"] > STANDINGS_TTL_S:
+        try:
+            ex["standings"] = parse_standings(fetch(f"https://site.api.espn.com/apis/v2/sports/{path}/standings")) or ex["standings"]
+            ex["st_at"] = now
+        except Exception as exc:  # noqa: BLE001
+            ex["st_at"] = now - STANDINGS_TTL_S + RETRY_S          # keep the last good copy, try again in a few minutes
+            print(f"BOARD_STANDINGS_FAILED {path} {type(exc).__name__}", file=sys.stderr, flush=True)
+    if now - ex["nw_at"] > NEWS_TTL_S:
+        try:
+            ex["news"] = parse_news(fetch(f"https://site.api.espn.com/apis/site/v2/sports/{path}/news")) or ex["news"]
+            ex["nw_at"] = now
+        except Exception as exc:  # noqa: BLE001
+            ex["nw_at"] = now - NEWS_TTL_S + RETRY_S
+            print(f"BOARD_NEWS_FAILED {path} {type(exc).__name__}", file=sys.stderr, flush=True)
+    return ex
+
+
+def add_extras(games: list, fetch=_get) -> None:
+    """Records (standings) for both teams and the league's newest headlines on each game; college leagues are skipped (their standings feeds are megabytes)."""
+    for path in {g["espn_path"] for g in games if g.get("espn_path") and "college" not in g["espn_path"] and not g["espn_path"].startswith("soccer")}:
+        ex = league_extras(path, fetch)
+        for g in games:
+            if g.get("espn_path") == path:
+                if ex["standings"]:
+                    g["records"] = {"home": ex["standings"].get(g.get("home_id")), "away": ex["standings"].get(g.get("away_id"))}
+                if ex["news"]:
+                    g["news"] = ex["news"]
+
+
+_ROSTER: dict = {}
+ROSTER_TTL_S = 1800
+
+
+def add_rosters(games: list, fetch=_get, now: float | None = None, limit: int = 40) -> int:
+    """The game's own player list for each team (ESPN summary boxscore players) for games not yet started, so the page can check the sim's top players against it (a traded player must not
+    show on the wrong team). One summary call per game per 30 minutes, NBA only for now."""
+    from syndicate.features.shared.game_page import parse_roster
+
+    now = time.time() if now is None else now
+    n = 0
+    for g in games:
+        if g.get("state") != "pre" or g.get("espn_path") != "basketball/nba" or n >= limit:
+            continue
+        hit = _ROSTER.get(g["id"])
+        if not hit or now - hit[0] > ROSTER_TTL_S:
+            try:
+                r = parse_roster(fetch(f"https://site.api.espn.com/apis/site/v2/sports/{g['espn_path']}/summary?event={g['id']}"))
+            except Exception as exc:  # noqa: BLE001
+                print(f"BOARD_ROSTER_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
+                continue
+            hit = _ROSTER[g["id"]] = (now, r)
+            n += 1
+            time.sleep(0.6)
+        g["roster"] = {"home": hit[1].get(g.get("home_id")), "away": hit[1].get(g.get("away_id"))}
+    return n
+
+
+_PLAYS: dict = {}
+
+
+def add_plays(games: list, fetch=_get, limit: int = 20) -> int:
+    """Play-by-play for LIVE games only (one ESPN summary request each, spaced): the page's momentum read. A failure leaves the game without plays."""
+    from syndicate.features.shared.game_page import parse_plays, parse_situation
+    n = 0
+    for g in games:
+        if g.get("state") != "in":
+            continue
+        last = _PLAYS.get(g["id"])
+        if n >= limit:
+            if last:
+                g.update(last)
+            continue
+        try:
+            d = fetch(f"https://site.api.espn.com/apis/site/v2/sports/{g['espn_path']}/summary?event={g['id']}")
+        except Exception as exc:  # noqa: BLE001 -- plays are an extra: the last good copy stays on the page
+            print(f"BOARD_PLAYS_FAILED {g['id']} {type(exc).__name__}", file=sys.stderr, flush=True)
+            if last:
+                g.update(last)
+            continue
+        from syndicate.features.shared.game_page import parse_box
+        got = {"plays": parse_plays(d), "box": parse_box(d)}
+        sit = parse_situation(d)
+        if sit.get("down_distance"):
+            got["situation"] = sit
+        _PLAYS[g["id"]] = got
+        g.update(got)
+        n += 1
+        time.sleep(0.6)
+    return n
 
 
 def name_index(qdir: Path, cache_path: Path, files: list[str]) -> dict:
@@ -340,21 +468,76 @@ def one_sport(root: Path, sport: str, now: float, fetch=_get) -> dict:
             "unmatched": unmatched, "espn_games": len(games), "with_lines": sum(1 for r in rows if r["books"]), "with_fanatics": sum(1 for r in rows if "fanatics" in r["books"])}
 
 
+EXTRA_TIMEOUT_S = 6          # one extra ESPN call never holds the loop longer than this
+EXTRA_BUDGET_S = 10          # ALL sports' extras together, per pass
+COOL_AFTER, COOL_S = 5, 180  # five failed ESPN calls in a row: leave ESPN alone for three minutes
+_STATE = {"fails": 0, "cool_until": 0.0, "cursor": 0}
+
+
+def enrich(rows: list, fetch=_get, budget_s: float = EXTRA_BUDGET_S, deadline: float | None = None) -> bool:
+    """The page's extras (standings, news, rosters, live plays) added to already-built board rows AFTER every board is written, so they can only add to it. Cache-first: a call that is
+    skipped (budget spent, cool-down, failure) leaves the last good copy on the rows. Short timeout per call and one deadline for the step; a failure is skipped, never raised.
+    True when anything changed."""
+    deadline = time.monotonic() + budget_s if deadline is None else deadline
+
+    def short(url: str) -> dict:
+        left = deadline - time.monotonic()
+        if left <= 0 or time.monotonic() < _STATE["cool_until"]:
+            raise TimeoutError("extras budget spent or ESPN cooling down")
+        try:
+            out = fetch(url, timeout=min(EXTRA_TIMEOUT_S, left)) if fetch is _get else fetch(url)
+        except Exception:
+            _STATE["fails"] += 1
+            if _STATE["fails"] >= COOL_AFTER:
+                _STATE["cool_until"], _STATE["fails"] = time.monotonic() + COOL_S, 0
+                print(f"BOARD_EXTRAS_COOLING_DOWN {COOL_S}s", file=sys.stderr, flush=True)
+            raise
+        _STATE["fails"] = 0
+        return out
+
+    before = json.dumps(rows, sort_keys=True, default=str)
+    for step in (add_extras, add_rosters, add_plays):
+        try:
+            step(rows, short)
+        except Exception as exc:  # noqa: BLE001 -- an extra must never break the board
+            print(f"BOARD_EXTRA_FAILED {step.__name__} {type(exc).__name__}: {exc}"[:200], file=sys.stderr, flush=True)
+    return json.dumps(rows, sort_keys=True, default=str) != before
+
+
+def _write(root: Path, sport: str, doc: dict) -> None:
+    out = root / "scenario" / f"slate_board_{sport}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, out)
+
+
 def one_pass(root: Path, sports: list[str], now: float | None = None, fetch=_get) -> dict:
     now = time.time() if now is None else now
-    done = {}
+    done, docs = {}, {}
     for s in sports:
         try:
             doc = one_sport(root, s, now, fetch)
         except Exception as exc:  # noqa: BLE001 -- one sport failing keeps the others and its own last file
             print(f"BOARD_SPORT_FAILED {s} {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
             continue
-        out = root / "scenario" / f"slate_board_{s}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(".tmp")
-        tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
-        os.replace(tmp, out)
+        _write(root, s, doc)                       # every sport's board first
+        docs[s] = doc
         done[s] = (doc["espn_games"], doc["with_lines"], doc["with_fanatics"], len(doc["unmatched"]))
+    # then the extras: ONE budget for all sports together, starting where the last pass stopped, so no sport's board waits on another's extras
+    names = list(docs)
+    if names:
+        deadline = time.monotonic() + EXTRA_BUDGET_S
+        start = _STATE["cursor"] % len(names)
+        for i in range(len(names)):
+            sport = names[(start + i) % len(names)]
+            if enrich(docs[sport]["games"], fetch, deadline=deadline):
+                _write(root, sport, docs[sport])
+            if time.monotonic() >= deadline:
+                _STATE["cursor"] = (start + i + 1) % len(names)       # the next pass begins with the sport after the last one reached
+                break
+        else:
+            _STATE["cursor"] = 0
     return done
 
 

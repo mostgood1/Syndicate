@@ -559,14 +559,17 @@ def board(sport: str, root, now: float | None = None) -> dict:
             "with_lines": sum(1 for g in games if g["has_lines"]), "no_rule": NO_RULE}
 
 
+CARD_ONLY = {"ncaab": "College basketball", "wncaab": "Women's college basketball"}   # sports the single game page serves that the board tabs do not list (adding them to BOARDS would add a tab)
+
+
 def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
     now = time.time() if now is None else now
-    d = _board_file(root, sport) if sport in BOARDS else {}
+    d = _board_file(root, sport) if (sport in BOARDS or sport in CARD_ONLY) else {}
     g = next((x for x in d.get("games") or [] if str(x.get("id")) == str(eid)), None)
     if not g:
         return {"available": False, "why": "That game is not on the board right now."}
     game = _board_game(g, now, full=True, sport_hint=sport)
-    out = {"available": True, "league": sport, "title": BOARDS[sport], "game": game, "no_rule": NO_RULE, "updated": d.get("updated")}
+    out = {"available": True, "league": sport, "title": BOARDS.get(sport) or CARD_ONLY[sport], "game": game, "no_rule": NO_RULE, "updated": d.get("updated")}
     if sport == "ncaaf":      # our own number beside the books' (display only; any failure leaves the card as it was)
         from syndicate.features.scenario import football_pregame as FP
         try:
