@@ -1100,6 +1100,6 @@ def test_lines_no_block_takes_are_shown_as_plain_text_never_dropped():
     women = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 3, "points": 3, "clock": "Q1 9:23", "segments": {"g": {"read": ["A at B: 0 to 3. Pace read only, not a bet call."], "ours": ["Both numbers lean under."], "books": [], "fanatics": None, "headline": {"ours": 139, "market": 163.5, "gap": 24.5, "side": None}}}}
     w = _node("d.readBlocks(%s,{})" % json.dumps(women))
     assert w["notes"] == ["Both numbers lean under.", "A at B: 0 to 3. Pace read only, not a bet call."]
-    assert w["numbers"][0]["gap"] == "under by 24.5"                         # the side is worked out from the two numbers when the card omits it
+    assert w["numbers"][0]["gap"] == "24.5 apart"                            # never a side the card did not name
     none = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 0, "clock": "Q1 9:23", "segments": {"g": {}}}
     assert _node("d.readBlocks(%s,{})" % json.dumps(none))["numbers"] is None    # nothing to show: no row of dashes

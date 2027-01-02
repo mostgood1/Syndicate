@@ -242,7 +242,7 @@
 .sy-desk__tbl td{word-break:normal;overflow-wrap:normal}
 .sy-desk__facts{grid-template-columns:auto 1fr}
 .sy-desk__facts dd{font-size:15px}
-.sy-desk__tbl thead th{white-space:nowrap}
+.sy-desk__tbl--nw thead th{white-space:nowrap}
 .sy-desk__sub{font-size:12px;opacity:.7}
 .sy-desk__pacesay{margin-top:6px;font-weight:600}
 .sy-desk__orgtop{display:block;margin:6px 0 0}
