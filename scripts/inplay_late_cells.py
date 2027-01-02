@@ -195,7 +195,7 @@ def idle() -> None:
     try:
         import ctypes
 
-        k32 = ctypes.windll.kernel32
+        k32 = ctypes.windll.kernel32  # AttributeError off Windows -> nice(19)
         k32.GetCurrentProcess.restype = ctypes.c_void_p
         k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         k32.SetPriorityClass(k32.GetCurrentProcess(), 0x40)

@@ -1,0 +1,101 @@
+diff --git a/scripts/ops_status/collect.py b/scripts/ops_status/collect.py
+index c8c90b221..61e0234db 100644
+--- a/scripts/ops_status/collect.py
++++ b/scripts/ops_status/collect.py
+@@ -42,9 +42,12 @@ from pathlib import Path
+ from typing import Any, Callable
+ 
+ DISTRO = "Ubuntu-24.04"
+-DEFAULT_HOME = rf"\\wsl$\{DISTRO}\home\amyn\syndicate-prod"
+-LOCAL_DIR = Path(r"C:\SyndicateProd\ops_status")
+-SURFACE_HISTORY = Path(r"C:\SyndicateProd\surface_consistency\history.jsonl")
++# LAPTOP (2026-12-22): on Linux the fleet is local, so there is no WSL to wake and the paths live under the home directory.
++_LINUX = os.name != "nt"
++DEFAULT_HOME = os.path.expanduser("~/syndicate-prod") if _LINUX else rf"\\wsl$\{DISTRO}\home\amyn\syndicate-prod"
++LOCAL_DIR = Path(os.path.expanduser("~/ops_status")) if _LINUX else Path(r"C:\SyndicateProd\ops_status")
++SURFACE_HISTORY = (Path(os.path.expanduser("~/surface_consistency/history.jsonl")) if _LINUX
++                   else Path(r"C:\SyndicateProd\surface_consistency\history.jsonl"))
+ BASE_URL = "http://127.0.0.1:10000"
+ TAIL_BYTES = 2_000_000
+ SLOW_RUN_S = 60.0
+@@ -93,6 +96,8 @@ def write_atomic(path: Path, text: str) -> None:
+ 
+ 
+ def wsl_running(distro: str = DISTRO) -> bool:
++    if _LINUX:
++        return True  # the fleet is this host; nothing to wake
+     out = subprocess.run(["wsl.exe", "-l", "--running"], capture_output=True, timeout=20, creationflags=NO_WINDOW)
+     text = out.stdout.decode("utf-16-le", errors="ignore") if b"\x00" in out.stdout else out.stdout.decode(errors="ignore")
+     return distro.lower() in text.replace("\x00", "").lower()
+@@ -213,7 +218,24 @@ class _MemoryStatus(ctypes.Structure):
+                 ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+ 
+ 
++def _read_host_linux() -> dict[str, Any]:
++    info: dict[str, float] = {}
++    for line in Path("/proc/meminfo").read_text().splitlines():
++        key, _, rest = line.partition(":")
++        info[key] = float(rest.split()[0]) * 1024.0  # kB -> bytes
++    gb = 1024 ** 3
++    total, avail = info.get("MemTotal", 0.0), info.get("MemAvailable", 0.0)
++    swap_total, swap_free = info.get("SwapTotal", 0.0), info.get("SwapFree", 0.0)
++    disk = shutil.disk_usage("/")
++    return {"memory_load_pct": round(100.0 * (1 - avail / total)) if total else 0,
++            "ram_free_gb": round(avail / gb, 1), "ram_total_gb": round(total / gb, 1),
++            "commit_free_gb": round((avail + swap_free) / gb, 1), "commit_total_gb": round((total + swap_total) / gb, 1),
++            "c_free_gb": round(disk.free / gb, 1)}
++
++
+ def read_host() -> dict[str, Any]:
++    if _LINUX:
++        return _read_host_linux()
+     status = _MemoryStatus()
+     status.dwLength = ctypes.sizeof(_MemoryStatus)
+     ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+@@ -230,7 +252,46 @@ TASKS_REFRESH_S = 15 * 60
+ TASKS_TIMEOUT_S = 45
+ 
+ 
++def _query_tasks_linux() -> list[dict[str, Any]]:
++    """The laptop's ported tasks: one row per `syndicate-*.timer` (user units), same shape as the Windows rows."""
++    def show(units: list[str], props: str) -> dict[str, dict[str, str]]:
++        out = subprocess.run(["systemctl", "--user", "show", "-p", props, *units], capture_output=True, text=True,
++                             timeout=TASKS_TIMEOUT_S).stdout
++        blocks, res = out.strip().split("\n\n"), {}
++        for block in blocks:
++            row = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
++            if row.get("Id"):
++                res[row["Id"]] = row
++        return res
++    listed = subprocess.run(["systemctl", "--user", "list-unit-files", "syndicate-*.timer", "--no-legend"], capture_output=True,
++                            text=True, timeout=TASKS_TIMEOUT_S).stdout.split()
++    timers = sorted({u for u in listed if u.endswith(".timer")})
++    if not timers:
++        return []
++    trow = show(timers, "Id,ActiveState,NextElapseUSecRealtime,LastTriggerUSec")
++    services = [t[:-6] + ".service" for t in timers]
++    srow = show(services, "Id,ActiveState,Result,ExecMainStatus")
++    def iso(text: str) -> str | None:
++        # "Tue 2026-12-22 17:20:00 UTC" or "" / "n/a"
++        parts = text.split()
++        if len(parts) >= 3 and "-" in parts[1]:
++            return f"{parts[1]}T{parts[2]}"
++        return None
++    rows = []
++    for t in timers:
++        tr, sr = trow.get(t, {}), srow.get(t[:-6] + ".service", {})
++        running = sr.get("ActiveState") in ("active", "activating")
++        failed = sr.get("Result") not in (None, "", "success") or sr.get("ActiveState") == "failed"
++        rows.append({"name": t[:-6], "state": "Running" if running else ("Ready" if tr.get("ActiveState") == "active" else "Disabled"),
++                     "last_run": iso(tr.get("LastTriggerUSec", "")), "last_result": 1 if failed else 0,
++                     "next_run": iso(tr.get("NextElapseUSecRealtime", "")),
++                     "ok": running or not failed})
++    return sorted(rows, key=lambda r: (r["ok"], r["name"]))
++
++
+ def _query_tasks() -> list[dict[str, Any]]:
++    if _LINUX:
++        return _query_tasks_linux()
+     # `-TaskName 'Syndicate*'` filters inside the cmdlet (about 1 s here) instead of piping every task through
+     # Where-Object. The child inherits this run's Idle class and starved under host memory pressure: 261 of ~1,312
+     # runs 12-14..12-19 timed out at 60 s, the cause of nearly all SLOW_RUN lines.
