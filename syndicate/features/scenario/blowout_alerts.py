@@ -118,8 +118,13 @@ def alert_for(row: dict, now: float) -> dict | None:
     parts = []
     if fan:
         parts.append(f"Fanatics total {float(fan['line']):g}, under {int(fan['under']):+d}")
+    fan_ref = None      # Fanatics' own line beside the other book's, so a higher line is easy to spot (shown even when Fanatics does not fit)
+    if alt and not fan and q.get("fanatics") and q.get("line") is not None:
+        fan_ref = {"line": q.get("line"), "age_s": q.get("age_s")}
     if alt:
-        parts.append(f"{alt['book']} total {float(alt['line']):g}, under {int(alt['under']):+d}" + (" (3+ points above the other books: may move soon)" if alt.get("outlier") else ""))
+        d = None if not fan_ref else float(alt["line"]) - float(fan_ref["line"])
+        parts.append(f"{alt['book']} total {float(alt['line']):g}, under {int(alt['under']):+d}" + (" (3+ points above the other books: may move soon)" if alt.get("outlier") else "")
+                     + (f" (Fanatics {float(fan_ref['line']):g}" + (f", {alt['book']}'s line is {d:g} higher" if d > 0.04 else "") + ")" if fan_ref else ""))
     primary = "Fanatics" if fan else alt["book"]
     ls = fl.get("lines") or []
     head = (ls[0].split(" The game is in the spot")[0] if ls else "").strip()
@@ -127,6 +132,7 @@ def alert_for(row: dict, now: float) -> dict | None:
     return {"rule": "blowout_under", "key": f"blowout_under:{row['id']}", "id": str(row["id"]), "fired_at": now, "away": row.get("away"), "home": row.get("home"), "away_pts": row.get("away_pts"), "home_pts": row.get("home_pts"),
             "clock": row.get("clock"), "state": fl["state"], "primary": primary,
             "fanatics": fan, "alt": ({"book": alt["book"], "line": alt["line"], "under": alt["under"], "age_s": alt.get("age_s"), "outlier": bool(alt.get("outlier"))} if alt else None),
+            **({"fanatics_ref": fan_ref} if fan_ref else {}),
             "title": ("Blowout under: " if fan else "Blowout under at another book: ") + score + ", " + str(row.get("clock")),
             "text": "; ".join(parts) + ". " + head + (f" Fanatics does not fit: {why}" if why else "") + " Fanatics comes first. Display only: not a bet call.",
             "link": f"/ask?game={row['id']}", "status": "open", **({"clock_stopped": True} if fl.get("clock_stopped") else {})}

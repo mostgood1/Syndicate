@@ -226,3 +226,11 @@ def test_a_paused_women_rule_keeps_firing_and_sending_and_only_shows_the_files_n
     a = next(x for x in BA.current(other, now2)["alerts"] if x["rule"] == "blowout_under_w")
     assert a["title"].startswith("Paused: tracking on paper. ") and a["text"].startswith("Paused: tracking on paper. ") and a["paused"] == "Paused: tracking on paper."
     assert a["primary"] == plain["primary"] and a["state"] == plain["state"] and a["key"] == plain["key"] and "paused" not in plain
+
+
+def test_an_other_book_alert_puts_fanatics_line_beside_it_and_says_which_is_higher(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=158.5, alt_line=172.5)      # Fanatics fails on pace, BetMGM fits
+    assert BA.update(tmp_path, now)["fired"] == 1
+    a = BA.current(tmp_path, now)["alerts"][0]
+    assert a["alt"]["book"] == "BetMGM" and a["fanatics_ref"]["line"] == 158.5
+    assert "(Fanatics 158.5, BetMGM's line is 14 higher)" in a["text"] and a["text"].startswith("BetMGM total 172.5, under -110")

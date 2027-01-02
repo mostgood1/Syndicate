@@ -104,3 +104,51 @@ def test_a_rule_the_alert_record_file_marks_paused_is_held_at_watch_with_its_not
     (root / "scenario" / "gap_record.json").write_text(json.dumps({"rows": [], "paused_rules": {"blowout_under_w": "Paused: tracking on paper."}}), encoding="utf-8")
     r = women()
     assert r["stage"] == "watch" and r["watch_kind"] == "paused" and r["paused_note"] == "Paused: tracking on paper." and r["plan_size_display_only"] is None
+
+
+# ---- v2c of the evaluation owner's file (2027-01-02): "other books" renamed, a single-book BetMGM lead row, page wording for the Fanatics row ----
+FIX_V2C = pathlib.Path(__file__).parent / "desk_fixtures" / "blowout_records_v2c.json"      # sha256 39f17d50...
+
+
+def bkrow(book="betmgm", line=172.5, under=-110, age=20, seen=10):
+    return {"book": book, "line": line, "over": -110, "under": under, "age_s": age, "seen_age_s": seen, "gone": False}
+
+
+def test_the_renamed_other_books_group_is_found_by_its_kind_not_by_its_wording(root):
+    put(root, FIX_V2C.read_text())
+    assert BR.kind("best line at any other book (usually BetMGM or BetRivers)") == "other" and BR.kind("other books (highest line)") == "other" and BR.kind("Fanatics") == "fanatics"
+    assert BR.kind("BetMGM alone, same games as the Fanatics row") == "" and BR.kind("Fanatics, trigger taken from other books' first qualifying poll") == "" and BR.kind("best other line on the Fanatics games") == ""
+    r = BR.find("men", "other", "30+")
+    assert r and r["games"] == 234 and BR.find("men", "other", "20-29")["games"] == 335 and BR.find("women", "other", "20-29")["games"] == 79
+    assert BR.find("men", "fanatics", "30+")["games"] == 102          # the variant "Fanatics, trigger taken..." row (band 20+) is never taken for the Fanatics group
+    assert ssr._rec("men_other_30")[0]["games"] == 234                # the funnel reads the same renamed row
+
+
+def test_the_other_book_line_names_the_book_its_line_and_fanatics_and_the_group_under_the_files_own_label(root):
+    put(root, FIX_V2C.read_text())
+    f = BO.flag(g(), fan(line=158.5), 0, [bkrow("betmgm", 172.5)])
+    t = " ".join(f["alt"]["lines"])
+    assert "BetMGM under 172.5, Fanatics 158.5: BetMGM's line is 14 points higher." in t
+    assert "At the best line at any other book (usually BetMGM or BetRivers), lead 30+" in t and "highest other sportsbook line" not in t
+    assert "the under won 167 of 234 games, +33.7% return" in t
+
+
+def test_the_betmgm_row_is_said_to_be_a_lead_with_its_forward_rule_and_only_on_a_betmgm_line(root):
+    put(root, FIX_V2C.read_text())
+    t = " ".join(BO.flag(g(), fan(line=158.5), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"])
+    assert "Lead, not proven: at BetMGM's own line" in t and "+31.2% over 157 games (90% range +19.7% to +42.8%)" in t and "picked after looking at every book" in t
+    assert "Forward rule (Amendment 5): bets from games on 2027-01-01 on only; pass = 100 games, at least +5%, 90% range above 0." in t
+    assert not any("holds up" in x for x in BO.flag(g(), fan(line=158.5), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"] if x.startswith(("Lead", "It counts")))
+    t2 = " ".join(BO.flag(g(), fan(line=158.5), 0, [bkrow("draftkings", 172.5)])["alt"]["lines"])
+    assert "Lead, not proven" not in t2 and "DraftKings under 172.5, Fanatics 158.5" in t2
+    no_file = " ".join(BO.flag(g(), fan(line=158.5), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"]) if not put(root, "not json") else ""
+    assert "Lead, not proven" not in no_file
+
+
+def test_the_fanatics_flag_carries_the_record_files_page_wording_for_the_rule(root):
+    put(root, FIX_V2C.read_text())
+    assert BR.page_wording("fanatics_men").startswith("Bet the under only when Fanatics' line is at least 4.2 points per minute")
+    t = " ".join(BO.flag(g(), fan())["lines"])
+    assert "The rule, in the record file's words: Bet the under only when Fanatics' line" in t and "Past games: about +9%, not proven." in t
+    put(root)
+    assert "in the record file's words" not in " ".join(BO.flag(g(), fan())["lines"])
