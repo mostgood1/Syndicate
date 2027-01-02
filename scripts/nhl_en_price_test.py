@@ -118,51 +118,63 @@ def main():
         q[ev].sort(key=lambda r: r["captured_at"])
     out = defaultdict(lambda: {"choose": [], "judge": []})
     delays = []
+    STALE = 180
     for ev, mark, row, lead, g in picks:
         t0 = ts(row["live_state_as_of"]) + timedelta(seconds=a.delay)
-        rows = [r for r in q.get(ev, []) if ts(r["captured_at"]) >= t0]
-        if not rows:
-            out[mark + "_noquote"]["judge" if g["date"] > CUT else "choose"].append(1)
-            continue
-        # first capture per book at/after t0
-        first = {}
-        for r in rows:
-            first.setdefault((r["bookmaker"], r["market"], r["selection"], r["line"]), r)
         ws = "judge" if g["date"] > CUT else "choose"
+        last = {}
+        for r in q.get(ev, []):
+            t = ts(r["captured_at"])
+            if t > t0:
+                break
+            if (t0 - t).total_seconds() <= STALE:
+                last[(r["bookmaker"], r["market"], r["selection"], r["line"])] = r
+        if not last:
+            out[mark + "_noquote"][ws].append(1)
+            continue
         gt = g["hs"] + g["as"] + (1 if g["hs"] == g["as"] else 0)
+
+        def best_over_under():
+            cand = {}
+            for (bk, mk, sel, ln), r in last.items():
+                if mk == "totals" and sel == "over":
+                    u = last.get((bk, mk, "under", ln))
+                    if u is not None:
+                        cand[(bk, ln)] = (abs(dec(r["price"]) - dec(u["price"])), r, u)
+            if not cand:
+                return None
+            bk, ln = min(cand, key=lambda k: cand[k][0])
+            # the main line by that book, then the best price for each side at that line across books
+            ov = max((r for (b, m, s_, l), r in last.items() if m == "totals" and s_ == "over" and l == ln), key=lambda r: r["price"])
+            un = max((r for (b, m, s_, l), r in last.items() if m == "totals" and s_ == "under" and l == ln), key=lambda r: r["price"])
+            return ln, ov, un
         if mark.startswith("lead1"):
-            # A: leader -1.5
-            best = None
-            for (bk, mk, sel, ln), r in first.items():
-                if mk == "spreads" and sel == lead and ln == -1.5 and ts(r["captured_at"]) - t0 < timedelta(minutes=10):
-                    if best is None or r["price"] > best["price"]:
-                        best = r
-            if best is not None:
-                m = (g["hs"] - g["as"]) if lead == "home" else (g["as"] - g["hs"])
-                out[mark + "_A_leader_-1.5"][ws].append((1 if m >= 2 else 0, dec(best["price"])))
-                delays.append((ts(best["captured_at"]) - ts(row["live_state_as_of"])).total_seconds())
-            else:
-                out[mark + "_A_noline"][ws].append(1)
-            # B: over at main total
-            ov = [(abs(dec(r["price"]) - 1.91), r) for (bk, mk, sel, ln), r in first.items() if mk == "totals" and sel == "over" and ts(r["captured_at"]) - t0 < timedelta(minutes=10)]
-            if ov:
-                r = min(ov, key=lambda x: x[0])[1]
-                if gt != r["line"]:
-                    out[mark + "_B_over_main"][ws].append((1 if gt > r["line"] else 0, dec(r["price"])))
+            trail = "away" if lead == "home" else "home"
+            m = (g["hs"] - g["as"]) if lead == "home" else (g["as"] - g["hs"])
+            for nm, side, ln, win in (("leader_-1.5", lead, -1.5, m >= 2), ("trailer_+1.5", trail, 1.5, m < 2)):
+                c = [r for (bk, mk, sel, l), r in last.items() if mk == "spreads" and sel == side and l == ln]
+                if c:
+                    b = max(c, key=lambda r: r["price"])
+                    out[f"{mark}_{nm}"][ws].append((1 if win else 0, dec(b["price"])))
+                    delays.append((t0 - ts(b["captured_at"])).total_seconds() + a.delay)
+                else:
+                    out[f"{mark}_{nm}_noline"][ws].append(1)
+            bu = best_over_under()
+            if bu and gt != bu[0]:
+                out[f"{mark}_over_main"][ws].append((1 if gt > bu[0] else 0, dec(bu[1]["price"])))
+                out[f"{mark}_under_main"][ws].append((1 if gt < bu[0] else 0, dec(bu[2]["price"])))
         else:
-            ov = [(abs(dec(r["price"]) - 1.91), r) for (bk, mk, sel, ln), r in first.items() if mk == "totals" and sel == "over" and ts(r["captured_at"]) - t0 < timedelta(minutes=10)]
-            if ov:
-                r = min(ov, key=lambda x: x[0])[1]
-                if gt != r["line"]:
-                    out[mark + "_over_main"][ws].append((1 if gt > r["line"] else 0, dec(r["price"])))
-                # goals left in the period vs the book's remaining expectation
+            bu = best_over_under()
+            if bu and gt != bu[0]:
+                out[f"{mark}_over_main"][ws].append((1 if gt > bu[0] else 0, dec(bu[1]["price"])))
+                out[f"{mark}_under_main"][ws].append((1 if gt < bu[0] else 0, dec(bu[2]["price"])))
     res = {}
     for k, v in sorted(out.items()):
         if k.endswith("noquote") or k.endswith("noline"):
             res[k] = {w: len(x) for w, x in v.items()}
         else:
             res[k] = {w: roi_block(x) for w, x in v.items()}
-    res["quote_delay_seconds_mean_median"] = [round(float(np.mean(delays)), 1), round(float(np.median(delays)), 1)] if delays else None
+    res["quote_age_at_entry_seconds_mean_median"] = [round(float(np.mean(delays)), 1), round(float(np.median(delays)), 1)] if delays else None
     print(json.dumps(res, indent=1))
 
 
