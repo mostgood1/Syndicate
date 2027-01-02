@@ -363,6 +363,13 @@ def _store(event_id: str, rows: list[dict[str, Any]] | None, *, final: bool) -> 
 
 RECORD_PARTS = ("nfl_source", "api", "player_box")
 FINAL_ARCHIVE_PARTS = ("nfl_source", "api", "player_box_final")
+# The STAT archive (2026-12-23, lane nfl-props-owner): the same final game with
+# every athlete and every field `player_stat_rows_from_summary` reads
+# (receptions, targets, attempts, completions, interceptions thrown). The card
+# archive above keeps ONLY the filtered display fields, so no receptions prop
+# could be graded from it. Separate directory so the card archive is unchanged.
+# `SYNDICATE_NFL_STAT_BOX_ARCHIVE` absent or off = nothing is written.
+STAT_ARCHIVE_PARTS = ("nfl_source", "api", "player_stat_box_final")
 
 # Events this process has already archived: a final box is re-read every
 # `_FINAL_TTL_SECONDS` while its week is on the board, and archived once.
@@ -387,6 +394,38 @@ def final_archive_path(event_id: str) -> Path:
     from syndicate.features.shared.refresh_state_store import reports_root
 
     return reports_root().joinpath(*FINAL_ARCHIVE_PARTS, _event_file_name(event_id))
+
+
+def stat_archive_path(event_id: str) -> Path:
+    from syndicate.features.shared.refresh_state_store import reports_root
+
+    return reports_root().joinpath(*STAT_ARCHIVE_PARTS, _event_file_name(event_id))
+
+
+def _stat_archive_enabled() -> bool:
+    """`SYNDICATE_NFL_STAT_BOX_ARCHIVE`: absent or anything but on = no stat archive."""
+    return str(os.environ.get("SYNDICATE_NFL_STAT_BOX_ARCHIVE") or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
+def persist_stat_archive(event_id: str, stat_rows: list[dict[str, Any]] | None, *, force: bool = False) -> bool:
+    """Write one FINAL game's full-stat rows once. Never raises, never overwrites.
+
+    `force` is for the offline backfill script, which is its own opt-in; the live path needs the switch."""
+    event_id = str(event_id or "").strip()
+    if not event_id or not stat_rows or not (force or _stat_archive_enabled()):
+        return False
+    try:
+        from syndicate.features.shared.refresh_state_store import _atomic_write_text
+
+        path = stat_archive_path(event_id)
+        if path.exists():
+            return True
+        record = {"event_id": event_id, "final": True, "rows": stat_rows, "fetched_at": time.time()}
+        _atomic_write_text(path, json.dumps(record, indent=2, sort_keys=True))
+        return True
+    except Exception as exc:  # noqa: BLE001 -- a box must never cost the board
+        print(f"NFL_PLAYER_STAT_BOX_ARCHIVE_WRITE_FAILED event={event_id} error={type(exc).__name__}: {exc}", flush=True)
+        return False
 
 
 def _in_web_request() -> bool:
@@ -521,6 +560,8 @@ def nfl_player_box_index(
     warn_if_compute_in_request_path("nfl_espn_player_box_fetch")
     deadline = time.monotonic() + _BATCH_BUDGET_SECONDS
 
+    stat_rows_by_event: dict[str, list[dict[str, Any]]] = {}
+
     def _one(item: tuple[str, bool]) -> tuple[str, list[dict[str, Any]] | None, bool, bool]:
         event_id, final = item
         if time.monotonic() >= deadline:
@@ -529,7 +570,12 @@ def nfl_player_box_index(
             # that would turn one slow board into 45 seconds of stated-empty
             # boxes on a feed that was working the whole time.
             return event_id, None, final, False
-        return event_id, player_rows_from_summary(_fetch_summary(event_id)), final, True
+        summary = _fetch_summary(event_id)
+        if final and not in_request and _stat_archive_enabled():
+            stat_rows = player_stat_rows_from_summary(summary)
+            if stat_rows:
+                stat_rows_by_event[event_id] = stat_rows
+        return event_id, player_rows_from_summary(summary), final, True
 
     try:
         with ThreadPoolExecutor(max_workers=min(_MAX_WORKERS, len(wanted))) as pool:
@@ -542,6 +588,8 @@ def nfl_player_box_index(
                     # only a box that was actually read. A request never writes.
                     if not in_request:
                         persist_event(event_id, rows, final=final)
+                        if final and event_id in stat_rows_by_event:
+                            persist_stat_archive(event_id, stat_rows_by_event[event_id])
     except Exception as exc:  # noqa: BLE001 -- a box must never cost the board
         print(f"NFL_PLAYER_BOX_FETCH_FAILED error={type(exc).__name__}: {exc}", flush=True)
     return out
