@@ -1722,8 +1722,7 @@
       "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up (slate.py imports it inside the card function, never at import). It reads small files when a card is built for a page. Display only.",
       "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
       "after_bundles": [
-        "cbb-card-0101",
-        "pro-card-0101"
+        "cbb-card-0101"
       ]
     },
     {
