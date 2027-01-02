@@ -129,3 +129,16 @@ def test_never_raises(tmp_path):
         raise RuntimeError("feed down")
     st = M.refresh_inseason_team_xg(root, today=date(2026, 10, 2), fetch=boom, season_start=date(2026, 9, 28))
     assert not st["wrote"] and "error=" in st["reason"]
+
+
+def test_strict_cutoff_default_off_is_identical_and_on_excludes_today(tmp_path, monkeypatch):
+    monkeypatch.delenv(M.STRICT_CUTOFF_ENV, raising=False)
+    root = _root(tmp_path)
+    off = M.refresh_inseason_team_xg(root, today=date(2026, 10, 1), fetch=_fetch([]), season_start=date(2026, 9, 28))
+    assert off["finished_regular_games"] == 8 and "strict_cutoff_end" not in off
+    monkeypatch.setenv(M.STRICT_CUTOFF_ENV, "on")
+    root2 = _root(tmp_path / "b")
+    on = M.refresh_inseason_team_xg(root2, today=date(2026, 10, 1), fetch=_fetch([]), season_start=date(2026, 9, 28))
+    assert on["strict_cutoff_end"] == "2026-09-30" and on["finished_regular_games"] == 0   # 10-01's games are not "before" 10-01
+    later = M.refresh_inseason_team_xg(root2, today=date(2026, 10, 2), fetch=_fetch([]), season_start=date(2026, 9, 28))
+    assert later["finished_regular_games"] == 8                                             # the next day includes them

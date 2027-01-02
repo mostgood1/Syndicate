@@ -209,6 +209,14 @@ def build_game_prediction(
     if scale != 1.0:
         hp = [x * scale for x in hp]
         ap = [x * scale for x in ap]
+    # NHL package switches (default OFF; syndicate/features/nhl/package_switches.py). An explicit
+    # SYNDICATE_NHL_TIE_WEIGHT override still wins over the multi-season tie rate.
+    from syndicate.features.nhl import package_switches as _pkg
+
+    if calibration is None and cal.get("full_game_settlement"):
+        if tie_weight_override() is None:
+            cal["tie_weight"] = _pkg.tie_weight_multiseason(float(cal.get("tie_weight") or 0.0))
+        cal["ot_home_win_prob"] = _pkg.ot_home_win_prob(float(cal.get("ot_home_win_prob") or 0.5), sum(hp), sum(ap))
 
     market: HockeyMarketLines = game.market
     total_line = market.total_line
