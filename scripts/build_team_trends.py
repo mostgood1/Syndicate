@@ -88,7 +88,7 @@ def parse_event(ev):
             return float(x.get("score"))
         except (TypeError, ValueError):
             return None
-    return {"id": str(ev["id"]), "start": ev.get("date"), "completed": bool((ev.get("status") or {}).get("type", {}).get("completed")),
+    return {"id": str(ev["id"]), "start": ev.get("date"), "stype": ((ev.get("season") or {}).get("type")), "completed": bool((ev.get("status") or {}).get("type", {}).get("completed")),
             "home_id": str(sides["home"]["team"]["id"]), "home": sides["home"]["team"].get("displayName"), "hs": sc(sides["home"]),
             "away_id": str(sides["away"]["team"]["id"]), "away": sides["away"]["team"].get("displayName"), "as": sc(sides["away"])}
 
@@ -119,6 +119,28 @@ def update_spine(sport, work, today, backfill_from, max_days, pause=2.0):
         sp["done_through"] = d.isoformat()
         d += timedelta(days=1)
         n += 1
+        time.sleep(pause)
+    # restamp: games stored before season type was kept, in the first 35 days of a season window (preseason lives there)
+    fixed = 0
+    early = {}
+    for g in sp["games"].values():
+        if g.get("stype") is None and g.get("start"):
+            day = g["start"][:10]
+            for s0 in (s_prev, s_this):
+                if date.fromisoformat(s0) <= date.fromisoformat(day) <= date.fromisoformat(s0) + timedelta(days=35):
+                    early[day] = 1
+    for day in sorted(early):
+        if fixed >= max_days or (sp["done_through"] and day > sp["done_through"]):
+            break
+        try:
+            data = get(ESPN.format(path=path, d=day.replace("-", ""), extra=extra))
+        except Exception:  # noqa: BLE001
+            break
+        for ev in data.get("events", []):
+            g = parse_event(ev)
+            if g:
+                sp["games"][g["id"]] = g
+        fixed += 1
         time.sleep(pause)
     json.dump(sp, open(fp, "w"))
     return sp, err, d > end
@@ -220,24 +242,36 @@ def lines_for(ev):
     return out
 
 
+def _flip(ev):
+    """The quote log listed the two teams the other way round from ESPN: swap them and turn the home spread into ESPN's home spread."""
+    out = json.loads(json.dumps(ev))
+    out["home"], out["away"] = ev["away"], ev["home"]
+    for b in out["books"].values():
+        for k in list(b):
+            if k.startswith("sp_") and not k.endswith("_t") and b[k] is not None:
+                b[k] = -b[k]
+    out["flipped"] = True
+    return out
+
+
 def match_lines(sport, spine_games, store):
     res = resolver(sport, {g[k] for g in spine_games.values() for k in ("home", "away")})
     idx = {}
     for eid, ev in store["events"].items():
-        idx.setdefault((res(ev["home"]), res(ev["away"])), []).append((eid, ev))
+        idx.setdefault((res(ev["home"]), res(ev["away"])), []).append((eid, ev, False))
+        idx.setdefault((res(ev["away"]), res(ev["home"])), []).append((eid, ev, True))
     matched, used = {}, set()
     for gid, g in spine_games.items():
-        cands = idx.get((res(g["home"]), res(g["away"])), [])
         best = None
-        for eid, ev in cands:
+        for eid, ev, flip in idx.get((res(g["home"]), res(g["away"])), []):
             try:
                 dt = abs((datetime.fromisoformat(ev["commence"].replace("Z", "+00:00")) - datetime.fromisoformat(g["start"].replace("Z", "+00:00"))).total_seconds())
             except (TypeError, ValueError):
                 continue
             if dt <= 6 * 3600 and (best is None or dt < best[0]):
-                best = (dt, eid, ev)
+                best = (dt, eid, ev, flip)
         if best:
-            matched[gid] = best[2]
+            matched[gid] = _flip(best[2]) if best[3] else best[2]
             used.add(best[1])
     unmatched = [ev for eid, ev in store["events"].items() if eid not in used]
     return matched, unmatched
@@ -283,8 +317,9 @@ def build(sport, work, out_dir, today, pace_dirs):
     sp = json.load(open(os.path.join(work, "spine_%s.json" % sport)))
     store = json.load(open(os.path.join(work, "lines_%s.json" % sport)))
     games = sp["games"]
-    matched, unmatched = match_lines(sport, games, store)
-    played = [g for g in games.values() if g["completed"] and g["hs"] is not None and g["as"] is not None]
+    matched, unmatched = match_lines(sport, games, store)   # against ALL ESPN games, so a priced preseason game is not a name failure
+    games = {k: g for k, g in games.items() if g.get("stype") != 1}
+    played = [g for g in games.values() if g["completed"] and g["hs"] is not None and g["as"] is not None and g.get("stype") != 1]
     for g in played:
         g["day"] = central(g["start"])
     before = sorted((g for g in played if g["day"] < today), key=lambda g: g["start"])
@@ -378,7 +413,10 @@ def build(sport, work, out_dir, today, pace_dirs):
             rows = []
             for p in before:
                 if {p["home_id"], p["away_id"]} == {g["home_id"], g["away_id"]} and lo <= p["day"] < hi:
-                    r = {"date": p["day"].isoformat(), "home_id": p["home_id"], "pf_home": p["hs"], "pf_away": p["as"]}
+                    r = {"date": p["day"].isoformat(), "home_id": p["home_id"], "away_id": p["away_id"], "pf_home": p["hs"], "pf_away": p["as"],
+                         "winner_id": p["home_id"] if p["hs"] > p["as"] else (p["away_id"] if p["as"] > p["hs"] else None)}
+                    if r["winner_id"] is None:
+                        del r["winner_id"]
                     ln = line_of(p)
                     if ln:
                         if ln["spread"] is not None:
@@ -418,6 +456,14 @@ def build(sport, work, out_dir, today, pace_dirs):
            "spread_convention": "spread is the HOME line (negative = home favoured); team_line is the same line from that team's own side",
            "built_ok": bool(before) and match_rate is not None and match_rate >= MATCH_BAR,
            "built_ok_rule": "true when the spine loaded and at least %d%% of priced events already played matched an ESPN game by name and start time" % int(MATCH_BAR * 100),
+           "format_notes": {"ats.w/l/p": "this team's own record against the spread: W = this team covered",
+                            "ou.o/u/p": "games that went over / under the total (same for both teams in a game)",
+                            "days_rest": "full days off since the last game: 0 = played yesterday (back-to-back), 1 = one day off",
+                            "back_to_back": "true when days_rest is 0",
+                            "games_last7": "games played in the 7 days before today",
+                            "h2h": "each row is one past game between the two teams with home_id, away_id, both scores and winner_id (absent on a tie); no win/loss count is given, so it cannot be read from a side",
+                            "last5": "newest first; spread = home line, team_line = the same line from this team's own side",
+                            "line_source": "fanatics_close, or middle_book_close = the median of at least 3 books' closing lines"},
            "coverage": cov, "teams": out_teams, "today": todays}
     os.makedirs(out_dir, exist_ok=True)
     tmp = os.path.join(out_dir, ".team_trends_%s.json.tmp" % sport)
