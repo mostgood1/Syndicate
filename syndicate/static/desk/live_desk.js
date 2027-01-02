@@ -331,6 +331,7 @@
     return best;
   }
   function signed(n) { n = Number(n); return (n > 0 ? "+" : "") + n; }
+  function t0(m) { return m && m.fanatics && m.fanatics.line != null ? num(m.fanatics.line) : null; }
   function bRange(all, f) { var v = (all || []).map(f).filter(function (x) { return x != null && !isNaN(x); }); return v.length ? [Math.min.apply(null, v), Math.max.apply(null, v)] : null; }
   function boardBlocks(card) {
     var out = { kind: "board", header: null, call: null, numbers: null, best: null, why: [], injuries: [], yourBets: [], pace: null, soFar: null, matchup: null, trends: null, gaps: [], range: "", our: [], record: "", recordRows: null, recordNote: "" };
@@ -344,9 +345,24 @@
     out.record = rec && !/^We do not have/.test(rec) ? rec : "";
     var rm = /(?:Since our ([^,]+?) update )?our [A-Za-z]+ spread side went (\d+-\d+)[^()]*\(([^)]+)\) and our total side (\d+-\d+)[^()]*\(([^)]+)\)/.exec(rec);
     if (rm) { out.recordRows = [["Spread", rm[2] + ", " + rm[3].replace("-", "\u2212")], ["Total", rm[4] + ", " + rm[5]]]; out.recordNote = (/too few games/i.test(rec) ? "Too few games to trust. " : "") + (rm[1] ? "Since " + rm[1] + "." : ""); }
-    var av = card.availability && card.availability.lines ? card.availability.lines : [];
-    av.forEach(function (t) { out.injuries.push({ name: String(t), status: "", source: "" }); });
-    out.call = { kind: "nobet", text: "No bet here", facts: on ? [] : [["Our number", "not written yet"]] };
+    var pav = card.page && card.page.avail && card.page.avail.teams ? card.page.avail.teams : null;
+    if (pav) pav.forEach(function (tm) { (tm.players || []).forEach(function (pl) { out.injuries.push({ name: (tm.team ? headName(tm.team) + ": " : "") + pl.name, status: [pl.status, pl.detail].filter(Boolean).join(", "), source: pl.confirmation || "" }); }); });
+    else (card.availability && card.availability.lines ? card.availability.lines : []).forEach(function (t) { out.injuries.push({ name: String(t), status: "", source: "" }); });
+    var po = card.page && card.page.ours && card.page.ours.available ? card.page.ours : null;     // the game page's own number for this game, attached by the card builder
+    var gapFacts = [];
+    if (po) {
+      var ft = t0(L.total), fs = L.spread && L.spread.fanatics;
+      if (po.total && ft != null) { var dv = oneDec(num(po.total.value) - ft); gapFacts.push(["Total", "ours " + po.total.text + ", Fanatics " + ft + (dv ? ", " + (dv > 0 ? "over" : "under") + " by " + Math.abs(dv) : ", the same")]); }
+      if (po.spread && fs && fs.home_line != null) gapFacts.push(["Spread", "ours " + po.spread.text + ", Fanatics " + hn + " " + signed(num(fs.home_line))]);
+    }
+    out.call = { kind: "nobet", text: "No bet here", facts: po ? gapFacts : [["Our number", "not written yet"]] };
+    if (po) {
+      if (po.spread) out.our.push("Spread: " + po.spread.text);
+      if (po.ml) out.our.push("Winner: " + po.ml.text);
+      if (po.total) out.our.push("Total: " + po.total.text);
+      if (po.final) out.our.push("Projected score: " + po.final.away_name + " " + po.final.away + ", " + po.final.home_name + " " + po.final.home);
+      if (card.page.gap_note) out.our.push(String(card.page.gap_note));
+    }
     var rows = [], t = L.total, sp = L.spread, ml = L.ml, ts = t && t.summary;
     if (t && t.fanatics) {
       var bo = bestTotal(t.all, "over"), bu = bestTotal(t.all, "under");
