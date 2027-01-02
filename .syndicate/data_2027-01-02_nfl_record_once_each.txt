@@ -19,3 +19,5 @@ rebuilt weeks [(4, 15), (5, 14), (6, 11), (7, 11), (8, 11), (9, 12), (10, 11), (
 == OLD preseason version (08-01), not in record and not in Monday set 48 games; guard flags []
   accuracy margin n 48 ours 10.85 line 10.41 diff +0.44 [-0.53,+1.39]
   accuracy total n 48 ours 11.87 line 11.10 diff +0.76 [+0.02,+1.52]
+
+Note (NFL owner, relayed 2027-01-02): no ratings leak. Week W ratings use only plays from earlier weeks (generate_smartsim2_nfl_projections.py, before_week cuts at lines 392, 419, 712; weeks 15-17 reproduced exactly). The 142 rebuilt games are a fair backtest but not our published record. Keep the groups separate. The missing tuning file may have changed numbers from about 2026-12-22 on.
