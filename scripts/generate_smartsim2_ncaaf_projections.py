@@ -553,6 +553,8 @@ from syndicate.features.ncaaf.total_anchor import solve_offense_shift as _solve_
 from syndicate.features.ncaaf.total_anchor import apply_margin_shift as _apply_margin_anchor  # noqa: E402
 from syndicate.features.ncaaf.total_anchor import margin_anchor_alpha as _margin_anchor_alpha  # noqa: E402
 from syndicate.features.ncaaf.total_anchor import solve_margin_shift as _solve_margin_anchor  # noqa: E402
+from syndicate.features.ncaaf import total_target as _total_target  # noqa: E402
+from syndicate.features.shared.football_shape_output import ShapeAccumulator, shape_enabled  # noqa: E402
 from syndicate.features.ncaaf.total_level import (  # noqa: E402
     NCAAF_TOTAL_LEVEL_SHRINK,
     shrink_rating_level,
@@ -1452,10 +1454,52 @@ class _SwappedOutput:
         self.seed = getattr(output, "seed", None)
         self.input_state = getattr(output, "input_state", None)
         self.final_score = {"home": output.final_score["away"], "away": output.final_score["home"]}
+        self.drive_log = getattr(output, "drive_log", None)
         self.quarter_log = tuple(
             {**entry, "home_points": entry.get("away_points"), "away_points": entry.get("home_points")}
             for entry in (getattr(output, "quarter_log", None) or ())
         )
+
+
+def _load_total_target_table(season: int, week: int, week_games: dict) -> dict | None:
+    """Table for `SYNDICATE_NCAAF_TOTAL_TARGET=own`: earlier-games points scored/allowed per team.
+
+    As-of = the earliest kickoff of THIS week's games, so a game never informs its own target. Reads the
+    completed-games mirrors beside the SP+ files (`historical_truth/games_<Y>[_postseason].json.gz`), the
+    disk-backed copy the workers already write. Never raises: no table means no target (the game runs untouched).
+    The table is also written to `sp_ratings_total_target_<season>.json` beside the blend so the number the engine
+    was steered toward is auditable (`model_engine_standard` section 3)."""
+    try:
+        import gzip
+
+        hist = sp_ratings_durable_path(season).parent
+        games: list[dict] = []
+        for y in (season - 1, season):
+            for suffix in ("", "_postseason"):
+                path = hist / f"games_{y}{suffix}.json.gz"
+                if path.exists():
+                    games.extend(json.loads(gzip.open(path).read()))
+        starts = sorted(str(g.get("startDate") or "") for g in week_games.values() if g.get("startDate"))
+        asof = starts[0] if starts else datetime.now(timezone.utc).isoformat()
+        table = _total_target.build_team_table(games, season=season, asof_iso=asof, norm=norm)
+        table["asof"] = asof
+        print(f"[ncaaf_total_target] table season={season} week={week} teams={len(table['teams'])} "
+              f"league_total={table['league_total']} asof={asof}", flush=True)
+        try:
+            path = hist / f"sp_ratings_total_target_{season}.json"
+            doc = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            if not isinstance(doc.get("weeks"), dict):
+                doc = {"season": season, "weeks": {}}
+            doc["weeks"][str(week)] = {**table, "generated_at": datetime.now(timezone.utc).isoformat()}
+            tmp = path.with_name(path.name + ".part")
+            tmp.write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
+            tmp.replace(path)
+        except Exception as exc:  # noqa: BLE001 - an audit copy must never fail generation
+            print(f"[ncaaf_total_target] audit write failed ({type(exc).__name__})", flush=True)
+        return table
+    except Exception as exc:  # noqa: BLE001
+        print(f"[ncaaf_total_target] table failed ({type(exc).__name__}: {exc}) -- games run untouched", flush=True)
+        return None
 
 
 def build_projection(
@@ -1471,9 +1515,11 @@ def build_projection(
     sp_index: dict[str, tuple[float, float]] | None = None,
     sp_means: tuple[float, float] = (0.0, 0.0),
     segment_accumulator: FootballSegmentAccumulator | None = None,
+    shape_accumulator: ShapeAccumulator | None = None,
     neutral_site: bool = False,
     market_total: float | None = None,
     market_margin: float | None = None,
+    total_target_table: dict | None = None,
 ) -> SmartSimNcaafProjection:
     # SP+ FIRST, PPA AS FALLBACK. SP+ is points-per-game and backtests better on
     # margin (r 0.506 vs 0.372, residual SD 17.63 vs 18.97 over 740 games); PPA
@@ -1561,6 +1607,70 @@ def build_projection(
             f"target_total={anchor.target_total} shift={anchor.shift:+.4f}",
             flush=True,
         )
+
+
+    # OWN-DATA TOTAL TARGET (`ncaaf-number-rebuild`, default OFF): after the close anchor, which takes precedence
+    # (line-based), before the margin anchor. Off -> nothing below runs and the output is byte-identical.
+    _target_mode = _total_target.target_mode()
+    _hold_base_margin: float | None = None
+    if _target_mode != "off" and close_alpha <= 0.0:
+        def _pilot_mean_total_sym(shift: float) -> float:
+            # Same neutral-site swap as the real seeds, so a neutral game's pilot total does not depend on the label.
+            pilot_totals = []
+            for pilot_seed in range(1, _total_target.PILOT_SEEDS + 1):
+                if symmetric and pilot_seed % 2 == 0:
+                    sim_in = SmartSim2SimulationInput(
+                        feature_generation_payload=_swapped_payload, home_team=away_team, away_team=home_team,
+                        seed=pilot_seed, home_offense_rating=away_off + shift, home_defense_rating=away_def,
+                        away_offense_rating=home_off + shift, away_defense_rating=home_def,
+                    )
+                else:
+                    sim_in = SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload, home_team=home_team, away_team=away_team,
+                        seed=pilot_seed, home_offense_rating=home_off + shift, home_defense_rating=home_def,
+                        away_offense_rating=away_off + shift, away_defense_rating=away_def,
+                    )
+                pilot = simulate_game(sim_in, profile=NCAAF_CALIBRATION_PROFILE)
+                pilot_totals.append(pilot.final_score["home"] + pilot.final_score["away"])
+            return statistics.fmean(pilot_totals)
+
+        if _total_target.hold_margin_enabled() and _margin_anchor_alpha() <= 0.0:
+            # HOLD THE MARGIN. Adding equal offense to both sides is not margin-neutral in a lopsided game (measured:
+            # the margin moved 1.3 on average and 5.3 at worst, against 0.7-0.8 / 2.8 for pure seed noise). So play the
+            # UNSHIFTED game on the same seeds first, and after the shifted run translate every seed's margin by the
+            # difference of the two means. Total and spread are kept; win chance is recomputed from the moved margins.
+            _hold_margins = []
+            for _s in range(1, seeds + 1):
+                if symmetric and _s % 2 == 0:
+                    _o = simulate_game(SmartSim2SimulationInput(
+                        feature_generation_payload=_swapped_payload, home_team=away_team, away_team=home_team,
+                        seed=_s, home_offense_rating=away_off, home_defense_rating=away_def,
+                        away_offense_rating=home_off, away_defense_rating=home_def), profile=NCAAF_CALIBRATION_PROFILE)
+                    _hold_margins.append(_o.final_score["away"] - _o.final_score["home"])
+                else:
+                    _o = simulate_game(SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload, home_team=home_team, away_team=away_team,
+                        seed=_s, home_offense_rating=home_off, home_defense_rating=home_def,
+                        away_offense_rating=away_off, away_defense_rating=away_def), profile=NCAAF_CALIBRATION_PROFILE)
+                    _hold_margins.append(_o.final_score["home"] - _o.final_score["away"])
+            _hold_base_margin = statistics.fmean(_hold_margins)
+        if _target_mode == "flat":
+            # A CONSTANT rating shift (no pilot, so no pilot noise): `flat_shift_points` / INITIAL_SLOPE.
+            _flat = _total_target.flat_shift_points()
+            _shift = _total_target.flat_rating_shift(_flat)
+            home_off, away_off = _apply_close_anchor(home_off, away_off, _shift)
+            print(f"[ncaaf_total_target] game={game_id} mode=flat points={_flat:+g} shift={_shift:+.4f}", flush=True)
+        else:
+            _goal = _total_target.own_target(total_target_table, home_team, away_team, norm)
+            _alpha = _total_target.target_alpha()
+            _tres = _solve_close_anchor(_pilot_mean_total_sym, _goal, _alpha)
+            home_off, away_off = _apply_close_anchor(home_off, away_off, _tres.shift)
+            print(
+                f"[ncaaf_total_target] game={game_id} mode=own alpha={_alpha:g} reason={_tres.reason} "
+                f"goal={_goal} pilot_total={_tres.pilot_total} shift={_tres.shift:+.4f}",
+                flush=True,
+            )
+        rating_source += f"+total_target_{_target_mode}"
 
     # MARGIN ANCHOR (same lane, default OFF): AFTER the total anchor, so its pilot
     # plays the level the engine will play. Home offense +d, away offense -d.
@@ -1662,9 +1772,17 @@ def build_projection(
         # is untouched; None unless the flag is on.
         if segment_accumulator is not None:
             segment_accumulator.add(output)
+        if shape_accumulator is not None:
+            # `swap` maps the neutral-site swapped run's drive owners back to the real home/away labels.
+            shape_accumulator.add(output, swapped=swap)
 
     if symmetric:
         rating_source += "+neutral_site_symmetric"
+    if _hold_base_margin is not None:
+        _delta = _hold_base_margin - statistics.fmean(h - a for h, a in zip(home_scores, away_scores))
+        home_scores = [h + _delta / 2.0 for h in home_scores]
+        away_scores = [a - _delta / 2.0 for a in away_scores]
+        print(f"[ncaaf_total_target] game={game_id} hold_margin delta={_delta:+.3f}", flush=True)
     margins = [h - a for h, a in zip(home_scores, away_scores)]
     totals = [h + a for h, a in zip(home_scores, away_scores)]
     home_win_rate = sum(1 for m in margins if m > 0) / seeds
@@ -1897,6 +2015,10 @@ def main() -> None:
             f"(prior-season ratings -> leak-free backtest)" )
     log(f"SP_RATINGS teams={len(sp_index)} off_mean={sp_means[0]:.2f} def_mean={sp_means[1]:.2f}")
 
+    total_target_table = (
+        _load_total_target_table(args.season, args.week, cfbd_games)
+        if _total_target.target_mode() == "own" else None
+    )
     projections: list[SmartSimNcaafProjection] = []
     # ABSENT => OFF => no accumulator is built and no sidecar is written.
     segments_enabled = segment_distributions_enabled()
@@ -1940,6 +2062,7 @@ def main() -> None:
             continue
         game_id = str(cfbd_game.get("id") or f"{args.season}_{args.week}_{home_team}_{away_team}".replace(" ", "_"))
         segment_accumulator = FootballSegmentAccumulator() if segments_enabled else None
+        shape_accumulator = ShapeAccumulator() if (segments_enabled and shape_enabled()) else None
         projection = build_projection(
             season=args.season,
             week=args.week,
@@ -1952,6 +2075,7 @@ def main() -> None:
             rating_source=rating_source,
             seeds=args.seeds,
             segment_accumulator=segment_accumulator,
+            shape_accumulator=shape_accumulator,
             neutral_site=bool(cfbd_game.get("neutralSite")),
             market_total=(
                 (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_total")
@@ -1963,11 +2087,16 @@ def main() -> None:
                 if close_key_fn is not None
                 else None
             ),
+            total_target_table=total_target_table,
         )
         projections.append(projection)
         if segment_accumulator is not None:
             block = segment_accumulator.payload()
             if block is not None:
+                if shape_accumulator is not None:
+                    shape_block = shape_accumulator.payload()
+                    if shape_block is not None:
+                        block = {**block, "shape": shape_block}
                 segment_blocks[str(game_id)] = block
         log(f"PROJECTED {away_team} @ {home_team} -> {projection.home_score_mean:.1f}-{projection.away_score_mean:.1f}")
 

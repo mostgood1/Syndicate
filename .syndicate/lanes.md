@@ -1329,6 +1329,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: node-run test of the ordering and row text; a headless render at 1280 and 390 px when a browser exists; then a web-only load bundle with the question engine thread
 - Blocked by: question engine thread holds ask.js, ask.html, scenario.css (PR 584 in CI): the two small hooks are theirs
 
+### ncaaf-number-rebuild — OPEN — opened 2027-01-01 — session 0f84086d-88f2-509b-a713-0023a5835a7c
+- Area: ncaaf-games
+- Goal: Rebuild the college football pregame number (play/drive-based ratings, joint schedule adjustment, totals split), walk-forward graded vs CFBD Elo, SP+ and the close; everything off until Amyn has seen the result
+- Files: scripts/ncaaf_rating_lab.py (NEW), scripts/ncaaf_rating_grade.py (NEW), tests/test_ncaaf_rating_lab.py (NEW), .syndicate/findings_2027-01-01_ncaaf_number_rebuild.md (NEW), scripts/ncaaf_rating_crossseason.py (NEW), scripts/ncaaf_total_lab.py (NEW), scripts/ncaaf_profile_ab.py (NEW), scripts/ncaaf_total_target_measure.py (NEW), syndicate/features/ncaaf/total_target.py (NEW), tests/test_ncaaf_total_target.py (NEW), scripts/generate_smartsim2_ncaaf_projections.py
+- Hypothesis: Drive-efficiency ratings with a joint schedule adjustment and a fading preseason prior beat the current points-per-game ridge blend on walk-forward 2023-2025 margin MAE
+- Falsification test: No step beats the one before it by the written pass mark out of sample
+- Verification: Walk-forward MAE with game-clustered bootstrap CIs, 2026 checked once
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
