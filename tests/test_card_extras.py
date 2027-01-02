@@ -1,5 +1,6 @@
 """card_extras: team-trends and the game page's facts are ADDED to an available card, and a missing or broken file never breaks it."""
 import json
+from pathlib import Path
 
 from syndicate.features.scenario import card_extras as CX
 
@@ -86,3 +87,22 @@ def test_page_facts_are_cached_for_twenty_seconds(tmp_path, monkeypatch):
     first = CX.page_facts(root, "nba", "E1", 100.0)
     assert CX.page_facts(root, "nba", "E1", 110.0) == first and len(calls) == 1      # inside 20 s: no second build
     assert CX.page_facts(root, "nba", "E1", 125.0) != first and len(calls) == 2      # past it: built again
+
+
+def test_importing_card_extras_opens_no_file_and_starts_no_thread():
+    """Workers reach this file only through the page blueprints that syndicate.app imports: importing it must do no work (no file read, no thread started, no game-page import)."""
+    import subprocess, sys, textwrap
+    code = textwrap.dedent("""
+        import builtins, sys, threading
+        before = threading.active_count(); opened = []
+        real = builtins.open
+        builtins.open = lambda *a, **k: (opened.append(a[0]) if a else None) or real(*a, **k)
+        import syndicate.features.scenario.card_extras as CX
+        builtins.open = real
+        assert threading.active_count() == before, "a thread started at import"
+        assert "syndicate.features.shared.game_page" not in sys.modules, "game_page imported at import"
+        assert not [o for o in opened if "card_extras" not in str(o) and "syndicate" not in str(o)], opened
+        print("ok")
+    """)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(Path(__file__).resolve().parents[1]))
+    assert out.stdout.strip().endswith("ok"), out.stderr[-600:] + out.stdout[-300:]
