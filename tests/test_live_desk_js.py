@@ -1089,3 +1089,17 @@ def test_trends_show_sample_sizes_name_non_fanatics_lines_and_switch_off_when_st
     assert stale["off"].startswith("Trends are off") and "table" not in stale
     assert _node("d.trendBlocks(Object.assign({},require(%s),{built_ok:false}),{},Date.parse('2027-01-02T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))["off"]
     assert _node("d.trendBlocks(null,{},0)") is None
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_lines_no_block_takes_are_shown_as_plain_text_never_dropped():
+    card = json.loads(CARD_BLOWOUT.read_text())
+    card["segments"]["g"]["read"] = list(card["segments"]["g"]["read"]) + ["BetMGM under 177.5, Fanatics 178.5: the lines are far apart."]   # a line in wording the parsers have never seen
+    b = _node("d.readBlocks(%s,{})" % json.dumps(card))
+    assert b["notes"] == ["BetMGM under 177.5, Fanatics 178.5: the lines are far apart."]
+    women = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 3, "points": 3, "clock": "Q1 9:23", "segments": {"g": {"read": ["A at B: 0 to 3. Pace read only, not a bet call."], "ours": ["Both numbers lean under."], "books": [], "fanatics": None, "headline": {"ours": 139, "market": 163.5, "gap": 24.5, "side": None}}}}
+    w = _node("d.readBlocks(%s,{})" % json.dumps(women))
+    assert w["notes"] == ["Both numbers lean under.", "A at B: 0 to 3. Pace read only, not a bet call."]
+    assert w["numbers"][0]["gap"] == "under by 24.5"                         # the side is worked out from the two numbers when the card omits it
+    none = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 0, "clock": "Q1 9:23", "segments": {"g": {}}}
+    assert _node("d.readBlocks(%s,{})" % json.dumps(none))["numbers"] is None    # nothing to show: no row of dashes
