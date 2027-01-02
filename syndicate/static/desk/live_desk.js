@@ -278,6 +278,7 @@
   // Hidden (with one short line) when built_ok is false or the file is older than 36 hours. A record always carries its sample size; a closing line that is not Fanatics' is named in small print.
   var TRENDS_MAX_AGE_H = 36;
   function rec3(r) { return r && r.n ? r.w != null ? r.w + "-" + r.l + (r.p ? "-" + r.p : "") : r.o + "-" + r.u + (r.p ? "-" + r.p : "") : ""; }
+  function srcName(x) { return /middle/i.test(String(x)) ? "the middle line across books" : String(x).replace(/_/g, " "); }
   function trendBlocks(tr, names, nowMs) {
     if (!tr) return null;
     var built = Date.parse(tr.built_at), ageH = isNaN(built) ? null : ((nowMs == null ? Date.now() : nowMs) - built) / 3600000;
@@ -287,27 +288,26 @@
     if (A && H) {
       var rows = [], src = {};
       function add(label, f) { var v = sides.map(function (t) { return t ? f(t) || "" : ""; }); if (v[0] || v[1]) rows.push([label, v[0], v[1]]); }
-      add("Against the spread", function (t) { var r = rec3(t.ats); if (r && t.ats.line_source && !/fanatics/i.test(t.ats.line_source)) src["spread: " + t.ats.line_source] = 1; return r ? r + " (" + t.ats.n + " games)" : ""; });
-      add("Over/under", function (t) { var r = rec3(t.ou); if (r && t.ou.line_source && !/fanatics/i.test(t.ou.line_source)) src["total: " + t.ou.line_source] = 1; return r ? r + " (" + t.ou.n + " games)" : ""; });
-      add("Scores / allows", function (t) { return t.avg && t.avg.n ? oneDec(t.avg.scored) + " / " + oneDec(t.avg.allowed) + " (" + t.avg.n + " games)" : ""; });
-      add("At home / on the road", function (t, i) { return ""; });
-      rows.pop();
+      add("Against the spread", function (t) { var r = rec3(t.ats); if (r && t.ats.line_source && !/fanatics/i.test(t.ats.line_source)) src["spread: " + srcName(t.ats.line_source)] = 1; return r; });
+      add("Over/under", function (t) { var r = rec3(t.ou); if (r && t.ou.line_source && !/fanatics/i.test(t.ou.line_source)) src["total: " + srcName(t.ou.line_source)] = 1; return r; });
+      add("Scores / allows", function (t) { return t.avg && t.avg.n ? "scores " + oneDec(t.avg.scored) + ", allows " + oneDec(t.avg.allowed) : ""; });
       var hv = [H && H.avg && H.avg.home && H.avg.home.n ? H.avg.home : null, A && A.avg && A.avg.away && A.avg.away.n ? A.avg.away : null];
-      if (hv[0] || hv[1]) rows.push(["Home / road form", hv[1] ? oneDec(hv[1].scored) + " / " + oneDec(hv[1].allowed) + " on the road (" + hv[1].n + ")" : "", hv[0] ? oneDec(hv[0].scored) + " / " + oneDec(hv[0].allowed) + " at home (" + hv[0].n + ")" : ""]);
-      add("Pace", function (t) { return t.pace && t.pace.value != null ? oneDec(t.pace.value) + " " + (t.pace.unit || "") + " (" + t.pace.n + " games)" : ""; });
+      if (hv[1]) rows.push(["On the road", "scores " + oneDec(hv[1].scored) + ", allows " + oneDec(hv[1].allowed), ""]);
+      if (hv[0]) rows.push(["At home", "", "scores " + oneDec(hv[0].scored) + ", allows " + oneDec(hv[0].allowed)]);
+      add("Pace", function (t) { return t.pace && t.pace.value != null ? oneDec(t.pace.value) + " " + (t.pace.unit || "") : ""; });
       if (rows.length) out.table = { head: [""].concat(nm), rows: rows };
       Object.keys(src).forEach(function (k) { out.fine.push("Closing line used, " + k + "."); });
+      var ns = sides.map(function (t, i) { return t && t.n_games ? nm[i] + " " + t.n_games : ""; }).filter(Boolean); if (ns.length) out.fine.push("Games behind the records: " + ns.join(", ") + ".");
       var rest = [];
-      sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " rest" + (t.rest.back_to_back ? ", back to back" : "") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + " games in 7 days" : "")]); });
+      sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.back_to_back ? "back to back" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " rest") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + " games in 7 days" : "")]); });
       if (rest.length) out.rest = rest;
       var l5 = [];
       sides.forEach(function (t, i) {
         if (!t || !t.last5 || !t.last5.length) return;
         l5.push({ name: nm[i], games: t.last5.slice(0, 5).map(function (g) {
-          var res = g.pf != null && g.pa != null ? (g.pf > g.pa ? "W " : g.pf < g.pa ? "L " : "T ") + g.pf + "-" + g.pa : "", bits = [];
-          if (g.team_line != null) bits.push((g.ats ? g.ats + " " : "") + "spread " + signed(g.team_line));
-          if (g.total != null) bits.push((g.ou ? { O: "over", U: "under", P: "push" }[g.ou] || g.ou : "total") + " " + g.total);
-          return { text: res + " " + (g.home ? "vs " : "at ") + (g.opp || "") , note: bits.join(", "), date: g.date, src: g.line_source && !/fanatics/i.test(g.line_source) ? g.line_source : "" };
+          var res = g.pf != null && g.pa != null ? (g.pf > g.pa ? "W " : g.pf < g.pa ? "L " : "T ") + g.pf + "-" + g.pa : "";
+          var sp = g.team_line != null ? (g.ats ? g.ats + " " : "") + signed(g.team_line) : "", ou = g.total != null ? (g.ou ? g.ou + " " : "") + g.total : "";
+          return { opp: (g.home ? "vs " : "at ") + (g.opp || ""), score: res, spread: sp, total: ou, src: g.line_source && !/fanatics/i.test(g.line_source) ? srcName(g.line_source) : "" };
         }) });
       });
       if (l5.length) out.last5 = l5;
@@ -319,6 +319,7 @@
         var v = h2h[k]; if (v == null) return;
         var label = k === "this_season" ? "This season" : "Last season", txt = "";
         if (Array.isArray(v)) txt = v.length ? v.map(function (g) { return (g.date || "") + (g.pf != null ? " " + g.pf + "-" + g.pa : g.score || ""); }).join("; ") : "not met";
+        else if (typeof v === "object" && v.w != null && v.l != null) txt = nm[1] + " won " + v.w + ", " + nm[0] + " won " + v.l;      // w and l are the HOME team's view (confirm with the trends file's owner)
         else if (typeof v === "object") txt = Object.keys(v).map(function (kk) { return kk.replace(/_/g, " ") + " " + v[kk]; }).join(", ");
         else txt = String(v);
         hr.push([label, txt]);
@@ -1452,7 +1453,7 @@
       var sb = block("This game so far");
       sb.appendChild(tb(B.soFar.rows, [""].concat(B.soFar.names)));
       if (B.soFar.note) sb.appendChild(el("div", "sy-desk__fine", B.soFar.note));
-      gridB.appendChild(sb);
+      grid.appendChild(sb);      // what is happening now comes right under the pace
     }
     if (B.matchup) {
       var mb = block("The two teams, season"), x = B.matchup.teams[0], y2 = B.matchup.teams[1];
@@ -1467,7 +1468,8 @@
         var l5 = block("Last five");
         tr.last5.forEach(function (t) {
           l5.appendChild(el("div", "sy-desk__l5h", t.name));
-          t.games.forEach(function (g) { var d = el("div", "sy-desk__l5"); d.appendChild(el("span", null, g.text)); if (g.note) d.appendChild(el("span", "sy-desk__sub", " " + g.note + (g.src ? " (" + g.src + " line)" : ""))); l5.appendChild(d); });
+          l5.appendChild(tb(t.games.map(function (g) { return [g.opp, g.score, g.spread, g.total]; }), ["", "Score", "Spread", "Total"], "sy-desk__tbl--l5"));
+          var sr = t.games.filter(function (g) { return g.src; })[0]; if (sr) l5.appendChild(el("div", "sy-desk__fine", "Lines from " + sr.src + "."));
         });
         grid.appendChild(l5);
       }

@@ -1080,9 +1080,15 @@ def test_trends_show_sample_sizes_name_non_fanatics_lines_and_switch_off_when_st
     t = _node("d.trendBlocks(require(%s),{away:'Cleveland Cavaliers',home:'Charlotte Hornets'},Date.parse('2027-01-02T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))
     assert t["off"] == ""
     rows = {r[0]: r for r in t["table"]["rows"]}
-    assert rows["Against the spread"][1] == "20-12-1 (33 games)" and rows["Against the spread"][2] == "15-17-2 (34 games)"
-    assert any("middle_book" in f for f in t["fine"])                       # a closing line that is not Fanatics' is named
-    assert t["last5"][0]["games"][0]["text"] == "W 101-94 vs BOS" and "spread -3" in t["last5"][0]["games"][0]["note"]
+    assert rows["Against the spread"][1] == "20-12-1" and rows["Against the spread"][2] == "15-17-2"
+    assert rows["On the road"][1].startswith("scores ") and rows["At home"][2].startswith("scores ")
+    assert any("Games behind the records" in f for f in t["fine"])
+    assert any("the middle line across books" in f for f in t["fine"]) and not any("middle_book" in f for f in t["fine"])                       # a closing line that is not Fanatics' is named
+    g5 = t["last5"][0]["games"]
+    assert len(t["last5"]) == 2 and all(len(x["games"]) == 5 for x in t["last5"])          # five games per team, one row each
+    assert g5[0]["score"] == "W 100-98" and g5[0]["opp"] == "at BOS" and g5[0]["spread"].startswith("W ") and g5[0]["total"].startswith("U ")
+    assert t["h2h"][0][1] == "Charlotte won 1, Cleveland won 0"
+    assert all("back to back" not in r[1] or "day" not in r[1] for r in t["rest"])          # one of the two, never both
     assert t["moves"]["who"] == "Fanatics" and t["moves"]["rows"][0][1:3] == ["-2.5", "-3"]
     assert [r[0] for r in t["h2h"]] == ["This season", "Last season"]
     stale = _node("d.trendBlocks(require(%s),{},Date.parse('2027-01-04T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))

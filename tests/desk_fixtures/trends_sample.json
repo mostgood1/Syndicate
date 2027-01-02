@@ -1,9 +1,241 @@
-{"built_ok":true,"built_at":"2027-01-02T04:00:00Z",
- "home":{"name":"Charlotte Hornets","n_games":34,"ats":{"w":15,"l":17,"p":2,"n":34,"line_source":"Fanatics"},"ou":{"o":18,"u":15,"p":1,"n":34,"line_source":"middle_book"},
-  "last5":[{"date":"2027-01-01","opp":"BOS","home":true,"pf":101,"pa":94,"team_line":-3,"total":220.5,"ats":"W","ou":"U","line_source":"Fanatics"}],
-  "avg":{"n":34,"scored":112.4,"allowed":115.1,"home":{"n":17,"scored":114.0,"allowed":113.0},"away":{"n":17,"scored":110.8,"allowed":117.2}},
-  "rest":{"days_rest":1,"games_last7":3,"back_to_back":false},"pace":{"value":99.1,"n":34,"unit":"possessions"}},
- "away":{"name":"Cleveland Cavaliers","n_games":33,"ats":{"w":20,"l":12,"p":1,"n":33,"line_source":"Fanatics"},"ou":{"o":14,"u":19,"p":0,"n":33,"line_source":"Fanatics"},
-  "last5":[],"avg":{"n":33,"scored":116.0,"allowed":108.2,"home":{"n":16,"scored":117,"allowed":107},"away":{"n":17,"scored":115,"allowed":109.4}},
-  "rest":{"days_rest":2,"games_last7":2,"back_to_back":false},"pace":{"value":97.3,"n":33,"unit":"possessions"}},
- "today":{"h2h":{"this_season":{"w":1,"l":0},"last_season":{"w":1,"l":1}},"lines":{"fanatics":{"spread":{"open":-2.5,"now":-3,"move":-0.5},"total":{"open":216,"now":217,"move":1},"as_of":"2027-01-02T06:00:00Z"}}}}
+{
+ "built_ok": true,
+ "built_at": "2027-01-02T04:00:00Z",
+ "home": {
+  "name": "Charlotte Hornets",
+  "n_games": 34,
+  "ats": {
+   "w": 15,
+   "l": 17,
+   "p": 2,
+   "n": 34,
+   "line_source": "Fanatics"
+  },
+  "ou": {
+   "o": 18,
+   "u": 15,
+   "p": 1,
+   "n": 34,
+   "line_source": "middle_book"
+  },
+  "last5": [
+   {
+    "date": "2026-12-28",
+    "opp": "BOS",
+    "home": true,
+    "pf": 100,
+    "pa": 98,
+    "team_line": -3,
+    "total": 220.5,
+    "ats": "W",
+    "ou": "U",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-27",
+    "opp": "NYK",
+    "home": false,
+    "pf": 103,
+    "pa": 102,
+    "team_line": -2,
+    "total": 220.5,
+    "ats": "L",
+    "ou": "O",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-26",
+    "opp": "MIA",
+    "home": true,
+    "pf": 106,
+    "pa": 106,
+    "team_line": -1,
+    "total": 220.5,
+    "ats": "W",
+    "ou": "U",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-25",
+    "opp": "ORL",
+    "home": false,
+    "pf": 109,
+    "pa": 110,
+    "team_line": 0,
+    "total": 220.5,
+    "ats": "L",
+    "ou": "O",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-24",
+    "opp": "ATL",
+    "home": true,
+    "pf": 112,
+    "pa": 114,
+    "team_line": 1,
+    "total": 220.5,
+    "ats": "W",
+    "ou": "U",
+    "line_source": "middle_book"
+   }
+  ],
+  "avg": {
+   "n": 34,
+   "scored": 112.4,
+   "allowed": 115.1,
+   "home": {
+    "n": 17,
+    "scored": 114.0,
+    "allowed": 113.0
+   },
+   "away": {
+    "n": 17,
+    "scored": 110.8,
+    "allowed": 117.2
+   }
+  },
+  "rest": {
+   "days_rest": 1,
+   "games_last7": 3,
+   "back_to_back": false
+  },
+  "pace": {
+   "value": 99.1,
+   "n": 34,
+   "unit": "possessions"
+  }
+ },
+ "away": {
+  "name": "Cleveland Cavaliers",
+  "n_games": 33,
+  "ats": {
+   "w": 20,
+   "l": 12,
+   "p": 1,
+   "n": 33,
+   "line_source": "Fanatics"
+  },
+  "ou": {
+   "o": 14,
+   "u": 19,
+   "p": 0,
+   "n": 33,
+   "line_source": "Fanatics"
+  },
+  "last5": [
+   {
+    "date": "2026-12-28",
+    "opp": "BOS",
+    "home": false,
+    "pf": 100,
+    "pa": 98,
+    "team_line": -3,
+    "total": 220.5,
+    "ats": "W",
+    "ou": "U",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-27",
+    "opp": "NYK",
+    "home": true,
+    "pf": 103,
+    "pa": 102,
+    "team_line": -2,
+    "total": 220.5,
+    "ats": "L",
+    "ou": "O",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-26",
+    "opp": "MIA",
+    "home": false,
+    "pf": 106,
+    "pa": 106,
+    "team_line": -1,
+    "total": 220.5,
+    "ats": "W",
+    "ou": "U",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-25",
+    "opp": "ORL",
+    "home": true,
+    "pf": 109,
+    "pa": 110,
+    "team_line": 0,
+    "total": 220.5,
+    "ats": "L",
+    "ou": "O",
+    "line_source": "Fanatics"
+   },
+   {
+    "date": "2026-12-24",
+    "opp": "ATL",
+    "home": false,
+    "pf": 112,
+    "pa": 114,
+    "team_line": 1,
+    "total": 220.5,
+    "ats": "W",
+    "ou": "U",
+    "line_source": "middle_book"
+   }
+  ],
+  "avg": {
+   "n": 33,
+   "scored": 116.0,
+   "allowed": 108.2,
+   "home": {
+    "n": 16,
+    "scored": 117,
+    "allowed": 107
+   },
+   "away": {
+    "n": 17,
+    "scored": 115,
+    "allowed": 109.4
+   }
+  },
+  "rest": {
+   "days_rest": 2,
+   "games_last7": 2,
+   "back_to_back": false
+  },
+  "pace": {
+   "value": 97.3,
+   "n": 33,
+   "unit": "possessions"
+  }
+ },
+ "today": {
+  "h2h": {
+   "this_season": {
+    "w": 1,
+    "l": 0
+   },
+   "last_season": {
+    "w": 1,
+    "l": 1
+   }
+  },
+  "lines": {
+   "fanatics": {
+    "spread": {
+     "open": -2.5,
+     "now": -3,
+     "move": -0.5
+    },
+    "total": {
+     "open": 216,
+     "now": 217,
+     "move": 1
+    },
+    "as_of": "2027-01-02T06:00:00Z"
+   }
+  }
+ }
+}
