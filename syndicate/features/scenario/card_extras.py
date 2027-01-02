@@ -13,14 +13,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-# card league -> (team_trends file sport, board-file sport that holds the ESPN team ids, game-page sport or None)
+# card league -> (team_trends file sport, board-file sport that holds the ESPN team ids, game-page sport or None); college basketball has game pages too (ncaab, wncaab)
 LEAGUES = {
     "nba": ("nba", "nba", "nba"), "nbalive": ("nba", "nba", "nba"),
     "nhl": ("nhl", "nhl", "nhl"), "nhllive": ("nhl", "nhl", "nhl"),
     "nfl": ("nfl", "nfl", "nfl"),
     "ncaaf": ("ncaaf", "ncaaf", "ncaaf"), "ncaaflive": ("ncaaf", "ncaaf", "ncaaf"),
     "soccer": ("soccer", "soccer", None),
-    "ncaamb": ("ncaab_men", "ncaab", None), "ncaaw": ("ncaab_women", "wncaab", None),
+    "ncaamb": ("ncaab_men", "ncaab", "ncaab"), "ncaaw": ("ncaab_women", "wncaab", "wncaab"),
 }
 _CACHE: dict[str, tuple[float, Any]] = {}
 
@@ -63,7 +63,24 @@ def trends(root: Any, league: str, eid: str) -> dict[str, Any] | None:
     return {"built_ok": bool(doc.get("built_ok")), "built_at": doc.get("built_at"), "home": home, "away": away, "today": today}
 
 
+_PAGE_TTL_S = 20.0          # the card routes are polled every 15 s on a live game; the game page's builder runs at most about that often per game
+_PAGE: dict[tuple[str, str, str], tuple[float, Any]] = {}
+
+
 def page_facts(root: Any, league: str, eid: str, now: float) -> dict[str, Any] | None:
+    """`_page_facts`, cached for 20 seconds per game (the result, and a None, both)."""
+    key = (str(root), league, str(eid))
+    hit = _PAGE.get(key)
+    if hit and 0 <= now - hit[0] < _PAGE_TTL_S:
+        return hit[1]
+    val = _page_facts(root, league, eid, now)
+    if len(_PAGE) > 200:
+        _PAGE.clear()
+    _PAGE[key] = (now, val)
+    return val
+
+
+def _page_facts(root: Any, league: str, eid: str, now: float) -> dict[str, Any] | None:
     """Our number, the gap note, who is out and (football) the game shape, from the game page's own builder."""
     spec = LEAGUES.get(league)
     if not spec or not spec[2]:

@@ -19,7 +19,7 @@ DOC = {"built_ok": True, "built_at": "2027-01-02T04:00:00Z", "teams": {"30": {"n
 
 
 def test_trends_are_attached_by_espn_team_id_and_event(tmp_path, monkeypatch):
-    monkeypatch.setattr(CX, "page_facts", lambda *a, **k: None)
+    monkeypatch.setattr(CX, "_page_facts", lambda *a, **k: None)
     card = CX.attach({"available": True, "game": {}}, "nba", _root(tmp_path, DOC), "E1")
     assert card["trends"]["home"]["name"] == "Charlotte Hornets" and card["trends"]["away"]["n_games"] == 33
     assert card["trends"]["today"]["h2h"]["this_season"] == {"w": 1, "l": 0} and card["trends"]["built_ok"] is True
@@ -27,7 +27,7 @@ def test_trends_are_attached_by_espn_team_id_and_event(tmp_path, monkeypatch):
 
 
 def test_a_missing_or_broken_file_leaves_the_card_as_it_was(tmp_path, monkeypatch):
-    monkeypatch.setattr(CX, "page_facts", lambda *a, **k: None)
+    monkeypatch.setattr(CX, "_page_facts", lambda *a, **k: None)
     for root in (_root(tmp_path / "a", None), _root(tmp_path / "b", "{not json"), _root(tmp_path / "c", DOC, board=False)):
         card = CX.attach({"available": True, "n": 1}, "nba", root, "E1")
         assert card == {"available": True, "n": 1}
@@ -52,4 +52,14 @@ def test_page_facts_come_from_the_game_pages_own_builder(tmp_path, monkeypatch):
     monkeypatch.setattr(gp, "build", lambda sport, eid, root, **k: {"available": True, "ours": {"available": True, "total": {"text": "217.5"}}, "gap_note": "A big gap", "avail": {"teams": []}, "college": {"shape": {"x": 1}}})
     out = CX.page_facts(root, "nba", "E1", 0.0)
     assert out == {"ours": {"available": True, "total": {"text": "217.5"}}, "gap_note": "A big gap", "avail": {"teams": []}, "shape": {"x": 1}}
-    assert CX.page_facts(root, "ncaamb", "E1", 0.0) is None     # live college has no game page
+    assert CX.page_facts(root, "soccer", "E1", 0.0) is None          # soccer has no game-page builder wired here
+
+
+def test_page_facts_are_cached_for_twenty_seconds(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(CX, "_page_facts", lambda *a, **k: calls.append(1) or {"ours": {"n": len(calls)}})
+    CX._PAGE.clear()
+    root = _root(tmp_path, DOC)
+    first = CX.page_facts(root, "nba", "E1", 100.0)
+    assert CX.page_facts(root, "nba", "E1", 110.0) == first and len(calls) == 1      # inside 20 s: no second build
+    assert CX.page_facts(root, "nba", "E1", 125.0) != first and len(calls) == 2      # past it: built again
