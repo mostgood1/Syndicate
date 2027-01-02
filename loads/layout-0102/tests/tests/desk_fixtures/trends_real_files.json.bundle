@@ -1,0 +1,634 @@
+{
+ "nba": {
+  "built_ok": true,
+  "built_at": "2027-01-02T08:54:28Z",
+  "home": {
+   "name": "Phoenix Suns",
+   "n_games": 34,
+   "ats": {
+    "w": 14,
+    "l": 20,
+    "p": 0,
+    "n": 34,
+    "n_by_source": {
+     "fanatics_close": 34
+    }
+   },
+   "ou": {
+    "o": 19,
+    "u": 15,
+    "p": 0,
+    "n": 34,
+    "n_by_source": {
+     "fanatics_close": 34
+    }
+   },
+   "last5": [
+    {
+     "date": "2026-12-31",
+     "opp_id": "18",
+     "opp": "New York Knicks",
+     "home": true,
+     "pf": 121.0,
+     "pa": 102.0,
+     "spread": 1.5,
+     "team_line": 1.5,
+     "ats": "W",
+     "total": 212.0,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-30",
+     "opp_id": "20",
+     "opp": "Philadelphia 76ers",
+     "home": true,
+     "pf": 123.0,
+     "pa": 117.0,
+     "spread": -3.5,
+     "team_line": -3.5,
+     "ats": "W",
+     "total": 221.0,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-28",
+     "opp_id": "9",
+     "opp": "Golden State Warriors",
+     "home": true,
+     "pf": 110.0,
+     "pa": 107.0,
+     "spread": -8.5,
+     "team_line": -8.5,
+     "ats": "L",
+     "total": 220.0,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-26",
+     "opp_id": "6",
+     "opp": "Dallas Mavericks",
+     "home": false,
+     "pf": 109.0,
+     "pa": 117.0,
+     "spread": -2.5,
+     "team_line": 2.5,
+     "ats": "L",
+     "total": 220.0,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-23",
+     "opp_id": "11",
+     "opp": "Indiana Pacers",
+     "home": true,
+     "pf": 82.0,
+     "pa": 111.0,
+     "spread": -2.5,
+     "team_line": -2.5,
+     "ats": "L",
+     "total": 224.0,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    }
+   ],
+   "avg": {
+    "n": 34,
+    "scored": 112.47,
+    "allowed": 113.26,
+    "home": {
+     "n": 19,
+     "scored": 112.84,
+     "allowed": 113.58
+    },
+    "away": {
+     "n": 15,
+     "scored": 112.0,
+     "allowed": 112.87
+    }
+   },
+   "rest": {
+    "last_game_date": "2026-12-31",
+    "days_rest": 1,
+    "games_last7": 4,
+    "back_to_back": false
+   },
+   "pace": {
+    "value": 99.8,
+    "n": 34,
+    "unit": "possessions/game"
+   }
+  },
+  "away": {
+   "name": "Sacramento Kings",
+   "n_games": 32,
+   "ats": {
+    "w": 12,
+    "l": 20,
+    "p": 0,
+    "n": 32,
+    "n_by_source": {
+     "fanatics_close": 32
+    }
+   },
+   "ou": {
+    "o": 16,
+    "u": 16,
+    "p": 0,
+    "n": 32,
+    "n_by_source": {
+     "fanatics_close": 32
+    }
+   },
+   "last5": [
+    {
+     "date": "2026-12-31",
+     "opp_id": "17",
+     "opp": "Brooklyn Nets",
+     "home": true,
+     "pf": 105.0,
+     "pa": 129.0,
+     "spread": 5.5,
+     "team_line": 5.5,
+     "ats": "L",
+     "total": 224.5,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-29",
+     "opp_id": "20",
+     "opp": "Philadelphia 76ers",
+     "home": true,
+     "pf": 85.0,
+     "pa": 128.0,
+     "spread": 10.5,
+     "team_line": 10.5,
+     "ats": "L",
+     "total": 227.0,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-27",
+     "opp_id": "26",
+     "opp": "Utah Jazz",
+     "home": true,
+     "pf": 117.0,
+     "pa": 122.0,
+     "spread": 3.5,
+     "team_line": 3.5,
+     "ats": "L",
+     "total": 235.5,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-23",
+     "opp_id": "6",
+     "opp": "Dallas Mavericks",
+     "home": true,
+     "pf": 111.0,
+     "pa": 117.0,
+     "spread": 7.5,
+     "team_line": 7.5,
+     "ats": "W",
+     "total": 227.0,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-21",
+     "opp_id": "19",
+     "opp": "Orlando Magic",
+     "home": false,
+     "pf": 103.0,
+     "pa": 136.0,
+     "spread": -12.5,
+     "team_line": 12.5,
+     "ats": "L",
+     "total": 219.0,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    }
+   ],
+   "avg": {
+    "n": 32,
+    "scored": 106.38,
+    "allowed": 119.44,
+    "home": {
+     "n": 19,
+     "scored": 105.95,
+     "allowed": 118.79
+    },
+    "away": {
+     "n": 13,
+     "scored": 107.0,
+     "allowed": 120.38
+    }
+   },
+   "rest": {
+    "last_game_date": "2026-12-31",
+    "days_rest": 1,
+    "games_last7": 3,
+    "back_to_back": false
+   },
+   "pace": {
+    "value": 101.9,
+    "n": 32,
+    "unit": "possessions/game"
+   }
+  },
+  "today": {
+   "date": "2027-01-02",
+   "start_utc": "2027-01-03T02:00Z",
+   "espn_event_id": "401910249",
+   "home_id": "21",
+   "away_id": "23",
+   "home": "Phoenix Suns",
+   "away": "Sacramento Kings",
+   "h2h": {
+    "this_season": [
+     {
+      "date": "2026-11-18",
+      "home_id": "23",
+      "away_id": "21",
+      "pf_home": 107.0,
+      "pf_away": 128.0,
+      "winner_id": "21",
+      "spread": 7.5,
+      "total": 226.5
+     },
+     {
+      "date": "2026-12-02",
+      "home_id": "21",
+      "away_id": "23",
+      "pf_home": 116.0,
+      "pf_away": 101.0,
+      "winner_id": "21",
+      "spread": -9.0,
+      "total": 221.5
+     }
+    ],
+    "last_season": [
+     {
+      "date": "2025-10-22",
+      "home_id": "21",
+      "away_id": "23",
+      "pf_home": 120.0,
+      "pf_away": 116.0,
+      "winner_id": "21"
+     },
+     {
+      "date": "2025-11-26",
+      "home_id": "23",
+      "away_id": "21",
+      "pf_home": 100.0,
+      "pf_away": 112.0,
+      "winner_id": "21"
+     },
+     {
+      "date": "2026-01-02",
+      "home_id": "21",
+      "away_id": "23",
+      "pf_home": 129.0,
+      "pf_away": 102.0,
+      "winner_id": "21"
+     },
+     {
+      "date": "2026-03-03",
+      "home_id": "23",
+      "away_id": "21",
+      "pf_home": 103.0,
+      "pf_away": 114.0,
+      "winner_id": "21"
+     }
+    ]
+   },
+   "lines": {
+    "fanatics": {
+     "spread": {
+      "open": -13.0,
+      "now": -13.0,
+      "move": 0.0
+     },
+     "total": {
+      "open": 225.5,
+      "now": 225.5,
+      "move": 0.0
+     },
+     "as_of": "2027-01-02T04:55:15.944248+00:00"
+    },
+    "middle_book": {
+     "spread": {
+      "open": -13.0,
+      "now": -13.0,
+      "move": 0.0
+     },
+     "total": {
+      "open": 225.5,
+      "now": 225.5,
+      "move": 0.0
+     },
+     "as_of": "2027-01-02T07:42:44.168105+00:00",
+     "n_books": 10
+    }
+   }
+  }
+ },
+ "men": {
+  "built_ok": true,
+  "built_at": "2027-01-02T08:54:28Z",
+  "home": {
+   "name": "Iowa State Cyclones",
+   "n_games": 14,
+   "ats": {
+    "w": 6,
+    "l": 4,
+    "p": 0,
+    "n": 10,
+    "n_by_source": {
+     "fanatics_close": 10
+    }
+   },
+   "ou": {
+    "o": 3,
+    "u": 7,
+    "p": 0,
+    "n": 10,
+    "n_by_source": {
+     "fanatics_close": 10
+    }
+   },
+   "last5": [
+    {
+     "date": "2026-12-29",
+     "opp_id": "160",
+     "opp": "New Hampshire Wildcats",
+     "home": true,
+     "pf": 97.0,
+     "pa": 41.0,
+     "spread": -36.5,
+     "team_line": -36.5,
+     "ats": "W",
+     "total": 136.5,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-21",
+     "opp_id": "2464",
+     "opp": "Northern Arizona Lumberjacks",
+     "home": true,
+     "pf": 75.0,
+     "pa": 52.0,
+     "spread": -29.5,
+     "team_line": -29.5,
+     "ats": "L",
+     "total": 137.5,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-18",
+     "opp_id": "2623",
+     "opp": "Missouri State Bears",
+     "home": true,
+     "pf": 69.0,
+     "pa": 55.0,
+     "spread": -29.5,
+     "team_line": -29.5,
+     "ats": "L",
+     "total": 133.5,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-13",
+     "opp_id": "2428",
+     "opp": "North Carolina Central Eagles",
+     "home": true,
+     "pf": 93.0,
+     "pa": 42.0
+    },
+    {
+     "date": "2026-12-10",
+     "opp_id": "2294",
+     "opp": "Iowa Hawkeyes",
+     "home": false,
+     "pf": 73.0,
+     "pa": 61.0,
+     "spread": 1.5,
+     "team_line": -1.5,
+     "ats": "W",
+     "total": 132.5,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    }
+   ],
+   "avg": {
+    "n": 14,
+    "scored": 78.64,
+    "allowed": 56.86,
+    "home": {
+     "n": 12,
+     "scored": 79.42,
+     "allowed": 54.58
+    },
+    "away": {
+     "n": 2,
+     "scored": 74.0,
+     "allowed": 70.5
+    }
+   },
+   "rest": {
+    "last_game_date": "2026-12-29",
+    "days_rest": 3,
+    "games_last7": 1,
+    "back_to_back": false
+   },
+   "pace": {
+    "value": 68.3,
+    "n": 14,
+    "unit": "possessions/game"
+   }
+  },
+  "away": {
+   "name": "Arizona Wildcats",
+   "n_games": 14,
+   "ats": {
+    "w": 5,
+    "l": 5,
+    "p": 0,
+    "n": 10,
+    "n_by_source": {
+     "fanatics_close": 9,
+     "middle_book_close": 1
+    }
+   },
+   "ou": {
+    "o": 5,
+    "u": 5,
+    "p": 0,
+    "n": 10,
+    "n_by_source": {
+     "fanatics_close": 9,
+     "middle_book_close": 1
+    }
+   },
+   "last5": [
+    {
+     "date": "2026-12-28",
+     "opp_id": "2916",
+     "opp": "Incarnate Word Cardinals",
+     "home": true,
+     "pf": 91.0,
+     "pa": 61.0,
+     "spread": -36.5,
+     "team_line": -36.5,
+     "ats": "L",
+     "total": 153.0,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-21",
+     "opp_id": "2459",
+     "opp": "Northern Illinois Huskies",
+     "home": true,
+     "pf": 91.0,
+     "pa": 60.0,
+     "spread": -25.0,
+     "team_line": -25.0,
+     "ats": "W",
+     "total": 151.5,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-19",
+     "opp_id": "8",
+     "opp": "Arkansas Razorbacks",
+     "home": true,
+     "pf": 81.0,
+     "pa": 72.0,
+     "spread": -7.0,
+     "team_line": -7.0,
+     "ats": "W",
+     "total": 160.0,
+     "ou": "U",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-12",
+     "opp_id": "2635",
+     "opp": "Tennessee Tech Golden Eagles",
+     "home": true,
+     "pf": 132.0,
+     "pa": 101.0,
+     "spread": -25.5,
+     "team_line": -25.5,
+     "ats": "W",
+     "total": 172.0,
+     "ou": "O",
+     "line_source": "fanatics_close"
+    },
+    {
+     "date": "2026-12-05",
+     "opp_id": "2599",
+     "opp": "St. John's Red Storm",
+     "home": false,
+     "pf": 62.0,
+     "pa": 64.0
+    }
+   ],
+   "avg": {
+    "n": 14,
+    "scored": 89.43,
+    "allowed": 72.71,
+    "home": {
+     "n": 11,
+     "scored": 94.09,
+     "allowed": 72.82
+    },
+    "away": {
+     "n": 3,
+     "scored": 72.33,
+     "allowed": 72.33
+    }
+   },
+   "rest": {
+    "last_game_date": "2026-12-28",
+    "days_rest": 4,
+    "games_last7": 1,
+    "back_to_back": false
+   },
+   "pace": {
+    "value": 72.5,
+    "n": 14,
+    "unit": "possessions/game"
+   }
+  },
+  "today": {
+   "date": "2027-01-02",
+   "start_utc": "2027-01-02T17:00Z",
+   "espn_event_id": "401922769",
+   "home_id": "66",
+   "away_id": "12",
+   "home": "Iowa State Cyclones",
+   "away": "Arizona Wildcats",
+   "h2h": {
+    "last_season": [
+     {
+      "date": "2026-03-02",
+      "home_id": "12",
+      "away_id": "66",
+      "pf_home": 73.0,
+      "pf_away": 57.0,
+      "winner_id": "12"
+     },
+     {
+      "date": "2026-03-13",
+      "home_id": "12",
+      "away_id": "66",
+      "pf_home": 82.0,
+      "pf_away": 80.0,
+      "winner_id": "12"
+     }
+    ]
+   },
+   "lines": {
+    "fanatics": {
+     "spread": {
+      "open": -1.5,
+      "now": -3.5,
+      "move": -2.0
+     },
+     "total": {
+      "open": 149.5,
+      "now": 150.0,
+      "move": 0.5
+     },
+     "as_of": "2027-01-02T03:43:23.626227+00:00"
+    },
+    "middle_book": {
+     "spread": {
+      "open": -1.5,
+      "now": -3.0,
+      "move": -1.5
+     },
+     "total": {
+      "open": 150.5,
+      "now": 149.5,
+      "move": -1.0
+     },
+     "as_of": "2027-01-02T05:09:07.868296+00:00",
+     "n_books": 12
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,257 @@
+{
+ "available": true,
+ "league": "ncaamb",
+ "id": "401922526",
+ "away": "Drake Bulldogs",
+ "home": "Murray State Racers",
+ "away_pts": 63,
+ "home_pts": 93,
+ "points": 156,
+ "clock": "2nd half 5:00",
+ "final": false,
+ "segments": {
+  "g": {
+   "label": "Full game",
+   "fanatics": {
+    "book": "Fanatics",
+    "fanatics": true,
+    "line": 178.5,
+    "over": -105,
+    "under": -115,
+    "age_s": 0,
+    "seen_age_s": 0,
+    "gone": false
+   },
+   "chosen": {
+    "book": "Fanatics",
+    "fanatics": true,
+    "tier": "fanatics",
+    "line": 178.5,
+    "over": -105,
+    "under": -115,
+    "age_s": 0,
+    "seen_age_s": 0,
+    "note": null
+   },
+   "books": [
+    {
+     "book": "Fanatics",
+     "fanatics": true,
+     "line": 178.5,
+     "over": -105,
+     "under": -115,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "DraftKings",
+     "fanatics": false,
+     "line": 177.5,
+     "over": -110,
+     "under": -110,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "BetMGM",
+     "fanatics": false,
+     "line": 178.5,
+     "over": -110,
+     "under": -110,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "BetRivers",
+     "fanatics": false,
+     "line": 178.5,
+     "over": -122,
+     "under": -121,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "Bovada",
+     "fanatics": false,
+     "line": 178.5,
+     "over": -120,
+     "under": -110,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "Caesars",
+     "fanatics": false,
+     "line": 179.5,
+     "over": -110,
+     "under": -110,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "FanDuel",
+     "fanatics": false,
+     "line": 178.5,
+     "over": -112,
+     "under": -118,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    },
+    {
+     "book": "MyBookie",
+     "fanatics": false,
+     "line": 178.5,
+     "over": -133,
+     "under": 100,
+     "age_s": 0,
+     "seen_age_s": 0,
+     "gone": false
+    }
+   ],
+   "read": [
+    "156 points so far in 35 minutes: 4.5 a minute.",
+    "The 178.5 line, from here: 4.5 points a minute for the rest of the game (5 minutes) lands about on it, against 4.5 so far. The over needs the game to speed up; the under is on pace.",
+    "Team fouls this half: Murray State Racers 0, Drake Bulldogs 0; neither is in the bonus yet.",
+    "What to watch: lines catch up a minute or so after a stoppage, and free throws late in a half move totals fast. This is a read of the pace, not a bet call."
+   ],
+   "ours": [
+    "This game so far: 156 points in 35 minutes, 4.5 a minute. About 66.8 possessions each so far, a pace of 76 per 40 minutes, scoring 117 points per 100 possessions.",
+    "Team fouls this half: Murray State Racers 0, Drake Bulldogs 0; neither team is in the bonus yet.",
+    "Murray State Racers so far: 34 of 62 shots (55%), 10 of 28 threes, 10 of 14 free throws, 6 turnovers, 9 offensive rebounds; effective shooting 63% against its season 56%.",
+    "Drake Bulldogs so far: 24 of 45 shots (53%), 6 of 18 threes, 13 of 21 free throws, 19 turnovers, 6 offensive rebounds; effective shooting 60% against its season 51%.",
+    "What explains the scoring so far: hot shooting (combined effective 62% against about 53%). Only 107 shots have been taken: a small sample, so these rates can move a lot.",
+    "Murray State Racers (15 games): 75 possessions a game, scores 119 and allows 90 per 100 possessions, shoots 56% effective (opponents 49%), 47% of shots are threes (36% made), turns it over on 17% of possessions; its games average 158 combined points; opponents faced average a net rating of -2.",
+    "Drake Bulldogs (15 games): 68 possessions a game, scores 109 and allows 102 per 100 possessions, shoots 51% effective (opponents 52%), 40% of shots are threes (36% made), turns it over on 16% of possessions; its games average 144 combined points; opponents faced average a net rating of +6.",
+    "League average this season: 72 possessions, 105 per 100 possessions, 51% effective shooting, 151 combined points a game.",
+    "Put together, the two teams' norms suggest about 72 possessions each and about 105 points per 100 possessions (a rough blend, not a prediction): about 151 combined points.",
+    "This game: 76 possessions per 40 minutes against 72 expected, faster. First-half scoring splits are not in our box scores, so the half-by-half norm is not shown.",
+    "Our past-game table (men's 2025-26 second-half spots, 5,871 games in the table; 1469 similar spots): about 20 more points, so a final game total near 176, with the middle 80% of those games from about 168 to 183.",
+    "Both numbers: past games 176 (range 168 to 183), the books' middle 178.5; between them is 176 to 178. The books' line sits ABOVE the past-games number: past games are on the under side of it.",
+    "The books' middle is 178.5: 3 points above the past-games number. They differ because the books price the teams and the pregame total, which this table does not have yet; this is not a bet call."
+   ],
+   "books_read": {
+    "n": 8,
+    "old": false,
+    "oldest_s": 0,
+    "middle": 178.5,
+    "low": 177.5,
+    "high": 179.5,
+    "fresh_limit_s": 180,
+    "lines": [
+     "The books' middle number is 178.5 (8 books, oldest check 0 s old) (they range 177.5 to 179.5).",
+     "At about that number the books' own no-vig chance of the over is 49% to 53% (from 6 books near it; the books' view, not ours).",
+     "To reach 178.5 it needs 22.5 more points in 5:00: 4.5 a minute, against 4.5 so far. So the books are assuming about the pace so far.",
+     "Best over: over 177.5 at -110 (DraftKings, not Fanatics), 1 point below the middle.",
+     "Best under: under 179.5 at -110 (Caesars, not Fanatics), 1 point above the middle.",
+     "Fanatics number to look for: under 178.5 or higher at -110 or better; over 177 or lower at -110 or better. At those numbers the books' view (nudged a little by our past-game table) is at or above -110's break-even. Not a bet call.",
+     "Fanatics has 178.5, right on the middle."
+    ],
+    "p_over_mid": [
+     0.489,
+     0.533
+    ],
+    "needs_pts": 22.5,
+    "needs_per_min": 4.5,
+    "pace_so_far": 4.46,
+    "assumes": "same",
+    "best": {
+     "over": {
+      "book": "DraftKings",
+      "line": 177.5,
+      "price": -110,
+      "from_middle": -1.0,
+      "fanatics": false
+     },
+     "under": {
+      "book": "Caesars",
+      "line": 179.5,
+      "price": -110,
+      "from_middle": 1.0,
+      "fanatics": false
+     }
+    },
+    "look_for": {
+     "lines": [
+      "Fanatics number to look for: under 178.5 or higher at -110 or better; over 177 or lower at -110 or better. At those numbers the books' view (nudged a little by our past-game table) is at or above -110's break-even. Not a bet call."
+     ],
+     "under_at": 178.5,
+     "over_at": 177.0
+    },
+    "fanatics_vs_middle": 0.0
+   },
+   "headline": {
+    "text": "Ours (past games) 176 \u00b7 Market (books' middle) 178.5 \u00b7 ours is 2.5 points lower (under side)",
+    "parts": [
+     {
+      "t": "Ours (past games) ",
+      "b": false
+     },
+     {
+      "t": "176",
+      "b": true
+     },
+     {
+      "t": " \u00b7 ",
+      "b": false
+     },
+     {
+      "t": "Market (books' middle) ",
+      "b": false
+     },
+     {
+      "t": "178.5",
+      "b": true
+     },
+     {
+      "t": " \u00b7 ours is 2.5 points lower (under side)",
+      "b": false
+     }
+    ],
+    "ours": 176.0,
+    "market": 178.5,
+    "market_label": "Market (books' middle)",
+    "gap": 2.5,
+    "side": "under",
+    "ours_source": "our past-game table",
+    "note": "A comparison of two numbers, not a bet call.",
+    "table": 175.7,
+    "table_line": "Past-game table: 176.",
+    "fanatics_line": 178.5
+   },
+   "basis": "Based on: Drake Bulldogs 63, Murray State Racers 93, 2nd half 5:00 (feed read 0 s ago, last play logged 0 s ago). If your screen shows a different score or clock, trust your screen."
+  }
+ },
+ "names": "Drake Bulldogs Murray State Racers",
+ "updated": "2027-01-02T05:55:17+00:00",
+ "spreads": {
+  "g": {
+   "label": "Full game",
+   "fanatics": null,
+   "books": [],
+   "read": null,
+   "books_read": null
+  }
+ },
+ "home_team": "Murray State Racers",
+ "away_team": "Drake Bulldogs",
+ "flag": {
+  "state": "qualifies",
+  "title": "Blowout-under spot: qualifies at Fanatics",
+  "lines": [
+   "Murray State Racers lead by 30 with 5:00 left.",
+   "Fanatics total 178.5, under -115 (last moved 0 s ago, checked 0 s ago): 4.5 points a minute above the score (the rule needs 4.2).",
+   "At Fanatics, lead 30+, 2026-27 season (2026-11-02 to 2026-12-29): the under won 58 of 102 games, +5.9% return (90% range -9.3% to +21.2%). Delay: ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger. Status: not proven: the return is positive but the 90% range includes zero. Past results, not a promise.",
+   "Check that your Fanatics screen shows the same line and price before you act.",
+   "Display only: this never places a bet."
+  ]
+ },
+ "refusal": null,
+ "our_age_s": null
+}

@@ -1,0 +1,136 @@
+{
+  "name": "layout-0102",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/templates/shared/_site_nav.html": "6938886419c682c3095df90bccb237003ea4c8e4",
+    "syndicate/templates/shared/_site_nav_v2.html": "89271cbc27c532eccfc3367a00d692fe534ae4fa",
+    "syndicate/templates/shared/layer1_board.html": "88d8cb7981fa12a3b3f36702726f37b2fef5e69e",
+    "scripts/run_refresh_worker.py": "c41d212841e6d7f03615bddee1dd38f457c7a087",
+    "scripts/refresh_odds_sources.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_ncaaf_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_nfl_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/blueprints/game_page.py",
+      "new_sha256": "c0ac1f387965a656c6f1866c575ef60f3afd6b7dfaf61e65623bbcb8fc15c391",
+      "live_sha256": "551bbf3e0a74f1d5ee9b4c25c27c8c3c5bf8200e0b36432f6deaef7d99f1615d",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Display-only page files: no work at import, no env read at import, the blueprint answers 404 while the switch (env or scenario/game_page.switch) is off, so a worker that imports them behaves as before",
+      "worker_test": "tests/test_game_page_worker_neutral.py"
+    },
+    {
+      "path": "syndicate/blueprints/scenario.py",
+      "new_sha256": "0c0930e3b61048a9df2b32832f5efc327850ec84c2f8d2df15d01a1b23a3915b",
+      "live_sha256": "0446f52cd0efe812ebb1c19f120402e924a1861b729dbeab67c4e3f36dd58a63",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Display and record-only code, off unless its own switch file says on (alert types default off; the line fallback and save fix only change which stored quote is shown and how a typed bet is saved). It reads small files only and never at import.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/card_extras.py",
+      "new_sha256": "760b15f3c99253580020cdc002dace89796adc581ee34e35c5f61047611e8fea",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "New, read-only, display-only code reached by workers only because syndicate.app imports the page blueprints at start-up. Importing it opens no file, starts no thread (the small thread pool creates its threads on first use, which only a card request triggers) and imports the game page lazily inside a function; it writes nothing and every failure leaves the card unchanged.",
+      "worker_test": "tests/test_card_extras.py::test_importing_card_extras_opens_no_file_and_starts_no_thread"
+    },
+    {
+      "path": "syndicate/features/shared/football_season.py",
+      "new_sha256": "681dad1b9d196477f9418732ade47f4a68564b202d176cfc725ea6a1c176c181",
+      "live_sha256": "681dad1b9d196477f9418732ade47f4a68564b202d176cfc725ea6a1c176c181",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "new pure function; only scripts/ callers import it, no price, pick, stake or order changes",
+      "worker_test": "tests/test_football_season_helper.py"
+    },
+    {
+      "path": "syndicate/features/shared/game_page.py",
+      "new_sha256": "8a12068a776d0624890d83da15f770b30017a314fd3a9415842f895406c86fb5",
+      "live_sha256": "b2356aed03938912b342acba5724f1bf99f5fa3b87bdbb03d4ffa1d3ed21d776",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Display-only page files: no work at import, no env read at import, the blueprint answers 404 while the switch (env or scenario/game_page.switch) is off, so a worker that imports them behaves as before",
+      "worker_test": "tests/test_game_page_worker_neutral.py"
+    },
+    {
+      "path": "syndicate/static/desk/live_desk.css",
+      "new_sha256": "c0ed9c91f212853461cce67757c5ff69a0a75cf4bf1f79b8dae8fa723f495bfb",
+      "live_sha256": "8c40d828d65efa8c4e7cd448d1d08d1748df04287b92214aaea2c2d62724c468"
+    },
+    {
+      "path": "syndicate/static/desk/live_desk.js",
+      "new_sha256": "8bc1fd724edd9fdda807e5e0cb3a7aa54dfb4c904ef753755fb8249f9d5fb0fa",
+      "live_sha256": "4a91a1aab9acf3a408b1767d9b47ed16bfd3dd12c8849a5986a909345bd864c9"
+    },
+    {
+      "path": "syndicate/static/scenario/ask.js",
+      "new_sha256": "a53bd357badddf398377f018e2be56337785cdce2208c0a4157d8c3d5276bf02",
+      "live_sha256": "7416ac16afc92f7d4f146d337f5c7739577cb5322bc1a1f63ff0c3ea936f64a8"
+    },
+    {
+      "path": "syndicate/static/shared/app.css",
+      "new_sha256": "58df946358eb89bfbdd47e2755ab7edf4a14b492130c7ee386dbb49e16c94521",
+      "live_sha256": "da97b7b44ef2e4e08b69b1abeb99dc4d467bc752a248fda89e87ed9ee0237f9f"
+    },
+    {
+      "path": "syndicate/static/shared/board_cards.css",
+      "new_sha256": "5ec809e69a319ec87a83cf555d572d741ed4c43f7f267f2f5a434052905e9016",
+      "live_sha256": "20b2f9a06bef198fa23505c8108a370daf5e7aa22a32a677281f2a1ed564323b"
+    },
+    {
+      "path": "syndicate/static/shared/board_rail_toggle.js",
+      "new_sha256": "216211dcebfc51528bf7dd7825594bea2eccc8615f9bd1d68a3851d29f225b0e",
+      "live_sha256": "6c85bca10bf8963b44fbcf2c9d1e41ef6b6cbb4e382b890a21ed2459969ea22b"
+    },
+    {
+      "path": "syndicate/static/shared/dense_cards.css",
+      "new_sha256": "49d287f71d357092ea170bc8631ff6869dbbc6af76743f49b573398176b86368",
+      "live_sha256": "7c6e7bd2d4c9db683514df58431d487a1f63d8ed56f3e153d6764452ab4d08f9"
+    },
+    {
+      "path": "syndicate/static/shared/standalone_shell.css",
+      "new_sha256": "719450212fb5dba1cfae62cbc8eb7830a5e6e82a5dc6d723c1aef240589593df",
+      "live_sha256": "236a587dbde8dd0177bb54064730348cfc9cf3e98fbec92e145a14a1824e4507"
+    },
+    {
+      "path": "syndicate/templates/intelligence.html",
+      "new_sha256": "38bbce5f722c31f8ae3cf64eba643f7d7b800f6d93a30c758a2e68c274b8e8ab",
+      "live_sha256": "a6abfd9e4d51c225a77bad42953cc401e32ce3ad30337eb02125a58d8735f68a"
+    },
+    {
+      "path": "syndicate/templates/shared/_site_nav.html",
+      "new_sha256": "778ebf8809d0ba0058aceaac64f58d31507f550e670682d4bde523cf147f7f6c",
+      "live_sha256": "773f3713ce846b70df0b152ea1bbba90ff8d89d4dee099e28a1a0cc6a00f125f"
+    },
+    {
+      "path": "syndicate/templates/shared/_site_nav_v2.html",
+      "new_sha256": "08cd1b270f6f855d7adfedc042d848dfcedfd08ce3cd087e6db1b0ed7f355883",
+      "live_sha256": "94dad3e7d05db1028f6fee13fd0acf02f918492149bb9a19e758dacd4cc784d4"
+    },
+    {
+      "path": "syndicate/templates/shared/layer1_board.html",
+      "new_sha256": "9c3f65d20f1680735521c92ae593253cef7b5df4e769df80aac73236d004b4f7",
+      "live_sha256": "9ab7c7a37c60801fb47566558e2287c20f162ffa50ee0ec98491a396263834f4"
+    }
+  ]
+}
