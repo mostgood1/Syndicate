@@ -96,9 +96,9 @@
    }
   },
   "rest": {
-   "days_rest": 1,
+   "days_rest": 0,
    "games_last7": 3,
-   "back_to_back": false
+   "back_to_back": true
   },
   "pace": {
    "value": 99.1,
@@ -213,14 +213,33 @@
  },
  "today": {
   "h2h": {
-   "this_season": {
-    "w": 1,
-    "l": 0
-   },
-   "last_season": {
-    "w": 1,
-    "l": 1
-   }
+   "this_season": [
+    {
+     "date": "2026-12-01",
+     "home_id": "30",
+     "away_id": "5",
+     "pf_home": 101,
+     "pf_away": 99,
+     "winner_id": "30"
+    }
+   ],
+   "last_season": [
+    {
+     "date": "2026-12-01",
+     "home_id": "5",
+     "away_id": "30",
+     "pf_home": 110,
+     "pf_away": 100,
+     "winner_id": "5"
+    },
+    {
+     "date": "2026-12-01",
+     "home_id": "30",
+     "away_id": "5",
+     "pf_home": 90,
+     "pf_away": 90
+    }
+   ]
   },
   "lines": {
    "fanatics": {
@@ -236,6 +255,8 @@
     },
     "as_of": "2027-01-02T06:00:00Z"
    }
-  }
+  },
+  "home_id": "30",
+  "away_id": "5"
  }
 }

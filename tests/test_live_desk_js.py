@@ -1087,10 +1087,10 @@ def test_trends_show_sample_sizes_name_non_fanatics_lines_and_switch_off_when_st
     g5 = t["last5"][0]["games"]
     assert len(t["last5"]) == 2 and all(len(x["games"]) == 5 for x in t["last5"])          # five games per team, one row each
     assert g5[0]["score"] == "W 100-98" and g5[0]["opp"] == "at BOS" and g5[0]["spread"].startswith("W ") and g5[0]["total"].startswith("U ")
-    assert t["h2h"][0][1] == "Charlotte won 1, Cleveland won 0"
-    assert all("back to back" not in r[1] or "day" not in r[1] for r in t["rest"])          # one of the two, never both
+    assert [r["text"] for r in t["h2h"]] == ["Cleveland won 0, Charlotte won 1", "Cleveland won 1, Charlotte won 0, 1 tied"] and len(t["h2h"][1]["games"]) == 2
+    assert t["rest"][1][1].startswith("back to back") and "day" not in t["rest"][1][1].split(",")[0] and "off" in t["rest"][0][1]
     assert t["moves"]["who"] == "Fanatics" and t["moves"]["rows"][0][1:3] == ["-2.5", "-3"]
-    assert [r[0] for r in t["h2h"]] == ["This season", "Last season"]
+    assert [r["label"] for r in t["h2h"]] == ["This season", "Last season"]
     stale = _node("d.trendBlocks(require(%s),{},Date.parse('2027-01-04T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))
     assert stale["off"].startswith("Trends are off") and "table" not in stale
     assert _node("d.trendBlocks(Object.assign({},require(%s),{built_ok:false}),{},Date.parse('2027-01-02T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))["off"]

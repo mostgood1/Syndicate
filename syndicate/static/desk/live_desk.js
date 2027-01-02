@@ -299,7 +299,7 @@
       Object.keys(src).forEach(function (k) { out.fine.push("Closing line used, " + k + "."); });
       var ns = sides.map(function (t, i) { return t && t.n_games ? nm[i] + " " + t.n_games : ""; }).filter(Boolean); if (ns.length) out.fine.push("Games behind the records: " + ns.join(", ") + ".");
       var rest = [];
-      sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.back_to_back ? "back to back" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " rest") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + " games in 7 days" : "")]); });
+      sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.days_rest === 0 ? "back to back, played yesterday" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " off") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + " games in 7 days" : "")]); });
       if (rest.length) out.rest = rest;
       var l5 = [];
       sides.forEach(function (t, i) {
@@ -312,17 +312,15 @@
       });
       if (l5.length) out.last5 = l5;
     }
-    var h2h = T && T.h2h;
-    if (h2h && (h2h.this_season || h2h.last_season)) {
-      var hr = [];
-      ["this_season", "last_season"].forEach(function (k) {
-        var v = h2h[k]; if (v == null) return;
-        var label = k === "this_season" ? "This season" : "Last season", txt = "";
-        if (Array.isArray(v)) txt = v.length ? v.map(function (g) { return (g.date || "") + (g.pf != null ? " " + g.pf + "-" + g.pa : g.score || ""); }).join("; ") : "not met";
-        else if (typeof v === "object" && v.w != null && v.l != null) txt = nm[1] + " won " + v.w + ", " + nm[0] + " won " + v.l;      // w and l are the HOME team's view (confirm with the trends file's owner)
-        else if (typeof v === "object") txt = Object.keys(v).map(function (kk) { return kk.replace(/_/g, " ") + " " + v[kk]; }).join(", ");
-        else txt = String(v);
-        hr.push([label, txt]);
+    var h2h = T && T.h2h;      // each season is a list of past meetings {home_id, away_id, pf_home, pf_away, winner_id (absent on a tie)}; the ids of today's teams come from today
+    if (h2h && (h2h.this_season || h2h.last_season) && T.home_id != null && T.away_id != null) {
+      var hr = [], nmOf = {}; nmOf[T.away_id] = nm[0]; nmOf[T.home_id] = nm[1];
+      [["this_season", "This season"], ["last_season", "Last season"]].forEach(function (pair) {
+        var v = h2h[pair[0]]; if (!Array.isArray(v)) return;
+        if (!v.length) { hr.push({ label: pair[1], text: "not met", games: [] }); return; }
+        var w = {}, ties = 0; w[T.away_id] = 0; w[T.home_id] = 0;
+        var games = v.map(function (g) { if (g.winner_id == null) ties++; else if (w[g.winner_id] != null) w[g.winner_id]++; return (nmOf[g.away_id] || "Away") + " " + g.pf_away + ", " + (nmOf[g.home_id] || "Home") + " " + g.pf_home + (g.date ? " (" + g.date + ")" : ""); });
+        hr.push({ label: pair[1], text: nm[0] + " won " + w[T.away_id] + ", " + nm[1] + " won " + w[T.home_id] + (ties ? ", " + ties + " tied" : ""), games: games });
       });
       if (hr.length) out.h2h = hr;
     }
@@ -1473,7 +1471,7 @@
         });
         grid.appendChild(l5);
       }
-      if (tr.h2h) { var hb = block("Head to head"); tr.h2h.forEach(function (r) { var d = el("div"); d.appendChild(el("span", "sy-desk__mktk", r[0])); d.appendChild(el("span", null, r[1])); hb.appendChild(d); }); grid.appendChild(hb); }
+      if (tr.h2h) { var hb = block("Head to head"); tr.h2h.forEach(function (r) { var d = el("div"); d.appendChild(el("b", null, r.label + ": ")); d.appendChild(document.createTextNode(r.text)); hb.appendChild(d); r.games.forEach(function (g) { hb.appendChild(el("div", "sy-desk__fine", g)); }); }); grid.appendChild(hb); }
       if (tr.rest) { var rb2 = block("Rest"); tr.rest.forEach(function (r) { var d = el("div"); d.appendChild(el("b", null, r[0] + ": ")); d.appendChild(document.createTextNode(r[1])); rb2.appendChild(d); }); grid.appendChild(rb2); }
       if (tr.moves) { var mb2 = block("Line movement"); mb2.appendChild(tb(tr.moves.rows, ["", "Opened", "Now", "Moved"], "sy-desk__tbl--nw")); mb2.appendChild(el("div", "sy-desk__fine", "From " + (tr.moves.who === "Fanatics" ? "Fanatics'" : tr.moves.who + "'s") + " line.")); grid.appendChild(mb2); }
     }
