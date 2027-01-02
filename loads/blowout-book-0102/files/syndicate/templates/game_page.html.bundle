@@ -108,7 +108,7 @@
     <div class="cols">
     <div>
       {% if g.status == 'pre' %}{{ college_block(g, 'top') }}{% endif %}
-      {% if g.hero and not (g.college and g.college.card) %}<h2>Our number <small>{{ g.hero.label }}</small></h2>
+      {% if g.hero and not (g.college and g.college.card) %}<h2>Our number {% if g.hero.label %}<small>{{ g.hero.label }}</small>{% endif %}</h2>
       <div class="card" style="padding:16px">
         {% if g.hero.score %}<div style="font-size:26px;font-weight:800;margin-bottom:12px">{{ g.hero.score }} <small style="font-size:13px;font-weight:400;color:var(--muted)">our projected final</small></div>{% endif %}
         <div class="tiles">{% for tl in g.hero.tiles %}<div class="tile"><div class="th">{{ tl.h }}</div><div class="tb">{{ tl.big }}</div>{% if tl.sub %}<div class="ts">{{ tl.sub }}</div>{% endif %}{% if tl.book %}<div class="ts fan {{ 'stale' if tl.stale }}">{{ 'Fanatics last seen' if tl.stale else 'Fanatics' }}: {{ tl.book }}</div><div class="ts">{{ tl.age }} ago{{ ' · old' if tl.stale }}</div>{% endif %}{% if tl.gap %}<div class="ts">{{ tl.gap }}</div>{% endif %}</div>{% endfor %}</div>
@@ -117,12 +117,12 @@
       {% endif %}
       {% if g.status == 'pre' %}{{ shape_block(g) }}{% endif %}
       {% if g.status == 'live' and g.ours.live %}{% set o = g.ours %}{% set old = (o.sim_age_s or 0) > 300 %}
-      <h2>Our live number <small style="{{ 'color:var(--gold);font-weight:700' if old }}">{{ o.sim_ran_label }}{% if o.sim_age_s is not none %} · {{ 'just now' if o.sim_age_s < 60 else ((o.sim_age_s // 60) ~ ' min ago') if o.sim_age_s < 3600 else ((o.sim_age_s // 3600) ~ ' h ago') }}{% if old %} · OLD, a fresh one is due{% endif %}{% endif %}</small></h2>
+      <h2>Our live number <small style="{{ 'color:var(--gold);font-weight:700' if old }}">{{ o.sim_ran_label or "" }}{% if o.sim_age_s is not none %} · {{ 'just now' if o.sim_age_s < 60 else ((o.sim_age_s // 60) ~ ' min ago') if o.sim_age_s < 3600 else ((o.sim_age_s // 3600) ~ ' h ago') }}{% if old %} · OLD, a fresh one is due{% endif %}{% endif %}</small></h2>
       <div class="card" style="padding:16px">
         {% if o.final %}<div style="font-size:26px;font-weight:800;margin-bottom:12px">{{ o.final.away_name }} {{ o.final.away }}, {{ o.final.home_name }} {{ o.final.home }} <small style="font-size:13px;font-weight:400;color:var(--muted)">our projected final</small></div>{% endif %}
         <div class="tiles">
           {% for key, title in (('spread','Margin'),('total','Total')) %}{% set ov = o[key] %}{% if ov %}{% set row = (g.lines|selectattr('market','equalto',key)|first) %}<div class="tile"><div class="th">{{ title }}</div><div class="tb">{{ (ov.short ~ ' by ' ~ ov.margin) if key == 'spread' and ov.margin else ('Even' if key == 'spread' else ov.text) }}</div>{% if row.fanatics %}<div class="ts fan {{ 'stale' if row.fanatics.stale }}">Fanatics {{ 'last seen' if row.fanatics.stale else 'now' }}: {{ row.fanatics.text }}</div><div class="ts">{{ row.fanatics.age }} ago{{ ' · old' if row.fanatics.stale }}</div>{% endif %}</div>{% endif %}{% endfor %}
-          {% if o.ml %}<div class="tile"><div class="th">Win chance</div><div class="tb">{{ (o.ml.prob * 100)|round|int }}%</div><div class="ts">{{ o.ml.short }}</div></div>{% endif %}
+          {% if o.ml %}<div class="tile"><div class="th">Win chance</div><div class="tb">{{ o.ml.big }}</div><div class="ts">{{ o.ml.sub }}</div></div>{% endif %}
         </div>
         {% if g.gap_note %}<div class="warn">{{ g.gap_note }}</div>{% endif %}
       </div>
