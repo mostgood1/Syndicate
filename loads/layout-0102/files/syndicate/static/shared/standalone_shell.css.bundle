@@ -1,0 +1,170 @@
+/* Pre-existing gap: this file's rules below reference --cards-* custom
+   properties that are only ever defined in app.css's :root, but pages that
+   include _standalone_app_header.html (mlb/cards.html and every template
+   this stylesheet is scoped to) never link app.css -- only this file. That
+   left var(--cards-accent) etc. undefined, which per CSS spec invalidates
+   the whole declaration (e.g. the active-pill gradient silently resolved to
+   transparent). Values below are copied verbatim from app.css's :root so
+   pages that DO also load app.css (game_cards_board.html) get the exact
+   same values redeclared, not a conflicting second definition. */
+:root {
+  --cards-line: rgba(132, 166, 196, 0.16);
+  --cards-line-strong: rgba(132, 166, 196, 0.3);
+  --cards-text: #edf4fb;
+  --cards-text-soft: #bfd0df;
+  --cards-accent: #4ecdc4;
+  --cards-accent-strong: #9af3de;
+  --cards-shadow: 0 20px 55px rgba(0, 0, 0, 0.36);
+}
+
+.standalone-app-header {
+  /* `100vw` includes the classic scrollbar gutter, so on a page tall enough
+     to scroll this header was ~2px wider than its container and pushed the
+     document's scrollWidth past clientWidth on its own -- a second, smaller
+     source of the horizontal scroll the box-sizing reset fixed (measured
+     locally 2026-08-14: 1427 vs 1425 with the reset already in place).
+     `100%` resolves against the shell, which is already inside the
+     scrollbar. */
+  width: min(1640px, 100%);
+  /* The width above INCLUDES the padding and border. Without this the header
+     is content-box on every page that does not bring its own reset (the
+     border-box reset lives in dense_cards.css, scoped to body.cards-body):
+     `100%` plus 2x16 padding and 2 border made it 34px wider than the page and
+     scrolled it sideways -- measured 2026-09-14 on /mlb/market-accuracy and
+     /nba/market-accuracy at 1440 (1474 vs 1440), 900 (934) and 400 (414),
+     while /mlb, which has a reset, read exactly its width. */
+  box-sizing: border-box;
+  margin: 0 auto 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--cards-line);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(13, 27, 43, 0.94), rgba(8, 18, 30, 0.98));
+  box-shadow: var(--cards-shadow);
+}
+
+/* Logo inline on the menu row, centred on it, pills wrapping beside it and
+   never under it `[user decision, 2026-09-14]` -- same rule as
+   `.syndicate-menu-row` in app.css. */
+.standalone-app-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0; /* margins instead, so the empty wordmark slot adds no second gap */
+  flex-wrap: nowrap;
+}
+
+/* Must not shrink: as a shrinkable flex item it collapsed below the logo's
+   width on a phone and the nav's pills drew across the logo (measured
+   2026-09-14, see `.syndicate-menu-row .syndicate-title-lockup` in app.css). */
+.standalone-app-header__brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  margin-inline-end: 16px;
+}
+
+/* Silver SYNDICATE lettering beside the logo, only where the row has room --
+   the same mechanism as `.syndicate-title-wordmark` in app.css: no basis, a
+   zero-width first item, and a fixed height that clips the lettering once it
+   wraps to a second line. Shown whole or not at all. */
+.standalone-app-header__wordmark {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.standalone-app-header__wordmark::before {
+  content: "";
+  width: 0;
+  height: 28px;
+}
+
+.standalone-app-header__wordmark-img {
+  flex: 0 0 auto;
+  height: 28px;
+  width: auto;
+  display: block;
+  margin-inline-end: 16px;
+}
+
+/* Same logo, size and framing as `.syndicate-title-lockup__logo` in app.css:
+   height drives width through the 480x320 attributes, so it stays 3:2. */
+.standalone-app-header__logo {
+  height: clamp(60px, 6vw, 84px);
+  width: auto;
+  display: block;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--cards-line-strong);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.standalone-app-header__nav {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.standalone-app-header__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--cards-line-strong);
+  border-radius: 999px;
+  background: rgba(4, 12, 20, 0.72);
+  color: var(--cards-text-soft);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.standalone-app-header__link:hover,
+.standalone-app-header__link:focus-visible {
+  border-color: rgba(154, 243, 222, 0.36);
+  color: var(--cards-text);
+}
+
+.standalone-app-header__link--active {
+  background: linear-gradient(135deg, var(--cards-accent), var(--cards-accent-strong));
+  border-color: rgba(154, 243, 222, 0.44);
+  color: #08211d;
+}
+
+@media (max-width: 743px) {
+  .standalone-app-header {
+    width: min(100vw - 16px, 100%);
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .standalone-app-header__nav {
+    justify-content: flex-start;
+  }
+}
+
+/* Still inline on a phone; the logo pins to the top of the wrapped pills. */
+@media (max-width: 640px) {
+  .standalone-app-header__inner {
+    align-items: flex-start;
+  }
+
+  .standalone-app-header__brand {
+    margin-inline-end: 12px;
+  }
+
+  .standalone-app-header__logo {
+    height: 52px;
+  }
+}

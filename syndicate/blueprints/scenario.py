@@ -809,7 +809,8 @@ def ask_card():
             m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(request.args.get("clock")))
             if m and int(m.group(2)) < 60:
                 screen = {"period": int(request.args.get("p")) if str(request.args.get("p")) in ("1", "2", "3", "4") else 1, "away_pts": max(0, min(250, int(float(request.args.get("a"))))), "home_pts": max(0, min(250, int(float(request.args.get("h"))))), "clock_seconds": float(int(m.group(1)) * 60 + int(m.group(2)))}
-        return jsonify({"ok": True, "enabled": True, **SL.card(league, data_root(), str(request.args.get("id") or ""), screen=screen)})
+        eid = str(request.args.get("id") or "")
+        return jsonify({"ok": True, "enabled": True, **_with_extras(SL.card(league, data_root(), eid, screen=screen), league, data_root(), eid)})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": True, "enabled": True, "available": False})
@@ -856,6 +857,16 @@ def ask_board():
         return jsonify({"ok": True, "enabled": True, "available": False, "games": []})
 
 
+def _with_extras(card, league, root, eid):
+    """Add the team-trends facts and the game page's facts to a card (additive; a failure leaves the card as it was)."""
+    try:
+        from syndicate.features.scenario import card_extras as CX
+        return CX.attach(card, league, root, eid)
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_CARD_EXTRAS_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
+        return card
+
+
 @scenario_bp.route("/api/ask/pregame_card")
 def ask_pregame_card():
     """A college basketball game that has not started: our number first, then the books' number and the gap. Display only."""
@@ -865,7 +876,8 @@ def ask_pregame_card():
         from syndicate.features.shared.refresh_state_store import data_root
         if not ncaab_enabled() or league not in ("ncaamb", "ncaaw"):
             return jsonify({"ok": True, "enabled": False})
-        return jsonify({"ok": True, "enabled": True, **SL.pregame_card(league, data_root(), str(request.args.get("id") or "")[:40])})
+        eid = str(request.args.get("id") or "")[:40]
+        return jsonify({"ok": True, "enabled": True, **_with_extras(SL.pregame_card(league, data_root(), eid), league, data_root(), eid)})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_PREGAME_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": True, "enabled": True, "available": False})
@@ -880,7 +892,8 @@ def ask_board_card():
         from syndicate.features.shared.refresh_state_store import data_root
         if not ncaab_enabled() or league not in SL.BOARDS:
             return jsonify({"ok": True, "enabled": False})
-        return jsonify({"ok": True, "enabled": True, **SL.board_card(league, data_root(), str(request.args.get("id") or "")[:40])})
+        eid = str(request.args.get("id") or "")[:40]
+        return jsonify({"ok": True, "enabled": True, **_with_extras(SL.board_card(league, data_root(), eid), league, data_root(), eid)})
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_BOARD_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": True, "enabled": True, "available": False})
@@ -997,6 +1010,22 @@ def ask_funnel_list():
             return d
     res = F.page(root, str(a.get("stage") or "all"), a.get("sport") or None, a.get("phase") or None, a.get("type") or None, num("offset", 0), num("limit", F.TOP_N))
     resp = jsonify({**res, "enabled": True})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@scenario_bp.route("/api/ask/leads")
+def ask_leads():
+    """What the sport threads are testing: `scenario/leads.json` (schema lead_cards_v1) as written, for the desk's "What we're learning" box and its one-line game fits.
+    Read-only, one small file; a missing, broken or other-schema file answers an empty list, so the desk simply shows nothing."""
+    import json
+    try:
+        doc = json.loads((_funnel_root() / "scenario" / "leads.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = None
+    if not (isinstance(doc, dict) and doc.get("schema") == "lead_cards_v1" and isinstance(doc.get("leads"), list)):
+        doc = {"schema": None, "leads": []}
+    resp = jsonify(doc)
     resp.headers["Cache-Control"] = "no-store"
     return resp
 

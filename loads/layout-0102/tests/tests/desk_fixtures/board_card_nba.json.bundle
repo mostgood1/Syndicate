@@ -1,0 +1,458 @@
+{
+ "available": true,
+ "league": "nba",
+ "title": "NBA",
+ "game": {
+  "id": "401910226",
+  "status": "pre",
+  "league": "nba",
+  "away": "San Antonio Spurs",
+  "home": "Charlotte Hornets",
+  "away_pts": null,
+  "home_pts": null,
+  "detail": "12/31 - 1:00 PM EST",
+  "start": "2026-12-31T18:00Z",
+  "lines": {
+   "ml": {
+    "fanatics": {
+     "book": "fanatics",
+     "home": 290.0,
+     "away": -375.0,
+     "draw": null,
+     "book_name": "Fanatics",
+     "seen_age_s": 4618,
+     "stale": false
+    },
+    "other": null,
+    "others": 9,
+    "all": [
+     {
+      "book": "fanatics",
+      "home": 290.0,
+      "away": -375.0,
+      "draw": null,
+      "book_name": "Fanatics",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "draftkings",
+      "home": 287.0,
+      "away": -359.0,
+      "draw": null,
+      "book_name": "DraftKings",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "fanduel",
+      "home": 300.0,
+      "away": -375.0,
+      "draw": null,
+      "book_name": "FanDuel",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "betmgm",
+      "home": 300.0,
+      "away": -375.0,
+      "draw": null,
+      "book_name": "BetMGM",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "betrivers",
+      "home": 300.0,
+      "away": -400.0,
+      "draw": null,
+      "book_name": "BetRivers",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "espnbet",
+      "home": 290.0,
+      "away": -380.0,
+      "draw": null,
+      "book_name": "ESPN BET",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "hardrockbet",
+      "home": 300.0,
+      "away": -400.0,
+      "draw": null,
+      "book_name": "Hard Rock Bet",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "bovada",
+      "home": 295.0,
+      "away": -390.0,
+      "draw": null,
+      "book_name": "Bovada",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "pinnacle",
+      "home": 307.0,
+      "away": -364.0,
+      "draw": null,
+      "book_name": "Pinnacle",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "williamhill_us",
+      "home": 285.0,
+      "away": -360.0,
+      "draw": null,
+      "book_name": "Caesars",
+      "seen_age_s": 4618,
+      "stale": false
+     }
+    ],
+    "summary": {
+     "kind": "ml",
+     "n_books": 10,
+     "newest_age_s": 4618,
+     "oldest_age_s": 4618,
+     "fanatics": {
+      "book": "Fanatics",
+      "fanatics": true,
+      "age_s": 4618,
+      "home": 290.0,
+      "away": -375.0
+     },
+     "fanatics_note": null,
+     "best_other_home": {
+      "book": "Pinnacle",
+      "fanatics": false,
+      "age_s": 4618,
+      "price": 307.0
+     },
+     "best_other_away": {
+      "book": "DraftKings",
+      "fanatics": false,
+      "age_s": 4618,
+      "price": -359.0
+     }
+    }
+   },
+   "spread": {
+    "fanatics": {
+     "book": "fanatics",
+     "home_line": 9.0,
+     "home_price": -110.0,
+     "away_price": -110.0,
+     "book_name": "Fanatics",
+     "seen_age_s": 4618,
+     "stale": false
+    },
+    "other": null,
+    "others": 9,
+    "all": [
+     {
+      "book": "fanatics",
+      "home_line": 9.0,
+      "home_price": -110.0,
+      "away_price": -110.0,
+      "book_name": "Fanatics",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "draftkings",
+      "home_line": 9.5,
+      "home_price": -117.0,
+      "away_price": -103.0,
+      "book_name": "DraftKings",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "fanduel",
+      "home_line": 8.5,
+      "home_price": -104.0,
+      "away_price": -118.0,
+      "book_name": "FanDuel",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "betmgm",
+      "home_line": 8.5,
+      "home_price": -102.0,
+      "away_price": -118.0,
+      "book_name": "BetMGM",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "betrivers",
+      "home_line": 9.5,
+      "home_price": -120.0,
+      "away_price": -104.0,
+      "book_name": "BetRivers",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "espnbet",
+      "home_line": 8.5,
+      "home_price": -105.0,
+      "away_price": -115.0,
+      "book_name": "ESPN BET",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "hardrockbet",
+      "home_line": 8.5,
+      "home_price": 100.0,
+      "away_price": -120.0,
+      "book_name": "Hard Rock Bet",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "bovada",
+      "home_line": 9.0,
+      "home_price": -110.0,
+      "away_price": -110.0,
+      "book_name": "Bovada",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "pinnacle",
+      "home_line": 9.0,
+      "home_price": -103.0,
+      "away_price": -107.0,
+      "book_name": "Pinnacle",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "williamhill_us",
+      "home_line": 9.0,
+      "home_price": -112.0,
+      "away_price": -108.0,
+      "book_name": "Caesars",
+      "seen_age_s": 4618,
+      "stale": false
+     }
+    ],
+    "summary": {
+     "kind": "spread",
+     "n_books": 10,
+     "newest_age_s": 4618,
+     "oldest_age_s": 4618,
+     "fanatics": {
+      "book": "Fanatics",
+      "fanatics": true,
+      "age_s": 4618,
+      "home_line": 9.0,
+      "home_price": -110.0,
+      "away_price": -110.0
+     },
+     "fanatics_note": null,
+     "best_other_home": {
+      "book": "DraftKings",
+      "fanatics": false,
+      "age_s": 4618,
+      "home_line": 9.5,
+      "price": -117.0
+     },
+     "best_other_away": {
+      "book": "ESPN BET",
+      "fanatics": false,
+      "age_s": 4618,
+      "away_line": -8.5,
+      "price": -115.0
+     },
+     "same_line_as_fanatics": {
+      "home_line": 9.0,
+      "n": 3,
+      "best_home": {
+       "book": "Pinnacle",
+       "fanatics": false,
+       "age_s": 4618,
+       "home_line": 9.0,
+       "price": -103.0
+      },
+      "best_away": {
+       "book": "Pinnacle",
+       "fanatics": false,
+       "age_s": 4618,
+       "away_line": -9.0,
+       "price": -107.0
+      }
+     }
+    }
+   },
+   "total": {
+    "fanatics": {
+     "book": "fanatics",
+     "line": 206.5,
+     "over": -110.0,
+     "under": -110.0,
+     "book_name": "Fanatics",
+     "seen_age_s": 4618,
+     "stale": false
+    },
+    "other": null,
+    "others": 9,
+    "all": [
+     {
+      "book": "fanatics",
+      "line": 206.5,
+      "over": -110.0,
+      "under": -110.0,
+      "book_name": "Fanatics",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "draftkings",
+      "line": 206.5,
+      "over": -105.0,
+      "under": -115.0,
+      "book_name": "DraftKings",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "fanduel",
+      "line": 206.5,
+      "over": -105.0,
+      "under": -115.0,
+      "book_name": "FanDuel",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "betmgm",
+      "line": 206.5,
+      "over": -110.0,
+      "under": -108.0,
+      "book_name": "BetMGM",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "betrivers",
+      "line": 206.5,
+      "over": -114.0,
+      "under": -109.0,
+      "book_name": "BetRivers",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "espnbet",
+      "line": 206.5,
+      "over": -110.0,
+      "under": -110.0,
+      "book_name": "ESPN BET",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "hardrockbet",
+      "line": 206.5,
+      "over": -110.0,
+      "under": -110.0,
+      "book_name": "Hard Rock Bet",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "bovada",
+      "line": 207.0,
+      "over": -110.0,
+      "under": -110.0,
+      "book_name": "Bovada",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "pinnacle",
+      "line": 207.5,
+      "over": 100.0,
+      "under": -112.0,
+      "book_name": "Pinnacle",
+      "seen_age_s": 4618,
+      "stale": false
+     },
+     {
+      "book": "williamhill_us",
+      "line": 206.5,
+      "over": -106.0,
+      "under": -114.0,
+      "book_name": "Caesars",
+      "seen_age_s": 4618,
+      "stale": false
+     }
+    ],
+    "summary": {
+     "kind": "total",
+     "n_books": 10,
+     "newest_age_s": 4618,
+     "oldest_age_s": 4618,
+     "fanatics": {
+      "book": "Fanatics",
+      "fanatics": true,
+      "age_s": 4618,
+      "line": 206.5,
+      "over": -110.0,
+      "under": -110.0
+     },
+     "fanatics_note": null,
+     "middle": 206.5,
+     "best_other_over": {
+      "book": "DraftKings",
+      "fanatics": false,
+      "age_s": 4618,
+      "line": 206.5,
+      "price": -105.0
+     },
+     "best_other_under": {
+      "book": "Pinnacle",
+      "fanatics": false,
+      "age_s": 4618,
+      "line": 207.5,
+      "price": -112.0
+     },
+     "same_line_as_fanatics": {
+      "line": 206.5,
+      "n": 7,
+      "best_over": {
+       "book": "DraftKings",
+       "fanatics": false,
+       "age_s": 4618,
+       "line": 206.5,
+       "price": -105.0
+      },
+      "best_under": {
+       "book": "BetMGM",
+       "fanatics": false,
+       "age_s": 4618,
+       "line": 206.5,
+       "price": -108.0
+      }
+     }
+    }
+   }
+  },
+  "has_lines": true,
+  "board_only": false
+ },
+ "no_rule": "We have no tested betting rule for this sport yet: the games and their lines are shown, and no pick is made.",
+ "updated": "2026-12-31T16:29:04+00:00"
+}

@@ -839,5 +839,5 @@
   }, true);
   $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q && placedSentence(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
   // Hook for the live desk (static/desk/live_desk.js): open one live game's card in place.
-  window.SyndicateAsk = { open: function (league, id) { CP.league = league; CP.sel = String(id); CP.seg = "g"; CP.pv = null; CP.card = null; CP.scr = null; cpLoadCard(); } };
+  window.SyndicateAsk = { current: function () { return { league: CP.league, id: CP.sel, card: CP.card }; }, open: function (league, id) { CP.league = league; CP.sel = String(id); CP.seg = "g"; CP.pv = null; CP.card = null; CP.scr = null; cpLoadCard(); } };
 })();
