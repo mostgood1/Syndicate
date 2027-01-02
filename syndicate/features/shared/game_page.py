@@ -928,7 +928,7 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         return {"available": False, "why": "That sport has no game page yet."}
     card = slate.board_card(sport, root, eid, now)
     if not card.get("available"):
-        return {"available": False, "why": card.get("why") or "That game is not on the board right now."}
+        return {"available": False, "over_or_gone": True, "why": "This game is no longer on the board. Games leave it after they finish, so it may be over. Its final score is on the scoreboard."}
     g = card["game"]
     raw = next((x for x in (slate._board_file(root, sport).get("games") or []) if str(x.get("id")) == str(eid)), {})
     g = {**g, "league_slug": sport, "period": raw.get("period"), "clock": raw.get("clock"), "situation": raw.get("situation") or {}, "plays": raw.get("plays"), "pace": college_pace(sport, raw)}
@@ -970,7 +970,15 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
         except (TypeError, ValueError):
             _tot = None
         shape = GC.football_shape(root, eid, _abbr(g.get("home") or ""), _abbr(g.get("away") or ""), _tot)
-        college = {"shape": shape, "card": cc, "hero": GC.tiles(cc), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
+        _old = None
+        try:
+            _made = __import__("datetime").datetime.fromisoformat(str((cc or {}).get("made_at") or "").replace("Z", "+00:00")).timestamp()
+            _h = (now - _made) / 3600
+            if _h >= 6:
+                _old = "Our number was made %d hours ago, so it may be out of date. It is redone when the week's file is rewritten." % round(_h)
+        except (ValueError, TypeError):
+            pass
+        college = {"old_note": _old, "shape": shape, "card": cc, "hero": GC.name_the_book(GC.tiles(cc), table), "measured": GC.summary(root, sport), "big_line": next((x for x in (sec.get("The gap") or []) if str(x).startswith("A big gap")), None), "why": sec.get("Why our number is what it is") or [], "books": [x for x in (sec.get("The gap") or []) if not x.startswith("Our record below")],
                    "record": [x for x in ((cc or {}).get("record_lines") or []) if str(x).strip() and len(str(x)) <= 320 and "registered rule" not in str(x) and str(x) not in GC.summary(root, sport)], "out": GC.out_list(root, g.get("home"), g.get("away")), "weather": GC.weather(root, eid)}
     avail = None
     if sport not in ("ncaab", "wncaab"):

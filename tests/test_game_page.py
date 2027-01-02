@@ -583,3 +583,19 @@ def test_build_with_numbers_live_reads_the_live_chip_and_skips_the_fallback(tmp_
     monkeypatch.setattr(gp, "build", lambda *a, **k: {**real(*a, **k), "status": "live"})
     page, chip = gp.build_with_numbers("nba", "401000001", tmp_path)
     assert chip["tag"] == "live" and seen == [True] and got == ["live"]
+
+def test_injury_list_reads_plainly_and_folds_long_term_players(monkeypatch):
+    from syndicate.features.scenario import availability as av
+    from syndicate.features.shared import game_page_college as GC
+
+    def fake(root, sport, game, now=None):
+        ps = [{"name": "Long Term", "pos": "None", "status": "Out", "detail": "Injured Reserve", "confirmation": "one source", "age_minutes": 26368},
+              {"name": "Maybe Player", "pos": "G", "status": "Questionable", "detail": "ankle", "confirmation": "one source", "age_minutes": 95},
+              {"name": "Sure Out", "pos": None, "status": "Out", "detail": "knee", "confirmation": "two sources", "age_minutes": 20}]
+        return {"available": True, "teams": {"away": {"name": "Away", "players": ps}, "home": {"name": "Home", "players": []}}, "footer": "f"}
+    monkeypatch.setattr(av, "for_game", fake)
+    out = GC.availability("/x", "nba", {}, 1_800_000_000)
+    t = out["teams"][0]
+    assert [p["name"] for p in t["players"]] == ["Sure Out", "Maybe Player"] and [p["name"] for p in t["more"]] == ["Long Term"]
+    assert t["players"][0]["pos"] is None and t["more"][0]["pos"] is None
+    assert t["players"][1]["age"] == "2 h old" and t["players"][0]["age"] == "20 min old" and t["more"][0]["age"] == "18 days old"

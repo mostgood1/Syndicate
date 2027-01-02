@@ -151,6 +151,65 @@ def tiles(card: dict | None) -> dict | None:
     return {"score": "%s %d, %s %d" % (home, round(float(hs)), away, round(float(as_)))}| {"tiles": [t for t in tl if t["big"]], "rest": (lines.get("Our number") or [])[1:]}
 
 
+def _pos(v):
+    v = str(v or "").strip()
+    return None if v.lower() in ("", "none", "null", "n/a") else v
+
+
+def _age(minutes):
+    """A plain age: minutes under an hour, then hours, then days (never '26368 min')."""
+    try:
+        m = float(minutes)
+    except (TypeError, ValueError):
+        return None
+    if m < 60:
+        return "%d min old" % max(0, round(m))
+    if m < 2880:
+        return "%.0f h old" % (m / 60)
+    return "%d days old" % round(m / 1440)
+
+
+def _soon_rank(status):
+    t = str(status or "").lower()
+    return 0 if t.startswith("out") else 1 if "doubtful" in t else 2 if ("question" in t or "game time" in t or "day" in t) else 3
+
+
+def _long_term(p, now):
+    """Out for a long stretch (injured reserve, out for the season, a return date more than three weeks away): folded behind "More"."""
+    import datetime as _dt
+    txt = (" ".join(str(p.get(k) or "") for k in ("status", "detail"))).lower()
+    if "injured reserve" in txt or "season" in txt or "indefinite" in txt or txt.strip() in ("ir", "out ir") or " ir " in (" " + txt + " "):
+        return True
+    rd = p.get("return_date")
+    if rd:
+        try:
+            d = _dt.date.fromisoformat(str(rd)[:10])
+            return (d - _dt.datetime.fromtimestamp(now, _dt.timezone.utc).date()).days > 21
+        except (ValueError, TypeError, OSError):
+            return False
+    return False
+
+
+def name_the_book(hero: dict | None, table: list[dict]) -> dict | None:
+    """The card's tiles say "Book: ..." because the card's sentence does not say which book. When the number equals Fanatics' own line in the lines table, the tile says "Fanatics:" (Fanatics is the
+    primary book); otherwise it keeps the general wording. Only the label changes, never a number."""
+    if not hero:
+        return hero
+    fan = {r["market"]: r.get("fanatics") for r in table or []}
+    for t in hero.get("tiles") or []:
+        b = t.get("book")
+        if not b or not str(b).startswith("Book: "):
+            continue
+        m = re.search(r"(\d+(?:\.\d+)?)", str(b))
+        if not m:
+            continue
+        v = float(m.group(1))
+        q = fan.get("total" if t.get("h") == "Total" else "spread" if t.get("h") == "Margin" else "")
+        if q and q.get("line") is not None and abs(abs(float(q["line"])) - v) < 0.05:
+            t["book"] = "Fanatics: " + str(b)[len("Book: "):]
+    return hero
+
+
 def availability(root, sport: str, game: dict, now: float) -> dict | None:
     """Who is out, from the one shared reader (`scenario.availability.for_game`) when this build has it; the page shows its `confirmation` text as it comes and never works out confirmed itself.
     None when the module is missing, the feed is missing or older than its limit (the box is then hidden)."""
@@ -164,9 +223,10 @@ def availability(root, sport: str, game: dict, now: float) -> dict | None:
     teams = []
     for side in ("away", "home"):
         t = (r.get("teams") or {}).get(side) or {}
-        ps = [{"name": p.get("name"), "pos": p.get("pos"), "status": p.get("status"), "detail": p.get("detail"), "confirmation": p.get("confirmation"),
-               "age": p.get("age_minutes"), "source": p.get("source")} for p in (t.get("players") or []) if isinstance(p, dict)]
-        teams.append({"team": t.get("name"), "players": ps, "none_listed": bool(t.get("none_listed")), "note": t.get("note")})
+        ps = [{"name": p.get("name"), "pos": _pos(p.get("pos")), "status": p.get("status"), "detail": p.get("detail"), "confirmation": p.get("confirmation"),
+               "age": _age(p.get("age_minutes")), "source": p.get("source"), "long_term": _long_term(p, now)} for p in (t.get("players") or []) if isinstance(p, dict)]
+        ps.sort(key=lambda x: (x["long_term"], _soon_rank(x.get("status"))))      # the players who may miss THIS game first, long-term injured reserve last
+        teams.append({"team": t.get("name"), "players": [x for x in ps if not x["long_term"]], "more": [x for x in ps if x["long_term"]], "none_listed": bool(t.get("none_listed")), "note": t.get("note")})
     return {"teams": teams, "footer": r.get("footer"), "age": r.get("read_age_minutes"), "notes": [str(x) for x in (r.get("notes") or []) if str(x).strip()]}
 
 
