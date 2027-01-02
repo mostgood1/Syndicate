@@ -1925,7 +1925,7 @@
     if (lr.counts.watch) parts.push(lr.counts.watch + " on paper");
     var det = el("details", "sy-desk__learn"); det.appendChild(el("summary", null, "What we're learning" + (parts.length ? ": " + parts.join(", ") : "")));
     det.appendChild(el("div", "sy-desk__note", "Only \"A bet\" is a bet. The rest are ideas we are testing."));
-    lr.list.forEach(function (l) {
+    function addLead(l, into) {
       var st = leadStage(l), it = el("details", "sy-desk__leadrow sy-desk__leadrow--" + st), hd = el("summary", "sy-desk__leadhead");
       hd.appendChild(el("b", null, (l.sport ? sportName(l.sport) + ": " : "") + l.bet)); hd.appendChild(el("span", "sy-desk__leadpill sy-desk__lead--" + st, LEAD_STAGES[st] + (l.caveat ? ", " + l.caveat : "")));
       hd.appendChild(el("span", "sy-desk__leadrec", leadRecord(l, true) + (l.tried ? " \u00b7 found among " + (l.tried_about ? "about " : "") + l.tried + " ideas tried" : "")));
@@ -1934,7 +1934,17 @@
       if (l.plain) it.appendChild(el("div", "sy-desk__leadtxt", l.plain));
       var t = leadTried(l); if (t) it.appendChild(el("div", "sy-desk__leadtried", t));
       if (l.updated) it.appendChild(el("div", "sy-desk__leadtried", "Updated " + l.updated));
-      det.appendChild(it);
+      into.appendChild(it);
+    }
+    var rest = {}, restOrder = [];
+    lr.list.forEach(function (l) {
+      var st = leadStage(l);
+      if (st === "place" || st === "opportunity") { addLead(l, det); return; }      // a bet, or worth a look: always open to read
+      var k = l.sport ? sportName(l.sport) : "Other"; if (!rest[k]) { rest[k] = []; restOrder.push(k); } rest[k].push(l);
+    });
+    restOrder.forEach(function (k) {      // the paper ideas fold by sport, so the box stays short
+      var g = el("details", "sy-desk__leadgrp"); g.appendChild(el("summary", null, k + ": " + rest[k].length + " on paper, not bets"));
+      rest[k].forEach(function (l) { addLead(l, g); }); det.appendChild(g);
     });
     if (lr.notes.length) det.appendChild(el("div", "sy-desk__note", "Model fixes, not bets: " + lr.notes.map(function (l) { return l.title; }).join(", ") + "."));
     if (lr.droppedCount) {

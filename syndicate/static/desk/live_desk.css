@@ -278,3 +278,4 @@ section.cp.sy-desk__orged .cp-mkt button,section.cp.sy-desk__orged .cp-tabs butt
 
 .sy-desk__tbl--l5{font-size:13px}.sy-desk__tbl--l5 th,.sy-desk__tbl--l5 td{padding:3px 4px;white-space:nowrap}.sy-desk__tbl--l5 tbody th{min-width:0;width:auto;font-size:13px}
 .sy-desk__tbl--l5 tbody th{max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.sy-desk__leadgrp{margin:6px 0;border-top:1px solid rgba(136,146,160,.25)}.sy-desk__leadgrp>summary{padding:8px 0;font-weight:600;cursor:pointer}
