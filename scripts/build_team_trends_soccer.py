@@ -16,6 +16,7 @@ import build_team_trends as b
 
 SLUGS = ["soccer/eng.1", "soccer/eng.2", "soccer/esp.1", "soccer/esp.2", "soccer/ger.1", "soccer/ita.1", "soccer/fra.1", "soccer/ned.1",
          "soccer/por.1", "soccer/usa.1", "soccer/uefa.champions", "soccer/uefa.europa", "soccer/uefa.europa.conf"]
+EXTRA = ["soccer/bel.1", "soccer/bel.2"]   # Belgium: teams that meet the Europa/Conference sides and show up in the quote log
 b.CFG["soccer"] = ("soccer", "soccer_source", "2026-08-01", "2025-08-01", "")
 
 
@@ -24,6 +25,25 @@ def update_spine(work, today, backfill_from, max_days, pause=2.0):
     sp = json.load(open(fp)) if os.path.exists(fp) else {"games": {}, "done_through": None}
     d = date.fromisoformat(sp["done_through"]) - timedelta(days=2) if sp["done_through"] else date.fromisoformat(backfill_from or "2025-08-01")
     end, n, err = today + timedelta(days=1), 0, None
+    # extra leagues keep their own marker so adding them later does not redo the main ones
+    e = date.fromisoformat(sp["extra_done"]) - timedelta(days=2) if sp.get("extra_done") else date.fromisoformat(backfill_from or "2025-08-01")
+    m = 0
+    while e <= end and m < max_days:
+        for slug in EXTRA:
+            try:
+                data = b.get(b.ESPN.format(path=slug, d=e.strftime("%Y%m%d"), extra=""))
+            except Exception as ex:  # noqa: BLE001
+                err = repr(ex)
+                data = {}
+            for ev in data.get("events", []):
+                g = b.parse_event(ev)
+                if g:
+                    g["league"] = slug.split("/")[1]
+                    sp["games"][g["id"]] = g
+            time.sleep(pause)
+        sp["extra_done"] = e.isoformat()
+        e += timedelta(days=1)
+        m += 1
     while d <= end and n < max_days:
         for slug in SLUGS:
             try:
