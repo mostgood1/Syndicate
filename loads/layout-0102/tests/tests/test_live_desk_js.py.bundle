@@ -1167,3 +1167,90 @@ def test_lead_watch_is_grouped_by_idea_sorted_by_time_and_drops_started_games():
 def test_a_start_time_is_shown_in_central_time():
     src = (Path(__file__).parent.parent / "syndicate" / "static" / "desk" / "live_desk.js").read_text()
     assert "America/Chicago" in src and "toLocaleTimeString" in src
+
+
+BLOWOUT_PY = Path(__file__).parent.parent / "syndicate" / "features" / "scenario" / "blowout.py"
+NO_CALL = "No bet on this game right now"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_every_flag_state_the_server_can_return_has_a_branch_in_the_call():
+    import re
+    states = set(re.findall(r'"state": "([a-z_]+)"', BLOWOUT_PY.read_text())) | set(re.findall(r'"state": "qualifies" if strong else "(weaker)"', BLOWOUT_PY.read_text())) | {"weaker"}
+    assert {"qualifies", "weaker", "fails_fanatics", "no_book", "close"} <= states           # a new state added on the server makes this list grow, and the next loop fail until it has a branch
+    for st in sorted(states):
+        card = {"available": True, "away": "A", "home": "B", "away_pts": 50, "home_pts": 80, "points": 130, "clock": "Q4 4:00", "segments": {"g": {}},
+                "flag": {"state": st, "title": "Spot title", "lines": ["B lead by 30 with 4:00 left.", "reason one", "reason two"]}}
+        call = _node("d.readBlocks(%s,{})" % json.dumps(card))["call"]
+        assert call["text"] != NO_CALL, "flag state %r falls through to the default call" % st
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_failing_fanatics_flag_with_another_book_shows_that_book_and_the_far_apart_sentence_in_the_call():
+    alt = {"book": "BetMGM", "line": 152.5, "under": -115, "age_s": 10, "lines": ["Fits at BetMGM: under 152.5 at -115.", "BetMGM under 152.5, Fanatics 146: these lines are far apart (6.5 points; the usual gap is about 1.5). Check both on your screen. BetMGM's line is 10 s old; Fanatics' is 20 s old."]}
+    card = {"available": True, "away": "A", "home": "B", "away_pts": 50, "home_pts": 80, "points": 130, "clock": "Q4 4:00", "segments": {"g": {}},
+            "flag": {"state": "fails_fanatics", "title": "t", "lines": ["head", "Fanatics' under is -110; the rule needs -125 or better."], "alt": alt}}
+    call = _node("d.readBlocks(%s,{})" % json.dumps(card))["call"]
+    facts = dict((f[0], f[1]) for f in call["facts"])
+    assert "BetMGM" in call["text"] and "BetMGM under 152.5 at -115" in facts["Book and line"] and "Check both on your screen" in facts["Against Fanatics"]
+    women = dict(card, flag={"state": "no_book", "title": "t", "lines": ["head", "DraftKings: total 150 is only 3.0 points a minute above the score.", "x"]})
+    w = _node("d.readBlocks(%s,{})" % json.dumps(women))["call"]
+    assert "no book fits" in w["text"] and any("DraftKings" in f[1] for f in w["facts"])
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_board_call_never_says_our_number_is_missing_when_the_card_has_one():
+    card = json.loads(BOARD_NBA.read_text())
+    card["our_number"] = {"available": True, "sections": [{"h": "Our number", "lines": ["Our projected score: A 100, B 110."]}]}
+    assert _node("d.boardBlocks(%s)" % json.dumps(card))["call"]["facts"] == [["Our number", "Our projected score: A 100, B 110."]]
+    card["our_number"] = {"available": False, "sections": []}
+    assert _node("d.boardBlocks(%s)" % json.dumps(card))["call"]["facts"] == [["Our number", "not on this card yet"]]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_feed_can_run_behind_the_tv_line_is_in_the_live_list_and_the_opened_live_game():
+    src = JS.read_text()
+    assert src.count("Our feed can run behind the TV: check your screen before you bet.") == 2           # once under the live list, once in an opened live game
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_team_with_no_closing_lines_says_so_once_and_drops_the_empty_columns():
+    tr = json.loads(TRENDS_REAL.read_text())["men"]
+    for g in tr["away"]["last5"]:
+        for k in ("spread", "team_line", "total", "ats", "ou", "line_source"):
+            g.pop(k, None)
+    tr["away"].pop("ats", None); tr["away"].pop("ou", None)
+    t = _node("d.trendBlocks(%s,{away:'Arizona Wildcats',home:'Iowa State Cyclones'},Date.parse('2027-01-02T12:00:00Z'))" % json.dumps(tr))
+    assert any(f.startswith("No closing lines yet for Arizona") for f in t["fine"]) and any("Arizona 0 of 14" in f for f in t["fine"])
+    assert t["last5"][0]["noLine"] is True and t["last5"][1]["noLine"] is False
+    rows = {r[0]: r for r in t["table"]["rows"]}
+    assert rows["Against the spread"][1] == "" and rows["Against the spread"][2]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_closing_line_sources_are_named_in_plain_words_and_an_unknown_one_is_another_source():
+    tr = json.loads(TRENDS_REAL.read_text())["nba"]
+    tr["home"]["ats"]["n_by_source"] = {"fanatics_close": 20, "draftkings_close_espn": 2, "zzz_new_code": 1}
+    t = _node("d.trendBlocks(%s,{away:'Sacramento Kings',home:'Phoenix Suns'},Date.parse('2027-01-02T12:00:00Z'))" % json.dumps(tr))
+    fine = " ".join(t["fine"])
+    assert "DraftKings' closing line (from ESPN)" in fine and "another source" in fine and "zzz_new_code" not in fine and "draftkings_close" not in fine
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_watch_list_never_drops_a_game_it_cannot_read_and_prefers_real_fields():
+    doc = {"schema": "lead_cards_v1", "leads": [{"id": "a", "title": "Idea A", "bet": "A", "stage": "watch", "plain": "Why it might work: x."}],
+           "fits": [{"lead": "a", "league": "ncaamb", "game_id": "1", "state": "later", "why": "Syracuse (home) is the favorite at -16.5 over Georgia Tech, 11:00 AM CT; DraftKings -16.5, Fanatics -16.5. A 20-point lead is plausible"},
+                    {"lead": "a", "league": "nba", "game_id": "2", "state": "later", "why": "words nobody can parse"},
+                    {"lead": "a", "league": "nba", "game_id": "3", "state": "later", "why": "ignored", "favorite": "Phoenix", "other": "Sacramento", "line": -13.5, "start_utc": "2027-01-03T02:00:00Z"}]}
+    w = _node("d.leadWatch(%s, Date.parse('2027-01-02T12:00:00Z'))" % json.dumps(doc))
+    shown = [g["text"] for x in w for g in x["games"]]
+    assert len(shown) == len(doc["fits"])                                                        # rows in == rows shown
+    assert "words nobody can parse" in shown and "Phoenix -13.5 v Sacramento" in shown and any(t.startswith("Syracuse -16.5 v Georgia Tech") for t in shown)
+    late = _node("d.leadWatch(%s, Date.parse('2027-01-03T03:00:00Z'))" % json.dumps(doc))
+    assert "Phoenix -13.5 v Sacramento" not in [g["text"] for x in late for g in x["games"]] and "words nobody can parse" in [g["text"] for x in late for g in x["games"]]
+
+
+def test_no_function_is_declared_twice_in_the_desk_script():
+    import re
+    names = re.findall(r"^  function ([A-Za-z0-9_]+)", JS.read_text(), re.M)
+    assert sorted(n for n in set(names) if names.count(n) > 1) == []            # a second declaration silently replaces the first (ctTime did, and every start time lost its CT)
