@@ -73,7 +73,7 @@ doc['fits'] = [
  dict(lead='men-blowout-under', league='ncaamb', game_id='401918100', state='later', why="Duke (home) is the favorite at -16.5 over California, 1:15 PM CT; DraftKings -16.5, Fanatics -17.0 (12 books carry it)"),
  dict(lead='men-blowout-under', league='ncaamb', game_id='401921292', state='later', why="American (home) is the favorite at -15.5 over Holy Cross, 1:00 PM CT; DraftKings -15.5, Fanatics -16.0"),
  dict(lead='men-blowout-under', league='ncaamb', game_id='401925719', state='later', why="Bethune-Cookman (away) is the favorite at -15.5 over Florida A&M, 2:30 PM CT; DraftKings -15.5, Fanatics -15.5"),
- dict(lead='men-blowout-under', league='ncaamb', game_id='401924917', state='later', why="UNLV (home) is the favorite over North Dakota, 7:00 PM CT; DraftKings -16.5, Fanatics -16.0"),
+ dict(lead='men-blowout-under', league='ncaamb', game_id='401924917', state='later', why="UNLV (home) is the favorite at -16.5 over North Dakota, 7:00 PM CT; DraftKings -16.5, Fanatics -16.0, total 157.5"),
  dict(lead='nba-under-half-lead', league='nba', game_id='401910249', state='later', why="Phoenix (home) is the favorite at -13.5 over Sacramento, 8:00 PM CT; DraftKings -13.5, Fanatics -13.0"),
  dict(lead='nba-under-half-lead', league='nba', game_id='401910247', state='later', why="Oklahoma City (home) is the favorite at -11.5 over Utah, 7:00 PM CT (DraftKings)"),
  dict(lead='nfl-q4-under-24', league='nfl', game_id='401873160', state='later', why="Jacksonville (home) is the favorite at -6.5 over Washington, 3:30 PM CT (DraftKings); a 24-point lead is rare (about 1 game in 11)"),
