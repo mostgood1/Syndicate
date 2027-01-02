@@ -513,6 +513,7 @@
           <div class="board-card__title">${awayLogo}${escapeHtml(game.matchup || "")}${homeLogo}</div>
           <span class="board-badge board-badge--${gameStateBadgeClass(normalized)}">${escapeHtml(gameStateLabel(normalized))}</span>
         </div>
+        ${window.SyGamePage ? window.SyGamePage.html(sportSlug, gameKeyFor(game), "Game page") : ""}
         <div class="board-grid">${rows.map((row) => renderRowCard(row, game.matchup || "")).join("")}</div>
       </section>
     `;
@@ -683,6 +684,7 @@
   window.SyndicateBetSlip.init();
   void loadBoard();
   void loadGameChips();
+  if (window.SyGamePage && window.SyGamePage.ready) window.SyGamePage.ready.then(() => { if (window.SyGamePage.on) renderBoardBody(); });   // the game-page links appear once its status says on
   // Same 60s cadence the Layer 2 board uses for its chips -- scores and
   // inning/clock tokens go stale much faster than the odds rows themselves.
   // Through the shared poller so it also pauses on an untouched tab (lane
