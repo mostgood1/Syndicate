@@ -599,3 +599,45 @@ def test_injury_list_reads_plainly_and_folds_long_term_players(monkeypatch):
     assert [p["name"] for p in t["players"]] == ["Sure Out", "Maybe Player"] and [p["name"] for p in t["more"]] == ["Long Term"]
     assert t["players"][0]["pos"] is None and t["more"][0]["pos"] is None
     assert t["players"][1]["age"] == "2 h old" and t["players"][0]["age"] == "20 min old" and t["more"][0]["age"] == "18 days old"
+
+
+def _client(tmp_path, monkeypatch, sport, game, proj=None):
+    from flask import Flask
+
+    from syndicate.blueprints import game_page as bp
+
+    root = Path(__file__).resolve().parents[1] / "syndicate"
+    app = Flask("t", template_folder=str(root / "templates"), static_folder=str(root / "static"))
+    app.register_blueprint(bp.game_page_bp)
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("SYNDICATE_GAME_PAGE", "on")
+    F.write_board(tmp_path, sport, [game])
+    monkeypatch.setattr(bp, "_projections", lambda s, g: proj or {})
+    monkeypatch.setattr(bp, "_live_chip", lambda *a, **k: None)
+    return app.test_client()
+
+
+def test_no_number_of_ours_is_said_once_and_has_no_empty_column(tmp_path, monkeypatch):
+    html = _client(tmp_path, monkeypatch, "nba", F.nba_game()).get("/game/nba/401000001").get_data(as_text=True)
+    assert html.count("We don't have our own number for this game yet.") == 1
+    assert "No sim projection" not in html and "<th>Our line</th>" not in html and "Our number None" not in html
+
+
+def test_a_sim_time_that_is_missing_never_prints_none(tmp_path, monkeypatch):
+    proj = {"spreads": {"projected": 2.5}, "totals": {"projected": 48.3}, "h2h": {"projected": 2.5, "model_prob_over": 0.57}}      # no _sim_ran
+    html = _client(tmp_path, monkeypatch, "nfl", F.nfl_game(), proj).get("/game/nfl/401772001").get_data(as_text=True)
+    assert "Our number" in html and "Our number None" not in html and "None<" not in html and ">None " not in html.replace(">None saved", "")
+
+
+def test_a_game_off_the_board_says_so_plainly(tmp_path, monkeypatch):
+    r = _client(tmp_path, monkeypatch, "nba", F.nba_game()).get("/game/nba/999")
+    assert r.status_code == 404 and b"no longer on the board" in r.data and b"Game not found" not in r.data
+
+
+def test_football_tiles_name_fanatics_when_the_number_is_fanatics(monkeypatch):
+    from syndicate.features.shared import game_page_college as GC
+
+    hero = {"score": "x", "tiles": [{"h": "Total", "big": "47.4", "book": "Book: 45.5"}, {"h": "Margin", "big": "A by 14", "book": "Book: A by 11.0"}, {"h": "Win chance", "big": "85%", "book": "Book: 78.3%"}]}
+    table = [{"market": "total", "fanatics": {"line": 45.5}}, {"market": "spread", "fanatics": {"line": -10.5}}]
+    out = GC.name_the_book(hero, table)
+    assert out["tiles"][0]["book"] == "Fanatics: 45.5" and out["tiles"][1]["book"] == "Book: A by 11.0" and out["tiles"][2]["book"] == "Book: 78.3%"
