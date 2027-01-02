@@ -615,6 +615,7 @@
     var g = c.game; box.appendChild(el("h3", null, g.away + " @ " + g.home));
     box.appendChild(el("div", "cp-sub", g.status === "pre" ? "Starts " + bdStart(g) : g.away_pts + " - " + g.home_pts + "   " + (g.detail || "")));
     cpPlacedForm(box, g.away, g.home);
+    if (window.SyGamePage) window.SyGamePage.link(box, CP.league, g.id);   // shows only once the game page is switched on
     if (!g.has_lines) box.appendChild(el("div", "cp-sub", "No lines saved for this game yet."));
     var BC = window.SyBoardCard, an = BC && BC.ageNote(g.lines);
     if (c.pregame_read) { var pr = el("div", "cp-card"); pr.appendChild(el("div", "cp-flag-t", "Our read")); pr.appendChild(el("div", "cp-sub", String(c.pregame_read))); box.appendChild(pr); }   // shows only when the server sends one

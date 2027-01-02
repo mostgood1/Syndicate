@@ -42,6 +42,23 @@ def enabled(environ: Mapping[str, str] | None = None) -> bool:
 SWITCH_FILE = "scenario/game_page.switch"
 
 
+def available_ids(root) -> dict:
+    """{sport: [game id, ...]} for every game that has a row on the saved board file, i.e. every game whose page will answer (a link shows only for these, so nobody lands on a 404).
+    Reads only the writer's saved files; nothing is computed."""
+    import json
+    from pathlib import Path
+    out = {}
+    for sp in SPORTS:
+        try:
+            d = json.loads((Path(root) / "scenario" / ("slate_board_%s.json" % sp)).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ids = [str(g.get("id")) for g in (d.get("games") or []) if isinstance(g, dict) and g.get("id")]
+        if ids:
+            out[sp] = ids
+    return out
+
+
 def switched_on(root: Any = None, environ: Mapping[str, str] | None = None) -> bool:
     """On when the env switch says so OR the switch FILE `<data root>/scenario/game_page.switch` holds `on`. The file needs no restart (a web reload cannot add an env key, and the
     data root is the one place every web worker already reads live), so turning the page on or off is one file write; absent = off."""

@@ -339,7 +339,7 @@ def test_status_route_reports_the_switch_and_is_never_404(monkeypatch, tmp_path)
     assert r.status_code == 200 and r.get_json() == {"on": False}
     (tmp_path / "scenario").mkdir()
     (tmp_path / "scenario" / "game_page.switch").write_text("on")
-    assert c.get("/api/game-page/status").get_json() == {"on": True}
+    assert c.get("/api/game-page/status").get_json() == {"on": True, "games": {}}
 
 def test_college_basketball_page_from_the_real_espn_scoreboard(tmp_path):
     import importlib.util, json, os
@@ -641,3 +641,13 @@ def test_football_tiles_name_fanatics_when_the_number_is_fanatics(monkeypatch):
     table = [{"market": "total", "fanatics": {"line": 45.5}}, {"market": "spread", "fanatics": {"line": -10.5}}]
     out = GC.name_the_book(hero, table)
     assert out["tiles"][0]["book"] == "Fanatics: 45.5" and out["tiles"][1]["book"] == "Book: A by 11.0" and out["tiles"][2]["book"] == "Book: 78.3%"
+def test_status_lists_only_games_that_have_a_page(tmp_path, monkeypatch):
+    import json
+
+    from syndicate.features.shared import game_page as gp
+
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "slate_board_nba.json").write_text(json.dumps({"games": [{"id": "401"}, {"id": "402"}]}), encoding="utf-8")
+    (tmp_path / "scenario" / "slate_board_nhl.json").write_text("not json", encoding="utf-8")
+    assert gp.available_ids(tmp_path) == {"nba": ["401", "402"]}
+    assert gp.available_ids(tmp_path / "missing") == {}

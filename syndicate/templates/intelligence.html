@@ -194,6 +194,7 @@
 {% block extra_scripts %}
 <link rel="stylesheet" href="{{ url_for('static', filename='shared/top_plays_stage.css') }}" />
 <script src="{{ url_for('static', filename='shared/top_plays_stage.js') }}"></script>
+<script src="{{ url_for('static', filename='shared/game_page_link.js') }}"></script>
 <script src="{{ url_for('static', filename='shared/bet_slip.js') }}"></script>
 <script src="{{ url_for('static', filename='shared/watchlist.js') }}"></script>
 <script src="{{ url_for('static', filename='shared/ask_bar.js') }}"></script>
@@ -5865,6 +5866,7 @@
                 ${footer ? `<div class="game-mini-card__footer">${escapeHtml(footer)}</div>` : ""}
                 ${chip.state === "pregame" ? renderPregameGrades(chip.sport || game.sport) : ""}
                 <div class="game-mini-card__meta">${chipPlaysText(chip) || (game.count ? `${game.count} play${game.count === 1 ? "" : "s"}` : "no plays")}</div>
+                ${window.SyGamePage ? window.SyGamePage.html(chip.sport || game.sport, chip.game_key) : ""}
               </button>
             `;
           }

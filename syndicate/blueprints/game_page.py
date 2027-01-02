@@ -29,7 +29,9 @@ def game_page_status():
     """Whether the page is switched on, for the links that point at it (always 200, never 404; reveals nothing else)."""
     from syndicate.features.shared.refresh_state_store import data_root
 
-    return jsonify({"on": bool(gp.switched_on(data_root()))})
+    root = data_root()
+    on = bool(gp.switched_on(root))
+    return jsonify({"on": on, "games": gp.available_ids(root)} if on else {"on": False})
 
 
 def _page(sport: str, eid: str) -> dict:
