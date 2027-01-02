@@ -228,9 +228,16 @@ def test_a_paused_women_rule_keeps_firing_and_sending_and_only_shows_the_files_n
     assert a["primary"] == plain["primary"] and a["state"] == plain["state"] and a["key"] == plain["key"] and "paused" not in plain
 
 
-def test_an_other_book_alert_puts_fanatics_line_beside_it_and_says_which_is_higher(tmp_path):
-    now, _ = _setup(tmp_path, fan_line=158.5, alt_line=172.5)      # Fanatics fails on pace, BetMGM fits
+def test_an_other_book_alert_puts_fanatics_line_beside_it_and_says_which_is_higher_unless_they_are_far_apart(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=158.5, alt_line=172.5)      # Fanatics fails on pace, BetMGM fits: 14 points apart is NOT sold as a better line
     assert BA.update(tmp_path, now)["fired"] == 1
     a = BA.current(tmp_path, now)["alerts"][0]
-    assert a["alt"]["book"] == "BetMGM" and a["fanatics_ref"]["line"] == 158.5
-    assert "(Fanatics 158.5, BetMGM's line is 14 higher)" in a["text"] and a["text"].startswith("BetMGM total 172.5, under -110")
+    assert a["alt"]["book"] == "BetMGM" and a["fanatics_ref"]["line"] == 158.5 and a["text"].startswith("BetMGM total 172.5, under -110")
+    assert "(Fanatics 158.5: these lines are far apart, check both on your screen; BetMGM's is " in a["text"] and "s old, Fanatics' is " in a["text"] and "line is 14 higher" not in a["text"]
+
+
+def test_a_normal_gap_in_an_alert_says_which_line_is_higher(tmp_path):
+    now, _ = _setup(tmp_path, fan_line=168.5, alt_line=170.5)      # 2 points apart; Fanatics 168.5 is (168.5-146)/4.5 = 5.0 a minute, so it fits and no second book is attached
+    BA.update(tmp_path, now)
+    a = BA.current(tmp_path, now)["alerts"]
+    assert not a or "far apart" not in a[0]["text"]

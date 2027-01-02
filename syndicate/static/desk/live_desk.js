@@ -397,7 +397,9 @@
     if (a.alt && a.alt.line != null) {
       var fr = a.fanatics_ref && a.fanatics_ref.line != null ? Number(a.fanatics_ref.line) : null, dd = fr == null ? 0 : Number(a.alt.line) - fr;
       out.push(a.alt.book + " (not Fanatics) total " + a.alt.line + ", under " + money(a.alt.under) + (a.alt.outlier ? " (3+ points above the other books: may move soon)" : "")
-        + (fr != null ? " vs Fanatics " + fr + (dd > 0.04 ? ": " + a.alt.book + "'s line is " + (Math.round(dd * 10) / 10) + " higher" : "") : ""));
+        + (fr == null ? "" : Math.abs(dd) > 5
+          ? " vs Fanatics " + fr + ": these lines are far apart, check both on your screen (" + a.alt.book + "'s " + (a.alt.age_s != null ? ago(a.alt.age_s) + " old" : "age unknown") + ", Fanatics' " + (a.fanatics_ref.age_s != null ? ago(a.fanatics_ref.age_s) + " old" : "age unknown") + ")"
+          : " vs Fanatics " + fr + (dd > 0.04 ? ": " + a.alt.book + "'s line is " + (Math.round(dd * 10) / 10) + " higher" : "")));
     }
     if (a.fired_at != null && nowMs != null) { var m = Math.max(0, Math.round((nowMs / 1000 - a.fired_at) / 60)); out.push("Fired " + (m < 1 ? "under a minute" : m + " min") + " ago"); }
     return out;

@@ -128,9 +128,22 @@ def test_the_other_book_line_names_the_book_its_line_and_fanatics_and_the_group_
     put(root, FIX_V2C.read_text())
     f = BO.flag(g(), fan(line=158.5), 0, [bkrow("betmgm", 172.5)])
     t = " ".join(f["alt"]["lines"])
-    assert "BetMGM under 172.5, Fanatics 158.5: BetMGM's line is 14 points higher." in t
+    assert "BetMGM under 172.5, Fanatics 158.5: these lines are far apart (14 points; the usual gap is about 1.5). Check both on your screen. BetMGM's line is 20 s old; Fanatics' is 30 s old." in t
+    assert "points higher" not in t.split("Fanatics 158.5")[1].split("At the best line")[0]      # a gap that size is never sold as a better line
     assert "At the best line at any other book (usually BetMGM or BetRivers), lead 30+" in t and "highest other sportsbook line" not in t
     assert "the under won 167 of 234 games, +33.7% return" in t
+
+
+def test_a_normal_gap_is_said_plainly_and_a_gap_over_five_points_is_not_sold_as_a_better_line(root):
+    put(root, FIX_V2C.read_text())
+    near = " ".join(BO.flag(g(), fan(line=171.0, under=-140), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"])      # Fanatics fails on price only, 1.5 apart
+    assert "BetMGM under 172.5, Fanatics 171: BetMGM's line is 1.5 points higher." in near and "far apart" not in near
+    same = " ".join(BO.flag(g(), fan(line=172.5, under=-140), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"])
+    assert "BetMGM under 172.5, Fanatics 172.5: the same line." in same
+    five = " ".join(BO.flag(g(), fan(line=167.5, under=-140), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"])       # exactly 5 apart: still plain
+    assert "BetMGM's line is 5 points higher." in five
+    six = " ".join(BO.flag(g(), fan(line=166.5, under=-140), 0, [bkrow("betmgm", 172.5)])["alt"]["lines"])
+    assert "far apart (6 points" in six and "points higher" not in six.split("far apart")[0][-60:]
 
 
 def test_the_betmgm_row_is_said_to_be_a_lead_with_its_forward_rule_and_only_on_a_betmgm_line(root):

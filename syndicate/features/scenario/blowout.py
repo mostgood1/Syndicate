@@ -136,7 +136,7 @@ def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
     gap = (line - pts) / mins
     lines = [f"Fits at {name}: under {line:g} at {under:+d} ({gap:.1f} points a minute above the score; the rule needs {RATE_MIN:g}; last moved {int(r['age_s'])} s ago"
              + (f", checked {int(r['seen_age_s'])} s ago" if r.get("seen_age_s") is not None else "") + ").",
-             *_vs_fanatics(name, line, fan),
+             *_vs_fanatics(name, line, fan, r.get("age_s")),
              *BR.lines("men", "other", "30+" if lead >= STRONG_LEAD else "20-29", "At the highest other sportsbook line (not Fanatics)", "30+" if lead >= STRONG_LEAD else "20 to 29",
                        [ALT_RECORD_STRONG if lead >= STRONG_LEAD else ALT_RECORD_WEAK, ALT_RECORD_NOTE, STAKE_STRONG if lead >= STRONG_LEAD else STAKE_WEAK])]
     if key == "betmgm":      # a single-book lead the evaluation owner tracks on paper: said as a lead, never as a proven rule
@@ -148,8 +148,20 @@ def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
     return {"book": name, "line": line, "under": under, "age_s": r.get("age_s"), "seen_age_s": r.get("seen_age_s"), "outlier": outlier, "title": f"Fits at {name}: under {line:g} at {under:+d}", "lines": lines}
 
 
-def _vs_fanatics(name: str, line: float, fan: dict | None) -> list[str]:
-    """One line that puts the other book's line beside Fanatics' so the higher one is easy to see: 'BetMGM under 152.5, Fanatics 151: BetMGM's line is 1.5 points higher.'"""
+FAR_APART_PTS = 5.0      # the usual gap between Fanatics and the best other book is about 1.5 points; more than this is most likely an old line or a different one
+
+
+def _age_words(age) -> str:
+    try:
+        a = int(float(age))
+    except (TypeError, ValueError):
+        return "age unknown"
+    return f"{a} s old" if a < 120 else f"{a // 60} min old"
+
+
+def _vs_fanatics(name: str, line: float, fan: dict | None, alt_age=None) -> list[str]:
+    """One line that puts the other book's line beside Fanatics' so the higher one is easy to see: 'BetMGM under 152.5, Fanatics 151: BetMGM's line is 1.5 points higher.'
+    More than FAR_APART_PTS apart is NOT sold as a better line: it says the lines are far apart, to check both on the screen, and how old each one is."""
     try:
         fl = None if not fan or fan.get("line") is None else float(fan["line"])
     except (TypeError, ValueError):
@@ -157,6 +169,9 @@ def _vs_fanatics(name: str, line: float, fan: dict | None) -> list[str]:
     if fl is None:
         return [f"{name} under {line:g}. Fanatics has no live total for this game right now."]
     d = line - fl
+    if abs(d) > FAR_APART_PTS:
+        return [f"{name} under {line:g}, Fanatics {fl:g}: these lines are far apart ({abs(d):g} points; the usual gap is about 1.5). Check both on your screen. "
+                f"{name}'s line is {_age_words(alt_age)}; Fanatics' is {_age_words((fan or {}).get('age_s'))}."]
     tail = f"{name}'s line is {d:g} points higher." if d > 0.04 else ("the same line." if abs(d) <= 0.04 else f"Fanatics' line is {-d:g} points higher.")
     return [f"{name} under {line:g}, Fanatics {fl:g}: {tail}"]
 
