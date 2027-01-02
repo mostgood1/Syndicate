@@ -77,6 +77,7 @@ for (lg, mid), e in ent.items():
     if f["st"] != "STATUS_FULL_TIME" or f["hs"] in (None, "") : skip["not a 90-minute final"] += 1; continue
     kick = ep(e["kick"]); gen = ep(e["frozen"]); date = e["kick"][:10]
     if date > LAST: skip["after the held-back date"] += 1; continue
+    if date < os.environ.get("FIRST_DATE", "0000-00-00"): skip["before the first date"] += 1; continue
     if gen >= kick: skip["frozen at or after kickoff"] += 1; continue
     cand = [x for x in e["evs"] if any(t[0] > kick - 4 * 86400 and t[0] < kick + 3600 for v in EVQ[x].values() for t in v)]
     if not cand: skip["no quotes"] += 1; continue

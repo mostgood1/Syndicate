@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-30",
+ "generated": "2027-01-02T04:47:15.008196+00:00",
+ "sports": {
+  "soccer": {
+   "games": 8,
+   "guard_dropped": 0,
+   "guard_flags": "[]",
+   "brier_ours": 0.4987,
+   "brier_price": 0.4572,
+   "note": "one night is noise: read the running record, not this line"
+  }
+ }
+}
