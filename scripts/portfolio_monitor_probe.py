@@ -598,8 +598,8 @@ def fleet_logs(cutoff: str, work_dir: Path, plan_cutoff: str | None = None
     sh = work_dir / "portfolio_monitor_logs.sh"
     sh.write_bytes(LOG_SH.encode())  # LF only: bash rejects CRLF
     try:
-        r = subprocess.run(["wsl", "--", "nice", "-n", "19", "bash", to_wsl_path(sh), cutoff, plan_cutoff or cutoff],
-                           capture_output=True, timeout=240)
+        cmd = ["nice", "-n", "19", "bash", to_wsl_path(sh), cutoff, plan_cutoff or cutoff]
+        r = subprocess.run(cmd if sys.platform != "win32" else ["wsl", "--", *cmd], capture_output=True, timeout=240)
         text = r.stdout.decode("utf-8", "replace")
     except Exception as exc:  # noqa: BLE001 -- the log half is optional; the HTTP half stands alone
         return [], [], [], f"{type(exc).__name__}: {exc}"
@@ -614,7 +614,7 @@ ALIGN_SH = r"""#!/bin/bash
 pid=$(ps -eo pid=,args= --sort=pid | grep '[r]un_refresh_worker.py' | awk 'NR==1{print $1}')
 [ -n "$pid" ] || { echo '{"error": "no refresh-worker process"}'; exit 0; }
 py=$(tr '\0' '\n' < "/proc/$pid/cmdline" | head -1)
-cd /home/amyn/Syndicate || { echo '{"error": "no fleet checkout"}'; exit 0; }
+cd "${SYNDICATE_FLEET_CHECKOUT:-$HOME/Syndicate}" || { echo '{"error": "no fleet checkout"}'; exit 0; }
 exec nice -n 19 "$py" "$1" "$pid" "$2"
 """
 ALIGN_READER = HERE / "portfolio_alignment_reader.py"
@@ -625,8 +625,8 @@ def fleet_alignment(work_dir: Path, today: str) -> tuple[dict[str, Any], str | N
     sh = work_dir / "portfolio_alignment.sh"
     sh.write_bytes(ALIGN_SH.encode())  # LF only: bash rejects CRLF
     try:
-        r = subprocess.run(["wsl", "--", "bash", to_wsl_path(sh), to_wsl_path(ALIGN_READER), today],
-                           capture_output=True, timeout=180)
+        cmd = ["bash", to_wsl_path(sh), to_wsl_path(ALIGN_READER), today]
+        r = subprocess.run(cmd if sys.platform != "win32" else ["wsl", "--", *cmd], capture_output=True, timeout=180)
     except Exception as exc:  # noqa: BLE001 -- the alignment half is optional
         return {}, f"{type(exc).__name__}: {exc}"
     text = r.stdout.decode("utf-8", "replace").strip()
