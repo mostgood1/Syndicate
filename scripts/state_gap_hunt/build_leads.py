@@ -35,8 +35,8 @@ watch('cfb-ranked-late-over', 'ncaaf', "College football ranked games, late over
 watch('overtime-totals', 'ncaamb', "College overtime totals", "Over or under the overtime total",
     "Why it might work: overtime is 5 minutes at a known pace; the book's line may lag the game state. Cannot be tested: books stop updating lines in overtime.",
     "Only 1 men's game has a fresh quote in overtime; no women's.", "1 game, cannot test", "not applicable", "cannot test")
-watch('nfl-week18-rested-starters', 'nfl', "NFL week 18, teams resting starters", "Side and total when a starting quarterback or several starters sit",
-    "Why it might work: teams with nothing to play for rest starters, the inactive list comes about 90 minutes before kickoff, and the line may move late or not enough. Not tested: two Saturday games today are the first forward games; past final weeks can be read from drives (who stopped playing) with the closing lines we hold (2022: 284 games, 2025: 108 games).",
+watch('nfl-final-week-rested-starters', 'nfl', "NFL final week, teams resting starters", "Side and total when a starting quarterback or several starters sit",
+    "Why it might work: teams with nothing to play for rest starters, the inactive list comes about 90 minutes before kickoff, and the line may move late or not enough. Not tested: today's two games are week 17, so the first real games are next weekend; past final weeks can be read from drives (who stopped playing) with the closing lines we hold (2022: 284 games, 2025: 108 games).",
     "Not tested yet; too few games so far.", "not tested, too few games", "not applicable", "not tested", old_prices="not applicable")
 watch('altitude-second-half', 'nba', "Altitude home games, second half", "Home side or under after a visiting team's second-half fade at Denver or Utah",
     "Why it might work: visiting teams tire in thin air, so the second half should favour the home side more than the halftime line says. Tested on games we recorded; NBA has only about 30 Denver and Utah home games; college (Wyoming, Air Force, Colorado) can be added from the same files.",
@@ -78,8 +78,6 @@ doc['fits'] = [
  dict(lead='nba-under-half-lead', league='nba', game_id='401910247', state='later', why="Oklahoma City (home) is the favorite at -11.5 over Utah, 7:00 PM CT (DraftKings)"),
  dict(lead='nfl-q4-under-24', league='nfl', game_id='401873160', state='later', why="Jacksonville (home) is the favorite at -6.5 over Washington, 3:30 PM CT (DraftKings); a 24-point lead is rare (about 1 game in 11)"),
  dict(lead='nfl-q4-under-24', league='nfl', game_id='401873158', state='later', why="Kansas City (away) is the favorite at -7 over the Chargers, 7:00 PM CT (DraftKings); a 24-point lead is rare (about 1 game in 11)"),
- dict(lead='nfl-week18-rested-starters', league='nfl', game_id='401873160', state='later', why="Jacksonville has the 3 seed and Washington needs a win to stay alive, so no one is expected to rest; no resting starter reported. Check the inactive list about 90 minutes before the 3:30 PM CT kickoff"),
- dict(lead='nfl-week18-rested-starters', league='nfl', game_id='401873158', state='later', why="Kansas City (10-5) clinches a playoff spot with a win and the Chargers are out at 3-12, so no one is expected to rest; no resting starter reported. Check the inactive list about 90 minutes before the 7:00 PM CT kickoff"),
  dict(lead='altitude-second-half', league='nba', game_id='401910242', state='later', why="Knicks at Denver, 4:00 PM CT: visitors at altitude"),
 ]
 json.dump(doc, open(P, 'w'), indent=1); print(len(doc['leads']), 'leads', doc['dropped_count'], 'dropped')
