@@ -133,15 +133,7 @@
   }
   function hside0(hl) { return hl.side || ""; }     // a side only when the card names one: a gap too big for the table is "no side called"
   function gapWords(hl, short) { var n = oneDec(Math.abs(num(hl.gap) != null ? num(hl.gap) : hl.ours - hl.market)); return hside0(hl) ? hside0(hl) + " by " + n : n + " apart" + (short ? "" : ", no side called"); }
-  function headName(n, max) {     // table headings: "Murray St", "Drake", "Iowa St", "Oklahoma"; a name over the limit loses trailing words, but never down to a bare "New" or "North"
-    max = max || 13;
-    var w = shortTeam(n).replace(/\bState\b/g, "St").split(" ");
-    while (w.length > 1 && w.join(" ").length > max) {
-      w.pop();
-      if (w.length === 1 && /^(New|North|South|West|East|Saint|St|San|Fort|Mount|Long|Las|Los|Cal)$/i.test(w[0])) { w = shortTeam(n).replace(/\bState\b/g, "St").split(" ").slice(0, 2); break; }
-    }
-    return w.join(" ");
-  }
+  function headName(n) { return shortTeam(n).replace(/\bState\b/g, "St"); }     // table headings: "Murray St", "Drake", "Iowa St". Only a known mascot is dropped; a name is never cut, so it cannot turn into another school ("Northern" for Northern Colorado)
   function orderAwayHome(list, card) {      // Ask's text lists home first; the page reads away first, like the header
     if (!list || list.length !== 2 || !card.away) return list;
     var a = String(card.away), f = function (t) { return a.indexOf(t.name) === 0 || t.name.indexOf(a) === 0 || shortTeam(a) === shortTeam(t.name); };
@@ -285,6 +277,7 @@
   // ---- trends, from data/scenario/team_trends/team_trends_<sport>.json through card.trends = { built_ok, built_at, home: teams[id], away: teams[id], today: the game's entry }.
   // Hidden (with one short line) when built_ok is false or the file is older than 36 hours. A record always carries its sample size; a closing line that is not Fanatics' is named in small print.
   var TRENDS_MAX_AGE_H = 36;
+  var FIT_ORDER = { now: 0, soon: 1, later: 2 };
   function rec3(r) { return r && r.n ? r.w != null ? r.w + "-" + r.l + (r.p ? "-" + r.p : "") : r.o + "-" + r.u + (r.p ? "-" + r.p : "") : ""; }
   // the closing line behind a record: real files give n_by_source {fanatics_close: n, ...}; a single line_source string is also read. Returns the names that are not Fanatics.
   function otherSources(r) {
@@ -313,7 +306,14 @@
       add("Possessions a game", function (t) { return t.pace && t.pace.value != null ? String(oneDec(t.pace.value)) : ""; });
       if (rows.length) out.table = { head: [""].concat(nm), rows: rows };
       Object.keys(src).forEach(function (k) { out.fine.push("Closing line used for some games: " + k + " (" + Object.keys(src[k]).join(" and ") + ")."); });
-      var ns = sides.map(function (t, i) { return t && t.n_games ? nm[i] + " " + t.n_games : ""; }).filter(Boolean); if (ns.length) out.fine.push("Games behind the records: " + ns.join(", ") + ".");
+      var ns = sides.map(function (t, i) {
+        if (!t || !t.n_games) return "";
+        var a = t.ats && t.ats.n, o = t.ou && t.ou.n, g = t.n_games;
+        if ((a == null || a === g) && (o == null || o === g)) return nm[i] + " " + g;
+        return nm[i] + " " + (a === o ? a + " of " + g : (a != null ? a + " of " + g + " for the spread, " : "") + (o != null ? o + " of " + g + " for over/under" : ""));
+      }).filter(Boolean);
+      var allFull = sides.every(function (t) { return !t || !t.n_games || ((t.ats && t.ats.n != null ? t.ats.n : t.n_games) === t.n_games && (t.ou && t.ou.n != null ? t.ou.n : t.n_games) === t.n_games); });
+      if (ns.length) out.fine.push((allFull ? "Games behind the records: " : "Games with a closing line behind the records: ") + ns.join("; ") + ".");
       var rest = [];
       sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.days_rest === 0 ? "back to back, played yesterday" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " off") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + (t.rest.games_last7 === 1 ? " game" : " games") + " in 7 days" : "")]); });
       if (rest.length) out.rest = rest;
@@ -323,7 +323,7 @@
         l5.push({ name: nm[i], games: t.last5.slice(0, 5).map(function (g) {
           var res = g.pf != null && g.pa != null ? (g.pf > g.pa ? "W " : g.pf < g.pa ? "L " : "T ") + g.pf + "-" + g.pa : "";
           var sp = g.team_line != null ? (g.ats ? g.ats + " " : "") + signed(g.team_line) : "", ou = g.total != null ? (g.ou ? g.ou + " " : "") + g.total : "";
-          return { opp: (g.home ? "vs " : "at ") + headName(g.opp || "", 11), score: res, spread: sp, total: ou, src: g.line_source && !/fanatics/i.test(g.line_source) ? srcName(g.line_source) : "" };
+          return { opp: (g.home ? "vs " : "at ") + shortTeam(g.opp || ""), score: res, spread: sp, total: ou, src: g.line_source && !/fanatics/i.test(g.line_source) ? srcName(g.line_source) : "" };
         }) });
       });
       if (l5.length) out.last5 = l5;
@@ -342,8 +342,17 @@
     }
     var ln = T && T.lines && (T.lines.fanatics || T.lines.middle_book), who = T && T.lines && T.lines.fanatics ? "Fanatics" : "the middle book";
     if (ln) {
-      var mv = [];
-      ["spread", "total"].forEach(function (k) { var x = ln[k]; if (x && x.open != null && x.now != null) mv.push([k === "spread" ? "Spread" : "Total", String(x.open), String(x.now), x.move != null ? signed(oneDec(num(x.move))) : ""]); });
+      var mv = [], hn = nm[1];      // the file's spread is the HOME line (negative = home favoured), so it is always written with the home team's name
+      ["spread", "total"].forEach(function (k) {
+        var x = ln[k]; if (!x || x.open == null || x.now == null) return;
+        var f = function (v) { return k === "spread" ? hn + " " + signed(num(v)) : String(v); };
+        mv.push([k === "spread" ? "Spread" : "Total", f(x.open), f(x.now), x.move != null ? signed(oneDec(num(x.move))) : ""]);
+      });
+      var cl = names.homeLine != null ? num(names.homeLine) : null, sn = ln.spread && ln.spread.now != null ? num(ln.spread.now) : null;
+      if (cl != null && sn != null && cl !== 0 && sn !== 0 && (cl > 0) !== (sn > 0)) {      // the card's own spread and the file's name opposite favourites: show no spread movement, and say so in the log
+        if (typeof console !== "undefined" && console.warn) console.warn("desk: line movement hidden, the card's spread (home " + cl + ") and the trends file (home " + sn + ") disagree on the favourite");
+        mv = mv.filter(function (r) { return r[0] !== "Spread"; });
+      }
       if (mv.length) { out.moves = { who: who, rows: mv }; }
     }
     return out;
@@ -481,7 +490,7 @@
     if (rg.length) out.range = "Across " + nb + " books: " + rg.join("; ") + ".";
     var tl = ts && ts.same_line_as_fanatics;
     if (false && tl && tl.best_over && tl.best_under && t && t.fanatics) { out.best = [["Total " + t.fanatics.line + ", best over", bookName(tl.best_over.book), money(tl.best_over.price)], ["Total " + t.fanatics.line + ", best under", bookName(tl.best_under.book), money(tl.best_under.price)]]; }
-    out.trend = trendBlocks(card.trends, { away: g.away, home: g.home });
+    out.trend = trendBlocks(card.trends, { away: g.away, home: g.home, homeLine: L.spread && L.spread.fanatics && L.spread.fanatics.home_line != null ? L.spread.fanatics.home_line : null });
     out.gaps.push("pace and matchup ratings");
     if (!out.trend || out.trend.off) out.gaps.push("over/under record", "record against the spread", "last five results", "head to head", "rest and travel", "line movement since the open");
     return out;
@@ -1113,7 +1122,7 @@
   var LEAD_STAGES = { place: "A bet", opportunity: "Worth a look", watch: "On paper, not a bet", dropped: "Dropped" };
   var LEAD_SHORT = { place: "a bet", opportunity: "worth a look", watch: "on paper", dropped: "dropped" };
   var LEAD_ORDER = { place: 0, opportunity: 1, watch: 2, dropped: 3 };
-  var api = { headName: headName, pregameBlocks: pregameBlocks, trendBlocks: trendBlocks, boardBlocks: boardBlocks, orgRead: orgRead, readBlocks: readBlocks, parseTeamLine: parseTeamLine, parseSoFarLine: parseSoFarLine, recordFromLines: recordFromLines, tidyRead: tidyRead, rowCall: rowCall, nextLine: nextLine, pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadTried: leadTried, leadNotes: leadNotes, leadsList: leadsList, leadFits: leadFits, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
+  var api = { headName: headName, pregameBlocks: pregameBlocks, trendBlocks: trendBlocks, boardBlocks: boardBlocks, orgRead: orgRead, readBlocks: readBlocks, parseTeamLine: parseTeamLine, parseSoFarLine: parseSoFarLine, recordFromLines: recordFromLines, tidyRead: tidyRead, rowCall: rowCall, nextLine: nextLine, pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadTried: leadTried, leadNotes: leadNotes, leadsList: leadsList, leadFits: leadFits, leadWatch: leadWatch, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -1899,6 +1908,20 @@
     });
     return out.sort(function (a, b) { return LEAD_ORDER[leadStage(a.lead)] - LEAD_ORDER[leadStage(b.lead)]; });
   }
+  // Today's games that could fit an idea we are testing: one line per game, with the time in CT (it is in the fit's own words), labelled "watch for". Never a bet.
+  function leadWatch(doc) {
+    if (!doc || doc.schema !== "lead_cards_v1") return [];
+    var byId = {}; leadsList(doc).forEach(function (l) { byId[l.id] = l; });
+    var games = {}, order = [];
+    (doc.fits || []).forEach(function (f) {
+      var l = f && byId[f.lead]; if (!l || leadStage(l) === "dropped" || !f.why) return;
+      var k = f.league + ":" + f.game_id, g = games[k];
+      if (!g) { g = games[k] = { why: String(f.why), state: f.state in FIT_ORDER ? f.state : "later", ideas: [] }; order.push(k); }
+      if (FIT_ORDER[f.state] < FIT_ORDER[g.state]) g.state = f.state;
+      var nm = l.title || l.bet || ""; if (nm && g.ideas.indexOf(nm) < 0) g.ideas.push(nm);
+    });
+    return order.map(function (k) { return games[k]; }).sort(function (a, b) { return FIT_ORDER[a.state] - FIT_ORDER[b.state]; });
+  }
   function leadLearned(doc) {
     var ls = leadsList(doc), n = { place: 0, opportunity: 0, watch: 0, dropped: 0 }, dropped = [];
     ls.forEach(function (l) { if (leadStage(l) === "dropped") dropped.push(l); else n[leadStage(l)]++; });
@@ -1928,6 +1951,7 @@
     function addLead(l, into) {
       var st = leadStage(l), it = el("details", "sy-desk__leadrow sy-desk__leadrow--" + st), hd = el("summary", "sy-desk__leadhead");
       hd.appendChild(el("b", null, (l.sport ? sportName(l.sport) + ": " : "") + l.bet)); hd.appendChild(el("span", "sy-desk__leadpill sy-desk__lead--" + st, LEAD_STAGES[st] + (l.caveat ? ", " + l.caveat : "")));
+      if (l.plain && (st === "place" || st === "opportunity")) hd.appendChild(el("span", "sy-desk__leadwhy", (/^[\s\S]*?[.!?](?=\s|$)/.exec(String(l.plain)) || [String(l.plain)])[0]));      // the game reason first, then the record
       hd.appendChild(el("span", "sy-desk__leadrec", leadRecord(l, true) + (l.tried ? " \u00b7 found among " + (l.tried_about ? "about " : "") + l.tried + " ideas tried" : "")));
       it.appendChild(hd);
       if (l.record && l.record.text && l.record.short) it.appendChild(el("div", "sy-desk__leadtxt", "Record: " + l.record.text + "."));
@@ -1942,6 +1966,13 @@
       if (st === "place" || st === "opportunity") { addLead(l, det); return; }      // a bet, or worth a look: always open to read
       var k = l.sport ? sportName(l.sport) : "Other"; if (!rest[k]) { rest[k] = []; restOrder.push(k); } rest[k].push(l);
     });
+    var watch = leadWatch(S.leads);
+    if (watch.length) {
+      var wd = el("details", "sy-desk__leadgrp sy-desk__leadwatch"); wd.open = true;
+      wd.appendChild(el("summary", null, "Watch for today: " + watch.length + (watch.length === 1 ? " game" : " games")));
+      watch.forEach(function (g) { var row = el("div", "sy-desk__leadtried"); row.appendChild(el("b", null, "Watch for: ")); row.appendChild(document.createTextNode(g.why.replace(/\.$/, "") + ". Could fit: " + g.ideas.join("; ") + ".")); wd.appendChild(row); });
+      det.appendChild(wd);
+    }
     restOrder.forEach(function (k) {      // the paper ideas fold by sport, so the box stays short
       var g = el("details", "sy-desk__leadgrp"); g.appendChild(el("summary", null, k + ": " + rest[k].length + " on paper, not bets"));
       rest[k].forEach(function (l) { addLead(l, g); }); det.appendChild(g);

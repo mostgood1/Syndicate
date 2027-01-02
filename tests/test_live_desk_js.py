@@ -1092,7 +1092,7 @@ def test_trends_read_the_real_file_fields():
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_head_names_never_shrink_to_a_wrong_or_bare_word():
-    assert _node("[d.headName('Iowa State Cyclones'),d.headName('New Hampshire Wildcats'),d.headName('Oklahoma City Thunder'),d.headName('Sacramento Kings'),d.headName('Murray State Racers')]") == ["Iowa St", "New Hampshire", "Oklahoma City", "Sacramento", "Murray St"]
+    assert _node("[d.headName('Iowa State Cyclones'),d.headName('New Hampshire Wildcats'),d.headName('Oklahoma City Thunder'),d.headName('Sacramento Kings'),d.headName('Murray State Racers'),d.headName('Northern Colorado Bears')]") == ["Iowa St", "New Hampshire", "Oklahoma City", "Sacramento", "Murray St", "Northern Colorado"]
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -1109,7 +1109,7 @@ def test_trends_show_sample_sizes_name_non_fanatics_lines_and_switch_off_when_st
     assert g5[0]["score"] == "W 100-98" and g5[0]["opp"] == "at BOS" and g5[0]["spread"].startswith("W ") and g5[0]["total"].startswith("U ")
     assert [r["text"] for r in t["h2h"]] == ["Cleveland won 0, Charlotte won 1", "Cleveland won 1, Charlotte won 0, 1 tied"] and len(t["h2h"][1]["games"]) == 2
     assert t["rest"][1][1].startswith("back to back") and "day" not in t["rest"][1][1].split(",")[0] and "off" in t["rest"][0][1]
-    assert t["moves"]["who"] == "Fanatics" and t["moves"]["rows"][0][1:3] == ["-2.5", "-3"]
+    assert t["moves"]["who"] == "Fanatics" and t["moves"]["rows"][0][1:3] == ["Charlotte -2.5", "Charlotte -3"]
     assert [r["label"] for r in t["h2h"]] == ["This season", "Last season"]
     stale = _node("d.trendBlocks(require(%s),{},Date.parse('2027-01-04T06:00:00Z'))" % json.dumps(str(TRENDS_SAMPLE)))
     assert stale["off"].startswith("Trends are off") and "table" not in stale
@@ -1136,3 +1136,29 @@ def test_the_read_leaves_an_empty_game_page_link_slot_and_never_says_we_have_no_
     src = JS.read_text()
     assert src.count('sy-desk__oglink') == 1 and ".sy-desk__oglink:empty" in CSS.read_text()
     assert "We have no live number" not in src and "not written yet" not in src
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_real_file_spread_is_the_home_line_named_and_sample_sizes_are_honest():
+    now = "Date.parse('2027-01-02T12:00:00Z')"
+    nba = _node("d.trendBlocks(require(%s).nba,{away:'Sacramento Kings',home:'Phoenix Suns',homeLine:-13.5},%s)" % (json.dumps(str(TRENDS_REAL)), now))
+    sp = [r for r in nba["moves"]["rows"] if r[0] == "Spread"][0]
+    assert sp[1].startswith("Phoenix -") and sp[2].startswith("Phoenix -")                      # the home line, with the team named
+    bad = _node("d.trendBlocks(require(%s).nba,{away:'Sacramento Kings',home:'Phoenix Suns',homeLine:9},%s)" % (json.dumps(str(TRENDS_REAL)), now))
+    assert [r[0] for r in bad["moves"]["rows"]] == ["Total"]                                      # the card says Phoenix +9, the file says Phoenix -13: no spread movement shown
+    men = _node("d.trendBlocks(require(%s).men,{away:'Arizona Wildcats',home:'Iowa State Cyclones'},%s)" % (json.dumps(str(TRENDS_REAL)), now))
+    assert any("10 of 14" in f for f in men["fine"])
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_lead_watch_list_is_one_line_per_game_and_never_a_bet():
+    doc = {"schema": "lead_cards_v1", "leads": [{"id": "a", "title": "Idea A", "bet": "Idea A", "stage": "watch"}, {"id": "b", "title": "Idea B", "bet": "Idea B", "stage": "opportunity"}, {"id": "c", "title": "Gone", "bet": "Gone", "stage": "dropped"}],
+           "fits": [{"lead": "a", "league": "nba", "game_id": "1", "state": "later", "why": "Phoenix favoured by 13.5 over Sacramento, 8:00 PM CT"}, {"lead": "b", "league": "nba", "game_id": "1", "state": "soon", "why": "Phoenix favoured by 13.5 over Sacramento, 8:00 PM CT"}, {"lead": "c", "league": "nba", "game_id": "2", "state": "now", "why": "x"}]}
+    w = _node("d.leadWatch(%s)" % json.dumps(doc))
+    assert len(w) == 1 and w[0]["state"] == "soon" and w[0]["ideas"] == ["Idea A", "Idea B"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_start_time_is_shown_in_central_time():
+    src = (Path(__file__).parent.parent / "syndicate" / "static" / "desk" / "live_desk.js").read_text()
+    assert "America/Chicago" in src and "toLocaleTimeString" in src
