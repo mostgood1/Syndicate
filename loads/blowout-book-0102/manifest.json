@@ -1276,6 +1276,21 @@
       ]
     },
     {
+      "path": "syndicate/features/shared/football_season.py",
+      "new_sha256": "681dad1b9d196477f9418732ade47f4a68564b202d176cfc725ea6a1c176c181",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "game-page-0102"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "new pure function; only scripts/ callers import it, no price, pick, stake or order changes",
+      "worker_test": "tests/test_football_season_helper.py"
+    },
+    {
       "path": "syndicate/features/shared/game_page.py",
       "new_sha256": "b2356aed03938912b342acba5724f1bf99f5fa3b87bdbb03d4ffa1d3ed21d776",
       "live_sha256": "absent",
@@ -1631,6 +1646,22 @@
       "path": "syndicate/templates/shared/_home_dashboard.html",
       "new_sha256": "f341837f9157870784cdab7f8e83383d1f633fbc2badb4904fe2c1e5781ec0c2",
       "live_sha256": "3e38e82abd2d96bab1c9fbadb9db08a07bde4b73f8b71b083c3bf36c5e0c39ec",
+      "after_bundles": [
+        "game-page-0102"
+      ]
+    },
+    {
+      "path": "syndicate/templates/shared/_site_nav.html",
+      "new_sha256": "773f3713ce846b70df0b152ea1bbba90ff8d89d4dee099e28a1a0cc6a00f125f",
+      "live_sha256": "0d7165e0c976b6b32b086a1fa7ef17d3215ae74d7b6de2fcb36d2481cb473020",
+      "after_bundles": [
+        "game-page-0102"
+      ]
+    },
+    {
+      "path": "syndicate/templates/shared/_site_nav_v2.html",
+      "new_sha256": "94dad3e7d05db1028f6fee13fd0acf02f918492149bb9a19e758dacd4cc784d4",
+      "live_sha256": "absent",
       "after_bundles": [
         "game-page-0102"
       ]
