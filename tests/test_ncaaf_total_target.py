@@ -98,7 +98,9 @@ def test_flat_zero_is_a_no_op_and_flat_shift_moves_the_level(monkeypatch):
     assert tt.flat_rating_shift(99) == tt.flat_rating_shift(8)   # capped
     monkeypatch.setenv(tt.FLAT_ENV, "6")
     on = _proj(seeds=120)
-    assert 0.8 < on.total_mean - base.total_mean < 9.0   # a 3-point shift moved 0.97 on CI; 6 is clear of the edge
+    # Measured at 600 seeds on 6 games: +3/+6/+9 points asked gave +3.0/+6.3/+8.3 (slope 28). At 120 seeds one game's
+    # response carries about +-1.2 of seed noise, so the band is wide; the precise delivery is the measurement's job.
+    assert 3.0 < on.total_mean - base.total_mean < 9.5
     assert abs(on.margin_mean - base.margin_mean) < 0.01  # margin held
 
 

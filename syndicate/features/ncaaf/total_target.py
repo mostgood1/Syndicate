@@ -37,8 +37,9 @@ PRIOR_SEASON_WEIGHT = 0.5
 MIN_GAMES = 1
 #: Pilot seeds for `own`. The real run's seeds 1..300 include these, so the landing is tighter than 60 would give.
 PILOT_SEEDS = 120
-#: Points of game total per unit of common offense shift (same constant the close anchor starts from).
-SLOPE = 45.0
+#: Points of game total per unit of common offense shift. MEASURED 2027-01-02 (6 games, 600 seeds, paired): 45 (the close
+#: anchor's start) delivered only 60% of an asked shift; 28 delivers +3.0/+6.3/+8.3 for +3/+6/+9.
+SLOPE = 28.0
 MAX_FLAT_POINTS = 8.0
 
 
