@@ -1,0 +1,28 @@
+old frames 384, new frames 384, in both 384, only old 0, only new 0
+games whose margin changed by 0.01+: 31 of 384; by 1+: 21; by 5+: 1; sign changed: 2
+games whose total changed by 0.01+: 31 of 384; by 1+: 26; by 5+: 3
+games turned to match the game record (listed the other way round): 0
+games whose source changed (weekly file vs cheat sheet): 384
+changed generated_at (later version picked): 130
+  biggest margin move: Indiana v UCLA 2026-12-06 old -14.9 new +15.5
+  biggest margin move: Miami v Wake Forest 2026-12-05 old +2.9 new -0.6
+  biggest margin move: Oregon State v Stanford 2026-12-24 old +9.9 new +6.6
+  biggest margin move: Northwestern v Virginia 2026-12-26 old +6.9 new +3.8
+  biggest margin move: Clemson v Oklahoma State 2026-12-29 old -9.9 new -6.8
+  biggest margin move: Georgia v Texas 2026-12-05 old +16.3 new +13.4
+
+== before vs after the 2026-12-22 09:07Z change to the default profile (by when the version was generated) ==
+  before (fitted profile): 377 games; profile source {'artifact': 294, None: 64, 'default': 19}
+    margin: 360 games, ours minus line miss +0.89 [+0.50,+1.32]
+    total: 360 games, ours minus line miss +1.67 [+1.12,+2.22]
+  after (default profile): 7 games; profile source {'default': 7}
+    margin: 7 games, too few
+    total: 7 games, too few
+
+== rating source: neutral-site symmetric orientation (tag carried by the version's rating_source) ==
+  neutral_site_symmetric: 34 games
+    margin: 34 games, ours minus line miss +0.85 [-0.59,+2.33]
+    total: 34 games, ours minus line miss -0.63 [-1.83,+0.57]
+  not symmetric / recovered: 350 games
+    margin: 333 games, ours minus line miss +0.94 [+0.52,+1.37]
+    total: 333 games, ours minus line miss +1.82 [+1.29,+2.40]

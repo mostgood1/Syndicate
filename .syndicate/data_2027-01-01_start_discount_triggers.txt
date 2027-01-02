@@ -1,0 +1,30 @@
+
+### ncaab: simple rule gap_b = gap - g0 * (minutes left / 40); full game; reading age<=90, quote age<=120, middle book; first trigger per game and direction
+fit: (a) today 5+                                          games  686 hit 0.545 return   +1.6% [-5.2,+8.4]
+fit:   of those, still 5+ after the start discount (since-tip driven) games  241 hit 0.629 return  +16.8% [+6.0,+27.2]
+fit:   of those, under 5 after the discount (start driven) games  589 hit 0.535 return   -0.2% [-7.8,+7.4]
+fit: (b) 5+ after the discount (incl. new triggers)        games  316 hit 0.603 return  +12.1% [+2.7,+22.1]
+check: (a) today 5+                                        games  355 hit 0.481 return  -10.2% [-19.8,-0.2]
+check:   of those, still 5+ after the start discount (since-tip driven) games  118 hit 0.617 return  +15.3% [-0.3,+31.4]
+check:   of those, under 5 after the discount (start driven) games  305 hit 0.426 return  -20.5% [-31.5,-9.8]
+check: (b) 5+ after the discount (incl. new triggers)      games  159 hit 0.552 return   +3.4% [-10.5,+18.2]
+
+### wncaab: simple rule gap_b = gap - g0 * (minutes left / 40); full game; reading age<=90, quote age<=120, middle book; first trigger per game and direction
+fit: (a) today 5+                                          games   81 hit 0.640 return  +18.2% [+0.2,+35.8]
+fit:   of those, still 5+ after the start discount (since-tip driven) games   55 hit 0.542 return   +0.6% [-22.1,+22.9]
+fit:   of those, under 5 after the discount (start driven) games   52 hit 0.712 return  +31.1% [+6.5,+52.3]
+fit: (b) 5+ after the discount (incl. new triggers)        games   67 hit 0.521 return   -3.3% [-25.0,+17.3]
+check: (a) today 5+                                        games   63 hit 0.547 return   +2.1% [-20.8,+24.9]
+check:   of those, still 5+ after the start discount (since-tip driven) games   40 hit 0.537 return   +0.1% [-27.5,+27.4]
+check:   of those, under 5 after the discount (start driven) games   42 hit 0.500 return   -6.8% [-33.6,+23.7]
+check: (b) 5+ after the discount (incl. new triggers)      games   49 hit 0.460 return  -14.4% [-39.5,+11.5]
+
+### nba: simple rule gap_b = gap - g0 * (minutes left / 48); full game; reading age<=90, quote age<=120, middle book; first trigger per game and direction
+fit: (a) today 5+                                          games   76 hit 0.500 return   -6.6% [-25.8,+12.9]
+fit:   of those, still 5+ after the start discount (since-tip driven) games   54 hit 0.475 return  -11.6% [-36.2,+12.3]
+fit:   of those, under 5 after the discount (start driven) games   48 hit 0.479 return  -10.1% [-37.4,+16.8]
+fit: (b) 5+ after the discount (incl. new triggers)        games   59 hit 0.470 return  -12.3% [-34.7,+10.8]
+check: (a) today 5+                                        games   94 hit 0.520 return   -3.1% [-20.4,+15.2]
+check:   of those, still 5+ after the start discount (since-tip driven) games   68 hit 0.571 return   +6.8% [-15.6,+29.5]
+check:   of those, under 5 after the discount (start driven) games   49 hit 0.449 return  -16.6% [-43.1,+10.3]
+check: (b) 5+ after the discount (incl. new triggers)      games   90 hit 0.543 return   +1.5% [-17.3,+20.1]

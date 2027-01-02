@@ -1,0 +1,56 @@
+Men's blowout under, lag 40 s, sample = first poll where Fanatics qualifies: 248 games. Entry = first poll 45 s or more later at the line and price then standing.
+
+A. Fanatics at its own line (this is the published Fanatics row)
+  Fanatics, 45 s entry, lead 20+                              247 games  return   +9.2% [-0.3,+18.9]
+  Fanatics, 45 s entry, lead 20-29                            145 games  return  +11.5% [-0.5,+24.2]
+  Fanatics, 45 s entry, lead 30+                              102 games  return   +5.9% [-9.7,+20.5]
+  Fanatics, trigger moment (no delay, not executable), lead 20+  248 games  return  +14.7% [+5.2,+24.2]
+  Fanatics, trigger moment (no delay, not executable), lead 20-29  146 games  return  +16.6% [+4.4,+29.2]
+  Fanatics, trigger moment (no delay, not executable), lead 30+  102 games  return  +12.0% [-3.2,+27.2]
+
+B. The SAME games at the other books (each book's own line, 45 s entry); a game counts for a book only if that book's line was fresh at the trigger poll and it was listed 45 s later
+  draftkings, same games                                      185 games  return  +13.6% [+1.9,+24.3]
+      mean line minus Fanatics' line -0.01
+  fanduel, same games                                         177 games  return   +6.0% [-5.6,+17.7]
+      mean line minus Fanatics' line +0.08
+  betmgm, same games                                          157 games  return  +31.2% [+19.4,+42.1]
+      mean line minus Fanatics' line +1.51
+  betrivers, same games                                       161 games  return  +21.1% [+10.6,+31.7]
+      mean line minus Fanatics' line +0.94
+  caesars, same games                                          33 games  return  -14.9% [-42.6,+12.5]
+      mean line minus Fanatics' line -0.52
+
+C. Best line across the other books on the SAME games (highest fresh non-Fanatics line at the trigger poll, entered there 45 s later)
+  best other line, same games                                 240 games  return  +23.2% [+14.1,+32.3]
+      how far the best other line sits above Fanatics' line: mean +1.12, median +1.0; share at least 1 point above 66%, 2 points 36%, 3+ 17%
+  best other line within half a point of Fanatics or lower: at the best line   81 games  return   +0.0% [-16.5,+17.2]
+  best other line within half a point of Fanatics or lower: same games at Fanatics   81 games  return  +16.4% [-0.0,+32.4]
+  best other 0.5 to under 2 above: at the best line            73 games  return  +38.2% [+23.2,+52.9]
+  best other 0.5 to under 2 above: same games at Fanatics      73 games  return  +10.2% [-6.5,+27.1]
+  best other 2 or more above: at the best line                 86 games  return  +32.3% [+18.4,+46.2]
+  best other 2 or more above: same games at Fanatics           86 games  return   -0.7% [-17.4,+17.3]
+
+D. Same games, Fanatics vs best other, paired difference in return per bet
+  best other minus Fanatics: +14.8 points per bet [+7.0,+23.0] on 240 games
+
+E. Which book was the highest line, and the win rate at that book
+  highest was betmgm                                           82 games  return  +27.7% [+11.6,+43.2]
+  highest was betrivers                                        61 games  return  +35.0% [+18.4,+50.5]
+  highest was fanduel                                          53 games  return   +6.3% [-14.9,+27.1]
+  highest was draftkings                                       38 games  return  +27.9% [+3.4,+49.9]
+  highest was bovada                                            4 games, too few
+  highest was caesars                                           2 games, too few
+
+F. Why another count can differ: Fanatics at its own line under looser trigger rules (45 s entry, lead 20+)
+  3:00-6:00 left, pace 4.2/min (published rule)               247 games  return   +9.2% [-0.3,+18.9]
+  2:00-6:00 left, pace 4.2/min                                286 games  return  +13.6% [+4.1,+22.5]
+  3:00-6:00 left, no pace rule                                566 games  return   +8.9% [+2.5,+15.6]
+  2:00-6:00 left, no pace rule                                604 games  return   +8.1% [+1.7,+14.5]
+  2:00-6:00 left, pace 3.8/min                                512 games  return  +11.3% [+4.5,+18.2]
+  published rule but a Fanatics line up to 10 minutes old counts  317 games  return  +10.0% [+1.5,+18.3]
+  2:00-6:00 left, no pace rule, line up to 10 minutes old     651 games  return   +6.7% [+0.8,+12.5]
+
+G. Trigger taken from the OTHER books (first poll where any non-Fanatics book qualifies: the 'other books' sample), then a Fanatics bettor entering 45 s later at Fanatics' own line
+  highest-line book (published 'other books' row)             569 games  return  +31.6% [+25.6,+37.5]
+  same triggers, bet at Fanatics' own line at 45 s            558 games  return   +5.0% [-1.6,+11.5]
+      on games where both could be entered, the highest book's line minus Fanatics' line: mean +1.58, median +1.0, 2+ points above in 48%

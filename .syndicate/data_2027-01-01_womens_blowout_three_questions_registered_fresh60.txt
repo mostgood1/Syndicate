@@ -1,0 +1,76 @@
+Rebuilt triggers: 69 games (66 history before 12-22, 3 forward 12-30/31). Games with no quote/final match: 382.
+
+=== Rebuild check against the coordinator's cited forward count (8 rows: 3-5 at the alert line, 1-6 at +45 s) ===
+  2026-12-31 401923030 betmgm     lead 40 x 5.00 pts 116 line0 136.5 under0 -102 | +45: line 136.5 under -102 | final 138.0 ret0 -1.0 ret45 -1.0 pace 0.786
+  2026-12-31 401912824 fanduel    lead 29 x 4.58 pts 133 line0 150.5 under0 -102 | +45: line 150.5 under -102 | final 155.0 ret0 -1.0 ret45 -1.0 pace 0.387
+  2026-12-31 401912831 fanduel    lead 31 x 4.70 pts 169 line0 189.5 under0 -118 | +45: line 189.5 under -118 | final 196.0 ret0 -1.0 ret45 -1.0 pace 0.768
+  alert line: 0-3; +45 s: 0-3
+
+=== Q1: the return of the under if bet N seconds after the alert (chosen book = highest total) ===
+
+-- history: 66 games
+  + 0 s:  66 g   +36.6% [+16.2, +56.2]   line unchanged 66/66, dropped 0/66
+  +15 s:  66 g   +36.6% [+16.2, +56.2]   line unchanged 66/66, dropped 0/66
+  +30 s:  66 g   +36.3% [+16.0, +55.9]   line unchanged 65/66, dropped 0/66
+  +45 s:  66 g   +36.0% [+15.5, +55.6]   line unchanged 61/66, dropped 2/66
+  +60 s:  66 g   +33.3% [+12.1, +53.3]   line unchanged 57/66, dropped 5/66
+
+-- forward: 3 games
+  + 0 s:   3 g  -100.0%   line unchanged 3/3, dropped 0/3
+  +15 s:   3 g  -100.0%   line unchanged 3/3, dropped 0/3
+  +30 s:   3 g  -100.0%   line unchanged 3/3, dropped 0/3
+  +45 s:   3 g  -100.0%   line unchanged 3/3, dropped 0/3
+  +60 s:   3 g  -100.0%   line unchanged 2/3, dropped 1/3
+
+-- by chosen book, +0 and +45 s (books with >=15 history rows listed; rest pooled 'other books')
+  history  betmgm       +0:  35 g   +40.4% [+12.8, +67.0] | +45:  35 g   +40.1% [+12.6, +66.6]
+  history  betrivers    +0:  15 g   +22.8% [-26.0, +60.6] | +45:  15 g   +22.2% [-26.0, +60.3]
+  history  other books  +0:  16 g   +41.0% [+2.4, +77.0] | +45:  16 g   +39.9% [+1.9, +76.0]
+  forward  betmgm       +0:   1 g  -100.0% | +45:   1 g  -100.0%
+  forward  other books  +0:   2 g  -100.0% | +45:   2 g  -100.0%
+
+-- every sportsbook's own under at each delay (whichever book quoted the game; not only the chosen book); history then forward; books with >=15 history rows
+  history  betmgm       +0:  57 g   +35.8% [+12.9, +56.7] | +15:  57 g   +35.8% [+12.9, +56.7] | +30:  57 g   +35.6% [+12.8, +56.6] | +45:  58 g   +36.8% [+14.0, +57.5] | +60:  58 g   +33.9% [+10.8, +54.6]
+  history  betrivers    +0:  46 g    -2.2% [-29.0, +24.6] | +15:  46 g    -2.2% [-29.0, +24.6] | +30:  46 g    -2.1% [-29.0, +25.1] | +45:  46 g    -2.0% [-28.8, +25.2] | +60:  45 g    +0.3% [-27.0, +26.0]
+  history  bovada       +0:  19 g    +4.3% [-34.6, +43.0] | +15:  18 g    +0.3% [-40.8, +40.9] | +30:  18 g   +11.0% [-30.7, +51.5] | +45:  18 g   +11.0% [-30.7, +51.5] | +60:  17 g   +17.5% [-26.1, +59.4]
+  history  draftkings   +0:  38 g    +8.5% [-20.4, +38.3] | +15:  38 g    +8.5% [-20.4, +38.3] | +30:  38 g   +13.3% [-15.6, +42.1] | +45:  37 g    +6.1% [-24.0, +35.7] | +60:  37 g    +5.9% [-23.5, +34.9]
+  history  fanduel      +0:  40 g   -10.9% [-39.2, +17.9] | +15:  40 g   -10.9% [-39.2, +17.9] | +30:  39 g   -12.6% [-41.8, +16.7] | +45:  39 g    -7.9% [-37.3, +21.2] | +60:  38 g    -5.6% [-35.3, +23.9]
+  forward  betmgm       +0:   3 g  -100.0% | +15:   3 g  -100.0% | +30:   3 g  -100.0% | +45:   3 g  -100.0% | +60:   3 g  -100.0%
+  forward  betrivers    +0:   3 g  -100.0% | +15:   3 g  -100.0% | +30:   3 g  -100.0% | +45:   3 g  -100.0% | +60:   3 g  -100.0%
+  forward  bovada       +0:   1 g  -100.0% | +15:   1 g  -100.0% | +30:   1 g  -100.0% | +45:   1 g  -100.0% | +60:   1 g  -100.0%
+  forward  draftkings   +0:   2 g  -100.0% | +15:   2 g  -100.0% | +30:   2 g  -100.0% | +45:   2 g  -100.0% | +60:   2 g  -100.0%
+  forward  fanduel      +0:   3 g  -100.0% | +15:   3 g  -100.0% | +30:   3 g  -100.0% | +45:   3 g  -100.0% | +60:   3 g  -100.0%
+
+-- skip rule: skip rows where the chosen book's line had dropped 1.0+ by the +45 s entry (history, then forward)
+  history  all  66 g   +36.0% [+15.5, +55.6] | kept  64 g   +37.3% [+16.6, +55.7] | skipped (2)   2 g    -4.5% | improvement +1.3 pts
+  forward  all   3 g  -100.0% | kept   3 g  -100.0% | skipped (0) no rows | improvement +0.0 pts
+
+=== Q2: recent pace (last 4 min / pace the line needs), price matched (residual = win - price-implied no-vig probability at +45 s) ===
+games with pace and a +45 s quote: 66 (history 63, forward 3)
+  cold   pace 0.28-0.74  n 22  win 17-5  mean implied 0.496  residual +0.277 [+0.094, +0.420]   return  22 g   +45.1% [+10.7, +73.1]
+  middle pace 0.77-0.98  n 22  win 12-10  mean implied 0.498  residual +0.048 [-0.164, +0.261]   return  22 g    +0.5% [-39.2, +40.2]
+  hot    pace 1.02-1.62  n 22  win 16-6  mean implied 0.496  residual +0.232 [+0.013, +0.413]   return  22 g   +36.1% [-4.6, +70.5]
+  PASS MARK (hot third residual <= -0.10, upper 95% < 0, >= 60 games): games 66, hot residual +0.232, upper +0.413  -> not passed
+  forward rows' pace ratio thirds: 3030:0.786:L, 2824:0.387:L, 2831:0.768:L
+
+=== Accuracy (separate from edge): remaining points in REGULATION after the trigger; similar-games average (finish table, women's, by clock mark and lead band) vs the line's implied remaining vs actual ===
+  history  n  66  similar-games average: mean error -1.72, RMSE 4.98   |  line-implied: mean error +1.88, RMSE 5.45   (history games are inside the table's own fit = in-sample)
+  forward  n   3  similar-games average: mean error -8.16, RMSE 8.59   |  line-implied: mean error -4.17, RMSE 4.65   (out of sample)
+
+=== Q2 widened (extra, one try): lead 15+ rule window, thirds by pace, residual — see script; not run if the same window cannot be rebuilt ===
+
+=== Try 8: quote re-confirmed at the first heartbeat poll at or after the +45 s entry (within 240 s), against withdrawn/unseen and no poll ===
+heartbeat polls loaded: 47329
+all history triggers (66): confirmed 58, unseen 8, no poll 0
+   confirmed  +45 s entry:  58 g   +38.0% [+18.2, +58.5]   | at alert line:  58 g   +38.7% [+18.6, +59.2]
+   unseen     +45 s entry:   8 g   +21.4% [-50.9, +74.8]   | at alert line:   8 g   +21.4% [-50.9, +74.8]
+   unseen minus confirmed: -16.6 pts (bar: inflation if >= +15); confirmed bar: >= 30 rows, >= +15%, lower bound > 0
+
+=== Q3: forward record against the promise ===
+  history (rebuilt, +45 s):  66 g   +36.0% [+15.5, +55.6]   [registered 193-game history +32.8% at 45 s; the rebuild on my own readings is above]
+  forward: alert line   3 g  -100.0% (0-3); +45 s   3 g  -100.0% (0-3)
+  resampling history to 3 games: 10th percentile -37.7%, median +26.2%, 90th +89.4%; forward +45 s -100.0% sits at the 0.0th percentile
+  alert-line forward -100.0% sits at the 0.0th percentile of the same distribution (history at +45 s; for a fair comparison the alert-line figure belongs beside history at +0 s)
+  history at +0 s:  66 g   +36.6% [+16.2, +56.2]; resampled to 3 games: 10th -37.4%, median +27.3%; forward alert line -100.0% at the 0.0th percentile
+  registered stop (<= -20% over the first 30 rows): not reached (only 3 forward rows; the stop needs 30)
+  advice bar: PAUSE (below the 10th percentile; stop not reached)

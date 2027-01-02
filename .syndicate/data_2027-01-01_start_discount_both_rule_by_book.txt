@@ -1,0 +1,63 @@
+
+== BOTH-gaps rule triggers (fit): 317 games
+Fanatics    had a line at +45 s: 76% of triggers; fresh (<=120 s): 47%; seen after the reading (<45 s): 29%
+  Fanatics fresh                               games  156 hit 0.553 return   +2.9% [-11.4,+16.5]
+  Fanatics seen after                          games   97 hit 0.531 return   -1.1% [-18.7,+16.7]
+DraftKings  had a line at +45 s: 95% of triggers; fresh (<=120 s): 64%; seen after the reading (<45 s): 41%
+  DraftKings fresh                             games  209 hit 0.569 return   +7.0% [-5.4,+19.4]
+  DraftKings seen after                        games  132 hit 0.561 return   +5.8% [-9.8,+20.5]
+BetMGM      had a line at +45 s: 91% of triggers; fresh (<=120 s): 70%; seen after the reading (<45 s): 42%
+  BetMGM fresh                                 games  228 hit 0.624 return  +17.0% [+5.6,+28.3]
+  BetMGM seen after                            games  140 hit 0.583 return   +9.2% [-5.1,+24.7]
+BetRivers   had a line at +45 s: 90% of triggers; fresh (<=120 s): 65%; seen after the reading (<45 s): 46%
+  BetRivers fresh                              games  217 hit 0.586 return   +6.5% [-5.3,+18.7]
+  BetRivers seen after                         games  153 hit 0.545 return   -0.9% [-14.4,+13.9]
+FanDuel     had a line at +45 s: 81% of triggers; fresh (<=120 s): 59%; seen after the reading (<45 s): 39%
+  FanDuel fresh                                games  193 hit 0.593 return  +10.7% [-2.2,+23.3]
+  FanDuel seen after                           games  129 hit 0.586 return   +9.9% [-5.1,+25.2]
+Caesars     had a line at +45 s: 66% of triggers; fresh (<=120 s): 40%; seen after the reading (<45 s): 25%
+  Caesars fresh                                games  133 hit 0.599 return  +12.4% [-3.5,+26.7]
+  Caesars seen after                           games   81 hit 0.548 return   +2.3% [-16.7,+21.0]
+  middle book (pre-existing samples)           games  220 hit 0.624 return  +15.8% [+4.0,+27.3]
+
+== BOTH-gaps rule triggers (check): 147 games
+Fanatics    had a line at +45 s: 93% of triggers; fresh (<=120 s): 72%; seen after the reading (<45 s): 44%
+  Fanatics fresh                               games  108 hit 0.559 return   +4.4% [-11.8,+20.9]
+  Fanatics seen after                          games   66 hit 0.485 return   -9.3% [-30.9,+12.6]
+DraftKings  had a line at +45 s: 95% of triggers; fresh (<=120 s): 71%; seen after the reading (<45 s): 40%
+  DraftKings fresh                             games  106 hit 0.606 return  +13.3% [-3.0,+29.8]
+  DraftKings seen after                        games   62 hit 0.565 return   +6.0% [-18.2,+28.0]
+BetMGM      had a line at +45 s: 89% of triggers; fresh (<=120 s): 77%; seen after the reading (<45 s): 44%
+  BetMGM fresh                                 games  114 hit 0.568 return   +7.3% [-9.5,+24.6]
+  BetMGM seen after                            games   66 hit 0.448 return  -15.1% [-37.8,+8.1]
+BetRivers   had a line at +45 s: 82% of triggers; fresh (<=120 s): 71%; seen after the reading (<45 s): 44%
+  BetRivers fresh                              games  107 hit 0.550 return   +0.1% [-16.4,+17.1]
+  BetRivers seen after                         games   68 hit 0.500 return   -9.0% [-30.6,+12.4]
+FanDuel     had a line at +45 s: 84% of triggers; fresh (<=120 s): 69%; seen after the reading (<45 s): 40%
+  FanDuel fresh                                games  104 hit 0.542 return   +1.9% [-14.8,+18.6]
+  FanDuel seen after                           games   60 hit 0.581 return   +9.1% [-12.9,+32.2]
+Caesars     had a line at +45 s: 69% of triggers; fresh (<=120 s): 49%; seen after the reading (<45 s): 27%
+  Caesars fresh                                games   75 hit 0.539 return   +0.6% [-20.3,+22.2]
+  Caesars seen after                           games   42 hit 0.429 return  -19.9% [-46.7,+7.0]
+  middle book (pre-existing samples)           games  112 hit 0.605 return  +13.2% [-3.0,+30.3]
+
+== BOTH-gaps rule triggers (all): 464 games
+Fanatics    had a line at +45 s: 82% of triggers; fresh (<=120 s): 55%; seen after the reading (<45 s): 34%
+  Fanatics fresh                               games  264 hit 0.556 return   +3.5% [-7.7,+14.8]
+  Fanatics seen after                          games  163 hit 0.512 return   -4.5% [-18.2,+8.9]
+DraftKings  had a line at +45 s: 95% of triggers; fresh (<=120 s): 66%; seen after the reading (<45 s): 41%
+  DraftKings fresh                             games  315 hit 0.581 return   +9.1% [-0.8,+18.4]
+  DraftKings seen after                        games  194 hit 0.562 return   +5.9% [-6.6,+18.1]
+BetMGM      had a line at +45 s: 91% of triggers; fresh (<=120 s): 72%; seen after the reading (<45 s): 43%
+  BetMGM fresh                                 games  342 hit 0.606 return  +13.8% [+4.3,+22.9]
+  BetMGM seen after                            games  206 hit 0.540 return   +1.5% [-11.0,+13.8]
+BetRivers   had a line at +45 s: 88% of triggers; fresh (<=120 s): 67%; seen after the reading (<45 s): 45%
+  BetRivers fresh                              games  324 hit 0.574 return   +4.4% [-4.9,+14.2]
+  BetRivers seen after                         games  221 hit 0.531 return   -3.4% [-15.1,+8.5]
+FanDuel     had a line at +45 s: 82% of triggers; fresh (<=120 s): 62%; seen after the reading (<45 s): 40%
+  FanDuel fresh                                games  297 hit 0.575 return   +7.6% [-2.6,+17.8]
+  FanDuel seen after                           games  189 hit 0.585 return   +9.7% [-3.0,+22.4]
+Caesars     had a line at +45 s: 67% of triggers; fresh (<=120 s): 43%; seen after the reading (<45 s): 26%
+  Caesars fresh                                games  208 hit 0.577 return   +8.2% [-4.4,+20.2]
+  Caesars seen after                           games  123 hit 0.508 return   -5.1% [-21.9,+10.4]
+  middle book (pre-existing samples)           games  332 hit 0.618 return  +15.0% [+5.7,+24.5]

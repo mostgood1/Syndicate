@@ -1,0 +1,8 @@
+pace        n= 3606 expected +  slope -0.170 pts/SD  95% [-0.76,+0.43]  one-sided p 0.7121  Holm 1.0000  sets fit -0.76 confirm +0.13 test +0.38  same sign False  -> FAIL (rules out 0.5 pt/SD)
+form5       n= 3606 expected +  slope -0.443 pts/SD  95% [-0.99,+0.10]  one-sided p 0.9452  Holm 1.0000  sets fit -0.82 confirm -0.13 test -0.13  same sign False  -> FAIL (rules out 0.5 pt/SD)
+form10      n= 3606 expected +  slope -0.375 pts/SD  95% [-0.92,+0.17]  one-sided p 0.9117  Holm 1.0000  sets fit -0.89 confirm -0.12 test +1.62  same sign False  -> FAIL (rules out 0.5 pt/SD)
+rest        n= 4497 expected -  slope +0.019 pts/SD  95% [-0.40,+0.44]  one-sided p 0.5347  Holm 1.0000  sets fit +0.11 confirm -0.85 test +0.44  same sign False  -> FAIL (rules out 0.5 pt/SD)
+travel      n= 3973 expected -  slope +0.110 pts/SD  95% [-0.49,+0.71]  one-sided p 0.6400  Holm 1.0000  sets fit -0.21 confirm -0.05 test +0.65  same sign False  -> FAIL (rules out 0.5 pt/SD)
+style_gap   n= 3606 expected -  slope +0.053 pts/SD  95% [-0.48,+0.58]  one-sided p 0.5776  Holm 1.0000  sets fit -0.30 confirm +0.30 test +0.35  same sign False  -> FAIL (rules out 0.5 pt/SD)
+margin_gap  n= 3606 expected -  slope +0.318 pts/SD  95% [-0.19,+0.83]  one-sided p 0.8907  Holm 1.0000  sets fit +0.68 confirm +0.37 test +0.07  same sign False  -> FAIL (rules out 0.5 pt/SD)
+line_move   n= 4482 expected +  slope +0.451 pts/SD  95% [-0.16,+1.06]  one-sided p 0.0747  Holm 0.5976  sets fit +0.59 confirm +0.26 test +0.11  same sign True  -> CAN'T TELL

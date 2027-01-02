@@ -1,0 +1,100 @@
+
+===== ncaab blowout under triggers (first reading per game: 2nd half (men's) or 4th quarter (women's), 3-6 min left, lead 20+, line needs >= 4.2 pts/min above score, middle-book quote <=120 s old, return at the 45 s price) =====
+Under price cut (-125 or better) and 'no book older than 60 s' NOT applied: this is the middle-book version of the registered rule, seen data 2026-11-09..12-21(women)/12-30(men).
+triggers with usable history: 266; all: 266 g  hit 67% (178-88)  return  +23.8% [+12.9, +34.5]
+
+-- lead 20-29: 151 games; recent pace (last 4 min) / pace the line needs: median 0.93
+  by last 4 min pace / needed (thirds, cold -> hot):
+    cold   r4 0.31-0.82   50 g  hit  70% (35-15)  return  +31.2% [+6.9, +54.6]
+    middle r4 0.84-1.05   50 g  hit  62% (31-19)  return  +13.5% [-12.3, +38.1]
+    hot    r4 1.07-1.60   51 g  hit  71% (36-15)  return  +30.7% [+6.3, +52.9]
+    slope of return on r4: +0.08 return per +1.0 of the ratio
+  by 2nd half pace / needed (thirds, cold -> hot):
+    cold   rp 0.61-0.84   50 g  hit  78% (39-11)  return  +44.4% [+21.5, +64.3]
+    middle rp 0.85-0.96   50 g  hit  56% (28-22)  return   +3.0% [-22.3, +28.3]
+    hot    rp 0.97-1.19   51 g  hit  69% (35-16)  return  +28.0% [+2.9, +50.5]
+    slope of return on rp: -0.52 return per +1.0 of the ratio
+
+-- lead 30+: 115 games; recent pace (last 4 min) / pace the line needs: median 0.89
+  by last 4 min pace / needed (thirds, cold -> hot):
+    cold   r4 0.35-0.77   38 g  hit  66% (25-13)  return  +22.3% [-7.0, +49.8]
+    middle r4 0.77-1.01   38 g  hit  66% (25-13)  return  +19.6% [-8.7, +45.3]
+    hot    r4 1.02-1.63   39 g  hit  67% (26-13)  return  +23.8% [-4.7, +50.6]
+    slope of return on r4: +0.17 return per +1.0 of the ratio
+  by 2nd half pace / needed (thirds, cold -> hot):
+    cold   rp 0.56-0.85   38 g  hit  66% (25-13)  return  +21.5% [-6.9, +48.7]
+    middle rp 0.86-0.96   38 g  hit  63% (24-14)  return  +15.9% [-13.8, +43.4]
+    hot    rp 0.96-1.27   39 g  hit  69% (27-12)  return  +28.2% [-0.7, +55.5]
+    slope of return on rp: +0.23 return per +1.0 of the ratio
+
+-- lead 20+ pooled: 266 games; recent pace (last 4 min) / pace the line needs: median 0.92
+  by last 4 min pace / needed (thirds, cold -> hot):
+    cold   r4 0.31-0.80   88 g  hit  70% (62-26)  return  +31.3% [+13.2, +48.5]
+    middle r4 0.81-1.03   89 g  hit  60% (53-36)  return   +8.7% [-10.5, +27.7]
+    hot    r4 1.03-1.63   89 g  hit  71% (63-26)  return  +31.4% [+13.9, +48.0]
+    slope of return on r4: +0.13 return per +1.0 of the ratio
+  by 2nd half pace / needed (thirds, cold -> hot):
+    cold   rp 0.56-0.85   88 g  hit  70% (62-26)  return  +30.6% [+11.7, +47.7]
+    middle rp 0.85-0.96   89 g  hit  61% (54-35)  return  +11.3% [-6.7, +29.7]
+    hot    rp 0.97-1.27   89 g  hit  70% (62-27)  return  +29.5% [+11.1, +46.2]
+    slope of return on rp: -0.14 return per +1.0 of the ratio
+
+===== wncaab blowout under triggers (first reading per game: 4th quarter, 2-6 min left, lead 20+, line needs >= 3.8 pts/min above score, middle-book quote <=120 s old, return at the 45 s price) =====
+Under price cut (-125 or better) and 'no book older than 60 s' NOT applied: this is the middle-book version of the registered rule, seen data 2026-11-09..12-21(women)/12-30(men).
+triggers with usable history: 57; all:  57 g  hit  68% (39-18)  return  +26.3% [+3.7, +48.3]
+
+-- lead 20-29: 15 games; recent pace (last 4 min) / pace the line needs: median 0.86
+  by last 4 min pace / needed (thirds, cold -> hot):
+    cold   r4 0.47-0.83    5 g  hit    80% (4-1)  return  +47.9% [-26.1, +87.0]
+    middle r4 0.84-1.12    5 g  hit    60% (3-2)  return  +10.4% [-65.4, +86.2]
+    hot    r4 1.13-1.60    5 g  hit    40% (2-3)  return  -27.9% [-100.0, +47.2]
+    slope of return on r4: -1.37 return per +1.0 of the ratio
+  by 4th quarter pace / needed (thirds, cold -> hot):
+    cold   rp 0.47-0.74    5 g  hit    80% (4-1)  return  +47.9% [-26.1, +87.2]
+    middle rp 0.74-1.13    5 g  hit    80% (4-1)  return  +48.0% [-27.9, +94.6]
+    hot    rp 1.17-1.35    5 g  hit    20% (1-4)  return  -65.4% [-100.0, +3.8]
+    slope of return on rp: -1.45 return per +1.0 of the ratio
+
+-- lead 30+: 42 games; recent pace (last 4 min) / pace the line needs: median 0.88
+  by last 4 min pace / needed (thirds, cold -> hot):
+    cold   r4 0.33-0.80   14 g  hit   86% (12-2)  return  +57.8% [+18.3, +86.2]
+    middle r4 0.82-0.98   14 g  hit    57% (8-6)  return   +7.3% [-46.1, +59.9]
+    hot    r4 1.03-1.44   14 g  hit   71% (10-4)  return  +31.2% [-18.8, +71.1]
+    slope of return on r4: -0.55 return per +1.0 of the ratio
+  by 4th quarter pace / needed (thirds, cold -> hot):
+    cold   rp 0.26-0.80   14 g  hit   71% (10-4)  return  +31.3% [-10.5, +72.5]
+    middle rp 0.83-0.96   14 g  hit   79% (11-3)  return  +45.5% [+5.2, +84.6]
+    hot    rp 0.96-1.40   14 g  hit    64% (9-5)  return  +19.4% [-32.6, +61.4]
+    slope of return on rp: -0.34 return per +1.0 of the ratio
+
+-- lead 20+ pooled: 57 games; recent pace (last 4 min) / pace the line needs: median 0.87
+  by last 4 min pace / needed (thirds, cold -> hot):
+    cold   r4 0.33-0.82   19 g  hit   79% (15-4)  return  +45.2% [+7.4, +75.3]
+    middle r4 0.82-1.03   19 g  hit   68% (13-6)  return  +27.6% [-11.3, +64.8]
+    hot    r4 1.05-1.60   19 g  hit   58% (11-8)  return   +6.2% [-34.6, +45.5]
+    slope of return on r4: -0.84 return per +1.0 of the ratio
+  by 4th quarter pace / needed (thirds, cold -> hot):
+    cold   rp 0.26-0.78   19 g  hit   79% (15-4)  return  +44.9% [+6.9, +75.0]
+    middle rp 0.78-0.96   19 g  hit   68% (13-6)  return  +26.4% [-12.8, +65.2]
+    hot    rp 0.99-1.40   19 g  hit   58% (11-8)  return   +7.7% [-33.4, +48.1]
+    slope of return on rp: -0.74 return per +1.0 of the ratio
+
+===== ncaab: points from the mark to the end of regulation, by lead band (mean [10th, 90th]; n games; per-minute) =====
+10 min left: 0-4: 40.2 [29,51] n=319 | 5-9: 41.2 [31,53] n=330 | 10-14: 41.4 [31,53] n=263 | 15-19: 41.2 [32,50] n=169 | 20-24: 41.9 [32,53] n=96 | 25-29: 40.0 [32,51] n=68 | 30+: 38.6 [30,48] n=101 | 
+ 8 min left: 0-4: 32.4 [23,43] n=345 | 5-9: 33.5 [24,44] n=366 | 10-14: 33.4 [23,44] n=277 | 15-19: 32.8 [24,43] n=186 | 20-24: 32.0 [23,41] n=138 | 25-29: 31.5 [24,41] n=82 | 30+: 30.5 [22,38] n=145 | 
+ 6 min left: 0-4: 24.8 [17,33] n=315 | 5-9: 26.6 [17,36] n=295 | 10-14: 26.1 [17,36] n=239 | 15-19: 24.2 [17,33] n=171 | 20-24: 23.6 [16,32] n=116 | 25-29: 22.5 [15,29] n=70 | 30+: 24.0 [18,31] n=137 | 
+ 5 min left: 0-4: 21.0 [13,28] n=320 | 5-9: 23.2 [14,32] n=302 | 10-14: 22.8 [14,31] n=256 | 15-19: 20.7 [14,28] n=161 | 20-24: 19.5 [14,27] n=114 | 25-29: 19.2 [13,26] n=80 | 30+: 18.4 [12,24] n=159 | 
+ 4 min left: 0-4: 17.7 [10,25] n=373 | 5-9: 19.0 [11,26] n=343 | 10-14: 18.5 [12,27] n=264 | 15-19: 16.7 [10,23] n=183 | 20-24: 15.3 [10,22] n=148 | 25-29: 15.4 [10,21] n=90 | 30+: 14.7 [9,21] n=194 | 
+ 3 min left: 0-4: 14.4 [8,21] n=346 | 5-9: 15.4 [9,23] n=327 | 10-14: 15.3 [8,23] n=224 | 15-19: 12.9 [7,19] n=167 | 20-24: 11.2 [6,17] n=126 | 25-29: 11.8 [7,17] n=84 | 30+: 11.0 [6,17] n=164 | 
+ 2 min left: 0-4: 10.0 [5,16] n=358 | 5-9: 12.1 [6,18] n=325 | 10-14: 11.1 [5,19] n=230 | 15-19: 8.3 [4,13] n=171 | 20-24: 8.0 [4,12] n=121 | 25-29: 7.9 [4,11] n=87 | 30+: 7.3 [3,13] n=174 | 
+ 1 min left: 0-4: 5.9 [2,11] n=405 | 5-9: 8.3 [3,14] n=365 | 10-14: 6.1 [2,12] n=255 | 15-19: 3.9 [1,8] n=173 | 20-24: 3.4 [0,7] n=117 | 25-29: 3.8 [0,7] n=82 | 30+: 3.4 [0,7] n=188 | 
+
+===== wncaab: points from the mark to the end of regulation, by lead band (mean [10th, 90th]; n games; per-minute) =====
+10 min left: 0-4: 34.0 [25,44] n=130 | 5-9: 34.1 [26,44] n=154 | 10-14: 35.4 [26,46] n=105 | 15-19: 34.4 [24,44] n=101 | 20-24: 33.7 [24,43] n=80 | 25-29: 33.9 [22,46] n=53 | 30+: 34.0 [24,44] n=157 | 
+ 8 min left: 0-4: 27.8 [20,37] n=82 | 5-9: 29.6 [20,41] n=98 | 10-14: 29.3 [21,39] n=88 | 15-19: 28.6 [21,37] n=57 | 20-24: 26.1 [17,34] n=47 | 25-29: 26.9 [20,36] n=37 | 30+: 28.5 [19,37] n=122 | 
+ 6 min left: 0-4: 21.7 [14,31] n=91 | 5-9: 22.2 [15,29] n=108 | 10-14: 21.4 [14,30] n=89 | 15-19: 22.1 [15,30] n=70 | 20-24: 20.5 [14,28] n=64 | 25-29: 19.2 [11,27] n=42 | 30+: 20.5 [14,29] n=134 | 
+ 5 min left: 0-4: 17.5 [11,24] n=93 | 5-9: 19.6 [12,29] n=102 | 10-14: 19.5 [13,27] n=99 | 15-19: 17.9 [12,26] n=66 | 20-24: 17.2 [11,25] n=67 | 25-29: 16.9 [10,24] n=39 | 30+: 16.0 [9,23] n=158 | 
+ 4 min left: 0-4: 14.9 [9,21] n=85 | 5-9: 16.3 [10,25] n=92 | 10-14: 16.2 [10,23] n=89 | 15-19: 14.1 [7,21] n=74 | 20-24: 14.3 [8,21] n=46 | 25-29: 12.7 [8,20] n=39 | 30+: 12.9 [6,19] n=152 | 
+ 3 min left: 0-4: 11.5 [7,17] n=87 | 5-9: 12.6 [7,19] n=87 | 10-14: 13.2 [6,21] n=86 | 15-19: 11.0 [6,17] n=71 | 20-24: 10.4 [6,15] n=61 | 25-29: 9.5 [5,14] n=41 | 30+: 9.7 [5,14] n=140 | 
+ 2 min left: 0-4: 9.2 [5,14] n=98 | 5-9: 10.1 [4,16] n=97 | 10-14: 8.5 [4,14] n=87 | 15-19: 7.8 [4,15] n=65 | 20-24: 7.2 [3,10] n=54 | 25-29: 5.4 [2,9] n=47 | 30+: 6.1 [2,11] n=155 | 
+ 1 min left: 0-4: 5.8 [2,11] n=125 | 5-9: 6.4 [2,11] n=108 | 10-14: 4.1 [0,8] n=97 | 15-19: 3.6 [0,7] n=64 | 20-24: 3.2 [0,6] n=64 | 25-29: 2.2 [0,6] n=33 | 30+: 3.1 [0,6] n=154 | 

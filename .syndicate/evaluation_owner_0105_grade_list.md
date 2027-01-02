@@ -8,3 +8,16 @@
    Inputs checked present on the laptop: `book_quotes_heartbeat` for ncaab and wncaab through 12-23 (polls), `book_quotes` per-book rows with `book_updated_at`, `books_key` and `quote_age_seconds` in the ledger code. NOT yet checked by me: the ledger's model-mean and state-age field names W1 reads (their `college_price_anchor.py` reads them; I will run it unchanged and report if it errors).
 4. Owed reads: 01-12 NHL moneyline and NCAAB final; 01-20 G5 final; finals_unmatched counts after the next fleet load carrying PR 394.
 Rule for all of the above: an in-play price counts only if it is fresh (re-recorded within 20 s of the poll) or named in `books_key`; the quote log is change-only and a closed market can look open.
+
+## Graders on main for each 01-05 grade `[2026-12-27, coordinator check]`
+| grade | script | run |
+|---|---|---|
+| B1F | `scripts/live_edge_prereg_1222.py` | as registered (`--count-only` exists) |
+| S2F | `scripts/live_edge_prereg_1222_spread.py` (+ `live_edge_prereg_1224_spread_stateage.py`) | as registered |
+| G5 interim | `scripts/evaluation_feeds/forward_reads_0105.py --rule g5` | `--pull-from-fleet <dir> --start 2026-12-24 --end 2027-01-04`; `--count-only` reads no outcome |
+| NCAAB 30-120 s interim | same, `--rule q120` (NHL 01-12: `--rule nhl`) | same |
+| S2X, B1X, W1-DK | `scripts/evaluation_feeds/strategy_hunt/college_forward_0105.py` | `pull <dir>`, then `count` or `grade <dir>` |
+
+Built from the written rules before any counted game was read; tested only on 12-19..12-21 slates. Graded mode is refused before 2027-01-05 without `--allow-early`.
+Assumptions to state when reading: G5 KEEP's "leave-one-date-out OK on both" is read as the worst leave-one-date-out keeping the point estimate's sign on both statistics; the college script's interval is 95% (2.5/97.5) at seed 20270105, where the strategy script used 1.25/98.75; `finals_unmatched` for the G5/q120 read counts every event the ledger rows touch, so it is conservative.
+Run under `ulimit -v 1200000`, one job at a time.

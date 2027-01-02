@@ -1,0 +1,29 @@
+rate 4.2/min: bets 134
+5-minute marks                           bets   32 games   11 win 0.656 px  -104 return  +21.7% [-26.0, +62.4]
+shifted grid 1                           bets   30 games   11 win 0.567 px  -110 return   +4.7% [-46.9, +61.8]
+shifted grid 2                           bets   30 games   13 win 0.500 px  -111 return   -7.2% [-63.0, +59.5]
+shifted grid 3                           bets   42 games   15 win 0.738 px  -110 return  +38.5% [-12.4, +75.9]
+-- by week / lead / book / rate / time left (5-minute marks) --
+week 52                                  bets   28 games    9 win 0.714 px  -102 return  +32.5% [-17.5, +69.0]
+week 53                                  bets    4 games    2 (too few)
+margin 20-24                             bets    5 games    3 (too few)
+margin 25-29                             bets    8 games    4 (too few)
+margin 30-99                             bets   19 games    6 win 0.789 px  -108 return  +45.4% [-8.0, +76.7]
+book draftkings                          bets    7 games    7 win 1.000 px  -115 return  +87.9% [+82.5, +92.7]
+book fanduel                             bets    6 games    6 win 0.667 px  -115 return  +26.0% [-37.4, +89.3]
+book betmgm                              bets    4 games    4 (too few)
+book williamhill_us                      bets    0 games    0 (too few)
+book caesars                             bets    1 games    1 (too few)
+book betrivers                           bets    4 games    4 (too few)
+book bovada                              bets    4 games    4 (too few)
+book espnbet                             bets    0 games    0 (too few)
+book hardrockbet                         bets    0 games    0 (too few)
+book fanatics                            bets    6 games    6 win 0.333 px   -82 return  -38.4% [-100.0, +26.6]
+rate 4.2-4.8                             bets   31 games   11 win 0.677 px  -104 return  +25.7% [-22.5, +64.8]
+rate 4.8-5.5                             bets    1 games    1 (too few)
+rate 5.5-99                              bets    0 games    0 (too few)
+left 3:00-4:00                           bets    7 games    4 (too few)
+left 4:00-5:00                           bets    8 games    3 (too few)
+left 5:00-6:00                           bets    8 games    4 (too few)
+left 6:00-7:00                           bets    9 games    4 (too few)
+mean (final - executed line): -1.3125  line moved between decision and bet: 0.59375

@@ -1,0 +1,25 @@
+Signed miss = number minus final; + means the number ran HIGH (margin: home minus away). Price/line = consensus when we published.
+
+== total, by month ==
+  2026-11                            664g  ours-final  +1.77  line-final  +0.28  |ours| err 14.13 line 13.14  ours worse by +0.99
+  2026-12                            439g  ours-final  +0.32  line-final  -0.89  |ours| err 13.73 line 13.27  ours worse by +0.46
+  all                                1103g  ours-final  +1.19  line-final  -0.18  |ours| err 13.97 line 13.19  ours worse by +0.78
+
+== margin, by month ==
+  2026-11                            507g  ours-final  +0.50  line-final  +0.19  |ours| err 10.59 line  9.46  ours worse by +1.13
+  2026-12                            288g  ours-final  +0.93  line-final  +0.71  |ours| err  9.35 line  8.92  ours worse by +0.43
+  all                                795g  ours-final  +0.65  line-final  +0.38  |ours| err 10.14 line  9.26  ours worse by +0.88
+
+== home and road: who the line has as favorite (margin and total) ==
+  margin: home favorite              652g  ours-final  +0.24  line-final  +0.31  |ours| err 10.20 line  9.32  ours worse by +0.88
+  margin: road favorite              140g  ours-final  +2.53  line-final  +0.68  |ours| err  9.98 line  9.15  ours worse by +0.83
+  total: home favorite               912g  ours-final  +1.27  line-final  -0.11  |ours| err 14.26 line 13.40  ours worse by +0.85
+  total: road favorite               187g  ours-final  +0.68  line-final  -0.67  |ours| err 12.44 line 12.03  ours worse by +0.40
+
+== where we lean against the line ==
+  margin: we lean home               425g  ours-final  +4.08  line-final  +0.87  |ours| err  9.88 line  9.03  ours worse by +0.85
+  margin: we lean road               368g  ours-final  -3.30  line-final  -0.18  |ours| err 10.42 line  9.51  ours worse by +0.91
+  total: we are above the line       694g  ours-final  +4.09  line-final  -0.17  |ours| err 14.00 line 13.21  ours worse by +0.79
+  total: we are below the line       409g  ours-final  -3.74  line-final  -0.21  |ours| err 13.93 line 13.16  ours worse by +0.77
+
+(splits read here: months, 2 favorite sides x2 markets, 2 leans x2 markets; count them all as looked at)

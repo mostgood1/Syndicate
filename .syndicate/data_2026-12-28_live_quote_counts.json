@@ -1,0 +1,959 @@
+{
+ "nba": {
+  "days": 53,
+  "per_book": {
+   "spreads|full|betmgm": {
+    "games": 390,
+    "rows": 44713
+   },
+   "spreads|full|betrivers": {
+    "games": 390,
+    "rows": 58013
+   },
+   "spreads|full|bovada": {
+    "games": 390,
+    "rows": 35353
+   },
+   "spreads|full|draftkings": {
+    "games": 390,
+    "rows": 48970
+   },
+   "spreads|full|espnbet": {
+    "games": 389,
+    "rows": 45057
+   },
+   "spreads|full|fanatics": {
+    "games": 390,
+    "rows": 47259
+   },
+   "spreads|full|fanduel": {
+    "games": 390,
+    "rows": 58300
+   },
+   "spreads|full|hardrockbet": {
+    "games": 390,
+    "rows": 44754
+   },
+   "spreads|full|pinnacle": {
+    "games": 390,
+    "rows": 6453
+   },
+   "spreads|full|williamhill_us": {
+    "games": 390,
+    "rows": 45320
+   },
+   "spreads|h1|betmgm": {
+    "games": 379,
+    "rows": 9466
+   },
+   "spreads|h1|betrivers": {
+    "games": 390,
+    "rows": 11236
+   },
+   "spreads|h1|bovada": {
+    "games": 390,
+    "rows": 8580
+   },
+   "spreads|h1|draftkings": {
+    "games": 390,
+    "rows": 10939
+   },
+   "spreads|h1|espnbet": {
+    "games": 387,
+    "rows": 9971
+   },
+   "spreads|h1|fanduel": {
+    "games": 390,
+    "rows": 11526
+   },
+   "spreads|h1|hardrockbet": {
+    "games": 390,
+    "rows": 9730
+   },
+   "spreads|h1|pinnacle": {
+    "games": 388,
+    "rows": 2895
+   },
+   "spreads|h2|betrivers": {
+    "games": 388,
+    "rows": 14146
+   },
+   "spreads|h2|bovada": {
+    "games": 390,
+    "rows": 1804
+   },
+   "spreads|h2|draftkings": {
+    "games": 390,
+    "rows": 22539
+   },
+   "spreads|h2|fanduel": {
+    "games": 390,
+    "rows": 25123
+   },
+   "spreads|h2|hardrockbet": {
+    "games": 390,
+    "rows": 9577
+   },
+   "spreads|q1|betmgm": {
+    "games": 373,
+    "rows": 3397
+   },
+   "spreads|q1|betrivers": {
+    "games": 390,
+    "rows": 4968
+   },
+   "spreads|q1|bovada": {
+    "games": 390,
+    "rows": 3226
+   },
+   "spreads|q1|draftkings": {
+    "games": 390,
+    "rows": 4849
+   },
+   "spreads|q1|espnbet": {
+    "games": 388,
+    "rows": 3904
+   },
+   "spreads|q1|fanduel": {
+    "games": 390,
+    "rows": 5251
+   },
+   "spreads|q1|hardrockbet": {
+    "games": 389,
+    "rows": 3990
+   },
+   "spreads|q1|pinnacle": {
+    "games": 376,
+    "rows": 1515
+   },
+   "spreads|q2|betmgm": {
+    "games": 162,
+    "rows": 2022
+   },
+   "spreads|q2|betrivers": {
+    "games": 386,
+    "rows": 6744
+   },
+   "spreads|q2|bovada": {
+    "games": 390,
+    "rows": 7823
+   },
+   "spreads|q2|draftkings": {
+    "games": 390,
+    "rows": 10313
+   },
+   "spreads|q2|espnbet": {
+    "games": 358,
+    "rows": 7648
+   },
+   "spreads|q2|fanduel": {
+    "games": 390,
+    "rows": 11211
+   },
+   "spreads|q2|hardrockbet": {
+    "games": 390,
+    "rows": 4070
+   },
+   "spreads|q2|pinnacle": {
+    "games": 386,
+    "rows": 2852
+   },
+   "spreads|q3|betrivers": {
+    "games": 381,
+    "rows": 7661
+   },
+   "spreads|q3|bovada": {
+    "games": 390,
+    "rows": 8999
+   },
+   "spreads|q3|draftkings": {
+    "games": 390,
+    "rows": 15906
+   },
+   "spreads|q3|espnbet": {
+    "games": 384,
+    "rows": 12564
+   },
+   "spreads|q3|fanduel": {
+    "games": 390,
+    "rows": 17912
+   },
+   "spreads|q3|hardrockbet": {
+    "games": 390,
+    "rows": 13766
+   },
+   "spreads|q4|betrivers": {
+    "games": 383,
+    "rows": 6967
+   },
+   "spreads|q4|bovada": {
+    "games": 390,
+    "rows": 4741
+   },
+   "spreads|q4|draftkings": {
+    "games": 390,
+    "rows": 21900
+   },
+   "spreads|q4|fanduel": {
+    "games": 390,
+    "rows": 24467
+   },
+   "spreads|q4|hardrockbet": {
+    "games": 390,
+    "rows": 14031
+   },
+   "totals|full|betmgm": {
+    "games": 390,
+    "rows": 49143
+   },
+   "totals|full|betrivers": {
+    "games": 390,
+    "rows": 58071
+   },
+   "totals|full|bovada": {
+    "games": 390,
+    "rows": 35942
+   },
+   "totals|full|draftkings": {
+    "games": 390,
+    "rows": 48669
+   },
+   "totals|full|espnbet": {
+    "games": 389,
+    "rows": 42237
+   },
+   "totals|full|fanatics": {
+    "games": 390,
+    "rows": 47216
+   },
+   "totals|full|fanduel": {
+    "games": 390,
+    "rows": 58488
+   },
+   "totals|full|hardrockbet": {
+    "games": 390,
+    "rows": 43247
+   },
+   "totals|full|pinnacle": {
+    "games": 390,
+    "rows": 6409
+   },
+   "totals|full|williamhill_us": {
+    "games": 390,
+    "rows": 41819
+   },
+   "totals|h1|betmgm": {
+    "games": 382,
+    "rows": 9341
+   },
+   "totals|h1|betrivers": {
+    "games": 390,
+    "rows": 11278
+   },
+   "totals|h1|bovada": {
+    "games": 390,
+    "rows": 8659
+   },
+   "totals|h1|draftkings": {
+    "games": 390,
+    "rows": 10940
+   },
+   "totals|h1|espnbet": {
+    "games": 387,
+    "rows": 9517
+   },
+   "totals|h1|fanduel": {
+    "games": 390,
+    "rows": 11490
+   },
+   "totals|h1|hardrockbet": {
+    "games": 390,
+    "rows": 9697
+   },
+   "totals|h1|pinnacle": {
+    "games": 389,
+    "rows": 2953
+   },
+   "totals|h2|betrivers": {
+    "games": 388,
+    "rows": 13944
+   },
+   "totals|h2|bovada": {
+    "games": 389,
+    "rows": 2166
+   },
+   "totals|h2|draftkings": {
+    "games": 390,
+    "rows": 19774
+   },
+   "totals|h2|fanduel": {
+    "games": 390,
+    "rows": 23994
+   },
+   "totals|h2|hardrockbet": {
+    "games": 390,
+    "rows": 6357
+   },
+   "totals|q1|betmgm": {
+    "games": 382,
+    "rows": 3560
+   },
+   "totals|q1|betrivers": {
+    "games": 390,
+    "rows": 4986
+   },
+   "totals|q1|bovada": {
+    "games": 390,
+    "rows": 3292
+   },
+   "totals|q1|draftkings": {
+    "games": 390,
+    "rows": 4893
+   },
+   "totals|q1|espnbet": {
+    "games": 387,
+    "rows": 3934
+   },
+   "totals|q1|fanduel": {
+    "games": 389,
+    "rows": 5242
+   },
+   "totals|q1|hardrockbet": {
+    "games": 389,
+    "rows": 3947
+   },
+   "totals|q1|pinnacle": {
+    "games": 387,
+    "rows": 1628
+   },
+   "totals|q2|betmgm": {
+    "games": 166,
+    "rows": 2113
+   },
+   "totals|q2|betrivers": {
+    "games": 386,
+    "rows": 6684
+   },
+   "totals|q2|bovada": {
+    "games": 390,
+    "rows": 6648
+   },
+   "totals|q2|draftkings": {
+    "games": 390,
+    "rows": 9324
+   },
+   "totals|q2|espnbet": {
+    "games": 358,
+    "rows": 7032
+   },
+   "totals|q2|fanduel": {
+    "games": 390,
+    "rows": 10703
+   },
+   "totals|q2|hardrockbet": {
+    "games": 389,
+    "rows": 2963
+   },
+   "totals|q2|pinnacle": {
+    "games": 388,
+    "rows": 2870
+   },
+   "totals|q3|betmgm": {
+    "games": 166,
+    "rows": 2419
+   },
+   "totals|q3|betrivers": {
+    "games": 381,
+    "rows": 7591
+   },
+   "totals|q3|bovada": {
+    "games": 390,
+    "rows": 7630
+   },
+   "totals|q3|draftkings": {
+    "games": 390,
+    "rows": 14372
+   },
+   "totals|q3|espnbet": {
+    "games": 383,
+    "rows": 10843
+   },
+   "totals|q3|fanduel": {
+    "games": 390,
+    "rows": 17215
+   },
+   "totals|q3|hardrockbet": {
+    "games": 390,
+    "rows": 11507
+   },
+   "totals|q4|betrivers": {
+    "games": 383,
+    "rows": 6964
+   },
+   "totals|q4|bovada": {
+    "games": 390,
+    "rows": 4267
+   },
+   "totals|q4|draftkings": {
+    "games": 390,
+    "rows": 18465
+   },
+   "totals|q4|fanduel": {
+    "games": 390,
+    "rows": 22870
+   },
+   "totals|q4|hardrockbet": {
+    "games": 390,
+    "rows": 10951
+   }
+  },
+  "per_segment": {
+   "spreads|full": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|full": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "spreads|h1": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "spreads|h2": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "spreads|q1": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "spreads|q2": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "spreads|q3": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "spreads|q4": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|h1": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|h2": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|q1": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|q2": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|q4": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   },
+   "totals|q3": {
+    "games_any_book": 390,
+    "games_non_dk_only": 0,
+    "games_dk": 390,
+    "games_2plus_books": 390
+   }
+  }
+ },
+ "ncaab": {
+  "days": 54,
+  "per_book": {
+   "spreads|full_game|betmgm": {
+    "games": 4,
+    "rows": 94
+   },
+   "spreads|full_game|betonline.ag": {
+    "games": 3,
+    "rows": 10
+   },
+   "spreads|full_game|betrivers": {
+    "games": 4,
+    "rows": 106
+   },
+   "spreads|full_game|betus": {
+    "games": 1,
+    "rows": 2
+   },
+   "spreads|full_game|bovada": {
+    "games": 4,
+    "rows": 83
+   },
+   "spreads|full_game|caesars": {
+    "games": 4,
+    "rows": 68
+   },
+   "spreads|full_game|draftkings": {
+    "games": 4,
+    "rows": 135
+   },
+   "spreads|full_game|fanatics": {
+    "games": 4,
+    "rows": 90
+   },
+   "spreads|full_game|fanduel": {
+    "games": 4,
+    "rows": 157
+   },
+   "spreads|full_game|lowvig.ag": {
+    "games": 3,
+    "rows": 8
+   },
+   "spreads|full|betmgm": {
+    "games": 2022,
+    "rows": 208897
+   },
+   "spreads|full|betonline.ag": {
+    "games": 577,
+    "rows": 1488
+   },
+   "spreads|full|betrivers": {
+    "games": 2215,
+    "rows": 276143
+   },
+   "spreads|full|betus": {
+    "games": 184,
+    "rows": 434
+   },
+   "spreads|full|bovada": {
+    "games": 2216,
+    "rows": 128668
+   },
+   "spreads|full|caesars": {
+    "games": 2049,
+    "rows": 162345
+   },
+   "spreads|full|circa sports": {
+    "games": 195,
+    "rows": 440
+   },
+   "spreads|full|draftkings": {
+    "games": 2233,
+    "rows": 233652
+   },
+   "spreads|full|fanatics": {
+    "games": 2219,
+    "rows": 198207
+   },
+   "spreads|full|fanduel": {
+    "games": 2039,
+    "rows": 228608
+   },
+   "spreads|full|kalshi": {
+    "games": 2050,
+    "rows": 102782
+   },
+   "spreads|full|lowvig.ag": {
+    "games": 589,
+    "rows": 1482
+   },
+   "spreads|full|mybookie.ag": {
+    "games": 537,
+    "rows": 16912
+   },
+   "spreads|full|polymarket": {
+    "games": 514,
+    "rows": 11792
+   },
+   "spreads|h1|betmgm": {
+    "games": 1917,
+    "rows": 46407
+   },
+   "spreads|h1|betonline.ag": {
+    "games": 246,
+    "rows": 542
+   },
+   "spreads|h1|betrivers": {
+    "games": 1795,
+    "rows": 53588
+   },
+   "spreads|h1|betus": {
+    "games": 196,
+    "rows": 466
+   },
+   "spreads|h1|bovada": {
+    "games": 2157,
+    "rows": 41121
+   },
+   "spreads|h1|caesars": {
+    "games": 1298,
+    "rows": 27707
+   },
+   "spreads|h1|circa sports": {
+    "games": 29,
+    "rows": 62
+   },
+   "spreads|h1|draftkings": {
+    "games": 2221,
+    "rows": 51972
+   },
+   "spreads|h1|fanduel": {
+    "games": 1429,
+    "rows": 40568
+   },
+   "spreads|h2|betrivers": {
+    "games": 1,
+    "rows": 2
+   },
+   "spreads|h2|bovada": {
+    "games": 1235,
+    "rows": 4084
+   },
+   "spreads|h2|draftkings": {
+    "games": 2224,
+    "rows": 67735
+   },
+   "spreads|h2|fanduel": {
+    "games": 1438,
+    "rows": 86134
+   },
+   "totals|full_game|betmgm": {
+    "games": 4,
+    "rows": 116
+   },
+   "totals|full_game|betonline.ag": {
+    "games": 3,
+    "rows": 10
+   },
+   "totals|full_game|betrivers": {
+    "games": 4,
+    "rows": 107
+   },
+   "totals|full_game|betus": {
+    "games": 1,
+    "rows": 2
+   },
+   "totals|full_game|bovada": {
+    "games": 4,
+    "rows": 80
+   },
+   "totals|full_game|caesars": {
+    "games": 4,
+    "rows": 54
+   },
+   "totals|full_game|draftkings": {
+    "games": 4,
+    "rows": 126
+   },
+   "totals|full_game|fanatics": {
+    "games": 4,
+    "rows": 87
+   },
+   "totals|full_game|fanduel": {
+    "games": 4,
+    "rows": 151
+   },
+   "totals|full_game|lowvig.ag": {
+    "games": 3,
+    "rows": 8
+   },
+   "totals|full|betmgm": {
+    "games": 2146,
+    "rows": 226882
+   },
+   "totals|full|betonline.ag": {
+    "games": 319,
+    "rows": 742
+   },
+   "totals|full|betrivers": {
+    "games": 2215,
+    "rows": 272815
+   },
+   "totals|full|betus": {
+    "games": 124,
+    "rows": 280
+   },
+   "totals|full|bovada": {
+    "games": 2215,
+    "rows": 123970
+   },
+   "totals|full|caesars": {
+    "games": 2053,
+    "rows": 135334
+   },
+   "totals|full|circa sports": {
+    "games": 125,
+    "rows": 262
+   },
+   "totals|full|draftkings": {
+    "games": 2232,
+    "rows": 228833
+   },
+   "totals|full|fanatics": {
+    "games": 2217,
+    "rows": 196383
+   },
+   "totals|full|fanduel": {
+    "games": 2028,
+    "rows": 220663
+   },
+   "totals|full|kalshi": {
+    "games": 2038,
+    "rows": 184818
+   },
+   "totals|full|lowvig.ag": {
+    "games": 312,
+    "rows": 710
+   },
+   "totals|full|mybookie.ag": {
+    "games": 540,
+    "rows": 16564
+   },
+   "totals|full|polymarket": {
+    "games": 1966,
+    "rows": 89578
+   },
+   "totals|h1|betmgm": {
+    "games": 2016,
+    "rows": 43569
+   },
+   "totals|h1|betonline.ag": {
+    "games": 256,
+    "rows": 580
+   },
+   "totals|h1|betrivers": {
+    "games": 1794,
+    "rows": 54422
+   },
+   "totals|h1|betus": {
+    "games": 206,
+    "rows": 484
+   },
+   "totals|h1|bovada": {
+    "games": 2160,
+    "rows": 42377
+   },
+   "totals|h1|caesars": {
+    "games": 1424,
+    "rows": 31924
+   },
+   "totals|h1|circa sports": {
+    "games": 51,
+    "rows": 104
+   },
+   "totals|h1|draftkings": {
+    "games": 2220,
+    "rows": 52534
+   },
+   "totals|h1|fanduel": {
+    "games": 1433,
+    "rows": 43068
+   },
+   "totals|h2|betmgm": {
+    "games": 1172,
+    "rows": 30886
+   },
+   "totals|h2|betrivers": {
+    "games": 2,
+    "rows": 4
+   },
+   "totals|h2|bovada": {
+    "games": 1235,
+    "rows": 4534
+   },
+   "totals|h2|draftkings": {
+    "games": 2224,
+    "rows": 66826
+   },
+   "totals|h2|fanduel": {
+    "games": 1438,
+    "rows": 72030
+   }
+  },
+  "per_segment": {
+   "spreads|full_game": {
+    "games_any_book": 5,
+    "games_non_dk_only": 1,
+    "games_dk": 4,
+    "games_2plus_books": 4
+   },
+   "totals|full_game": {
+    "games_any_book": 5,
+    "games_non_dk_only": 1,
+    "games_dk": 4,
+    "games_2plus_books": 4
+   },
+   "spreads|full": {
+    "games_any_book": 2234,
+    "games_non_dk_only": 1,
+    "games_dk": 2233,
+    "games_2plus_books": 2232
+   },
+   "totals|full": {
+    "games_any_book": 2234,
+    "games_non_dk_only": 2,
+    "games_dk": 2232,
+    "games_2plus_books": 2231
+   },
+   "spreads|h2": {
+    "games_any_book": 2228,
+    "games_non_dk_only": 4,
+    "games_dk": 2224,
+    "games_2plus_books": 1765
+   },
+   "totals|h2": {
+    "games_any_book": 2228,
+    "games_non_dk_only": 4,
+    "games_dk": 2224,
+    "games_2plus_books": 2067
+   },
+   "spreads|h1": {
+    "games_any_book": 2228,
+    "games_non_dk_only": 7,
+    "games_dk": 2221,
+    "games_2plus_books": 2227
+   },
+   "totals|h1": {
+    "games_any_book": 2228,
+    "games_non_dk_only": 8,
+    "games_dk": 2220,
+    "games_2plus_books": 2226
+   }
+  }
+ },
+ "wncaab": {
+  "days": 54,
+  "per_book": {
+   "spreads|full|betmgm": {
+    "games": 111,
+    "rows": 5186
+   },
+   "spreads|full|betonline.ag": {
+    "games": 22,
+    "rows": 48
+   },
+   "spreads|full|betrivers": {
+    "games": 588,
+    "rows": 62953
+   },
+   "spreads|full|bovada": {
+    "games": 283,
+    "rows": 18784
+   },
+   "spreads|full|caesars": {
+    "games": 116,
+    "rows": 7105
+   },
+   "spreads|full|circa sports": {
+    "games": 3,
+    "rows": 6
+   },
+   "spreads|full|draftkings": {
+    "games": 326,
+    "rows": 31706
+   },
+   "spreads|full|fanduel": {
+    "games": 314,
+    "rows": 29587
+   },
+   "spreads|full|kalshi": {
+    "games": 433,
+    "rows": 3540
+   },
+   "spreads|full|lowvig.ag": {
+    "games": 21,
+    "rows": 46
+   },
+   "spreads|full|polymarket": {
+    "games": 72,
+    "rows": 193
+   },
+   "totals|full|betmgm": {
+    "games": 599,
+    "rows": 56340
+   },
+   "totals|full|betonline.ag": {
+    "games": 13,
+    "rows": 26
+   },
+   "totals|full|betrivers": {
+    "games": 586,
+    "rows": 60639
+   },
+   "totals|full|bovada": {
+    "games": 283,
+    "rows": 18508
+   },
+   "totals|full|caesars": {
+    "games": 108,
+    "rows": 5502
+   },
+   "totals|full|circa sports": {
+    "games": 2,
+    "rows": 4
+   },
+   "totals|full|draftkings": {
+    "games": 323,
+    "rows": 29478
+   },
+   "totals|full|fanduel": {
+    "games": 309,
+    "rows": 30888
+   },
+   "totals|full|kalshi": {
+    "games": 662,
+    "rows": 13917
+   },
+   "totals|full|lowvig.ag": {
+    "games": 15,
+    "rows": 30
+   },
+   "totals|full|polymarket": {
+    "games": 530,
+    "rows": 11761
+   }
+  },
+  "per_segment": {
+   "spreads|full": {
+    "games_any_book": 755,
+    "games_non_dk_only": 429,
+    "games_dk": 326,
+    "games_2plus_books": 597
+   },
+   "totals|full": {
+    "games_any_book": 859,
+    "games_non_dk_only": 536,
+    "games_dk": 323,
+    "games_2plus_books": 780
+   }
+  }
+ }
+}

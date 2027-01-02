@@ -1,0 +1,9 @@
+NHL totals, our side at Fanatics, price when we published, 255 games 10-15..12-13 (12-14+ closed), stamped cheat-sheet totals.
+Splits looked at: 13 (over/under, 4 rest groups, 3 gap bands, 2 lines). None clears zero with a positive return; a bet losing more than the vig is not an edge.
+all 255 bets won 123 return -11.4% [-20.8,-2.4]; over 85 -4.3% [-21.4,+12.5]; under 170 (78 won) -15.0% [-27.1,-4.0]
+rest: neither on back-to-back 203 -6.6% [-18.0,+3.8]; road team on b2b 33 -22.6% [-45.5,+4.0]; both b2b 13 -45.0% [-85.6,-3.9]; home b2b 6 too few
+our gap under 0.3 goals 120 bets -25.5% [-38.4,-10.7]; 0.3-0.6 117 +1.5% [-13.6,+15.8]; 0.6+ 18 -1.5% [-40.2,+28.9]
+line 5.5 60 bets +5.1% [-13.6,+23.5]; line 6.5 195 bets -16.5% [-27.3,-6.2]
+Accuracy: our total miss 1.88 goals vs line 1.90 (-0.02 [-0.06,+0.02]); info slope +0.92 [+0.26,+1.58] (255 g).
+Weakest spots by points x games: all within +-0.06 goals of the line; none meaningful.
+Moneyline (separate file data_2027-01-01_nhl_moneyline_split.txt): 50-100 -30.6%, grading verified against ESPN on all 150 games.

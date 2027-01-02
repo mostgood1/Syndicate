@@ -1,0 +1,48 @@
+WOMEN'S, lead 20+ AND our number >=3 under the line, under at 45 s (fresh <=120 s). 146 games. split date 2026-12-05
+all (middle book)                                    bets  762 games  140  +28.97% [ +13.59, +43.42]
+ours >=5 under                                       bets  394 games   99  +34.39% [ +15.06, +50.96]
+ours 3-5 under                                       bets  368 games  128  +23.17% [  +6.53, +38.56]
+-- by lead band
+lead 20-24                                           bets  241 games   89  +31.64% [ +13.33, +47.71]
+lead 25-29                                           bets  184 games   82  +28.46% [  +7.27, +48.69]
+lead 30+                                             bets  337 games   81  +27.35% [  +6.05, +46.22]
+-- by stage / 5-min block of time left
+first half                                           bets  257 games   83  +29.27% [  +9.00, +48.20]
+third quarter                                        bets  408 games  121  +28.05% [ +12.20, +42.83]
+fourth quarter                                       bets   97 games   60  +32.07% [ +10.21, +52.08]
+0-5 min left                                         bets   16 games   13  +64.19% [ +25.99, +89.48]
+5-10 min left                                        bets   64 games   44  +35.89% [  +8.11, +59.15]
+10-15 min left                                       bets  199 games   92  +25.94% [  +6.61, +43.03]
+15-20 min left                                       bets  179 games   88  +22.79% [  +1.69, +42.01]
+20-25 min left                                       bets  213 games   83  +29.96% [  +9.56, +49.05]
+25-30 min left                                       bets   73 games   36  +42.02% [ +12.71, +65.91]
+30-35 min left                                       bets   18 games   15   +3.50% [ -42.29, +47.14]
+35-40 min left                                       too few (0)
+more than 6:00 left                                  bets  731 games  134  +27.57% [ +11.26, +42.44]
+6:00 or less left                                    bets   31 games   26  +62.08% [ +37.35, +81.73]
+-- by named book (own line/price, fresh)
+betmgm                                               bets  601 games  113  +22.92% [  +4.61, +39.85]
+betrivers                                            bets  711 games  129  +22.47% [  +7.64, +36.99]
+draftkings                                           bets  611 games  108  +39.79% [ +23.59, +54.74]
+fanduel                                              bets  565 games  106  +24.11% [  +5.11, +41.27]
+bovada                                               bets  253 games   56   +7.92% [ -17.74, +33.55]
+caesars                                              bets   63 games   17   -5.22% [ -38.64, +33.32]
+-- stale-line / robustness
+quote seen after the reading                         bets  421 games  124  +28.01% [ +12.92, +42.32]
+quote age <=60 s                                     bets  559 games  130  +28.22% [ +12.72, +42.41]
+first part                                           bets  391 games   73  +30.67% [  +8.48, +50.62]
+LATER part                                           bets  371 games   67  +27.18% [  +7.32, +46.51]
+LATER part, seen after reading                       bets  201 games   62  +23.22% [  -1.13, +43.68]
+LATER part, biggest 5% wins removed (13)             bets  358 games   66  +24.57% [  +3.69, +43.57]
+ALL, biggest 5% wins removed (26)                    bets  736 games  139  +26.55% [ +10.91, +40.99]
+-- one bet per game (first qualifying reading only)
+first qualifying reading per game                    bets  123 games  123  +22.27% [  +6.95, +37.48]
+first qualifying reading, seen after                 bets   73 games   73  +21.78% [  +2.01, +41.93]
+first qualifying, LATER part                         bets   58 games   58  +25.68% [  +2.70, +47.79]
+
+MEN'S, lead 20+, more than 6:00 left
+any gap                                              bets 4257 games  607   -1.85% [  -9.34,  +6.01]
+ours >=3 under                                       bets  913 games  261   -6.66% [ -20.78,  +8.43]
+ours >=5 under                                       bets  284 games   91  -15.53% [ -38.07,  +8.81]
+BetMGM only, any gap                                 bets 3751 games  587   +5.73% [  -1.93, +13.34]
+BetMGM only, ours >=3 under                          bets  777 games  240   +1.39% [ -13.03, +16.04]

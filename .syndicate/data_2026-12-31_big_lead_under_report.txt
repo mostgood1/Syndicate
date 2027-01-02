@@ -1,0 +1,203 @@
+
+############ WOMEN'S full game: 298 games with a 10+ lead; first part < 2026-12-05, later >= 2026-12-05. UNDER at the middle book, +45 s, flat unit
+--- A. lead band x what our number says (fresh quotes <=120 s)
+lead 10-14 | any gap                                 bets 1090 games  257   +1.32% [ -11.11, +12.90]
+lead 10-14 | ours >=3 under line                     bets  362 games  148  +15.88% [  -0.90, +31.73]
+lead 10-14 | ours <3 under (not needed)              bets  728 games  198   -5.91% [ -19.77,  +7.70]
+lead 10-14 | ours at/over the line                   bets  269 games  114  -11.49% [ -31.37,  +6.12]
+lead 15-19 | any gap                                 bets  719 games  209   -2.37% [ -14.64, +10.33]
+lead 15-19 | ours >=3 under line                     bets  297 games  122  +15.63% [  -1.81, +32.01]
+lead 15-19 | ours <3 under (not needed)              bets  422 games  152  -15.03% [ -30.53,  +0.26]
+lead 15-19 | ours at/over the line                   bets  133 games   69  -37.16% [ -58.38, -12.60]
+lead 20-24 | any gap                                 bets  510 games  150  +18.36% [  +3.81, +33.54]
+lead 20-24 | ours >=3 under line                     bets  241 games   89  +31.64% [ +15.42, +48.22]
+lead 20-24 | ours <3 under (not needed)              bets  269 games   98   +6.47% [ -12.63, +24.82]
+lead 20-24 | ours at/over the line                   bets   91 games   45   +0.11% [ -27.95, +28.15]
+lead 25-29 | any gap                                 bets  385 games  135   +4.88% [ -13.63, +21.60]
+lead 25-29 | ours >=3 under line                     bets  184 games   82  +28.46% [  +5.67, +48.29]
+lead 25-29 | ours <3 under (not needed)              bets  201 games   89  -16.70% [ -37.76,  +5.90]
+lead 25-29 | ours at/over the line                   bets   62 games   37  -31.31% [ -61.08,  +0.85]
+lead 30+ | any gap                                   bets 1010 games  122  +12.64% [  -2.80, +27.92]
+lead 30+ | ours >=3 under line                       bets  337 games   81  +27.35% [  +5.78, +46.06]
+lead 30+ | ours <3 under (not needed)                bets  673 games  117   +5.28% [ -11.86, +22.00]
+lead 30+ | ours at/over the line                     bets  180 games   69   -7.89% [ -30.74, +16.51]
+--- B. lead 20+ by stage and 5-minute blocks of time left (any gap, fresh)
+first half                                           bets  398 games  100  +18.38% [  -1.59, +37.23]
+third quarter                                        bets  792 games  157  +13.09% [  -1.97, +27.99]
+fourth quarter                                       bets  715 games  162   +8.85% [  -4.39, +22.30]
+0-5 min left                                         bets  219 games  125   +7.40% [ -11.15, +25.59]
+5-10 min left                                        bets  400 games  146  +13.56% [  -1.76, +27.86]
+10-15 min left                                       bets  544 games  149   +7.38% [  -7.17, +23.06]
+15-20 min left                                       bets  279 games  118  +12.79% [  -5.56, +29.84]
+20-25 min left                                       bets  309 games  100  +20.85% [  +0.99, +39.08]
+25-30 min left                                       bets  114 games   51  +21.62% [  -5.45, +45.36]
+30-35 min left                                       bets   39 games   21  +14.64% [ -28.34, +55.50]
+35-40 min left                                       too few (1)
+more than 6:00 left (any gap)                        bets 1602 games  176  +13.18% [  -1.06, +26.61]
+more than 6:00 left, ours >=3 under                  bets  731 games  134  +27.57% [ +12.69, +41.43]
+--- C. lead 20+ under, by named book (own line/price, fresh) and seen-after
+betmgm                                               bets 1591 games  158  +10.33% [  -3.20, +23.96]
+betrivers                                            bets 1788 games  172  +11.26% [  -2.45, +24.34]
+draftkings                                           bets 1432 games  135  +21.78% [  +7.87, +35.17]
+fanduel                                              bets 1453 games  132   +5.19% [  -9.72, +19.28]
+bovada                                               bets  686 games   81   -7.60% [ -26.72, +11.43]
+caesars                                              bets  158 games   29  -34.97% [ -57.05,  -9.30]
+fanatics                                             too few (0)
+espnbet                                              too few (0)
+hardrockbet                                          too few (0)
+middle book, quote seen after reading                bets  988 games  166  +12.75% [  -0.85, +26.24]
+--- D. first part vs later part (lead 20+)
+first part | any gap                                 bets 1055 games   93  +14.46% [  -4.03, +31.93]
+LATER part | any gap                                 bets  850 games   91  +10.30% [  -6.67, +28.08]
+first part | ours >=3 under                          bets  391 games   73  +30.67% [  +8.10, +50.28]
+LATER part | ours >=3 under                          bets  371 games   67  +27.18% [  +5.81, +46.02]
+first part | ours <3 under                           bets  664 games   87   +4.91% [ -15.51, +24.21]
+LATER part | ours <3 under                           bets  479 games   86   -2.77% [ -23.54, +17.66]
+LATER part | any gap | quote seen after reading      bets  437 games   80  +13.75% [  -4.96, +30.69]
+LATER part | any gap | biggest 5% of wins removed (25) bets  825 games   90   +7.57% [ -10.21, +25.14]
+--- E. why: the line vs what happened after the reading (lead 20+ readings, one row per reading)
+x>20: final minus the line (points)                  bets  477 games  103   -3.16pt [  -5.74,  -0.34] | rest-of-game pace: line assumes 3.61/min, actual 3.48/min -> -3.7%
+10<x<=20: final minus the line (points)              bets 1047 games  159   -2.21pt [  -3.83,  -0.73] | rest-of-game pace: line assumes 3.63/min, actual 3.48/min -> -4.0%
+6<x<=10: final minus the line (points)               bets  538 games  155   -1.61pt [  -2.74,  -0.46] | rest-of-game pace: line assumes 3.54/min, actual 3.35/min -> -5.4%
+x<=6: final minus the line (points)                  bets  478 games  160   -0.90pt [  -1.79,  -0.04] | rest-of-game pace: line assumes 3.57/min, actual 3.35/min -> -6.3%
+lead 10-14, >6 min left: final minus the line        bets 1255 games  263   -0.91pt [  -2.47,  +0.63]
+lead 15-19, >6 min left: final minus the line        bets  805 games  207   -0.61pt [  -2.12,  +0.88]
+lead 20-24, >6 min left: final minus the line        bets  597 games  155   -2.64pt [  -4.22,  -1.02]
+lead 25-29, >6 min left: final minus the line        bets  441 games  132   -1.14pt [  -3.01,  +0.86]
+lead 30-98, >6 min left: final minus the line        bets 1024 games  116   -2.54pt [  -4.57,  -0.54]
+
+############ MEN'S full game: 1638 games with a 10+ lead; first part < 2026-12-01, later >= 2026-12-01. UNDER at the middle book, +45 s, flat unit
+--- A. lead band x what our number says (fresh quotes <=120 s)
+lead 10-14 | any gap                                 bets 7731 games 1518   -6.98% [ -11.90,  -2.16]
+lead 10-14 | ours >=3 under line                     bets 1638 games  636   -6.18% [ -14.83,  +2.27]
+lead 10-14 | ours <3 under (not needed)              bets 6093 games 1388   -7.20% [ -12.14,  -1.86]
+lead 10-14 | ours at/over the line                   bets 2860 games  929   -7.25% [ -13.95,  -0.65]
+lead 15-19 | any gap                                 bets 4333 games 1022   -2.45% [  -8.42,  +3.87]
+lead 15-19 | ours >=3 under line                     bets  942 games  394   +1.36% [  -9.18, +11.86]
+lead 15-19 | ours <3 under (not needed)              bets 3391 games  911   -3.51% [ -10.34,  +3.29]
+lead 15-19 | ours at/over the line                   bets 1434 games  566   -4.46% [ -13.14,  +5.08]
+lead 20-24 | any gap                                 bets 2536 games  639   -1.66% [  -9.52,  +5.81]
+lead 20-24 | ours >=3 under line                     bets  517 games  222   -6.70% [ -21.29,  +7.53]
+lead 20-24 | ours <3 under (not needed)              bets 2019 games  587   -0.37% [  -8.24,  +7.46]
+lead 20-24 | ours at/over the line                   bets  825 games  345   -4.53% [ -15.59,  +7.27]
+lead 25-29 | any gap                                 bets 1313 games  400   +3.00% [  -6.71, +12.85]
+lead 25-29 | ours >=3 under line                     bets  236 games  112   +0.38% [ -22.62, +21.64]
+lead 25-29 | ours <3 under (not needed)              bets 1077 games  372   +3.57% [  -6.03, +13.18]
+lead 25-29 | ours at/over the line                   bets  435 games  205   -0.03% [ -13.85, +13.70]
+lead 30+ | any gap                                   bets 2071 games  292  +10.66% [  +1.77, +20.12]
+lead 30+ | ours >=3 under line                       bets  293 games  113   +8.93% [  -9.41, +26.92]
+lead 30+ | ours <3 under (not needed)                bets 1778 games  287  +10.94% [  +1.38, +20.96]
+lead 30+ | ours at/over the line                     bets  655 games  204   +0.41% [ -12.79, +13.75]
+--- B. lead 20+ by stage and 5-minute blocks of time left (any gap, fresh)
+first half                                           bets  768 games  233  -10.34% [ -24.47,  +4.19]
+third quarter                                        bets 2268 games  486   -1.66% [ -10.40,  +6.79]
+fourth quarter                                       bets 2884 games  591  +11.62% [  +4.89, +18.05]
+0-5 min left                                         bets 1378 games  519  +18.79% [ +11.33, +26.11]
+5-10 min left                                        bets 1499 games  487   +5.29% [  -2.22, +12.75]
+10-15 min left                                       bets 1284 games  443   +1.50% [  -7.52,  +9.99]
+15-20 min left                                       bets  789 games  324   -4.03% [ -15.66,  +7.17]
+20-25 min left                                       bets  725 games  241  -10.94% [ -24.04,  +2.11]
+25-30 min left                                       bets  203 games   95  -16.24% [ -37.36,  +5.07]
+30-35 min left                                       bets   42 games   22  +11.40% [ -31.98, +47.75]
+35-40 min left                                       too few (0)
+more than 6:00 left (any gap)                        bets 4257 games  607   -1.85% [  -9.33,  +6.14]
+more than 6:00 left, ours >=3 under                  bets  913 games  261   -6.66% [ -20.97,  +8.70]
+--- C. lead 20+ under, by named book (own line/price, fresh) and seen-after
+betmgm                                               bets 5531 games  691  +15.95% [  +9.77, +21.66]
+betrivers                                            bets 5601 games  669   +2.50% [  -4.24,  +8.98]
+draftkings                                           bets 5609 games  686   +2.26% [  -4.58,  +8.38]
+fanduel                                              bets 5471 games  644   +3.36% [  -3.61, +10.49]
+bovada                                               bets 4006 games  623   +2.45% [  -4.34,  +9.41]
+caesars                                              bets 3431 games  553   -1.40% [  -9.59,  +6.11]
+fanatics                                             bets 4932 games  671   +2.37% [  -4.43,  +9.48]
+espnbet                                              too few (0)
+hardrockbet                                          too few (0)
+middle book, quote seen after reading                bets 2981 games  625   +5.73% [  -1.31, +12.48]
+--- D. first part vs later part (lead 20+)
+first part | any gap                                 bets 2872 games  327   +2.84% [  -6.67, +12.10]
+LATER part | any gap                                 bets 3048 games  373   +4.48% [  -5.08, +14.15]
+first part | ours >=3 under                          bets  527 games  151   +4.97% [ -11.93, +21.87]
+LATER part | ours >=3 under                          bets  519 games  161   -6.50% [ -25.58, +13.02]
+first part | ours <3 under                           bets 2345 games  316   +2.36% [  -7.52, +12.52]
+LATER part | ours <3 under                           bets 2529 games  359   +6.73% [  -2.88, +15.75]
+LATER part | any gap | quote seen after reading      bets 1594 games  331   +6.95% [  -3.37, +16.82]
+LATER part | any gap | biggest 5% of wins removed (85) bets 2963 games  367   +1.57% [  -7.83, +10.68]
+--- E. why: the line vs what happened after the reading (lead 20+ readings, one row per reading)
+x>20: final minus the line (points)                  bets  996 games  243   -0.24pt [  -2.12,  +1.60] | rest-of-game pace: line assumes 3.97/min, actual 3.96/min -> -0.2%
+10<x<=20: final minus the line (points)              bets 3079 games  502   -1.01pt [  -1.94,  -0.04] | rest-of-game pace: line assumes 4.01/min, actual 3.94/min -> -1.7%
+6<x<=10: final minus the line (points)               bets 1541 games  476   -1.07pt [  -1.70,  -0.41] | rest-of-game pace: line assumes 4.07/min, actual 3.93/min -> -3.4%
+x<=6: final minus the line (points)                  bets 2404 games  580   -1.19pt [  -1.55,  -0.81] | rest-of-game pace: line assumes 4.09/min, actual 3.56/min -> -13.1%
+lead 10-14, >6 min left: final minus the line        bets 8740 games 1491   +0.49pt [  -0.23,  +1.20]
+lead 15-19, >6 min left: final minus the line        bets 4759 games  977   -0.01pt [  -0.82,  +0.78]
+lead 20-24, >6 min left: final minus the line        bets 2627 games  577   -0.49pt [  -1.55,  +0.56]
+lead 25-29, >6 min left: final minus the line        bets 1287 games  335   -0.85pt [  -2.02,  +0.25]
+lead 30-98, >6 min left: final minus the line        bets 1702 games  226   -1.53pt [  -2.88,  -0.19]
+
+############ NBA full game: 136 games with a 10+ lead; first part < 2026-12-20, later >= 2026-12-20. UNDER at the middle book, +45 s, flat unit
+--- A. lead band x what our number says (fresh quotes <=120 s)
+lead 10-14 | any gap                                 bets  898 games  132   -1.30% [ -16.84, +13.74]
+lead 10-14 | ours >=3 under line                     bets  108 games   48   -8.67% [ -38.21, +20.60]
+lead 10-14 | ours <3 under (not needed)              bets  790 games  128   -0.29% [ -16.43, +15.31]
+lead 10-14 | ours at/over the line                   bets  491 games  110   +3.82% [ -14.96, +22.34]
+lead 15-19 | any gap                                 bets  501 games   93  -10.32% [ -30.47,  +9.09]
+lead 15-19 | ours >=3 under line                     bets  105 games   31   -4.04% [ -43.51, +40.22]
+lead 15-19 | ours <3 under (not needed)              bets  396 games   89  -11.99% [ -33.15,  +9.25]
+lead 15-19 | ours at/over the line                   bets  234 games   74   -7.04% [ -29.80, +15.90]
+lead 20-24 | any gap                                 bets  270 games   52  -20.44% [ -48.77,  +5.66]
+lead 20-24 | ours >=3 under line                     bets   36 games   16  -69.66% [ -90.85, -19.34]
+lead 20-24 | ours <3 under (not needed)              bets  234 games   48  -12.87% [ -42.94, +14.86]
+lead 20-24 | ours at/over the line                   bets  123 games   34  -19.73% [ -54.29, +13.55]
+lead 25-29 | any gap                                 bets  128 games   27  -22.97% [ -58.68, +14.41]
+lead 25-29 | ours >=3 under line                     bets   28 games   11   -7.70% [ -67.79, +43.44]
+lead 25-29 | ours <3 under (not needed)              bets  100 games   25  -27.25% [ -61.57, +11.30]
+lead 25-29 | ours at/over the line                   bets   50 games   21   -7.88% [ -50.30, +34.77]
+lead 30+ | any gap                                   bets  142 games   16  -61.24% [ -82.63, -37.06]
+lead 30+ | ours >=3 under line                       bets   19 games    8  -62.01% [-100.00,  +9.13]
+lead 30+ | ours <3 under (not needed)                bets  123 games   16  -61.12% [ -81.05, -36.64]
+lead 30+ | ours at/over the line                     bets   79 games   14  -65.84% [ -83.53, -36.96]
+--- B. lead 20+ by stage and 5-minute blocks of time left (any gap, fresh)
+first half                                           bets   73 games   20  -12.23% [ -67.36, +31.25]
+third quarter                                        bets  215 games   36  -30.23% [ -59.27,  +4.14]
+fourth quarter                                       bets  252 games   40  -38.74% [ -59.15, -18.24]
+0-5 min left                                         bets   96 games   33  -36.71% [ -58.10, -13.66]
+5-10 min left                                        bets  106 games   35  -43.29% [ -66.84, -16.32]
+10-15 min left                                       bets  100 games   31  -36.93% [ -68.13,  -1.94]
+15-20 min left                                       bets   79 games   29  -17.91% [ -54.37, +18.58]
+20-25 min left                                       bets   91 games   23  -34.71% [ -71.69,  +5.11]
+25-30 min left                                       bets   33 games   16  -21.22% [ -69.16, +25.54]
+30-35 min left                                       bets   22 games   11   -4.24% [ -81.07, +55.15]
+35-40 min left                                       too few (13)
+40-45 min left                                       too few (0)
+45-50 min left                                       too few (0)
+more than 6:00 left (any gap)                        bets  420 games   49  -31.26% [ -58.51,  -3.31]
+more than 6:00 left, ours >=3 under                  bets   80 games   23  -49.67% [ -82.63,  -5.49]
+--- C. lead 20+ under, by named book (own line/price, fresh) and seen-after
+betmgm                                               bets  500 games   53  -25.91% [ -48.49,  -3.15]
+betrivers                                            bets  543 games   53  -26.46% [ -49.10,  -3.01]
+draftkings                                           bets  507 games   53  -30.43% [ -52.46,  -5.51]
+fanduel                                              bets  549 games   54  -30.58% [ -52.79,  -6.31]
+bovada                                               bets  376 games   52  -31.45% [ -56.14,  -3.39]
+caesars                                              too few (0)
+fanatics                                             bets  528 games   53  -32.27% [ -53.52,  -9.64]
+espnbet                                              bets  450 games   53  -28.58% [ -51.25,  -3.94]
+hardrockbet                                          bets  432 games   53  -40.63% [ -59.99, -18.79]
+middle book, quote seen after reading                bets  285 games   46  -35.81% [ -56.99, -10.65]
+--- D. first part vs later part (lead 20+)
+first part | any gap                                 bets  224 games   24  -37.66% [ -69.05,  -2.91]
+LATER part | any gap                                 bets  316 games   29  -27.59% [ -58.05,  +7.08]
+first part | ours >=3 under                          bets   44 games   12  -49.66% [-100.00,  +9.81]
+LATER part | ours >=3 under                          bets   39 games   13  -44.01% [ -80.65, +27.66]
+first part | ours <3 under                           bets  180 games   23  -34.73% [ -66.81,  -2.54]
+LATER part | ours <3 under                           bets  277 games   27  -25.28% [ -57.56, +11.92]
+LATER part | any gap | quote seen after reading      bets  180 games   24  -33.68% [ -61.55,  +2.59]
+LATER part | any gap | biggest 5% of wins removed (6) bets  310 games   29  -30.35% [ -59.98,  +5.26]
+--- E. why: the line vs what happened after the reading (lead 20+ readings, one row per reading)
+x>20: final minus the line (points)                  bets  212 games   30   +3.62pt [  -1.66,  +9.06] | rest-of-game pace: line assumes 4.63/min, actual 4.79/min -> +3.3%
+10<x<=20: final minus the line (points)              bets  195 games   38   +1.52pt [  -1.71,  +4.77] | rest-of-game pace: line assumes 4.62/min, actual 4.72/min -> +2.2%
+6<x<=10: final minus the line (points)               bets   94 games   31   +1.76pt [  +0.31,  +3.14] | rest-of-game pace: line assumes 4.57/min, actual 4.80/min -> +5.1%
+x<=6: final minus the line (points)                  bets  127 games   34   +0.94pt [  -0.12,  +1.97] | rest-of-game pace: line assumes 4.32/min, actual 4.60/min -> +6.6%
+lead 10-14, >6 min left: final minus the line        bets  944 games  130   -1.31pt [  -3.40,  +0.72]
+lead 15-19, >6 min left: final minus the line        bets  557 games   91   +0.58pt [  -2.01,  +3.24]
+lead 20-24, >6 min left: final minus the line        bets  258 games   48   +1.21pt [  -2.66,  +5.23]
+lead 25-29, >6 min left: final minus the line        bets  118 games   23   +1.26pt [  -2.17,  +4.50]
+lead 30-98, >6 min left: final minus the line        bets  125 games   15   +6.13pt [  +3.09,  +9.40]

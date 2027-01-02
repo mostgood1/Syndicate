@@ -1,0 +1,8 @@
+# Pre-registration: the big-lead under, with and without our number (2026-12-31)
+
+Written before the no-gap table was read. A first cut (gap >= 3 only, women's lead 20+ under +28% to +32%, men's lead 20+ before Q4 about -9%) was already seen when this was written, so everything below is "seen data" until a forward test says otherwise.
+
+**Population.** Full-game live readings with a lead of 10+ (same reading rules as the minute study), women's (before 12-22 only: held-back slates), men's, NBA (from 12-08). The under at the middle book (nearest the others' median) at reading + 45 s; per named book at its own line/price. Fresh = quote <= 120 s old; also "seen after" = quote captured after the reading. Flat 1 unit, push void. Game-clustered bootstrap, 2,000 draws, seed 20261231.
+**Questions, fixed.** (1) Lead bands 10-14, 15-19, 20-24, 25-29, 30+. (2) Does our number add anything? Compare lead 20+ unders when our number is >= 3 under the line against when it is not (gap > -3), and against our number at or over the line. (3) By stage (first half, third quarter, fourth quarter) and by 5-minute blocks of time left. (4) By named book. (5) Rule found on the FIRST part of the season (games before the median date), read once on the later part. (6) Why: points scored after the reading against what the line assumed (final minus line, and the line's implied points-per-minute for the rest of the game against the actual), by lead band and time left.
+**Pass for a registered rule.** Later part >= +3% with 95% lower bound > 0, on quotes seen after the reading as well, and still positive with the biggest 5% of wins removed.
+Men's full game before the 6:00 mark is read the same way.

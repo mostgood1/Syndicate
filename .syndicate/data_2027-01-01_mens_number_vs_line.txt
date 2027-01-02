@@ -1,0 +1,19 @@
+Men's full game live readings (fresh <=90 s), all readings; gap = ours - line; err = number - final
+>30 min left   |gap|>=5: readings 3151 games 994; ours closer to final 0.395; mean err ours +0.61 [-0.60,+2.08] (gap>0 n=1950 err +6.80; gap<0 n=1201 err -9.44); RMSE ours 17.91 line 15.70
+20-30          |gap|>=5: readings 2652 games 827; ours closer to final 0.373; mean err ours +0.04 [-1.10,+1.44] (gap>0 n=1505 err +6.32; gap<0 n=1147 err -8.20); RMSE ours 15.08 line 12.90
+10-20          |gap|>=5: readings 906 games 428; ours closer to final 0.435; mean err ours -1.56 [-3.02,-0.10] (gap>0 n=368 err +4.17; gap<0 n=538 err -5.48); RMSE ours 11.82 line 10.56
+5-10           |gap|>=5: readings 174 games 127; ours closer to final 0.483; mean err ours -2.91 [-4.98,-1.07] (gap>0 n=16 err +5.73; gap<0 n=158 err -3.79); RMSE ours 10.48 line 9.04
+<5             |gap|>=5: readings 226 games 198; ours closer to final 0.637; mean err ours -2.20 [-3.45,-1.17] (gap>0 n=62 err -0.67; gap<0 n=164 err -2.77); RMSE ours 8.72 line 9.51
+
+Weight on the gap by clock: final - line = a + w*gap  (w=1 means our number is right, w=0 means the line is right)
+fit dates < 2026-12-06: 1220 games; check dates >= 2026-12-06: 768 games
+>30 min left   all gaps  fit w 0.08 [-0.09,0.26] (check-set w -0.31); check RMSE: line 15.79 ours 16.60 blended 15.81  n=4181
+>30 min left   |gap|>=5  fit w 0.08 [-0.09,0.26] (check-set w -0.31); check RMSE: line 16.42 ours 19.32 blended 16.53  n=830
+20-30          all gaps  fit w 0.10 [-0.10,0.27] (check-set w -0.31); check RMSE: line 13.19 ours 13.91 blended 13.21  n=5755
+20-30          |gap|>=5  fit w 0.10 [-0.10,0.27] (check-set w -0.31); check RMSE: line 12.41 ours 15.75 blended 12.57  n=698
+10-20          all gaps  fit w 0.26 [0.08,0.46] (check-set w 0.02); check RMSE: line 10.99 ours 11.32 blended 11.00  n=4852
+10-20          |gap|>=5  fit w 0.26 [0.08,0.46] (check-set w 0.02); check RMSE: line 10.66 ours 12.55 blended 10.68  n=243
+5-10           all gaps  fit w 0.44 [0.27,0.65] (check-set w 0.12); check RMSE: line 8.82 ours 9.12 blended 8.84  n=2667
+5-10           |gap|>=5  fit w 0.44 [0.27,0.65] (check-set w 0.12); check RMSE: line 6.67 ours 11.85 blended 7.58  n=51
+<5             all gaps  fit w 0.73 [0.59,0.88] (check-set w 0.53); check RMSE: line 7.66 ours 7.78 blended 7.54  n=2912
+<5             |gap|>=5  fit w 0.73 [0.59,0.88] (check-set w 0.53); check RMSE: line 11.83 ours 11.89 blended 10.64  n=73

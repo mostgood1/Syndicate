@@ -1,0 +1,20 @@
+fanatics moneyline, price when we published, our side, 150 games
+  all                          150 bets, won  50 (33%), break-even at avg price 46%, our avg prob 47%, market no-vig 44%, avg price 2.26 decimal, return -30.6% [-43.7,-16.5]
+  favorite (market)             44 bets, won  19 (43%), break-even at avg price 58%, our avg prob 57%, market no-vig 55%, avg price 1.74 decimal, return -26.8% [-47.4,-6.3]
+  underdog (market)            106 bets, won  31 (29%), break-even at avg price 42%, our avg prob 43%, market no-vig 40%, avg price 2.47 decimal, return -32.2% [-49.4,-15.3]
+  our side is home              54 bets, won  18 (33%), break-even at avg price 48%, our avg prob 48%, market no-vig 46%, avg price 2.18 decimal, return -32.7% [-53.8,-10.6]
+  our side is away              96 bets, won  32 (33%), break-even at avg price 46%, our avg prob 46%, market no-vig 44%, avg price 2.30 decimal, return -29.4% [-46.0,-12.2]
+  home favorite                 19 bets, won  10 (53%), break-even at avg price 58%, our avg prob 57%, market no-vig 55%, avg price 1.73 decimal, return -9.4% [-44.8,+24.3]
+  home underdog                 35 bets, won   8 (23%), break-even at avg price 42%, our avg prob 44%, market no-vig 41%, avg price 2.42 decimal, return -45.3% [-72.3,-16.6]
+  away favorite                 25 bets, won   9 (36%), break-even at avg price 58%, our avg prob 57%, market no-vig 55%, avg price 1.74 decimal, return -40.1% [-66.8,-13.1]
+  away underdog                 71 bets, won  23 (32%), break-even at avg price 41%, our avg prob 43%, market no-vig 39%, avg price 2.50 decimal, return -25.7% [-46.5,-3.1]
+  gap under 2.5 points          85 bets, won  33 (39%), break-even at avg price 50%, our avg prob 49%, market no-vig 48%, avg price 2.05 decimal, return -21.6% [-39.5,-2.7]
+  gap 2.5 to 5                  43 bets, won  13 (30%), break-even at avg price 45%, our avg prob 47%, market no-vig 43%, avg price 2.27 decimal, return -36.9% [-61.3,-12.1]
+  gap 5 to 10                   20 bets, won   4 (20%), break-even at avg price 35%, our avg prob 40%, market no-vig 34%, avg price 2.95 decimal, return -48.5% [-86.2,-8.5]
+  gap 10+                        2 bets, too few
+
+Calibration of our side's probability against what happened (our prob vs win rate):
+  our prob 0.0-0.4: 28 bets, our avg 37%, market avg 32%, actual 21%
+  our prob 0.4-0.5: 74 bets, our avg 45%, market avg 42%, actual 34%
+  our prob 0.5-0.6: 39 bets, our avg 54%, market avg 53%, actual 31%
+  our prob 0.6-1.0: 9 bets, our avg 64%, market avg 62%, actual 78%

@@ -1,0 +1,57 @@
+excluded: {'no stored projection': 13251, 'no numeric line': 554, 'gap zero': 11}  graded rows with a stored projection: 2040
+
+== PRIMARY: pregame, all three sports  rows 1507
+share against our projection: 48% of rows
+  AGREE at the row price                                 bets   780 games  199 return   -1.9% [  -9.3,   +5.3]
+  AGAINST at the row price                               bets   727 games  187 return   -2.7% [ -11.2,   +6.3]
+  difference at the row price                            agree - against =   +0.8 pts [ -11.8,  +12.4]  games 199/187  -> NO DIFFERENCE
+  -- nba
+    agree                                                bets   490 games   96 return   -2.8% [ -12.9,   +6.4]
+    against                                              bets   493 games   98 return   -4.4% [ -15.3,   +7.0]
+  -- nhl
+    agree                                                bets   145 games   73 return   +7.5% [  -6.9,  +21.6]
+    against                                              bets    94 games   57 return   -7.0% [ -31.0,  +17.9]
+  -- nfl
+    agree                                                bets   145 games   30 return   -8.4% [ -26.0,  +11.3]
+    against                                              bets   140 games   32 return   +6.1% [ -14.0,  +22.7]
+  -- size of the gap (share of the line)
+  agree, gap under 5%                                    bets   181 games  107 return   -5.1% [ -22.4,  +12.7]
+  against, gap under 5%                                  bets   164 games   96 return   +9.8% [  -5.8,  +26.6]
+  agree, gap 5-10%                                       bets   151 games   91 return   -4.8% [ -18.8,   +9.2]
+  against, gap 5-10%                                     bets   143 games   91 return  -14.3% [ -31.5,   +4.8]
+  agree, gap over 10%                                    bets   448 games  176 return   +0.3% [  -9.2,  +10.0]
+  against, gap over 10%                                  bets   420 games  159 return   -3.7% [ -16.0,   +8.7]
+  -- at FANATICS price (quote log has Fanatics on the same bet)
+  agree, Fanatics price                                  bets    96 games   45 return   -6.1% [ -23.2,  +14.5]
+  against, Fanatics price                                bets   110 games   47 return   -6.0% [ -25.3,  +13.0]
+  agree, same rows at row price                          bets    96 games   45 return   +2.7% [ -16.1,  +25.4]
+  against, same rows at row price                        bets   110 games   47 return   +3.8% [ -17.6,  +25.1]
+  difference at Fanatics price                           agree - against =   -0.1 pts [ -25.5,  +28.3]  games 45/47  -> TOO FEW
+
+== secondary: live (stored projection is pre-game)  rows 533
+share against our projection: 41% of rows
+  AGREE at the row price                                 bets   313 games   86 return   +2.6% [  -5.9,  +11.9]
+  AGAINST at the row price                               bets   220 games   73 return   +2.6% [ -13.9,  +19.1]
+  difference at the row price                            agree - against =   +0.0 pts [ -18.0,  +17.9]  games 86/73  -> TOO FEW
+  -- nba
+    agree                                                bets   228 games   62 return   -1.2% [ -11.1,   +9.5]
+    against                                              bets   172 games   53 return   -1.2% [ -20.3,  +16.7]
+  -- nhl
+    agree                                                bets     3 games    3 return  -47.6% [  +nan,   +nan]
+    against                                              bets     4 games    2 return  +92.4% [  +nan,   +nan]
+  -- nfl
+    agree                                                bets    82 games   21 return  +15.0% [  +0.2,  +32.9]
+    against                                              bets    44 games   18 return   +9.4% [ -30.3,  +44.6]
+  -- size of the gap (share of the line)
+  agree, gap under 5%                                    bets    62 games   37 return  +12.9% [ -11.9,  +34.1]
+  against, gap under 5%                                  bets    67 games   36 return  +14.7% [ -12.1,  +47.0]
+  agree, gap 5-10%                                       bets    70 games   34 return  -17.7% [ -37.0,   +2.3]
+  against, gap 5-10%                                     bets    48 games   32 return  +15.1% [ -11.2,  +39.1]
+  agree, gap over 10%                                    bets   181 games   71 return   +7.0% [  -5.6,  +20.1]
+  against, gap over 10%                                  bets   105 games   51 return  -10.8% [ -36.7,  +14.1]
+  -- at FANATICS price (quote log has Fanatics on the same bet)
+  agree, Fanatics price                                  bets    27 games   24 return   -6.6% [ -37.5,  +25.3]
+  against, Fanatics price                                bets    18 games   15 return   +2.2% [ -42.6,  +44.8]
+  agree, same rows at row price                          bets    27 games   24 return   +9.0% [ -28.0,  +47.6]
+  against, same rows at row price                        bets    18 games   15 return  +13.5% [ -35.9,  +60.4]
+  difference at Fanatics price                           agree - against =   -8.8 pts [ -68.3,  +48.8]  games 24/15  -> TOO FEW

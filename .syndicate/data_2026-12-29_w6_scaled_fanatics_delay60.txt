@@ -1,0 +1,30 @@
+rate 4.2/min: bets 277
+5-minute marks                           bets   75 games   75 win 0.627 px  -105 return  +15.4% [-4.5, +35.3]
+shifted grid 1                           bets   68 games   68 win 0.588 px  -109 return   +6.6% [-14.7, +27.5]
+shifted grid 2                           bets   66 games   66 win 0.667 px  -106 return  +21.1% [-0.4, +40.8]
+shifted grid 3                           bets   68 games   68 win 0.676 px   -94 return  +25.3% [+4.7, +45.5]
+-- by week / lead / book / rate / time left (5-minute marks) --
+week 47                                  bets    9 games    9 win 0.778 px   -94 return  +39.8% [-18.2, +82.0]
+week 48                                  bets    6 games    6 win 0.667 px  -132 return  +16.6% [-42.9, +75.6]
+week 49                                  bets   15 games   15 win 0.400 px  -117 return  -27.1% [-64.8, +21.4]
+week 50                                  bets   26 games   26 win 0.615 px   -92 return  +16.2% [-20.2, +51.4]
+week 51                                  bets   17 games   17 win 0.706 px  -108 return  +30.5% [-13.1, +64.6]
+week 52                                  bets    2 games    2 (too few)
+margin 20-24                             bets   30 games   30 win 0.667 px   -87 return  +24.2% [-8.1, +53.4]
+margin 25-29                             bets   15 games   15 win 0.600 px  -125 return  +10.9% [-37.3, +57.9]
+margin 30-99                             bets   30 games   30 win 0.600 px  -113 return   +9.0% [-25.2, +41.0]
+book fanatics                            bets   75 games   75 win 0.627 px  -105 return  +15.4% [-4.5, +35.3]
+rate 4.2-4.8                             bets   58 games   58 win 0.638 px  -105 return  +17.7% [-5.8, +39.1]
+rate 4.8-5.5                             bets   17 games   17 win 0.588 px  -104 return   +7.8% [-36.2, +50.3]
+rate 5.5-99                              bets    0 games    0 (too few)
+left 3:00-4:00                           bets   26 games   26 win 0.615 px   -92 return  +12.7% [-22.6, +47.8]
+left 4:00-5:00                           bets   15 games   15 win 0.600 px  -103 return  +12.2% [-36.8, +53.8]
+left 5:00-6:00                           bets   19 games   19 win 0.632 px  -121 return  +15.8% [-23.6, +54.9]
+left 6:00-7:00                           bets   15 games   15 win 0.667 px  -109 return  +23.0% [-25.1, +66.3]
+mean (final - executed line): -1.2733333333333334  line moved between decision and bet: 0.7466666666666667
+
+-- Fanatics, entry >= 60 s after the trigger, 5-minute marks --
+all (any executed line)                  bets   75 games   75 win 0.627 px  -105 return  +15.4% [-4.5, +35.3]
+executed line same or LOWER than at trigger (worse for an under) bets   68 games   68 win 0.632 px  -103 return  +16.7% [-4.5, +36.0]
+executed line same as at trigger         bets   19 games   19 win 0.684 px  -124 return  +24.2% [-15.4, +62.3]
+executed line HIGHER (better for an under) bets    7 games    7 win 0.571 px  -120 return   +3.3% [-72.1, +60.0]

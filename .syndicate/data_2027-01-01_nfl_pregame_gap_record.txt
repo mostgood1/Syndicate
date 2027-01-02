@@ -1,0 +1,29 @@
+
+##### 2026 as published (generated before kickoff): 61 games graded (180 projections skipped because the file was written after kickoff)
+  accuracy margin games  61 ours 11.24 line 10.82 diff +0.42 [90% -0.36, +1.21]
+  accuracy total  games  61 ours 11.92 line 11.22 diff +0.70 [90% -0.21, +1.57]
+  moneyline all       61g  24w  +10.1% [-20.5,+42.1] (standard listed prices)
+  spread    2-4       20g   6w  -42.2% [-71.5, -4.9] (standard listed prices)
+  spread    4-7       15g   9w  +13.8% [-24.3,+52.1] (standard listed prices)
+  spread    all       57g  26w  -12.8% [-33.0, +7.8] (standard listed prices)
+  spread    under 2   18g   9w   -4.2% [-37.9,+28.7] (standard listed prices)
+  total     2-4       23g  13w   +8.2% [-24.9,+41.7] (standard listed prices)
+  total     4-7       12g   3w  -52.5% [-84.6, -6.3] (standard listed prices)
+  total     7+         8g   4w   -4.5% [-53.3,+45.1] (standard listed prices)
+  total     all       61g  32w   +0.2% [-18.6,+21.8] (standard listed prices)
+  total     under 2   18g  12w  +27.0% [ -5.2,+59.2] (standard listed prices)
+
+##### 2025 rebuilt on 2026-08-01 (NOT as published): 273 games graded
+  accuracy margin games 272 ours 10.62 line 9.72 diff +0.90 [90% +0.45, +1.33]
+  accuracy total  games 272 ours 10.82 line 10.39 diff +0.43 [90% +0.10, +0.75]
+  moneyline all      271g 100w   +1.7% [-13.2,+16.4] (standard listed prices)
+  spread    2-4       95g  54w   +8.5% [ -7.6,+24.3] (standard listed prices)
+  spread    4-7       72g  36w   -4.2% [-22.8,+14.3] (standard listed prices)
+  spread    7+        39g  15w  -26.5% [-50.9, -2.4] (standard listed prices)
+  spread    all      271g 137w   -3.3% [-12.6, +6.1] (standard listed prices)
+  spread    under 2   65g  32w   -5.6% [-26.0,+14.9] (standard listed prices)
+  total     2-4       86g  36w  -19.8% [-35.9, -2.3] (standard listed prices)
+  total     4-7       50g  24w   -7.8% [-30.5,+15.2] (standard listed prices)
+  total     7+        15g   7w  -10.7% [-49.1,+28.1] (standard listed prices)
+  total     all      272g 136w   -4.2% [-13.5, +5.0] (standard listed prices)
+  total     under 2  121g  69w   +9.1% [ -5.3,+23.2] (standard listed prices)

@@ -1,0 +1,70 @@
+
+== WOMEN'S whole game, any gap (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets  144 games  144   -1.40% [ -16.23, +13.83]
+A: wait for 20, games that triggered B only          bets   97 games   97  +12.94% [  -5.94, +30.20]
+B on those games that later reached 20               bets   97 games   97   +8.40% [ -10.24, +25.63]
+B on games that never reached 20                     bets   32 games   32  -24.93% [ -53.92,  +5.56]
+A: wait for 20, all games                            bets  166 games  166  +11.72% [  -1.59, +25.76]
+   per 144 B-triggered games: B bets 144, units -2.0; A bets 97, units +12.5 (32 games never reached 20)
+
+== WOMEN'S 2nd half/Q4 only (x<=20 women's / <=20 men's), any gap (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets   35 games   35  -31.80% [ -62.60,  -1.07]
+A: wait for 20, games that triggered B only          too few (6)
+B on those games that later reached 20               too few (6)
+B on games that never reached 20                     bets   22 games   22  -32.92% [ -67.10,  +7.75]
+A: wait for 20, all games                            bets  139 games  139   +8.81% [  -6.60, +24.68]
+   per 35 B-triggered games: B bets 35, units -11.1; A bets 6, units -2.4 (22 games never reached 20)
+
+== WOMEN'S whole game, ours >=3 under (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets   62 games   62  +10.31% [ -11.18, +34.02]
+A: wait for 20, games that triggered B only          bets   40 games   40  +16.50% [ -12.22, +43.60]
+B on those games that later reached 20               bets   40 games   40  +20.00% [  -8.08, +47.52]
+B on games that never reached 20                     bets    9 games    9  -16.03% [ -78.80, +46.74]
+A: wait for 20, all games                            bets  124 games  124  +19.68% [  +3.49, +35.54]
+   per 62 B-triggered games: B bets 62, units +6.4; A bets 40, units +6.6 (9 games never reached 20)
+
+== WOMEN'S 2nd half/Q4 only (x<=20 women's / <=20 men's), ours >=3 under (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               too few (5)
+A: wait for 20, games that triggered B only          too few (0)
+B on those games that later reached 20               too few (0)
+B on games that never reached 20                     too few (2)
+A: wait for 20, all games                            bets   41 games   41  +17.44% [ -10.32, +44.45]
+   per 5 B-triggered games: B bets 5, units -3.2; A bets 0, units +0.0 (2 games never reached 20)
+
+== MEN'S whole game, any gap (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets  709 games  709   -1.36% [  -8.24,  +5.75]
+A: wait for 20, games that triggered B only          bets  399 games  399   +2.98% [  -6.24, +12.19]
+B on those games that later reached 20               bets  399 games  399   +0.87% [  -8.51, +10.09]
+B on games that never reached 20                     bets  241 games  241   -8.56% [ -20.25,  +2.73]
+A: wait for 20, all games                            bets  625 games  625   +2.40% [  -5.10, +10.07]
+   per 709 B-triggered games: B bets 709, units -9.6; A bets 399, units +11.9 (241 games never reached 20)
+
+== MEN'S 2nd half/Q4 only (x<=20 women's / <=20 men's), any gap (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets  220 games  220   +6.80% [  -5.85, +18.62]
+A: wait for 20, games that triggered B only          bets   59 games   59  +27.30% [  +4.62, +49.61]
+B on those games that later reached 20               bets   59 games   59  +19.54% [  -3.34, +41.85]
+B on games that never reached 20                     bets  114 games  114   -0.84% [ -17.34, +16.23]
+A: wait for 20, all games                            bets  520 games  520   +9.52% [  +1.60, +17.05]
+   per 220 B-triggered games: B bets 220, units +15.0; A bets 59, units +16.1 (114 games never reached 20)
+
+== MEN'S whole game, ours >=3 under (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets  213 games  213   +6.40% [  -6.50, +18.45]
+A: wait for 20, games that triggered B only          bets   88 games   88   -6.86% [ -25.86, +12.27]
+B on those games that later reached 20               bets   88 games   88   +1.75% [ -17.46, +20.83]
+B on games that never reached 20                     bets   69 games   69   -0.22% [ -21.90, +22.57]
+A: wait for 20, all games                            bets  238 games  238   +3.62% [  -8.39, +15.26]
+   per 213 B-triggered games: B bets 213, units +13.6; A bets 88, units -6.0 (69 games never reached 20)
+
+== MEN'S 2nd half/Q4 only (x<=20 women's / <=20 men's), ours >=3 under (lead 15-19 and up 3+ over the previous 3-5 game minutes; quote seen after reading; middle book)
+B: bet on the approach (15-19 growing)               bets   47 games   47  +25.74% [  -0.57, +49.86]
+A: wait for 20, games that triggered B only          too few (4)
+B on those games that later reached 20               too few (4)
+B on games that never reached 20                     bets   25 games   25  +25.19% [  -5.63, +59.80]
+A: wait for 20, all games                            bets  134 games  134  +29.02% [ +13.45, +43.64]
+   per 47 B-triggered games: B bets 47, units +12.1; A bets 4, units +1.9 (25 games never reached 20)
+
+== WOMEN'S Q4 4:00-7:00 left, lead 15-19, first reading per game, quote seen after
+any gap, middle                                      bets   20 games   20  -15.51% [ -54.06, +23.38]
+ours>=3 under middle                                 too few (4)
+ours>=0 under middle                                 bets   16 games   16   +5.61% [ -41.07, +51.94]
+DraftKings any gap                                   bets   13 games   13  -14.70% [ -60.07, +38.74]

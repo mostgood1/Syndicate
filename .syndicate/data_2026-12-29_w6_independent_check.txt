@@ -1,0 +1,40 @@
+spots (first 2H play <= 5:00 with margin >= 20), ESPN clock: 390 games
+ledger state vs ESPN play at the same wallclock: n 4202  clock diff (ledger - ESPN, s) median +0 IQR [+0, +19]  score-total diff median +0  share ledger behind (more points to go in ESPN) 0.31
+
+=== delay 30 s ===
+ALL blowouts, any gap, every book            bets 1074 games  369 win 0.593 px    -97 return  +10.4% [+1.2, +20.0]
+gap >= 21, every book pooled (bets)          bets  308 games  152 win 0.692 px   -110 return  +27.8% [+11.7, +43.6]
+gap>=21 draftkings                           bets   43 games   43 win 0.698 px   -101 return  +31.1% [+4.8, +56.7]
+gap>=21 fanduel                              bets   49 games   49 win 0.612 px   -115 return  +13.2% [-12.3, +39.8]
+gap>=21 betmgm                               bets   81 games   81 win 0.728 px   -110 return  +36.6% [+18.4, +54.0]
+gap>=21 williamhill_us                       none
+gap>=21 caesars                              bets   13 games   13 win 0.692 px   -122 return  +26.0% [-17.4, +68.4]
+gap>=21 betrivers                            bets   59 games   59 win 0.746 px   -128 return  +33.4% [+12.8, +53.1]
+gap>=21 bovada                               bets   24 games   24 win 0.750 px    -83 return  +39.2% [+6.6, +69.4]
+gap>=21 espnbet                              none
+gap>=21 hardrockbet                          none
+gap>=21 fanatics                             bets   39 games   39 win 0.590 px    -95 return   +9.3% [-19.4, +38.2]
+gap>=21 lead 20-24                           bets  138 games   70 win 0.696 px   -111 return  +28.4% [+3.1, +52.3]
+gap>=21 lead 25-29                           bets   66 games   33 win 0.848 px   -111 return  +56.3% [+33.0, +73.1]
+gap>=21 lead 30-99                           bets  104 games   49 win 0.587 px   -106 return   +8.9% [-18.3, +37.0]
+gap 21-23                                    bets  217 games  130 win 0.724 px   -111 return  +33.5% [+17.3, +49.0]
+gap 24-26                                    bets   41 games   29 win 0.683 px   -119 return  +26.2% [-12.4, +57.9]
+gap 27-99                                    bets 1 games 1 (too few)
+gap -99..5 (below rule)                      bets 4 games 4 (too few)
+gap 6..14 (below rule)                       bets   89 games   36 win 0.371 px    -77 return  -30.9% [-57.8, +1.1]
+gap 15..20 (below rule)                      bets  488 games  208 win 0.584 px    -93 return   +9.1% [-4.9, +22.4]
+gap>=21 week 47                              bets   68 games   34 win 0.632 px   -110 return  +17.0% [-15.6, +49.5]
+gap>=21 week 48                              bets   57 games   33 win 0.684 px   -104 return  +26.7% [-11.7, +58.8]
+gap>=21 week 49                              bets   56 games   24 win 0.643 px   -104 return  +19.1% [-20.4, +58.4]
+gap>=21 week 50                              bets   48 games   22 win 0.729 px   -110 return  +35.1% [-7.8, +75.0]
+gap>=21 week 51                              bets   60 games   31 win 0.683 px   -113 return  +26.1% [-11.8, +56.2]
+gap>=21 week 52                              bets   19 games    8 win 1.000 px   -126 return  +82.1% [+72.3, +86.6]
+mean (final - line) gap>=21: -2.0892857142857144
+
+=== delay 15 s ===
+ALL blowouts, any gap, every book            bets 1076 games  377 win 0.586 px    -96 return   +9.2% [-0.2, +19.2]
+gap >= 21, every book pooled (bets)          bets  301 games  158 win 0.681 px   -110 return  +25.9% [+11.0, +40.8]
+
+=== delay 60 s ===
+ALL blowouts, any gap, every book            bets 1172 games  366 win 0.648 px    -97 return  +20.9% [+11.9, +30.0]
+gap >= 21, every book pooled (bets)          bets  348 games  157 win 0.724 px   -105 return  +34.5% [+18.7, +48.6]

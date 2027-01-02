@@ -1,0 +1,83 @@
+
+## wncaab  (bins of halftime lead; H2-H1 = second-half total minus first-half total; trail = trailing team H2 pts minus its H1 pts)
+2023-24 lead  0-4   games  1497  H1   60.5  H2   67.0  H2-H1 +6.54 [+5.83, +7.22]  trail +4.20
+2023-24 lead  5-9   games  1478  H1   60.1  H2   67.4  H2-H1 +7.26 [+6.56, +7.96]  trail +6.02
+2023-24 lead 10-14  games  1098  H1   61.6  H2   67.6  H2-H1 +5.91 [+5.14, +6.69]  trail +7.19
+2023-24 lead 15-19  games   673  H1   63.3  H2   68.9  H2-H1 +5.59 [+4.56, +6.68]  trail +8.55
+2023-24 lead 20-+   games   778  H1   67.5  H2   69.0  H2-H1 +1.54 [+0.63, +2.53]  trail +8.50
+2024-25 lead  0-4   games  1466  H1   60.5  H2   67.1  H2-H1 +6.54 [+5.83, +7.21]  trail +4.22
+2024-25 lead  5-9   games  1451  H1   60.7  H2   67.2  H2-H1 +6.46 [+5.77, +7.15]  trail +5.78
+2024-25 lead 10-14  games  1090  H1   62.1  H2   67.8  H2-H1 +5.72 [+4.91, +6.55]  trail +7.15
+2024-25 lead 15-19  games   702  H1   63.6  H2   67.9  H2-H1 +4.36 [+3.41, +5.35]  trail +7.61
+2024-25 lead 20-+   games   886  H1   67.1  H2   68.7  H2-H1 +1.66 [+0.73, +2.57]  trail +8.29
+2025-26 lead  0-4   games  1548  H1   60.2  H2   67.4  H2-H1 +7.13 [+6.46, +7.81]  trail +4.37
+2025-26 lead  5-9   games  1425  H1   60.5  H2   68.1  H2-H1 +7.54 [+6.82, +8.28]  trail +6.11
+2025-26 lead 10-14  games  1041  H1   62.0  H2   68.2  H2-H1 +6.22 [+5.39, +7.11]  trail +7.03
+2025-26 lead 15-19  games   656  H1   64.0  H2   69.1  H2-H1 +5.07 [+4.05, +6.09]  trail +7.95
+2025-26 lead 20-+   games   965  H1   67.3  H2   69.1  H2-H1 +1.76 [+0.91, +2.64]  trail +7.91
+2026-27 lead  0-4   games   556  H1   60.3  H2   66.1  H2-H1 +5.76 [+4.70, +6.85]  trail +2.94
+2026-27 lead  5-9   games   524  H1   61.5  H2   68.2  H2-H1 +6.64 [+5.50, +7.81]  trail +5.21
+2026-27 lead 10-14  games   460  H1   61.9  H2   66.9  H2-H1 +4.91 [+3.74, +6.14]  trail +5.48
+2026-27 lead 15-19  games   357  H1   63.9  H2   68.0  H2-H1 +4.12 [+2.75, +5.49]  trail +5.92
+2026-27 lead 20-+   games   647  H1   68.4  H2   69.2  H2-H1 +0.80 [-0.22, +1.85]  trail +6.11
+
+## ncaab  (bins of halftime lead; H2-H1 = second-half total minus first-half total; trail = trailing team H2 pts minus its H1 pts)
+2023-24 lead  0-4   games  1773  H1   67.6  H2   75.8  H2-H1 +8.19 [+7.58, +8.83]  trail +5.33
+2023-24 lead  5-9   games  1605  H1   67.5  H2   75.7  H2-H1 +8.16 [+7.44, +8.85]  trail +7.01
+2023-24 lead 10-14  games  1115  H1   68.2  H2   75.9  H2-H1 +7.75 [+6.98, +8.54]  trail +9.07
+2023-24 lead 15-19  games   636  H1   71.3  H2   77.1  H2-H1 +5.78 [+4.76, +6.77]  trail +9.35
+2023-24 lead 20-+   games   656  H1   73.4  H2   77.8  H2-H1 +4.42 [+3.36, +5.43]  trail +10.25
+2024-25 lead  0-4   games  1774  H1   67.0  H2   76.1  H2-H1 +9.05 [+8.38, +9.69]  trail +5.62
+2024-25 lead  5-9   games  1596  H1   68.1  H2   76.1  H2-H1 +7.94 [+7.23, +8.64]  trail +7.15
+2024-25 lead 10-14  games  1114  H1   68.7  H2   76.1  H2-H1 +7.45 [+6.66, +8.25]  trail +8.66
+2024-25 lead 15-19  games   663  H1   70.9  H2   77.5  H2-H1 +6.57 [+5.57, +7.58]  trail +9.84
+2024-25 lead 20-+   games   702  H1   73.6  H2   77.6  H2-H1 +3.92 [+2.95, +4.87]  trail +9.45
+2025-26 lead  0-4   games  1748  H1   69.4  H2   78.0  H2-H1 +8.61 [+7.92, +9.27]  trail +5.23
+2025-26 lead  5-9   games  1623  H1   69.3  H2   77.7  H2-H1 +8.39 [+7.72, +9.10]  trail +7.26
+2025-26 lead 10-14  games  1104  H1   70.5  H2   78.1  H2-H1 +7.52 [+6.70, +8.34]  trail +8.71
+2025-26 lead 15-19  games   653  H1   71.8  H2   79.4  H2-H1 +7.58 [+6.48, +8.65]  trail +10.07
+2025-26 lead 20-+   games   747  H1   75.6  H2   81.3  H2-H1 +5.71 [+4.75, +6.67]  trail +10.55
+2026-27 lead  0-4   games   605  H1   68.6  H2   76.9  H2-H1 +8.27 [+7.10, +9.33]  trail +4.86
+2026-27 lead  5-9   games   594  H1   69.9  H2   78.6  H2-H1 +8.67 [+7.55, +9.78]  trail +6.34
+2026-27 lead 10-14  games   481  H1   70.0  H2   77.4  H2-H1 +7.40 [+6.16, +8.65]  trail +7.57
+2026-27 lead 15-19  games   359  H1   71.9  H2   78.6  H2-H1 +6.73 [+5.38, +8.09]  trail +7.35
+2026-27 lead 20-+   games   601  H1   75.4  H2   80.1  H2-H1 +4.68 [+3.62, +5.85]  trail +8.67
+
+## nba  (bins of halftime lead; H2-H1 = second-half total minus first-half total; trail = trailing team H2 pts minus its H1 pts)
+2023-24 lead  0-4   games   336  H1  113.1  H2  113.0  H2-H1 -0.06 [-2.02, +1.92]  trail +1.25
+2023-24 lead  5-9   games   320  H1  114.1  H2  112.7  H2-H1 -1.41 [-3.26, +0.62]  trail +2.65
+2023-24 lead 10-14  games   258  H1  114.8  H2  114.5  H2-H1 -0.24 [-2.30, +1.73]  trail +5.76
+2023-24 lead 15-19  games   140  H1  116.6  H2  112.7  H2-H1 -3.95 [-6.73, -1.19]  trail +8.25
+2023-24 lead 20-+   games   119  H1  115.5  H2  112.3  H2-H1 -3.17 [-6.12, -0.24]  trail +11.19
+2024-25 lead  0-4   games   354  H1  113.5  H2  112.2  H2-H1 -1.29 [-3.12, +0.69]  trail +0.72
+2024-25 lead  5-9   games   309  H1  114.6  H2  113.5  H2-H1 -1.07 [-3.07, +0.98]  trail +3.61
+2024-25 lead 10-14  games   256  H1  112.5  H2  112.1  H2-H1 -0.34 [-2.51, +1.91]  trail +6.17
+2024-25 lead 15-19  games   145  H1  113.7  H2  112.8  H2-H1 -0.88 [-3.12, +1.41]  trail +8.12
+2024-25 lead 20-+   games   107  H1  114.9  H2  115.5  H2-H1 +0.56 [-3.04, +3.83]  trail +12.37
+2025-26 lead  0-4   games   322  H1  115.3  H2  114.0  H2-H1 -1.38 [-3.31, +0.60]  trail +0.59
+2025-26 lead  5-9   games   333  H1  115.6  H2  113.3  H2-H1 -2.31 [-4.18, -0.39]  trail +2.31
+2025-26 lead 10-14  games   241  H1  116.7  H2  113.7  H2-H1 -3.05 [-5.19, -0.73]  trail +4.34
+2025-26 lead 15-19  games   143  H1  118.2  H2  114.3  H2-H1 -3.94 [-6.93, -0.76]  trail +6.84
+2025-26 lead 20-+   games   138  H1  117.2  H2  114.6  H2-H1 -2.65 [-5.54, +0.32]  trail +10.58
+2026-27 lead  0-4   games   136  H1  111.8  H2  111.6  H2-H1 -0.22 [-3.25, +2.78]  trail +1.24
+2026-27 lead  5-9   games   129  H1  112.8  H2  110.4  H2-H1 -2.39 [-5.30, +0.59]  trail +2.45
+2026-27 lead 10-14  games    96  H1  113.0  H2  111.4  H2-H1 -1.56 [-4.25, +1.12]  trail +5.76
+2026-27 lead 15-19  games    51  H1  113.5  H2  112.8  H2-H1 -0.71 [-6.27, +4.81]  trail +7.84
+2026-27 lead 20-+   games    48  H1  113.4  H2  112.4  H2-H1 -0.96 [-5.77, +3.96]  trail +12.60
+
+## registered "large and steady" (complete seasons 2023-24, 2024-25, 2025-26: same sign, |mean| >= 2.0, CI excludes 0, >= 30 games each)
+wncaab  lead  0+ : STEADY +   +6.54 +6.54 +7.13
+wncaab  lead  5+ : STEADY +   +7.26 +6.46 +7.54
+wncaab  lead 10+ : STEADY +   +5.91 +5.72 +6.22
+wncaab  lead 15+ : STEADY +   +5.59 +4.36 +5.07
+wncaab  lead 20+ : not steady   +1.54 +1.66 +1.76
+ncaab   lead  0+ : STEADY +   +8.19 +9.05 +8.61
+ncaab   lead  5+ : STEADY +   +8.16 +7.94 +8.39
+ncaab   lead 10+ : STEADY +   +7.75 +7.45 +7.52
+ncaab   lead 15+ : STEADY +   +5.78 +6.57 +7.58
+ncaab   lead 20+ : STEADY +   +4.42 +3.92 +5.71
+nba     lead  0+ : not steady   -0.06 -1.29 -1.38
+nba     lead  5+ : not steady   -1.41 -1.07 -2.31
+nba     lead 10+ : not steady   -0.24 -0.34 -3.05
+nba     lead 15+ : not steady   -3.95 -0.88 -3.94
+nba     lead 20+ : not steady   -3.17 +0.56 -2.65

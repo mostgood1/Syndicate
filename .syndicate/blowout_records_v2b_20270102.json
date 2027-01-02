@@ -1,0 +1,270 @@
+{
+ "schema": "blowout_records_v1",
+ "built": "2027-01-02T05:30Z",
+ "lag_seconds": 40,
+ "basis": "Poll-based rebuild on the recorder's own polls: a line counts only if the book updated it within 60 s before the poll; first qualifying poll per game; flat 1 unit; push void; ESPN finals including overtime; 90% range from a game-by-game bootstrap of 2,000 draws.",
+ "status_words": {
+  "holds up": "return >= 5% and 90% range above 0",
+  "positive but small": "range above 0, return under 5%",
+  "about break-even": "return within 3 points of 0 and range includes 0",
+  "not proven": "return positive, range includes 0",
+  "losing": "whole range below 0"
+ },
+ "old_figures_not_used": true,
+ "rows": [
+  {
+   "sport": "men's college",
+   "book": "Fanatics",
+   "lead_band": "20-29",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "games": 145,
+   "hits": 86,
+   "return_pct": 11.5,
+   "range90_pct": [
+    -1.1,
+    24.6
+   ],
+   "window": "2026-11-02 to 2026-12-29",
+   "entries_missed": 1,
+   "status": "not proven: the return is positive but the 90% range includes zero",
+   "note": null
+  },
+  {
+   "sport": "men's college",
+   "book": "Fanatics",
+   "lead_band": "30+",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "games": 102,
+   "hits": 58,
+   "return_pct": 5.9,
+   "range90_pct": [
+    -9.3,
+    21.2
+   ],
+   "window": "2026-11-02 to 2026-12-29",
+   "entries_missed": 0,
+   "status": "not proven: the return is positive but the 90% range includes zero",
+   "note": null
+  },
+  {
+   "sport": "men's college",
+   "book": "best line at any other book (usually BetMGM or BetRivers)",
+   "lead_band": "20-29",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "games": 335,
+   "hits": 233,
+   "return_pct": 30.1,
+   "range90_pct": [
+    22.6,
+    37.9
+   ],
+   "window": "2026-11-02 to 2026-12-29",
+   "entries_missed": 2,
+   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "note": "Highest line among the other books at the trigger poll, entered 45 s later at that book. It is the best of several books, so it is not what any one book pays. On the Fanatics-trigger games the best book was BetMGM 34%, BetRivers 25%, FanDuel 23%, DraftKings 16%; its line sat a mean 1.1 points above Fanatics."
+  },
+  {
+   "sport": "men's college",
+   "book": "best line at any other book (usually BetMGM or BetRivers)",
+   "lead_band": "30+",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "games": 234,
+   "hits": 167,
+   "return_pct": 33.7,
+   "range90_pct": [
+    24.0,
+    42.7
+   ],
+   "window": "2026-11-02 to 2026-12-29",
+   "entries_missed": 1,
+   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "note": "Highest line among the other books at the trigger poll, entered 45 s later at that book. It is the best of several books, so it is not what any one book pays. On the Fanatics-trigger games the best book was BetMGM 34%, BetRivers 25%, FanDuel 23%, DraftKings 16%; its line sat a mean 1.1 points above Fanatics."
+  },
+  {
+   "sport": "women's college",
+   "book": "other books (highest line)",
+   "lead_band": "20-29",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "games": 79,
+   "hits": 41,
+   "return_pct": -3.2,
+   "range90_pct": [
+    -19.8,
+    13.9
+   ],
+   "window": "2026-11-02 to 2026-12-29",
+   "entries_missed": 0,
+   "status": "leaning negative, not proven: the return is below zero and the range includes zero",
+   "note": "Women's uses the 3.8 points per minute rule and the 2:00 to 6:00 window in the fourth quarter; the men's rule is 4.2 and 3:00 to 6:00 in the second half. In-sample: the women's rule was chosen on this same season. The recorder's 8 forward women's games with follow-ups went 1-7 at the delayed entry (too few to grade), so the women's page advice stays paused."
+  },
+  {
+   "sport": "women's college",
+   "book": "other books (highest line)",
+   "lead_band": "30+",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "games": 117,
+   "hits": 88,
+   "return_pct": 40.0,
+   "range90_pct": [
+    27.7,
+    52.0
+   ],
+   "window": "2026-11-02 to 2026-12-28",
+   "entries_missed": 0,
+   "status": "good on the games the rule was built on, losing so far since (the 3 forward games with a 30+ lead all lost at the 45-second line); paused",
+   "note": "Women's uses the 3.8 points per minute rule and the 2:00 to 6:00 window in the fourth quarter; the men's rule is 4.2 and 3:00 to 6:00 in the second half. In-sample: the women's rule was chosen on this same season. The recorder's 8 forward women's games with follow-ups went 1-7 at the delayed entry (too few to grade), so the women's page advice stays paused."
+  },
+  {
+   "sport": "women's college",
+   "book": "Fanatics",
+   "lead_band": "20-29",
+   "season": "2026-27",
+   "games": null,
+   "status": "cannot be graded: Fanatics' women's totals aren't in our data",
+   "plan_size": null
+  },
+  {
+   "sport": "women's college",
+   "book": "Fanatics",
+   "lead_band": "30+",
+   "season": "2026-27",
+   "games": null,
+   "status": "cannot be graded: Fanatics' women's totals aren't in our data",
+   "plan_size": null
+  },
+  {
+   "sport": "men's college",
+   "book": "all",
+   "lead_band": "all",
+   "season": "2025-26",
+   "games": null,
+   "status": "not graded: no recorder quotes exist for last season",
+   "plan_size": null
+  },
+  {
+   "sport": "women's college",
+   "book": "all",
+   "lead_band": "all",
+   "season": "2025-26",
+   "games": null,
+   "status": "not graded: no recorder quotes exist for last season; the frozen history pull is not in yet",
+   "plan_size": null
+  },
+  {
+   "sport": "men's college",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "window": "2026-11-02 to 2026-12-29",
+   "book": "Fanatics, trigger taken from other books' first qualifying poll",
+   "lead_band": "20+",
+   "games": 558,
+   "return_pct": 5.0,
+   "range90_pct": [
+    -1.6,
+    11.5
+   ],
+   "status": "not proven: the return is positive but the 90% range includes zero",
+   "note": "Same games as the 'other books' row, but entered at Fanatics' own line 45 s later. The highest other line sat a mean 1.6 points above Fanatics (median 1.0; 2+ points above in 48% of games)."
+  },
+  {
+   "sport": "men's college",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "window": "2026-11-02 to 2026-12-29",
+   "book": "BetMGM alone, same games as the Fanatics row",
+   "lead_band": "20+",
+   "games": 157,
+   "return_pct": 31.2,
+   "range90_pct": [
+    19.7,
+    42.8
+   ],
+   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "note": "BetMGM's own line, a mean 1.5 points above Fanatics. Listed at the 45 s entry in 157 of 158 games (99%), but its line had moved by then in 55%. Lead 20-29: 90 games, 63 hits, +30.8% [15.5,45.5]. Lead 30+: 67 games, 47 hits, +31.7% [14.4,48.7]. 12-15 on: 36 games +34.8%. The data window ends 12-29, so no games since 12-30. BetMGM was picked AFTER looking at all books: one of five books, so read the 98% range [14.8,47.7] as the honest lower edge. Forward rule (Amendment 5): bets from games on 2027-01-01 on only; pass = 100 games, at least +5%, 90% range above 0.",
+   "hits": 110
+  },
+  {
+   "sport": "men's college",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "window": "2026-11-02 to 2026-12-29",
+   "book": "BetRivers alone, same games as the Fanatics row",
+   "lead_band": "20+",
+   "games": 159,
+   "return_pct": 19.4,
+   "range90_pct": [
+    8.5,
+    30.1
+   ],
+   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "note": "BetRivers' own line averaged 0.9 points above Fanatics."
+  },
+  {
+   "sport": "men's college",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "window": "2026-11-02 to 2026-12-29",
+   "book": "DraftKings alone, same games as the Fanatics row",
+   "lead_band": "20+",
+   "games": 185,
+   "return_pct": 13.6,
+   "range90_pct": [
+    1.9,
+    24.3
+   ],
+   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "note": "Line the same as Fanatics on average (-0.01)."
+  },
+  {
+   "sport": "men's college",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "window": "2026-11-02 to 2026-12-29",
+   "book": "FanDuel alone, same games as the Fanatics row",
+   "lead_band": "20+",
+   "games": 177,
+   "return_pct": 6.0,
+   "range90_pct": [
+    -5.6,
+    17.7
+   ],
+   "status": "not proven: the return is positive but the 90% range includes zero",
+   "note": "Line the same as Fanatics on average."
+  },
+  {
+   "sport": "men's college",
+   "season": "2026-27",
+   "delay": "ESPN state read 40 s late; entry at the first poll 45 s or more after the trigger",
+   "plan_size": null,
+   "window": "2026-11-02 to 2026-12-29",
+   "book": "best other line on the Fanatics games",
+   "lead_band": "20+",
+   "games": 240,
+   "return_pct": 21.8,
+   "range90_pct": [
+    12.1,
+    31.3
+   ],
+   "status": "holds up: return 5% or more and the 90% range stays above zero",
+   "note": "Highest fresh non-Fanatics line at the Fanatics trigger poll; a mean 1.1 points above Fanatics."
+  }
+ ],
+ "reconciled_2027_01_02": "Fanatics-own row reproduced exactly (247 games +9.2%). 'other books' rows are the highest line among many books, chosen at the trigger poll. Extra rows added; no existing row changed."
+}

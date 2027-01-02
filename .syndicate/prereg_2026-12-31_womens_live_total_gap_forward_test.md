@@ -1,0 +1,11 @@
+# Forward test (paper only): women's college live full-game total, 5-point gap alert
+
+Registered 2026-12-31T19:33Z (commit time). Costs nothing, places no bet, changes no live behaviour. Registered at the coordinator's request; Amyn's own yes is not needed for a paper test.
+
+**Population.** Women's college basketball, full-game total, live. Only games whose first live reading comes AFTER this commit's time. No pregame/tip readings.
+**Trigger.** The first live re-sim reading per game (live_evidence/wncaab, source live_resim, not carried, score source not "lagging header", reading no older than 90 s) where our projected total differs from the books' middle main line (median of US books' main lines, at least 3 books, quotes at most 300 s old; Kalshi, Polymarket, Pinnacle excluded) by 5 points or more. One row per game, first trigger only, either direction. Side: over if ours is higher, under if lower.
+**Entry.** Our side at the price seen 45 s or more after the reading (the latest quote at reading + 45 s). Two separate records: (a) best other book (most favourable main line, ties by price), (b) middle book (the book whose line is nearest the other books' median). 1 unit flat, push void, graded on the ESPN final (OT included). Fanatics has no women's lines, so there is no Fanatics record.
+**Reading.** Not before 2027-01-05 (the held-back women's-totals slates are read then) and not before 100 triggered games; read once at 100 games or 2027-03-15, whichever comes first, then once more at season end. Same code as scripts/evaluation_feeds/basketball_gap_alert_grade.py (women's, live, full), bootstrap by game, 2,000 draws, seed 20261231.
+**Pass (middle-book record, the one a person can use by habit).** Return >= +3% and the 95% lower bound > 0 over >= 100 games, AND the result still positive with leads of 20+ removed. The best-other record is reported beside it and is not the pass test.
+**Stop.** If the middle-book record is below -20% over its first 40 games, stop and say so.
+**What was seen (so nobody mistakes it for proof).** 2026-11-09..12-31, 232 games: middle book +14.6% [+3.6,+25.2]; with leads of 20+ removed +9.1% [-4.7,+22.6]; with the biggest 5% of wins removed +10.6% [-2.4,+23.3]; the same line was still there at +90 s in only 48% of alerts. That is why this is a test.

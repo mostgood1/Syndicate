@@ -1,0 +1,54 @@
+
+== NO HOLD (as tested), check: 147 games
+  middle book                                              games  112 hit 0.605 return  +13.2% [-3.3,+30.1]
+  DraftKings fresh                                         games  106 hit 0.606 return  +13.3% [-4.0,+30.8]
+  DraftKings seen after                                    games   62 hit 0.565 return   +6.0% [-18.2,+29.7]
+  FanDuel fresh                                            games  104 hit 0.542 return   +1.9% [-14.6,+19.4]
+  FanDuel seen after                                       games   60 hit 0.581 return   +9.1% [-13.5,+32.0]
+  Fanatics fresh                                           games  108 hit 0.559 return   +4.4% [-11.9,+21.0]
+  Fanatics seen after                                      games   66 hit 0.485 return   -9.3% [-30.1,+12.6]
+
+== NO HOLD (as tested), all: 464 games
+  middle book                                              games  332 hit 0.618 return  +15.0% [+5.1,+24.3]
+  DraftKings fresh                                         games  315 hit 0.581 return   +9.1% [-1.0,+18.9]
+  DraftKings seen after                                    games  194 hit 0.562 return   +5.9% [-7.3,+18.5]
+  FanDuel fresh                                            games  297 hit 0.575 return   +7.6% [-2.8,+17.8]
+  FanDuel seen after                                       games  189 hit 0.585 return   +9.7% [-3.2,+21.9]
+  Fanatics fresh                                           games  264 hit 0.556 return   +3.5% [-7.3,+14.0]
+  Fanatics seen after                                      games  163 hit 0.512 return   -4.5% [-18.8,+9.8]
+
+== HOLD: first trigger at or after 8:00 played, check: 139 games
+  middle book                                              games  101 hit 0.598 return  +11.7% [-6.2,+29.2]
+  DraftKings fresh                                         games   95 hit 0.588 return   +9.8% [-8.6,+27.8]
+  DraftKings seen after                                    games   55 hit 0.527 return   -1.1% [-25.3,+22.7]
+  FanDuel fresh                                            games   95 hit 0.531 return   -0.1% [-19.1,+18.2]
+  FanDuel seen after                                       games   52 hit 0.547 return   +3.0% [-21.2,+27.7]
+  Fanatics fresh                                           games  100 hit 0.554 return   +3.5% [-14.5,+22.2]
+  Fanatics seen after                                      games   57 hit 0.483 return   -9.8% [-33.4,+12.9]
+
+== HOLD: first trigger at or after 8:00 played, all: 419 games
+  middle book                                              games  289 hit 0.615 return  +14.3% [+4.3,+24.7]
+  DraftKings fresh                                         games  278 hit 0.584 return   +9.6% [-0.7,+20.6]
+  DraftKings seen after                                    games  171 hit 0.562 return   +5.9% [-7.8,+19.0]
+  FanDuel fresh                                            games  251 hit 0.572 return   +7.1% [-4.3,+18.6]
+  FanDuel seen after                                       games  166 hit 0.573 return   +7.6% [-6.5,+22.0]
+  Fanatics fresh                                           games  229 hit 0.571 return   +6.6% [-4.9,+18.1]
+  Fanatics seen after                                      games  137 hit 0.529 return   -1.4% [-16.9,+13.8]
+
+== FIRST 8 MINUTES only: first trigger before 8:00, check: 19 games
+  middle book                                              games   18 hit 0.579 return   +8.6% [-37.3,+48.5]
+  DraftKings fresh                                         games   16 hit 0.647 return  +21.6% [-23.0,+65.9]
+  DraftKings seen after                                    too few (11)
+  FanDuel fresh                                            games   15 hit 0.562 return   +5.1% [-38.0,+49.1]
+  FanDuel seen after                                       too few (11)
+  Fanatics fresh                                           games   17 hit 0.500 return   -7.3% [-45.9,+34.1]
+  Fanatics seen after                                      games   15 hit 0.500 return   -7.7% [-50.9,+36.1]
+
+== FIRST 8 MINUTES only: first trigger before 8:00, all: 100 games
+  middle book                                              games   82 hit 0.590 return  +10.1% [-11.1,+29.6]
+  DraftKings fresh                                         games   76 hit 0.558 return   +4.8% [-17.0,+24.6]
+  DraftKings seen after                                    games   47 hit 0.596 return  +11.9% [-12.5,+39.6]
+  FanDuel fresh                                            games   80 hit 0.556 return   +3.7% [-16.0,+23.2]
+  FanDuel seen after                                       games   45 hit 0.587 return   +9.7% [-16.5,+37.0]
+  Fanatics fresh                                           games   67 hit 0.515 return   -4.7% [-26.0,+17.2]
+  Fanatics seen after                                      games   42 hit 0.465 return  -13.5% [-42.4,+14.7]

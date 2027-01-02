@@ -1,0 +1,41 @@
+sim-detail games 521; matched to graded frames 306. Served/anchored = the daily file's final value; raw = model before the blend.
+
+== total: mean absolute miss against the final (points) ==
+  games with raw, anchored, anchor line and our published line: 306
+  raw model (no market)            306g  abs miss  14.77  signed (number-final)  -2.70
+  anchored (served)                306g  abs miss  13.83  signed (number-final)  -0.42
+  line the sim anchored to         306g  abs miss  14.06  signed (number-final)  +0.56
+  consensus when we published      306g  abs miss  13.85  signed (number-final)  +0.40
+  consensus near close             306g  abs miss  13.87  signed (number-final)  +0.40
+  anchor line minus near-close consensus: mean +0.16, abs 1.81, off by 1+ pt in 244 of 306 games
+  anchor line minus consensus when we published: mean +0.17, abs 1.56
+    2026-10  38g  raw 15.74  anchored 15.03  anchor line 15.43  consensus 15.01
+    2026-11 125g  raw 16.33  anchored 14.15  anchor line 14.11  consensus 13.95
+    2026-12 143g  raw 13.15  anchored 13.23  anchor line 13.65  consensus 13.46
+
+== margin: mean absolute miss against the final (points) ==
+  games with raw, anchored, anchor line and our published line: 270
+  raw model (no market)            270g  abs miss  13.22  signed (number-final)  +1.20
+  anchored (served)                270g  abs miss  11.37  signed (number-final)  +1.02
+  line the sim anchored to         270g  abs miss  11.37  signed (number-final)  +1.01
+  consensus when we published      270g  abs miss  11.39  signed (number-final)  +0.72
+  consensus near close             270g  abs miss  11.30  signed (number-final)  +0.69
+  anchor line minus near-close consensus: mean +0.32, abs 1.27, off by 1+ pt in 176 of 270 games
+  anchor line minus consensus when we published: mean +0.30, abs 1.02
+    2026-10  29g  raw 16.10  anchored 14.19  anchor line 14.17  consensus 13.83
+    2026-11  98g  raw 13.14  anchored 10.75  anchor line 10.76  consensus 10.85
+    2026-12 143g  raw 12.70  anchored 11.21  anchor line 11.23  consensus 11.27
+
+weights seen: total_w [0.7], margin_w [0.95]
+
+== same games only: cheat-sheet number vs sim-detail anchored number vs line ==
+  total: 208 games
+    cheat-sheet number             abs miss  13.88  signed (number-final)  +4.05
+    sim-detail anchored            abs miss  13.13  signed (number-final)  +0.27
+    consensus when we published    abs miss  13.18  signed (number-final)  +1.07
+    cheat sheet minus sim-detail anchored: mean +3.78, abs 4.50, differ by 1+ in 170 games, by 3+ in 125
+  margin: 197 games
+    cheat-sheet number             abs miss  11.44  signed (number-final)  -1.42
+    sim-detail anchored            abs miss  11.07  signed (number-final)  -1.01
+    consensus when we published    abs miss  11.17  signed (number-final)  -1.31
+    cheat sheet minus sim-detail anchored: mean -0.41, abs 2.57, differ by 1+ in 148 games, by 3+ in 68

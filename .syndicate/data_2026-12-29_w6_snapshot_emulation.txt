@@ -1,0 +1,20 @@
+== feed age limit 120 s
+blowout games with a spot: 390  (book rows tried: 3900 )
+  R0 line at snapshot 1649
+  R0 still in window with margin>=20 at S 1344
+  gap>=21 at trigger (stale score) 522
+  R1 qualifying 892
+  R0 gap>=21 at S 47
+R0                 bets   47 games   24 win 0.787 return  +47.0% [+8.9, +74.8]
+R1                 bets  892 games  246 win 0.711 return  +31.2% [+19.9, +42.3]
+R0_gapAtTrigger    bets  522 games  179 win 0.680 return  +26.2% [+11.8, +39.6]
+== feed age limit 300 s
+blowout games with a spot: 390  (book rows tried: 3900 )
+  R0 line at snapshot 2185
+  R0 still in window with margin>=20 at S 1762
+  gap>=21 at trigger (stale score) 660
+  R1 qualifying 1138
+  R0 gap>=21 at S 123
+R0                 bets  123 games   50 win 0.829 return  +54.5% [+30.1, +75.0]
+R1                 bets 1138 games  256 win 0.746 return  +38.7% [+28.7, +48.9]
+R0_gapAtTrigger    bets  660 games  218 win 0.739 return  +37.2% [+25.4, +48.8]

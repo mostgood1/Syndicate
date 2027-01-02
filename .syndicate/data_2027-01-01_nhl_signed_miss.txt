@@ -1,0 +1,27 @@
+Signed miss = number minus final; + means the number ran HIGH (margin: home minus away). Price/line = consensus when we published.
+
+== total, by month ==
+  2026-10                             80g  ours-final  -0.27  line-final  -0.23  |ours| err  1.81 line  1.76  ours worse by +0.05
+  2026-11                            113g  ours-final  -0.00  line-final  +0.08  |ours| err  1.84 line  1.88  ours worse by -0.05
+  2026-12                             62g  ours-final  -0.45  line-final  -0.49  |ours| err  2.02 line  2.08  ours worse by -0.06
+  all                                255g  ours-final  -0.19  line-final  -0.15  |ours| err  1.88 line  1.90  ours worse by -0.02
+
+== margin, by month ==
+  2026-10                              0g  too few
+  2026-11                              0g  too few
+  2026-12                              0g  too few
+  all                                  0g  too few
+
+== home and road: who the line has as favorite (margin and total) ==
+  margin: home favorite                0g  too few
+  margin: road favorite                0g  too few
+  total: home favorite               156g  ours-final  -0.14  line-final  -0.09  |ours| err  1.88 line  1.91  ours worse by -0.03
+  total: road favorite                94g  ours-final  -0.29  line-final  -0.25  |ours| err  1.91 line  1.93  ours worse by -0.02
+
+== where we lean against the line ==
+  margin: we lean home                 0g  too few
+  margin: we lean road                 0g  too few
+  total: we are above the line        94g  ours-final  +0.03  line-final  -0.34  |ours| err  1.85 line  1.93  ours worse by -0.07
+  total: we are below the line       161g  ours-final  -0.32  line-final  -0.05  |ours| err  1.89 line  1.88  ours worse by +0.01
+
+(splits read here: months, 2 favorite sides x2 markets, 2 leans x2 markets; count them all as looked at)

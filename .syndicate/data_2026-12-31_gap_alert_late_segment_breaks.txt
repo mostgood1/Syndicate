@@ -1,0 +1,104 @@
+
+######### NBA quarters, a third or less left
+--- median_other
+all quotes (<=300s)                                  bets 103 games  77 ROI  +48.5% [ +33.4, +63.6] hit 80%
+quote age <=120s                                     bets  56 games  45 ROI  +40.1% [ +19.7, +59.7] hit 75%
+quote seen AFTER our reading (score at quote time)   bets  27 games  23 ROI  +32.5% [  +0.7, +63.5] hit 70%
+  fresh: over                                        bets  14 games  13 ROI  +36.2% [  -5.8, +76.7] hit 71%
+  fresh: under                                       bets  42 games  35 ROI  +41.5% [ +14.0, +63.8] hit 76%
+  seen-after: over                                   bets   9 games   9 ROI  +50.3% [ -10.8, +95.6] hit 78%
+  seen-after: under                                  bets  18 games  15 ROI  +23.6% [ -22.7, +61.4] hit 67%
+  line still same at +45s: 78%  at +90s: 51%  (alerts 103)
+  fresh, bought at +45s                              bets  56 games  45 ROI  +40.1% [ +18.8, +59.9] hit 75%
+  fresh, bought at +90s line/price instead           bets  56 games  45 ROI  +40.1% [ +20.6, +58.6] hit 75%
+  fresh, line unchanged at +90s                      bets  33 games  32 ROI  +40.5% [ +10.5, +67.4] hit 76%
+  fresh, line moved by +90s                          bets  23 games  21 ROI  +39.6% [  +7.4, +70.5] hit 74%
+  fresh, biggest 5% of wins removed (2)              bets  54 games  44 ROI  +37.6% [ +16.0, +56.9] hit 74%
+  fresh, gap 3-5                                     bets  44 games  37 ROI  +36.3% [ +12.0, +59.8] hit 73%
+  fresh, gap 5+                                      bets  12 games  11 ROI  +54.4% [  +7.9, +87.3] hit 83%
+  fresh, q1                                          bets  15 games  15 ROI  +36.4% [ -10.3, +75.0] hit 73%
+  fresh, q2                                          bets  13 games  13 ROI  +75.7% [ +43.8, +94.3] hit 92%
+  fresh, q3                                          bets  13 games  13 ROI   -0.7% [ -45.8, +46.0] hit 54%
+  fresh, q4                                          bets  15 games  15 ROI  +48.5% [ +10.3, +84.5] hit 80%
+  fresh, lead>=15 at reading                         bets  12 games  11 ROI  +44.3% [ -11.5, +89.6] hit 75%
+  fresh, lead<15                                     bets  44 games  37 ROI  +39.0% [ +15.9, +61.8] hit 75%
+--- best_other
+all quotes (<=300s)                                  bets 102 games  77 ROI  +62.4% [ +48.0, +78.3] hit 90%
+quote age <=120s                                     bets  32 games  28 ROI  +34.9% [ +11.5, +56.6] hit 81%
+quote seen AFTER our reading (score at quote time)   bets  10 games   9 ROI   +4.1% [ -44.7, +52.1] hit 60%
+  fresh: over                                        bets   7 games   7 ROI  +63.8% [  +1.6,+108.0] hit 86%
+  fresh: under                                       bets  25 games  22 ROI  +26.8% [  -0.1, +49.9] hit 80%
+  seen-after: over                                   too few (2)
+  seen-after: under                                  bets   8 games   8 ROI  -14.1% [ -76.3, +47.9] hit 50%
+  line still same at +45s: 93%  at +90s: 71%  (alerts 102)
+  fresh, bought at +45s                              bets  32 games  28 ROI  +34.9% [ +12.2, +57.4] hit 81%
+  fresh, bought at +90s line/price instead           bets  32 games  28 ROI  +34.9% [ +10.7, +57.0] hit 81%
+  fresh, line unchanged at +90s                      bets  25 games  24 ROI  +35.8% [  +8.8, +61.7] hit 84%
+  fresh, line moved by +90s                          bets   7 games   6 ROI  +31.6% [ -22.4, +90.7] hit 71%
+  fresh, biggest 5% of wins removed (1)              bets  31 games  27 ROI  +31.2% [  +8.4, +52.4] hit 81%
+  fresh, gap 3-5                                     bets  24 games  22 ROI  +29.0% [  +0.4, +56.7] hit 79%
+  fresh, gap 5+                                      bets   8 games   7 ROI  +52.7% [  -5.2, +85.3] hit 88%
+  fresh, q1                                          bets   9 games   8 ROI  +47.8% [ +18.3, +78.8] hit 89%
+  fresh, q2                                          bets   6 games   6 ROI  +59.2% [ +36.4, +80.9] hit 100%
+  fresh, q3                                          too few (5)
+  fresh, q4                                          bets  12 games  12 ROI  +38.0% [  -6.0, +76.7] hit 83%
+  fresh, lead>=15 at reading                         too few (5)
+  fresh, lead<15                                     bets  27 games  24 ROI  +36.1% [ +15.3, +57.3] hit 85%
+--- by named book (fresh <=120s, each book own line/price)
+fanduel                                              bets  69 games  56 ROI  +36.7% [ +16.2, +56.7] hit 72%
+draftkings                                           bets  48 games  40 ROI  +28.0% [  +3.8, +51.5] hit 69%
+betmgm                                               bets   9 games   9 ROI  +45.8% [ -14.4, +90.1] hit 78%
+betrivers                                            bets  59 games  50 ROI  +16.8% [  -5.1, +39.9] hit 71%
+bovada                                               bets   9 games   9 ROI  +65.5% [ +23.5, +88.0] hit 89%
+williamhill_us                                       too few (0)
+espnbet                                              bets  22 games  20 ROI  +35.7% [  +1.5, +68.1] hit 73%
+hardrockbet                                          bets  16 games  15 ROI  +11.9% [ -38.7, +54.5] hit 62%
+caesars                                              too few (0)
+
+######### Men's first half, a third or less left
+--- median_other
+all quotes (<=300s)                                  bets 267 games 265 ROI  +37.4% [ +27.7, +47.1] hit 74%
+quote age <=120s                                     bets 104 games 104 ROI   +9.3% [  -7.7, +26.1] hit 60%
+quote seen AFTER our reading (score at quote time)   bets  69 games  69 ROI   +4.2% [ -18.5, +24.9] hit 57%
+  fresh: over                                        bets  37 games  37 ROI  +16.0% [ -13.6, +45.8] hit 62%
+  fresh: under                                       bets  67 games  67 ROI   +5.6% [ -16.8, +27.8] hit 58%
+  seen-after: over                                   bets  27 games  27 ROI  +11.4% [ -23.8, +46.2] hit 59%
+  seen-after: under                                  bets  42 games  42 ROI   -0.5% [ -27.2, +27.1] hit 55%
+  line still same at +45s: 77%  at +90s: 52%  (alerts 267)
+  fresh, bought at +45s                              bets 104 games 104 ROI   +9.3% [  -8.3, +27.8] hit 60%
+  fresh, bought at +90s line/price instead           bets 104 games 104 ROI   +8.4% [  -9.3, +25.3] hit 59%
+  fresh, line unchanged at +90s                      bets  39 games  39 ROI   -0.5% [ -29.8, +26.3] hit 54%
+  fresh, line moved by +90s                          bets  65 games  65 ROI  +15.2% [  -7.1, +35.7] hit 63%
+  fresh, biggest 5% of wins removed (3)              bets 101 games 101 ROI   +6.1% [ -11.8, +22.5] hit 58%
+  fresh, gap 3-5                                     bets  91 games  91 ROI   +9.1% [ -10.1, +27.7] hit 59%
+  fresh, gap 5+                                      bets  13 games  13 ROI  +11.1% [ -40.7, +56.9] hit 62%
+  fresh, lead>=15 at reading                         bets  15 games  15 ROI  +11.0% [ -37.1, +53.5] hit 60%
+  fresh, lead<15                                     bets  89 games  89 ROI   +9.0% [  -9.4, +29.2] hit 60%
+--- best_other
+all quotes (<=300s)                                  bets 267 games 265 ROI  +49.2% [ +40.6, +57.7] hit 82%
+quote age <=120s                                     bets  67 games  67 ROI  +15.4% [  -5.4, +36.1] hit 64%
+quote seen AFTER our reading (score at quote time)   bets  33 games  33 ROI  +12.0% [ -17.6, +40.8] hit 64%
+  fresh: over                                        bets  24 games  24 ROI  +11.7% [ -24.7, +46.7] hit 62%
+  fresh: under                                       bets  43 games  43 ROI  +17.4% [  -8.8, +42.2] hit 65%
+  seen-after: over                                   bets  12 games  12 ROI   +2.8% [ -51.8, +52.9] hit 58%
+  seen-after: under                                  bets  21 games  21 ROI  +17.3% [ -18.2, +50.9] hit 67%
+  line still same at +45s: 90%  at +90s: 65%  (alerts 267)
+  fresh, bought at +45s                              bets  67 games  67 ROI  +15.4% [  -6.4, +35.1] hit 64%
+  fresh, bought at +90s line/price instead           bets  67 games  67 ROI  +12.1% [  -9.9, +32.4] hit 61%
+  fresh, line unchanged at +90s                      bets  35 games  35 ROI  +23.6% [  -5.5, +49.9] hit 69%
+  fresh, line moved by +90s                          bets  32 games  32 ROI   +6.4% [ -24.5, +35.0] hit 59%
+  fresh, biggest 5% of wins removed (2)              bets  65 games  65 ROI  +12.8% [  -8.4, +32.6] hit 63%
+  fresh, gap 3-5                                     bets  58 games  58 ROI  +17.2% [  -4.4, +38.2] hit 66%
+  fresh, gap 5+                                      bets   9 games   9 ROI   +3.8% [ -58.7, +65.4] hit 56%
+  fresh, lead>=15 at reading                         bets  12 games  12 ROI  +10.0% [ -38.0, +58.0] hit 58%
+  fresh, lead<15                                     bets  55 games  55 ROI  +16.5% [  -6.1, +40.0] hit 65%
+--- by named book (fresh <=120s, each book own line/price)
+fanduel                                              bets  87 games  87 ROI   +5.9% [ -14.1, +25.5] hit 56%
+draftkings                                           bets  91 games  91 ROI   +4.9% [ -14.3, +23.7] hit 56%
+betmgm                                               bets  54 games  54 ROI   +6.3% [ -17.8, +30.8] hit 57%
+betrivers                                            bets 128 games 127 ROI   -0.0% [ -16.0, +15.6] hit 56%
+bovada                                               bets  72 games  72 ROI   +1.2% [ -20.8, +23.5] hit 54%
+williamhill_us                                       too few (0)
+espnbet                                              too few (0)
+hardrockbet                                          too few (0)
+caesars                                              bets  52 games  52 ROI   +6.2% [ -18.2, +30.8] hit 58%
