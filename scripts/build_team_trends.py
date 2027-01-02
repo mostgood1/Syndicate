@@ -379,12 +379,12 @@ def build(sport, work, out_dir, today, pace_dirs):
     match_rate = 1 - len(ev_unmatched) / n_ev if past_events else None
     unit, pace = pace_by_game(sport, pace_dirs, games)
 
+    dk_fp = os.path.join(work, "dk_%s.json" % sport)
+    dk = json.load(open(dk_fp)) if os.path.exists(dk_fp) else {}   # ESPN game summaries' DraftKings close, last resort (collect_espn_dk_close.py)
+
     def line_of(g):
         m = matched.get(g["id"])
-        if not m:
-            return None
-        L = lines_for(m)
-        sp_, to_ = L["spread"], L["total"]
+        L = lines_for(m) if m else {"spread": {}, "total": {}}
         out, srcs = {}, set()
         for nm in ("spread", "total"):
             f = L[nm].get("fanatics", {}).get("close"); mid = L[nm].get("middle_book", {}).get("close")
@@ -393,6 +393,11 @@ def build(sport, work, out_dir, today, pace_dirs):
                 out[nm] = f; srcs.add("fanatics_close")
             elif mid is not None:
                 out[nm] = mid; srcs.add("middle_book_close" if f is None else "middle_book_close (Fanatics outlier)")
+            else:
+                d = dk.get(g["id"]) or {}
+                v = d.get("spread" if nm == "spread" else "total") if d.get("ok") else None
+                if v is not None:
+                    out[nm] = v; srcs.add("espn_draftkings_close")
         if out:
             return {"spread": out.get("spread"), "total": out.get("total"), "src": "+".join(sorted(srcs))}
         return None
@@ -500,7 +505,7 @@ def build(sport, work, out_dir, today, pace_dirs):
                 d["lines"] = lines
         todays.append(d)
 
-    cov = {"spine_games_before_today": len(before), "spine_games_with_a_line": sum(1 for g in before if g["id"] in matched),
+    cov = {"spine_games_before_today": len(before), "spine_games_with_a_line": sum(1 for g in before if g["id"] in matched), "season_games_with_a_close": sum(1 for g in before if g["day"] >= date.fromisoformat(s_this) and line_of(g)), "season_games": sum(1 for g in before if g["day"] >= date.fromisoformat(s_this)),
            "first_quote_day": first_quote, "priced_events_past": len(past_events), "priced_events_unmatched": len(ev_unmatched),
            "match_rate": None if match_rate is None else round(match_rate, 3), "bar": MATCH_BAR,
            "unmatched_sample": sorted({"%s @ %s" % (e["away"], e["home"]) for e in ev_unmatched})[:10]}
@@ -515,7 +520,7 @@ def build(sport, work, out_dir, today, pace_dirs):
                             "games_last7": "games played in the 7 days before today",
                             "h2h": "each row is one past game between the two teams with home_id, away_id, both scores and winner_id (absent on a tie); no win/loss count is given, so it cannot be read from a side",
                             "last5": "newest first; spread = home line, team_line = the same line from this team's own side",
-                            "line_source": "fanatics_close; or middle_book_close = the median of at least 3 books' closing lines when Fanatics has none or is more than 2.5 (spread) / 4 (total) from it. Only main-line quotes stamped before the tip count, and a game whose feed logged nothing in the 2 hours before the tip gets no line."},
+                            "line_source": "fanatics_close; or middle_book_close = the median of at least 3 books' closing lines when Fanatics has none or is more than 2.5 (spread) / 4 (total) from it. Only main-line quotes stamped before the tip count, and a game whose feed logged nothing in the 2 hours before the tip has no close of its own; it then takes ESPN's DraftKings close (espn_draftkings_close) when that was pulled, else no line."},
            "coverage": cov, "teams": out_teams, "today": todays}
     os.makedirs(out_dir, exist_ok=True)
     tmp = os.path.join(out_dir, ".team_trends_%s.json.tmp" % sport)
