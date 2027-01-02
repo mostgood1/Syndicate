@@ -49,7 +49,7 @@
   }
 
   // Team names for the row: the feed's own short name when it sends one, else the full name minus a trailing mascot.
-  var MASCOTS = ["Royals", "Chargers", "Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
+  var MASCOTS = ["Kings", "Lakers", "Cyclones", "Royals", "Chargers", "Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
     "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves",
     "Celtics", "Nets", "Hornets", "Bulls", "Cavaliers", "Mavericks", "Nuggets", "Pistons", "Rockets", "Pacers", "Grizzlies", "Heat", "Bucks", "Timberwolves", "Pelicans", "Knicks", "Thunder", "Magic", "76ers", "Suns", "Spurs", "Raptors", "Jazz", "Wizards", "Maple Leafs", "Bruins", "Sabres", "Red Wings", "Lightning", "Canadiens", "Senators", "Blue Jackets", "Devils", "Islanders", "Rangers", "Flyers", "Penguins", "Capitals", "Blackhawks", "Avalanche", "Stars", "Wild", "Predators", "Blues", "Jets", "Flames", "Oilers", "Canucks", "Ducks", "Kraken", "Golden Knights", "Sharks"];
   MASCOTS = MASCOTS.concat(["Buccaneers", "Bison", "Clippers", "Lancers", "Braves", "Colonels", "Flyers", "Explorers", "Gaels", "Billikens", "Musketeers", "Friars", "Seahawks", "Stags", "Bobcats", "Broncos", "Mustangs", "Anteaters", "Gauchos", "Toreros", "Dons", "Lumberjacks", "Miners", "Roadrunners", "Rebels", "Gators", "Seminoles", "Hurricanes", "Volunteers", "Razorbacks", "Commodores", "Gamecocks", "Longhorns", "Sooners", "Cowboys", "Jackrabbits", "Coyotes", "Vikings", "Chippewas", "Zips", "Redhawks", "RedHawks", "Penguins", "Flashes", "Hokies", "Mountaineers", "Badgers", "Hoosiers", "Boilermakers", "Hawkeyes", "Cornhuskers", "Wolverines", "Terrapins", "Ducks", "Beavers", "Utes", "Buffaloes", "Lobos", "Aztecs", "Rainbow Warriors", "Skyhawks", "Phoenix", "Mastodons", "Leathernecks", "Salukis", "Sycamores", "Redbirds", "Purple Aces", "Dolphins", "Ospreys", "Bearcats", "Keydets", "Paladins", "Governors", "Retrievers", "Blue Hens", "Camels", "Flames", "Lumberjacks", "Jaguars", "Sharks", "Gators", "Privateers", "Islanders", "Tritons", "Matadors", "Titans", "Mavericks", "Vandals", "Thunderbirds", "Antelopes", "Hilltoppers", "Monarchs", "Warhawks", "Wolfpack", "Shockers", "Jackets", "Bengals", "Orange"]);
@@ -133,7 +133,15 @@
   }
   function hside0(hl) { return hl.side || ""; }     // a side only when the card names one: a gap too big for the table is "no side called"
   function gapWords(hl, short) { var n = oneDec(Math.abs(num(hl.gap) != null ? num(hl.gap) : hl.ours - hl.market)); return hside0(hl) ? hside0(hl) + " by " + n : n + " apart" + (short ? "" : ", no side called"); }
-  function headName(n) { var h = shortTeam(n).replace(/\bState\b/, "St"), w = h.split(" "); return h.length > 12 && w.length > 1 ? (w[0].length <= 3 && w.length > 2 ? w[0] + " " + w[1] : w[0]) : h; }     // table headings: "Murray St", "Drake"
+  function headName(n, max) {     // table headings: "Murray St", "Drake", "Iowa St", "Oklahoma"; a name over the limit loses trailing words, but never down to a bare "New" or "North"
+    max = max || 13;
+    var w = shortTeam(n).replace(/\bState\b/g, "St").split(" ");
+    while (w.length > 1 && w.join(" ").length > max) {
+      w.pop();
+      if (w.length === 1 && /^(New|North|South|West|East|Saint|St|San|Fort|Mount|Long|Las|Los|Cal)$/i.test(w[0])) { w = shortTeam(n).replace(/\bState\b/g, "St").split(" ").slice(0, 2); break; }
+    }
+    return w.join(" ");
+  }
   function orderAwayHome(list, card) {      // Ask's text lists home first; the page reads away first, like the header
     if (!list || list.length !== 2 || !card.away) return list;
     var a = String(card.away), f = function (t) { return a.indexOf(t.name) === 0 || t.name.indexOf(a) === 0 || shortTeam(a) === shortTeam(t.name); };
@@ -278,6 +286,14 @@
   // Hidden (with one short line) when built_ok is false or the file is older than 36 hours. A record always carries its sample size; a closing line that is not Fanatics' is named in small print.
   var TRENDS_MAX_AGE_H = 36;
   function rec3(r) { return r && r.n ? r.w != null ? r.w + "-" + r.l + (r.p ? "-" + r.p : "") : r.o + "-" + r.u + (r.p ? "-" + r.p : "") : ""; }
+  // the closing line behind a record: real files give n_by_source {fanatics_close: n, ...}; a single line_source string is also read. Returns the names that are not Fanatics.
+  function otherSources(r) {
+    var o = [];
+    if (!r) return o;
+    if (r.n_by_source && typeof r.n_by_source === "object") Object.keys(r.n_by_source).forEach(function (k) { if (r.n_by_source[k] && !/fanatics/i.test(k)) o.push(k); });
+    else if (r.line_source && !/fanatics/i.test(r.line_source)) o.push(r.line_source);
+    return o;
+  }
   function srcName(x) { return /middle/i.test(String(x)) ? "the middle line across books" : String(x).replace(/_/g, " "); }
   function trendBlocks(tr, names, nowMs) {
     if (!tr) return null;
@@ -288,18 +304,18 @@
     if (A && H) {
       var rows = [], src = {};
       function add(label, f) { var v = sides.map(function (t) { return t ? f(t) || "" : ""; }); if (v[0] || v[1]) rows.push([label, v[0], v[1]]); }
-      add("Against the spread", function (t) { var r = rec3(t.ats); if (r && t.ats.line_source && !/fanatics/i.test(t.ats.line_source)) src["spread: " + srcName(t.ats.line_source)] = 1; return r; });
-      add("Over/under", function (t) { var r = rec3(t.ou); if (r && t.ou.line_source && !/fanatics/i.test(t.ou.line_source)) src["total: " + srcName(t.ou.line_source)] = 1; return r; });
-      add("Scores / allows", function (t) { return t.avg && t.avg.n ? "scores " + oneDec(t.avg.scored) + ", allows " + oneDec(t.avg.allowed) : ""; });
+      add("Against the spread", function (t) { var r = rec3(t.ats); if (r) otherSources(t.ats).forEach(function (k) { (src[srcName(k)] = src[srcName(k)] || {}).spread = 1; }); return r; });
+      add("Over/under", function (t) { var r = rec3(t.ou); if (r) otherSources(t.ou).forEach(function (k) { (src[srcName(k)] = src[srcName(k)] || {}).total = 1; }); return r; });
+      add("Points for / against", function (t) { return t.avg && t.avg.n ? oneDec(t.avg.scored) + " / " + oneDec(t.avg.allowed) : ""; });
       var hv = [H && H.avg && H.avg.home && H.avg.home.n ? H.avg.home : null, A && A.avg && A.avg.away && A.avg.away.n ? A.avg.away : null];
-      if (hv[1]) rows.push(["On the road", "scores " + oneDec(hv[1].scored) + ", allows " + oneDec(hv[1].allowed), ""]);
-      if (hv[0]) rows.push(["At home", "", "scores " + oneDec(hv[0].scored) + ", allows " + oneDec(hv[0].allowed)]);
-      add("Pace", function (t) { return t.pace && t.pace.value != null ? oneDec(t.pace.value) + " " + (t.pace.unit || "") : ""; });
+      if (hv[1]) rows.push(["On the road", oneDec(hv[1].scored) + " / " + oneDec(hv[1].allowed), ""]);
+      if (hv[0]) rows.push(["At home", "", oneDec(hv[0].scored) + " / " + oneDec(hv[0].allowed)]);
+      add("Possessions a game", function (t) { return t.pace && t.pace.value != null ? String(oneDec(t.pace.value)) : ""; });
       if (rows.length) out.table = { head: [""].concat(nm), rows: rows };
-      Object.keys(src).forEach(function (k) { out.fine.push("Closing line used, " + k + "."); });
+      Object.keys(src).forEach(function (k) { out.fine.push("Closing line used for some games: " + k + " (" + Object.keys(src[k]).join(" and ") + ")."); });
       var ns = sides.map(function (t, i) { return t && t.n_games ? nm[i] + " " + t.n_games : ""; }).filter(Boolean); if (ns.length) out.fine.push("Games behind the records: " + ns.join(", ") + ".");
       var rest = [];
-      sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.days_rest === 0 ? "back to back, played yesterday" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " off") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + " games in 7 days" : "")]); });
+      sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.days_rest === 0 ? "back to back, played yesterday" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " off") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + (t.rest.games_last7 === 1 ? " game" : " games") + " in 7 days" : "")]); });
       if (rest.length) out.rest = rest;
       var l5 = [];
       sides.forEach(function (t, i) {
@@ -307,7 +323,7 @@
         l5.push({ name: nm[i], games: t.last5.slice(0, 5).map(function (g) {
           var res = g.pf != null && g.pa != null ? (g.pf > g.pa ? "W " : g.pf < g.pa ? "L " : "T ") + g.pf + "-" + g.pa : "";
           var sp = g.team_line != null ? (g.ats ? g.ats + " " : "") + signed(g.team_line) : "", ou = g.total != null ? (g.ou ? g.ou + " " : "") + g.total : "";
-          return { opp: (g.home ? "vs " : "at ") + (g.opp || ""), score: res, spread: sp, total: ou, src: g.line_source && !/fanatics/i.test(g.line_source) ? srcName(g.line_source) : "" };
+          return { opp: (g.home ? "vs " : "at ") + headName(g.opp || "", 11), score: res, spread: sp, total: ou, src: g.line_source && !/fanatics/i.test(g.line_source) ? srcName(g.line_source) : "" };
         }) });
       });
       if (l5.length) out.last5 = l5;
@@ -1097,7 +1113,7 @@
   var LEAD_STAGES = { place: "A bet", opportunity: "Worth a look", watch: "On paper, not a bet", dropped: "Dropped" };
   var LEAD_SHORT = { place: "a bet", opportunity: "worth a look", watch: "on paper", dropped: "dropped" };
   var LEAD_ORDER = { place: 0, opportunity: 1, watch: 2, dropped: 3 };
-  var api = { pregameBlocks: pregameBlocks, trendBlocks: trendBlocks, boardBlocks: boardBlocks, orgRead: orgRead, readBlocks: readBlocks, parseTeamLine: parseTeamLine, parseSoFarLine: parseSoFarLine, recordFromLines: recordFromLines, tidyRead: tidyRead, rowCall: rowCall, nextLine: nextLine, pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadTried: leadTried, leadNotes: leadNotes, leadsList: leadsList, leadFits: leadFits, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
+  var api = { headName: headName, pregameBlocks: pregameBlocks, trendBlocks: trendBlocks, boardBlocks: boardBlocks, orgRead: orgRead, readBlocks: readBlocks, parseTeamLine: parseTeamLine, parseSoFarLine: parseSoFarLine, recordFromLines: recordFromLines, tidyRead: tidyRead, rowCall: rowCall, nextLine: nextLine, pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadTried: leadTried, leadNotes: leadNotes, leadsList: leadsList, leadFits: leadFits, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 

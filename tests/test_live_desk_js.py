@@ -1073,6 +1073,26 @@ def test_a_board_read_shows_fanatics_against_the_best_other_book_and_never_inven
 
 
 TRENDS_SAMPLE = Path(__file__).parent / "desk_fixtures" / "trends_sample.json"
+TRENDS_REAL = Path(__file__).parent / "desk_fixtures" / "trends_real_files.json"      # two games cut from the real team_trends files of 2027-01-02 (field names as the builder writes them)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_trends_read_the_real_file_fields():
+    now = "Date.parse('2027-01-02T12:00:00Z')"
+    nba = _node("d.trendBlocks(require(%s).nba,{away:'Sacramento Kings',home:'Phoenix Suns'},%s)" % (json.dumps(str(TRENDS_REAL)), now))
+    assert nba["off"] == "" and not any("Closing line used" in f for f in nba["fine"])                  # every NBA closing line is Fanatics'
+    rows = {r[0]: r for r in nba["table"]["rows"]}
+    assert rows["Against the spread"][1] == "12-20" and str(rows["Possessions a game"][1]) == "101.9"
+    assert nba["last5"][0]["games"][0]["opp"].startswith("vs ") and len(nba["last5"][0]["games"][0]["opp"]) <= 19
+    men = _node("d.trendBlocks(require(%s).men,{away:'Arizona Wildcats',home:'Iowa State Cyclones'},%s)" % (json.dumps(str(TRENDS_REAL)), now))
+    assert any("the middle line across books" in f and "Closing line used" in f for f in men["fine"]) and not any("middle_book" in f for f in men["fine"])
+    assert men["table"]["head"][2] == "Iowa St"                                                    # never "Iowa": another team
+    assert [r["label"] for r in men["h2h"]] == ["Last season"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_head_names_never_shrink_to_a_wrong_or_bare_word():
+    assert _node("[d.headName('Iowa State Cyclones'),d.headName('New Hampshire Wildcats'),d.headName('Oklahoma City Thunder'),d.headName('Sacramento Kings'),d.headName('Murray State Racers')]") == ["Iowa St", "New Hampshire", "Oklahoma City", "Sacramento", "Murray St"]
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -1081,7 +1101,7 @@ def test_trends_show_sample_sizes_name_non_fanatics_lines_and_switch_off_when_st
     assert t["off"] == ""
     rows = {r[0]: r for r in t["table"]["rows"]}
     assert rows["Against the spread"][1] == "20-12-1" and rows["Against the spread"][2] == "15-17-2"
-    assert rows["On the road"][1].startswith("scores ") and rows["At home"][2].startswith("scores ")
+    assert rows["On the road"][1].count(" / ") == 1 and rows["At home"][2].count(" / ") == 1 and "Points for / against" in rows
     assert any("Games behind the records" in f for f in t["fine"])
     assert any("the middle line across books" in f for f in t["fine"]) and not any("middle_book" in f for f in t["fine"])                       # a closing line that is not Fanatics' is named
     g5 = t["last5"][0]["games"]
