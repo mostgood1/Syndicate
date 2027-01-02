@@ -4,7 +4,11 @@
   "overlays": {
     "syndicate/templates/shared/_site_nav.html": "6938886419c682c3095df90bccb237003ea4c8e4",
     "syndicate/templates/shared/_site_nav_v2.html": "89271cbc27c532eccfc3367a00d692fe534ae4fa",
-    "syndicate/templates/shared/layer1_board.html": "88d8cb7981fa12a3b3f36702726f37b2fef5e69e"
+    "syndicate/templates/shared/layer1_board.html": "88d8cb7981fa12a3b3f36702726f37b2fef5e69e",
+    "scripts/run_refresh_worker.py": "c41d212841e6d7f03615bddee1dd38f457c7a087",
+    "scripts/refresh_odds_sources.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_ncaaf_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a",
+    "scripts/refresh_nfl_oddsapi.py": "51e28c4e6e95c7cb5b83a5206ccd6e7e175cf32a"
   },
   "betting_change": false,
   "files": [
