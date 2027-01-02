@@ -161,39 +161,72 @@ def read_quote_file(sport_dir, day):
         p.wait()
 
 
-def fold_quotes(lines, events):
-    """events: event_id -> {commence, home, away, books:{book:{sp_open,sp_open_t,sp_close,sp_close_t,to_open,...}}}"""
+MAX_QUOTE_AGE_MIN = 120         # the log is change-only, so a quiet feed means an unmoved line; measured vs ESPN's DraftKings close: 30-120 min quiet still agrees (25/25 spreads), over 120 min does not (19/25)
+OUTLIER = {'spread': 2.5, 'total': 4.0}   # Fanatics this far from the middle of the books loses to the middle
+PRICE_LO, PRICE_HI, MAX_HOLD = -150, 125, 1.10   # main line only: both sides near even, sane overround
+
+
+def _implied(p):
+    return 100.0 / (p + 100.0) if p > 0 else -p / (-p + 100.0)
+
+
+def fold_quotes(lines, events, sport=None):
+    """events: event_id -> {commence, home, away, hb, books:{book:{sp_open,sp_close,..., sp_close_t, sp_close_p}}}
+    A quote counts only if it is stamped at or before the scheduled tip the log first showed, is a main line (both sides
+    priced near even, overround <= 10%), and the row pair is complete. The close is the latest such quote per book.
+    ev['hb'] = the latest captured_at of any pregame row of the event (how fresh the feed was at tip)."""
+    pend = {}
     for line in lines:
         if '"kind":"game"' not in line or '"segment":"full"' not in line:
             continue
-        if '"market":"spreads"' in line and '"selection":"home"' in line:
-            key = "sp"
-        elif '"market":"totals"' in line and '"selection":"over"' in line:
-            key = "to"
+        if '"market":"spreads"' in line:
+            key, slot = "sp", {"home": "a", "away": "b"}
+        elif '"market":"totals"' in line:
+            key, slot = "to", {"over": "a", "under": "b"}
         else:
             continue
         try:
             r = json.loads(line)
         except ValueError:
             continue
-        book, ln = r.get("bookmaker"), r.get("line")
-        if ln is None or not book or book in EXCHANGES:
+        book, ln, pr = r.get("bookmaker"), r.get("line"), r.get("price")
+        sl = slot.get(r.get("selection"))
+        if ln is None or pr is None or not book or not sl or book in EXCHANGES:
             continue
-        ev = events.setdefault(r["event_id"], {"commence": r["commence_time"], "home": r["home_team"], "away": r["away_team"], "books": {}})
+        ev = events.setdefault(r["event_id"], {"commence": r["commence_time"], "home": r["home_team"], "away": r["away_team"], "books": {}, "hb": ""})
         t = r.get("captured_at") or ""
-        b = ev["books"].setdefault(book, {})
-        if not b.get(key + "_open_t") or t < b[key + "_open_t"]:
-            b[key + "_open"], b[key + "_open_t"] = ln, t
-        if not b.get(key + "_last_t") or t >= b[key + "_last_t"]:
-            b[key + "_last"], b[key + "_last_t"] = ln, t
-        cm = (ev["commence"] or "")[:19]
-        if t[:19] <= cm.replace("Z", "") and (not b.get(key + "_close_t") or t >= b[key + "_close_t"]):
-            b[key + "_close"], b[key + "_close_t"] = ln, t
+        cm = (ev["commence"] or "")[:19].replace("Z", "")
+        if t[:19] > cm:
+            continue                      # stamped after the tip: in-play, never a close
+        if t > ev["hb"]:
+            ev["hb"] = t
+        k = (r["event_id"], book, key, t)
+        slot_d = pend.setdefault(k, {})
+        if sl == "a":
+            slot_d["pa"] = pr
+            slot_d["line"] = ln
+        else:
+            slot_d["pb"] = pr
+        if "pa" in slot_d and "pb" in slot_d:
+            pa, pb, ln = slot_d["pa"], slot_d["pb"], slot_d["line"]
+            del pend[k]
+            if sport == "nhl" and key == "sp":
+                main = abs(ln) == 1.5 and _implied(pa) + _implied(pb) <= MAX_HOLD   # the puck line is always 1.5, at lopsided prices
+            else:
+                main = PRICE_LO <= pa <= PRICE_HI and PRICE_LO <= pb <= PRICE_HI and _implied(pa) + _implied(pb) <= MAX_HOLD
+            if not main:
+                continue                  # alternate or stale-juice line, not the main line
+            b = ev["books"].setdefault(book, {})
+            if not b.get(key + "_open_t") or t < b[key + "_open_t"]:
+                b[key + "_open"], b[key + "_open_t"] = ln, t
+            if not b.get(key + "_close_t") or t >= b[key + "_close_t"]:
+                b[key + "_close"], b[key + "_close_t"] = ln, t
+                b[key + "_close_p"] = [pa, pb]
 
 
 def update_lines(sport, work, today, backfill_from, max_files):
     sport_dir = CFG[sport][1]
-    fp = os.path.join(work, "lines_%s.json" % sport)
+    fp = os.path.join(work, "lines2_%s.json" % sport)
     store = json.load(open(fp)) if os.path.exists(fp) else {"events": {}, "final_days": []}
     done, n = set(store["final_days"]), 0
     day = date.fromisoformat(backfill_from or CFG[sport][2])
@@ -203,7 +236,7 @@ def update_lines(sport, work, today, backfill_from, max_files):
         final = day < today - timedelta(days=2)
         if ds not in done:
             ev = {}
-            fold_quotes(read_quote_file(sport_dir, ds), ev)
+            fold_quotes(read_quote_file(sport_dir, ds), ev, sport)
             if ev:
                 store["events"].update({k: dict(v, file_day=ds) for k, v in ev.items()})
             if final:
@@ -215,9 +248,22 @@ def update_lines(sport, work, today, backfill_from, max_files):
     return store
 
 
+def _stale(ev):
+    """True when the tip has passed and the feed had not logged this event within MAX_QUOTE_AGE_MIN before it."""
+    try:
+        cm = datetime.fromisoformat(ev["commence"].replace("Z", "+00:00"))
+        if cm > datetime.now(timezone.utc):
+            return False
+        hb = datetime.fromisoformat(ev.get("hb") or "")
+    except (TypeError, ValueError):
+        return True
+    return (cm - hb).total_seconds() > MAX_QUOTE_AGE_MIN * 60
+
+
 def lines_for(ev):
-    """Per-game line summary from one event: fanatics and median-of-books, close/open/last."""
-    books = ev["books"]
+    """Per-game line summary from one event: fanatics and median-of-books, open/close. Main-line, pre-tip quotes only;
+    a game whose feed went quiet more than 30 minutes before the tip gets no close at all."""
+    books = {} if _stale(ev) else ev["books"]
     out = {}
     def med(key):
         vals = [(b[key], name) for name, b in books.items() if b.get(key) is not None]
@@ -225,10 +271,10 @@ def lines_for(ev):
             return None
         vals.sort()
         return vals[len(vals) // 2][0], len(vals)
+    fa = books.get("fanatics", {})
     for key, nm in (("sp", "spread"), ("to", "total")):
         rec = {}
-        fa = books.get("fanatics", {})
-        for tag in ("open", "close", "last"):
+        for tag in ("open", "close"):
             if fa.get("%s_%s" % (key, tag)) is not None:
                 rec.setdefault("fanatics", {})[tag] = fa["%s_%s" % (key, tag)]
             m = med("%s_%s" % (key, tag))
@@ -237,8 +283,8 @@ def lines_for(ev):
                 rec["middle_book"]["n_books"] = m[1]
         out[nm] = rec
     if fa:
-        out["fanatics_as_of"] = max([fa.get("sp_last_t") or "", fa.get("to_last_t") or ""])
-    out["as_of"] = max([b.get("sp_last_t") or "" for b in books.values()] + [b.get("to_last_t") or "" for b in books.values()] + [""])
+        out["fanatics_as_of"] = max([fa.get("sp_close_t") or "", fa.get("to_close_t") or ""])
+    out["as_of"] = max([b.get("sp_close_t") or "" for b in books.values()] + [b.get("to_close_t") or "" for b in books.values()] + [""])
     return out
 
 
@@ -248,7 +294,7 @@ def _flip(ev):
     out["home"], out["away"] = ev["away"], ev["home"]
     for b in out["books"].values():
         for k in list(b):
-            if k.startswith("sp_") and not k.endswith("_t") and b[k] is not None:
+            if k.startswith("sp_") and not k.endswith("_t") and not k.endswith("_p") and b[k] is not None:
                 b[k] = -b[k]
     out["flipped"] = True
     return out
@@ -315,7 +361,7 @@ def pace_by_game(sport, work_dirs, games):
 def build(sport, work, out_dir, today, pace_dirs):
     path, qdir, s_this, s_prev, _ = CFG[sport]
     sp = json.load(open(os.path.join(work, "spine_%s.json" % sport)))
-    store = json.load(open(os.path.join(work, "lines_%s.json" % sport)))
+    store = json.load(open(os.path.join(work, "lines2_%s.json" % sport)))
     games = sp["games"]
     matched, unmatched = match_lines(sport, games, store)   # against ALL ESPN games, so a priced preseason game is not a name failure
     games = {k: g for k, g in games.items() if g.get("stype") != 1}
@@ -339,10 +385,16 @@ def build(sport, work, out_dir, today, pace_dirs):
             return None
         L = lines_for(m)
         sp_, to_ = L["spread"], L["total"]
-        for src, nm in (("fanatics", "fanatics_close"), ("middle_book", "middle_book_close")):
-            s, t = sp_.get(src, {}).get("close"), to_.get(src, {}).get("close")
-            if s is not None or t is not None:
-                return {"spread": s, "total": t, "src": nm}
+        out, srcs = {}, set()
+        for nm in ("spread", "total"):
+            f = L[nm].get("fanatics", {}).get("close"); mid = L[nm].get("middle_book", {}).get("close")
+            thr = float("inf") if (sport == "nhl" and nm == "spread") else OUTLIER[nm]   # the puck line is always 1.5: a gap of 3 means books disagree on the favourite, not an outlier
+            if f is not None and not (mid is not None and abs(f - mid) > thr):
+                out[nm] = f; srcs.add("fanatics_close")
+            elif mid is not None:
+                out[nm] = mid; srcs.add("middle_book_close" if f is None else "middle_book_close (Fanatics outlier)")
+        if out:
+            return {"spread": out.get("spread"), "total": out.get("total"), "src": "+".join(sorted(srcs))}
         return None
 
     teams = {}
@@ -436,7 +488,7 @@ def build(sport, work, out_dir, today, pace_dirs):
                 blk = {}
                 for nm in ("spread", "total"):
                     v = L[nm].get(src, {})
-                    o_, n_ = v.get("open"), v.get("last", v.get("close"))
+                    o_, n_ = v.get("open"), v.get("close")
                     if o_ is not None and n_ is not None:
                         blk[nm] = {"open": o_, "now": n_, "move": round(n_ - o_, 2)}
                 if blk:
@@ -463,7 +515,7 @@ def build(sport, work, out_dir, today, pace_dirs):
                             "games_last7": "games played in the 7 days before today",
                             "h2h": "each row is one past game between the two teams with home_id, away_id, both scores and winner_id (absent on a tie); no win/loss count is given, so it cannot be read from a side",
                             "last5": "newest first; spread = home line, team_line = the same line from this team's own side",
-                            "line_source": "fanatics_close, or middle_book_close = the median of at least 3 books' closing lines"},
+                            "line_source": "fanatics_close; or middle_book_close = the median of at least 3 books' closing lines when Fanatics has none or is more than 2.5 (spread) / 4 (total) from it. Only main-line quotes stamped before the tip count, and a game whose feed logged nothing in the 2 hours before the tip gets no line."},
            "coverage": cov, "teams": out_teams, "today": todays}
     os.makedirs(out_dir, exist_ok=True)
     tmp = os.path.join(out_dir, ".team_trends_%s.json.tmp" % sport)

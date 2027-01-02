@@ -51,5 +51,14 @@
   "Tennessee St Tigers": "Tennessee State Lady Tigers",
   "Tennessee Volunteers": "Tennessee Lady Volunteers",
   "Texas Tech Red Raiders": "Texas Tech Lady Raiders"
+ },
+ "ncaaf": {
+  "Appalachian State Mountaineers": "App State Mountaineers",
+  "UMass Minutemen": "Massachusetts Minutemen",
+  "Hawaii Rainbow Warriors": "Hawai'i Rainbow Warriors",
+  "Southern Mississippi Golden Eagles": "Southern Miss Golden Eagles",
+  "Sam Houston State Bearkats": "Sam Houston Bearkats",
+  "McNeese State Cowboys": "McNeese Cowboys",
+  "Citadel Bulldogs": "The Citadel Bulldogs"
  }
 }
