@@ -8,3 +8,15 @@ T1 (leader protects). After three quarters the margin is M. Flat extrapolation o
 T2 (trailer presses). Games after Q3 with 1 <= M <= 8. Trailer's Q4 surprise = trailer's Q4 points minus its (Q1..Q3 points)/3; leader's the same. Result = mean trailer surprise minus mean leader surprise. Expected sign: POSITIVE. PASS: the judging interval lies above 0 and the choosing difference is above 0. FAIL: the judging interval lies entirely below +1.0. Otherwise CAN'T TELL.
 
 Tries: 2 tests (T1, T2), one sport, one choose and one judge read each. Counted as 2 tries in the cross-sport ledger. Anything else looked at afterwards is labelled a descriptive table, not a test.
+
+## Result (run ~05:45Z; `scripts/cross_sport_late_state_cfb.py`; note: the script printed group sizes and results together, so the "smallest visible effect" was not stated before the outcome was seen; the interval widths are in the rows below)
+FBS vs FBS games with points by quarter: 1,501 (2023-24, choose) and 762 (2025, judge).
+| test | window | groups | result (points) | verdict |
+|---|---|---|---|---|
+| T1 leader protects (lead >= 24 after Q3 vs margin <= 9) | choose | 304 vs 616 | -6.81 [-8.01, -5.60] | |
+| | judge | 161 vs 309 | -5.85 [-7.48, -4.24] | PASS (both windows negative, judge interval below 0) |
+| T2 trailer presses (margin 1-8; trailer surprise minus leader surprise) | choose | 522 | +1.64 [+0.96, +2.34] | |
+| | judge | 253 | +0.91 [-0.22, +2.00] | CAN'T TELL (interval includes 0) |
+Reading: in college football the game does what the mechanism says for the leader: Q4 scoring falls about 6 points below the flat extrapolation, against the games that are still close. This is the game half only; the books' live Q4 total (price half) is not read, and the NFL version showed the books already leave most of this out (11-12 points left, 8-11 scored).
+Descriptive (not a test; 2023-25, 465 lead>=24 games vs 924 close): Q4 drives 4.80 vs 5.91, seconds per drive 193 vs 154, share of drives that score 29.2% vs 33.5%, Q4 points 11.6 vs 14.4. So the drop is mostly the CLOCK (about 19% fewer drives, each longer) and a little lower scoring per drive. The clock, not only the margin, is the live quantity to watch.
+Tries: 2 (T1, T2).
