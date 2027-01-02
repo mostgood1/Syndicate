@@ -78,7 +78,8 @@ def test_route_404_when_off_and_renders_when_on(tmp_path, monkeypatch):
     app.register_blueprint(bp.game_page_bp)
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     F.write_board(tmp_path, "nba", [F.nba_game()])
-    monkeypatch.setattr(bp, "_projections", lambda s, g: {})
+    monkeypatch.setattr(gp, "projections", lambda s, g: {})
+    monkeypatch.setattr(gp, "live_chip", lambda *a, **k: None)
     monkeypatch.delenv("SYNDICATE_GAME_PAGE", raising=False)
     assert app.test_client().get("/game/nba/401000001").status_code == 404
     monkeypatch.setenv("SYNDICATE_GAME_PAGE", "on")
@@ -279,9 +280,9 @@ def test_match_chip_by_id_and_by_college_names():
 def test_college_espn_abbreviation_wins_over_chip_label():
     from syndicate.blueprints import game_page as bp
     chip = {"away": {"abbr": "FLO", "name": "Florida"}, "home": {"abbr": "NEB", "name": "Nebraska"}}
-    out = bp._espn_codes(chip, {"away_code": "FLA", "home_code": "NEB"}, "ncaaf")
+    out = gp.espn_codes(chip, {"away_code": "FLA", "home_code": "NEB"}, "ncaaf")
     assert out["away"]["abbr"] == "FLA" and out["away"]["name"] == "Florida"
-    assert bp._espn_codes(chip, {"away_code": "X"}, "nba") is chip
+    assert gp.espn_codes(chip, {"away_code": "X"}, "nba") is chip
 
 
 def test_momentum_follows_score_changes_not_the_lagging_scoring_flag():
@@ -550,3 +551,35 @@ def test_nhl_page_uses_the_board_cards_own_number_when_no_rail_chip_matches(tmp_
     if n is None:
         import pytest; pytest.skip("day lookup differs in this harness")
     assert abs(n["margin"] - 0.3) < 1e-9 and abs(n["total"] - 6.3) < 1e-9 and n["win"] == 0.54
+
+
+def _numbers_setup(tmp_path, monkeypatch, sport, game, status=None):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    F.write_board(tmp_path, sport, [game])
+    monkeypatch.setattr(gp, "projections", lambda s, g: {})
+    seen = []
+
+    def fake_chip(s, page, live=True):
+        seen.append(live)
+        return {"home": {"abbr": "H"}, "away": {"abbr": "A"}, "tag": "live" if live else "pregame"}
+    monkeypatch.setattr(gp, "live_chip", fake_chip)
+    got = []
+    monkeypatch.setattr(gp, "chip_projection", lambda chip: got.append(chip["tag"]) or {})
+    return seen, got
+
+
+def test_build_with_numbers_pregame_falls_back_to_the_rail_chip_for_nhl_college_and_soccer(tmp_path, monkeypatch):
+    seen, got = _numbers_setup(tmp_path, monkeypatch, "nba", F.nba_game())
+    page, chip = gp.build_with_numbers("nba", "401000001", tmp_path)
+    assert page["available"] and chip["tag"] == "pregame" and seen == [False] and got == ["pregame"]      # no shared projection -> the pregame chip
+    assert gp.build_with_numbers("nba", "nope", tmp_path) == (gp.build("nba", "nope", tmp_path), None)     # a game not on the board: nothing is read
+
+
+def test_build_with_numbers_live_reads_the_live_chip_and_skips_the_fallback(tmp_path, monkeypatch):
+    g = F.nba_game()
+    g = {**g, "status": "in"} if "status" in g else g
+    seen, got = _numbers_setup(tmp_path, monkeypatch, "nba", g)
+    real = gp.build
+    monkeypatch.setattr(gp, "build", lambda *a, **k: {**real(*a, **k), "status": "live"})
+    page, chip = gp.build_with_numbers("nba", "401000001", tmp_path)
+    assert chip["tag"] == "live" and seen == [True] and got == ["live"]
