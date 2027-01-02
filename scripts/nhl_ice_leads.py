@@ -86,8 +86,13 @@ def main():
         games.append(g)
         rows = game_goalie_shots(p)
         if rows:
-            for gk, x, ga in rows:
-                xg_rows.append((d, gk, x, ga))
+            agg = defaultdict(lambda: [0.0, 0.0])
+            for gk, x, ga in rows:              # one row per SHOT: sum to one line per goalie per game
+                agg[gk][0] += x
+                agg[gk][1] += ga
+            for gk, (x, ga) in agg.items():
+                if x >= 1.0:                    # a start, not a relief appearance with a handful of shots
+                    xg_rows.append((d, gk, x, ga))
     games.sort(key=lambda g: (g["date"], g["id"]))
     ch = [g for g in games if g["date"] <= CUT]
     ju = [g for g in games if g["date"] > CUT]
