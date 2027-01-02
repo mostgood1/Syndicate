@@ -517,6 +517,32 @@ def resim_for(root, league: str, eid, seg: str, now: float) -> dict | None:
     return {"value": got[0], "label": got[1], "as_of": rec.get("as_of"), "observed_at": rec.get("observed_at"), "age_s": round(now - obs), "score_source": (rec.get("state") or {}).get("scoreSource")}
 
 
+def resim_status(root, league: str, eid, now: float) -> dict:
+    """{"refusal": the live re-sim's own code (e.g. key_player_out, on_floor_incomplete) or None, "our_age_s": seconds since our last live reading or None} for one game: what the desk shows as
+    'Our number is paused: ...' instead of a blank. Same cache and reader as resim_for, so a page request never re-reads the folder."""
+    out = {"refusal": None, "our_age_s": None}
+    sport = LEAGUE_DIR.get(league)
+    if not sport:
+        return out
+    key = (str(root), sport)
+    hit = _RESIM_CACHE.get(key)
+    if not hit or abs(now - hit[0]) > CACHE_S:
+        hit = (now, latest_by_game(root, sport, now))
+        _RESIM_CACHE[key] = hit
+    rec = hit[1].get(str(eid))
+    if not rec:
+        return out
+    ref = rec.get("refusal")
+    if isinstance(ref, dict):
+        ref = ref.get("code") or ref.get("reason")
+    out["refusal"] = str(ref) if ref else None
+    try:
+        out["our_age_s"] = max(0, round(now - datetime.fromisoformat(str(rec.get("observed_at")).replace("Z", "+00:00")).timestamp()))
+    except ValueError:
+        pass
+    return out
+
+
 def items(root, now: float, provider: str | None = None, rule: str | None = None) -> list[dict]:
     """One item per live game and segment where we have our number, from the same record as the score and clock."""
     from syndicate.features.scenario import slate as SL

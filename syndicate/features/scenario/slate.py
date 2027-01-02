@@ -203,6 +203,12 @@ def build(league: str, root, now: float | None = None) -> dict:
         pre.append({"id": str(u.get("id")), "status": "pre", "away": u.get("away"), "home": u.get("home"), "tip": u.get("start"), "tip_ts": tip,
                     "quote": _quote(row, is_fan, now, PRE_MAX_AGE_S), "turn": None})
     pre.sort(key=lambda r: (r["tip_ts"] is None, r["tip_ts"] or 0))
+    if league in ("ncaamb", "ncaaw"):      # our own number on every college basketball row that has a simulation, with or without a sportsbook line (display only; a failure leaves the row as it was)
+        from syndicate.features.scenario import basketball_pregame as BP
+        for r in pre:
+            t = BP.short_read(league, root, r, now)
+            if t:
+                r["pregame_read"] = t
     games = (out + pre)[:MAX_ROWS]
     from syndicate.features.shared import game_time as GT
     today = GT.slate_today(datetime.fromtimestamp(now, timezone.utc))
@@ -422,6 +428,19 @@ def _screen(g: dict, screen: dict | None) -> dict:
 
 
 def card(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
+    """The live card, plus `refusal` (the live re-sim's own code when it refuses) and `our_age_s` (age of our last live reading) so a page can say 'Our number is paused' instead of showing nothing."""
+    out = _card_core(league, root, eid, now, screen)
+    if out.get("available"):
+        try:
+            from syndicate.features.scenario import gap_alerts as GA
+            st = GA.resim_status(root, league, eid, time.time() if now is None else now)
+            out["refusal"], out["our_age_s"] = st["refusal"], st["our_age_s"]
+        except Exception:  # noqa: BLE001  the card never breaks for this
+            pass
+    return out
+
+
+def _card_core(league: str, root, eid: str, now: float | None = None, screen: dict | None = None) -> dict:
     cfg = SLATES.get(league)
     now = time.time() if now is None else now
     if not cfg:
@@ -562,6 +581,26 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
             out["our_number"] = ours
         if live:
             out["our_live"] = live
+    if sport in ("nba", "nhl"):      # our own number first, then the books' (display only; any failure leaves the card as it was)
+        try:
+            from syndicate.features.scenario import pro_pregame as PP
+            ours = PP.for_game(sport, root, game, now)
+        except Exception:  # noqa: BLE001
+            ours = None
+        if ours:
+            out["our_number"] = ours
+        elif game.get("status") == "pre":
+            from syndicate.features.scenario import football_pregame as _FP
+            has_lines = any(_FP._view_row((game.get("lines") or {}).get(k))[0] for k in ("spread", "total", "ml"))
+            out["our_number"] = {"available": False, "sections": [{"h": "Our number", "lines": ["Our number for this game is not in yet, so only the books' lines are shown below. It is added when our projection for the game's day is written." if has_lines else "Our number for this game is not in yet, and neither are the books' lines. Both are added when they are written."]}]}
+    try:      # who is out, from the one shared reader (the game page calls the same function); nothing is shown when the feed has nothing for the game
+        from syndicate.features.scenario import availability as AV
+        av = AV.for_game(root, sport, game, now)
+        al = AV.lines(av)
+        if al:
+            out["availability"] = {"title": "Who is out", "lines": al, "read_at": av.get("read_at"), "read_age_minutes": av.get("read_age_minutes")}
+    except Exception:  # noqa: BLE001
+        pass
     if sport == "ncaaf" and out.get("our_number") and out["our_number"].get("record_lines"):      # the evaluation owner's record for a spot like this one (scenario/season_record_cards.json); hidden until it has text for this game
         out["season_record"] = {"title": "Our record in spots like this", "lines": out["our_number"]["record_lines"]}
     elif sport != "ncaaf":
@@ -569,7 +608,28 @@ def board_card(sport: str, root, eid: str, now: float | None = None) -> dict:
         rl = RC.lines(root, sport, [])
         if rl:
             out["season_record"] = {"title": "Our record so far", "lines": rl}
+        elif sport in ("nba", "nhl") and game.get("status") == "pre":
+            out["season_record"] = {"title": "Our record so far", "lines": ["We do not have a graded %s record for this yet." % sport.upper()]}
     return out
+
+
+def pregame_card(league: str, root, eid: str, now: float | None = None) -> dict:
+    """The card for a college basketball game that has not started: our number first, the books' number (or that there is none), the gap, how it has measured, then our record."""
+    now = time.time() if now is None else now
+    from syndicate.features.scenario import basketball_pregame as BP
+    if league not in BP.LEAGUES:
+        return {"available": False, "why": "No pregame card for that league."}
+    row = next((r for r in build(league, root, now).get("games") or [] if r.get("status") == "pre" and str(r.get("id")) == str(eid)), None)
+    if not row:
+        return {"available": False, "why": "That game is not waiting to start right now."}
+    try:
+        ours = BP.for_game(league, root, row, now)
+    except Exception:  # noqa: BLE001
+        ours = None
+    if not ours:
+        return {"available": False, "why": "We hold no simulation for this game yet.", "away": row.get("away"), "home": row.get("home")}
+    return {"available": True, "league": league, "away": row.get("away"), "home": row.get("home"), "tip": row.get("tip"), "our_number": {"sections": ours["sections"], "made_at": ours["made_at"]},
+            "season_record": ours["record"], "quote": row.get("quote")}
 
 
 def board_tabs(root, now: float | None = None) -> dict:

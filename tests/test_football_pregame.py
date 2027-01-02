@@ -157,3 +157,32 @@ def test_fewer_than_three_books_gives_no_spot_and_the_card_says_nothing_it_canno
     g = _game()       # one book each (Fanatics): no consensus, so no spot for the record file
     r = FP.for_game("ncaaf", _root(tmp_path), g, NOW)
     assert "measured against the consensus" not in _text(r)
+
+
+def test_weather_section_only_when_the_file_has_the_game_and_the_caution_only_while_its_switch_is_on(tmp_path):
+    root = _root(tmp_path)
+    t = _text(FP.for_game("ncaaf", root, _game(), NOW))
+    assert "Forecast near kickoff" not in t and "running about 2 points low" not in t
+    (root / "scenario").mkdir()
+    (root / "scenario" / "cfb_weather_latest.csv").write_text("event_id,kickoff_utc,matchup,venue,city,forecast_issued_at,forecast_for,temp_f,wind_mph,wind_dir,precip_pct,short_forecast,collected_at,knowable_when\n"
+                                                              "401874320,2027-01-02T01:00Z,X,Rose Bowl,Pasadena,2027-01-01T06:26:37+00:00,2027-01-01T17:00:00-08:00,59,10,SW,100,Rain,2027-01-01T10:15:54Z,forecast_issued_at\n", encoding="utf-8")
+    (root / "scenario" / "card_cautions.json").write_text('{"ncaaf_totals_low": true}', encoding="utf-8")
+    r = FP.for_game("ncaaf", root, _game(), NOW)
+    t = _text(r)
+    assert "Forecast near kickoff at Rose Bowl: 59\u00b0F, wind 10 mph SW, 100% chance of precipitation, rain." in t and "the number above does not include weather" in t and "Read 4:15 AM CT Jan 1;" in t and "UTC" not in t
+    assert "Our college totals are running about 2 points low right now." in t and [s["h"] for s in r["sections"]][0] == "Our number"
+    (root / "scenario" / "card_cautions.json").write_text('{}', encoding="utf-8")
+    import os; os.utime(root / "scenario" / "card_cautions.json", (NOW + 5, NOW + 5))
+    assert "running about 2 points low" not in _text(FP.for_game("ncaaf", root, _game(), NOW))
+
+
+def test_a_weather_copy_that_has_stopped_is_not_shown(tmp_path):
+    import os
+    root = _root(tmp_path)
+    (root / "scenario").mkdir()
+    f = root / "scenario" / "cfb_weather_latest.csv"
+    f.write_text("event_id,kickoff_utc,matchup,venue,city,forecast_issued_at,forecast_for,temp_f,wind_mph,wind_dir,precip_pct,short_forecast,collected_at,knowable_when\n401874320,x,X,Rose Bowl,P,x,x,59,10,SW,100,Rain,2027-01-01T10:15:54Z,x\n", encoding="utf-8")
+    os.utime(f, (NOW - 7 * 3600, NOW - 7 * 3600))
+    assert "Forecast near kickoff" not in _text(FP.for_game("ncaaf", root, _game(), NOW))
+    os.utime(f, (NOW - 600, NOW - 600))
+    assert "Forecast near kickoff" in _text(FP.for_game("ncaaf", root, _game(), NOW))

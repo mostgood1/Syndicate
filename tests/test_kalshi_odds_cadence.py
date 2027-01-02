@@ -555,7 +555,11 @@ def test_the_burst_is_bounded_by_TIME_not_only_by_the_cap(monkeypatch):
     _stub(monkeypatch, calls)
 
     slept: list[float] = []
-    monkeypatch.setattr(mod.time, "sleep", lambda s: slept.append(s))
+    # Count only THIS thread's sleeps: `time.sleep` is the process-wide function, so another test's background thread
+    # that is still running would otherwise add its own 2.0-second sleep to the list (seen on CI 2027-01-02).
+    import threading
+    me, real_sleep = threading.get_ident(), mod.time.sleep
+    monkeypatch.setattr(mod.time, "sleep", lambda s: slept.append(s) if threading.get_ident() == me else real_sleep(s))
 
     mod.run_kalshi_odds_refresh()
     assert sorted(calls) == ["A", "B", "C"]

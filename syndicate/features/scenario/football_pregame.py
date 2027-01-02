@@ -7,6 +7,7 @@ outscored the away team. It is a raw count: no adjustment to past results. A tie
 from __future__ import annotations
 
 import csv
+import json
 import math
 import re
 from datetime import datetime, timezone
@@ -126,6 +127,68 @@ def _consensus(view, key, min_books=3):
     return (_median(vals), len(vals)) if len(vals) >= min_books else (None, len(vals))
 
 
+_SMALL: dict = {}
+
+
+def _small(path, loader):
+    """A small file, cached by its modified time; None when missing or unreadable."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if _SMALL.get(str(path), (None,))[0] != key:
+        try:
+            _SMALL[str(path)] = (key, loader(path))
+        except (OSError, ValueError, csv.Error):
+            return None
+    return _SMALL[str(path)][1]
+
+
+def _ct(ts):
+    """'2027-01-01T10:15:54Z' -> '4:15 AM CT Jan 1' (Central, never UTC on a card)."""
+    try:
+        t = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        if not t.tzinfo:
+            t = t.replace(tzinfo=timezone.utc)
+        return t.astimezone(CENTRAL).strftime("%-I:%M %p CT %b %-d")
+    except (TypeError, ValueError):
+        return "at an unknown time"
+
+
+def _caution(root):
+    """A plain caution about our college totals, shown only while `scenario/card_cautions.json` carries {"ncaaf_totals_low": true}; clearing the key turns it off with no code change."""
+    d = _small(Path(root) / "scenario" / "card_cautions.json", lambda p: json.loads(p.read_text(encoding="utf-8")))
+    return "Our college totals are running about 2 points low right now." if isinstance(d, dict) and d.get("ncaaf_totals_low") is True else None
+
+
+def _weather(root, gid, now):
+    """The kickoff forecast for the game from `scenario/cfb_weather_latest.csv` (copied from the weather collector), or None. Says nothing about a roof: a venue is called indoor only when the file says so."""
+    wp = Path(root) / "scenario" / "cfb_weather_latest.csv"
+    try:
+        if now - wp.stat().st_mtime > 6 * 3600:      # the copy has stopped: an old forecast is not shown as current
+            return None
+    except OSError:
+        return None
+    rows = _small(wp, lambda p: list(csv.DictReader(open(p, encoding="utf-8", newline=""))))
+    mine = [r for r in rows or [] if str(r.get("event_id")) == str(gid)]
+    if not mine:
+        return None
+    r = max(mine, key=lambda x: str(x.get("collected_at")))
+    bits = []
+    if _f(r.get("temp_f")) is not None:
+        bits.append("%d\u00b0F" % round(_f(r["temp_f"])))
+    if _f(r.get("wind_mph")) is not None:
+        bits.append("wind %d mph%s" % (round(_f(r["wind_mph"])), " " + r["wind_dir"] if r.get("wind_dir") else ""))
+    if _f(r.get("precip_pct")) is not None:
+        bits.append("%d%% chance of precipitation" % round(_f(r["precip_pct"])))
+    if r.get("short_forecast"):
+        bits.append(str(r["short_forecast"]).lower())
+    if not bits:
+        return None
+    return "Forecast near kickoff at %s: %s. Read %s; the number above does not include weather." % (r.get("venue") or "the stadium", ", ".join(bits), _ct(r.get("collected_at")))
+
+
 def _view_row(view):
     """(row, who): Fanatics' row when it has one, else the first other book clearly labelled as not Fanatics."""
     if not view:
@@ -171,9 +234,12 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
     if msd is not None and tsd is not None and seeds:
         ours.append("Spread of results: across our %d simulated games the margin typically moved about %.1f points either way and the total about %.1f." % (int(seeds), msd, tsd))
     if win is not None and seeds:
-        ours.append("Win chance: %s won %d of %d simulated games (%.1f%%). This is a raw count from the simulation, not adjusted to past results." % (home, round(win * seeds), int(seeds), win * 100))
+        ours.append("Win chance: %s%s won %d of %d simulated games (%.1f%%). This is a raw count from the simulation, not adjusted to past results." % ("about even, " if 0.45 <= win <= 0.55 else "", home, round(win * seeds), int(seeds), win * 100))
     if made:
         ours.append("Made %s." % _when(made, now))
+    cau = _caution(root)
+    if cau:
+        ours.append(cau)
     secs = [{"h": "Our number", "lines": ours}]
     books, gaps, spots = [], [], []
     gap_vals: dict = {}
@@ -218,10 +284,15 @@ def for_game(sport: str, root, g: dict, now: float) -> dict | None:
     if books:
         secs.append({"h": "The books' number", "lines": books})
         secs.append({"h": "The gap", "lines": gaps + ["A gap is where we and the book differ. It is not a reason to bet: see how this number has measured."]})
+    wx = _weather(root, g.get("id"), now)
+    if wx:
+        secs.append({"h": "Weather", "lines": [wx]})
     secs.append({"h": "Why our number is what it is", "lines": _why(r.get("rating_source"))})
-    secs.append({"h": "How this number has measured", "lines": [MEASURED]})
     from syndicate.features.scenario import record_cells as RC
-    return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs, "gaps": gap_vals, "big_gap": gap_vals.get("margin_points", 0) >= BIG_GAP, "record_lines": RC.lines(root, "ncaaf", spots)}
+    rl = RC.lines(root, "ncaaf", spots)
+    if not rl:          # the record box says how this number has measured, with a bigger and newer sample: the older backtest line is shown only when there is no record box
+        secs.append({"h": "How this number has measured", "lines": [MEASURED]})
+    return {"available": True, "made_at": datetime.fromtimestamp(made, timezone.utc).isoformat(timespec="seconds") if made else None, "sections": secs, "gaps": gap_vals, "big_gap": gap_vals.get("margin_points", 0) >= BIG_GAP, "record_lines": rl}
 
 
 def live_for_game(root, g: dict, now: float) -> dict | None:
