@@ -1,0 +1,42 @@
+Soccer pregame record from frozen pre-kickoff builds. 1111 frozen entries; graded 1029 games 2026-10-09..2027-01-01 (10 leagues). Skipped: {'no quotes': 12, 'not a 90-minute final': 22, 'no final': 48}
+Hours between the frozen number and kickoff: min 0.01, median 2.66, max 14.23
+Guard: dropped 0, flags []
+
+== Three-way result: Brier (lower is better), ours vs the no-vig price ==
+  pub: 1029 games  ours 0.6054  price 0.5853  ours minus price +0.0201 [+0.0113,+0.0295]
+  average probabilities (home/draw/away): ours 0.438/0.239/0.323  price 0.439/0.240/0.321  actual 0.444/0.234/0.322
+  close: 1029 games  ours 0.6054  price 0.5822  ours minus price +0.0232 [+0.0142,+0.0328]
+
+== Bets: outcome we rate furthest above the price, Fanatics price when frozen, flat 1 unit ==
+fanatics:
+  all                       1029 bets won 328 (32%) break-even 34% ours 40% price 32% return -5.3% [-13.2,+2.9]
+  home                       453 bets won 177 (39%) break-even 41% ours 47% price 39% return -5.5% [-15.3,+5.5]
+  draw                       164 bets won  35 (21%) break-even 22% ours 25% price 21% return -6.4% [-29.2,+20.6]
+  away                       412 bets won 116 (28%) break-even 30% ours 37% price 29% return -4.8% [-18.8,+8.7]
+  gap under 3 points         203 bets won  71 (35%) break-even 35% ours 34% price 33% return +7.3% [-13.5,+28.1]
+  gap 3-6                    295 bets won  79 (27%) break-even 33% ours 35% price 31% return -21.8% [-35.9,-7.5]
+  gap 6-10                   260 bets won  85 (33%) break-even 35% ours 41% price 33% return -1.7% [-17.3,+15.6]
+  gap 10+                    271 bets won  93 (34%) break-even 33% ours 47% price 31% return -0.4% [-14.3,+15.4]
+draftkings:
+  all                       1029 bets won 330 (32%) break-even 34% ours 40% price 32% return -4.3% [-12.5,+4.1]
+  home                       452 bets won 178 (39%) break-even 41% ours 47% price 39% return -4.8% [-14.9,+5.9]
+  draw                       165 bets won  37 (22%) break-even 23% ours 25% price 21% return -0.8% [-26.4,+24.7]
+  away                       412 bets won 115 (28%) break-even 30% ours 37% price 28% return -5.0% [-18.3,+8.9]
+  gap under 3 points         200 bets won  69 (34%) break-even 34% ours 34% price 33% return +3.8% [-15.2,+22.7]
+  gap 3-6                    296 bets won  83 (28%) break-even 33% ours 36% price 31% return -16.0% [-31.2,-1.1]
+  gap 6-10                   268 bets won  82 (31%) break-even 34% ours 40% price 33% return -6.8% [-22.9,+8.6]
+  gap 10+                    265 bets won  96 (36%) break-even 33% ours 47% price 31% return +5.4% [-9.6,+22.0]
+  league belgian_pro_league   68 bets won  22 (32%) break-even 35% ours 44% price 33% return -5.2% [-37.6,+28.1]
+  league bundesliga           80 bets won  27 (34%) break-even 37% ours 41% price 35% return -11.0% [-40.1,+16.8]
+  league championship        205 bets won  68 (33%) break-even 35% ours 42% price 33% return +5.4% [-13.4,+27.8]
+  league epl                 130 bets won  38 (29%) break-even 34% ours 39% price 32% return -7.8% [-30.5,+15.5]
+  league eredivisie           88 bets won  27 (31%) break-even 36% ours 40% price 34% return -6.9% [-36.6,+23.8]
+  league la_liga             101 bets won  27 (27%) break-even 29% ours 34% price 27% return -15.0% [-40.8,+12.5]
+  league ligue_1              71 bets won  30 (42%) break-even 35% ours 40% price 33% return +9.4% [-15.7,+36.8]
+  league mls                 121 bets won  37 (31%) break-even 31% ours 39% price 29% return -7.6% [-29.1,+15.7]
+  league primeira_liga        68 bets won  23 (34%) break-even 32% ours 37% price 30% return -1.1% [-30.6,+30.1]
+  league serie_a              97 bets won  29 (30%) break-even 35% ours 40% price 34% return -19.8% [-42.9,+7.3]
+
+== Totals (shared grader; our total_mean vs consensus line) ==
+
+Bet splits looked at: 26. A cell whose range crosses zero is not a finding; a bet that loses more than the vig is not an edge.
