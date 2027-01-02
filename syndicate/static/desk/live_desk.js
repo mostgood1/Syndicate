@@ -5,8 +5,8 @@
  * under the tapped row on a phone. It adds no server code and no new numbers: it reads the endpoints ask.js already
  * reads (/api/ask/board_tabs, /api/ask/slate, /api/ask/board) and moves ask.js's own card container (#aqCollege).
  *
- * Switch: /ask?desk=on turns it on in this browser (localStorage "syDesk" = "1"), /ask?desk=off turns it off ("0"). With neither said, it is ON for a screen 700 px
- * wide or more (a tablet or a computer) and OFF on a phone, so a new browser or a new sign-in gets the desk without anyone typing a link.
+ * Switch: /ask?desk=on turns it on in this browser (localStorage "syDesk" = "1"), /ask?desk=off turns it off ("0"). With neither said, it is ON at every screen width (it used to be 700 px
+ * wide or more and OFF on a phone), so a new browser or a new sign-in gets the desk without anyone typing a link.
  * Hook: when ask.js exposes window.SyndicateAsk.open(league, id) the desk uses it; until then it falls back to the
  * existing buttons (league tab, then the game's button), which works on the loaded ask.js (bundle ask-fix-1231c).
  */
@@ -40,6 +40,8 @@
   // ---- pure parts (run from node in tests/test_live_desk_js.py) ----
 
   var PRICE_OLD_S = 600;
+  var SCORE_GONE_S = 900;     // a score more than 15 minutes behind is not a live game: it is listed as "score is old", with no number
+  var FEED_OLD_S = 120;     // a score feed more than 2 minutes behind is worth saying; less is normal
   var SUSPECT_GAP = 15, SUSPECT_FRAC = 0.09;     // a live total off by 15 points or 9% is more likely a wrong score, clock or line than an edge
   function leagueIndex(key) {
     for (var i = 0; i < LEAGUES.length; i++) if (LEAGUES[i].key === key) return i;
@@ -50,6 +52,7 @@
   var MASCOTS = ["Royals", "Chargers", "Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
     "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves",
     "Celtics", "Nets", "Hornets", "Bulls", "Cavaliers", "Mavericks", "Nuggets", "Pistons", "Rockets", "Pacers", "Grizzlies", "Heat", "Bucks", "Timberwolves", "Pelicans", "Knicks", "Thunder", "Magic", "76ers", "Suns", "Spurs", "Raptors", "Jazz", "Wizards", "Maple Leafs", "Bruins", "Sabres", "Red Wings", "Lightning", "Canadiens", "Senators", "Blue Jackets", "Devils", "Islanders", "Rangers", "Flyers", "Penguins", "Capitals", "Blackhawks", "Avalanche", "Stars", "Wild", "Predators", "Blues", "Jets", "Flames", "Oilers", "Canucks", "Ducks", "Kraken", "Golden Knights", "Sharks"];
+  MASCOTS = MASCOTS.concat(["Buccaneers", "Bison", "Clippers", "Lancers", "Braves", "Colonels", "Flyers", "Explorers", "Gaels", "Billikens", "Musketeers", "Friars", "Seahawks", "Stags", "Bobcats", "Broncos", "Mustangs", "Anteaters", "Gauchos", "Toreros", "Dons", "Lumberjacks", "Miners", "Roadrunners", "Rebels", "Gators", "Seminoles", "Hurricanes", "Volunteers", "Razorbacks", "Commodores", "Gamecocks", "Longhorns", "Sooners", "Cowboys", "Jackrabbits", "Coyotes", "Vikings", "Chippewas", "Zips", "Redhawks", "RedHawks", "Penguins", "Flashes", "Hokies", "Mountaineers", "Badgers", "Hoosiers", "Boilermakers", "Hawkeyes", "Cornhuskers", "Wolverines", "Terrapins", "Ducks", "Beavers", "Utes", "Buffaloes", "Lobos", "Aztecs", "Rainbow Warriors", "Skyhawks", "Phoenix", "Mastodons", "Leathernecks", "Salukis", "Sycamores", "Redbirds", "Purple Aces", "Dolphins", "Ospreys", "Bearcats", "Keydets", "Paladins", "Governors", "Retrievers", "Blue Hens", "Camels", "Flames", "Lumberjacks", "Jaguars", "Sharks", "Gators", "Privateers", "Islanders", "Tritons", "Matadors", "Titans", "Mavericks", "Vandals", "Thunderbirds", "Antelopes", "Hilltoppers", "Monarchs", "Warhawks", "Wolfpack", "Shockers", "Jackets", "Bengals", "Orange"]);
   MASCOTS.sort(function (a, b) { return b.length - a.length; });
   function shortName(full, given) {
     if (given) return String(given);
@@ -64,7 +67,7 @@
   function shortTeam(full, given) {
     var n = shortName(full, given);
     if (!given && /^Los Angeles (Lakers|Clippers)$/.test(String(full || "").trim())) return "LA " + String(full).trim().split(" ")[2];   // two teams share the city
-    return n.replace(/^(\S.*?) University$/, "$1 U");
+    return n.replace(/ University /, " ").replace(/^(\S.*?) University$/, "$1 U");     // "Park University Gilbert" -> "Park Gilbert", "Queens University" -> "Queens U"
   }
 
   // The clock text may carry a run line ("ARMY on a 9-1 run"): the period and time stay on their own line.
@@ -102,6 +105,191 @@
   }
 
   // One row per live game. `g` is a row from /api/ask/slate or /api/ask/board.
+  // ---- the opened read as labelled blocks (pure parts). Built from the SAME card JSON Ask draws its long text from (/api/ask/card): the call, a numbers table, why (3 short bullets),
+  // who is out, your bet, then open blocks for pace, this game so far, the two teams side by side, and trends. A block with nothing in it is left out, and nothing is guessed: a figure
+  // we do not hold is a dash. Every sentence the card has still exists, under "More: the full read".
+  function num(x) { var n = Number(x); return x == null || x === "" || isNaN(n) ? null : n; }
+  function oneDec(x) { return Math.round(x * 10) / 10; }
+  // "Murray State Racers (15 games): 75 possessions a game, scores 119 and allows 90 per 100 possessions, shoots 56% effective (opponents 49%), 47% of shots are threes (36% made), turns it over on 17% of possessions; its games average 158 combined points; ..."
+  function parseTeamLine(t) {
+    var m = /^(.+?) \((\d+) games?\): (\d+) possessions a game, scores (\d+) and allows (\d+) per 100 possessions, shoots (\d+)% effective \(opponents (\d+)%\), (\d+)% of shots are threes \((\d+)% made\), turns it over on (\d+)% of possessions; its games average (\d+) combined points/.exec(String(t || ""));
+    return m ? { name: m[1], n: +m[2], poss: +m[3], off: +m[4], def: +m[5], efg: +m[6], oefg: +m[7], threeShare: +m[8], threePct: +m[9], tov: +m[10], comb: +m[11] } : null;
+  }
+  // "Murray State Racers so far: 34 of 62 shots (55%), 10 of 28 threes, 10 of 14 free throws, 6 turnovers, 9 offensive rebounds; effective shooting 63% against its season 56%."
+  function parseSoFarLine(t) {
+    var m = /^(.+?) so far: (\d+) of (\d+) shots \((\d+)%\), (\d+) of (\d+) threes, (\d+) of (\d+) free throws, (\d+) turnovers, (\d+) offensive rebounds; effective shooting (\d+)% against its season (\d+)%/.exec(String(t || ""));
+    return m ? { name: m[1], fgm: +m[2], fga: +m[3], fgp: +m[4], tpm: +m[5], tpa: +m[6], ftm: +m[7], fta: +m[8], tov: +m[9], orb: +m[10], efg: +m[11], seasonEfg: +m[12] } : null;
+  }
+  function recordFromLines(lines) {      // "Our record at Fanatics: 86 of 145 won, +11.5%, not proven."
+    var out = null;
+    (lines || []).forEach(function (t) {
+      if (out) return;
+      var rm = /the (?:under|over) won (\d+) of (\d+) games, ([+-]?[\d.]+)% return/.exec(t);
+      if (!rm) return;
+      var st = /Status: ([^.:]+)/.exec(t), bk = /^At ([^,]+),/.exec(t);
+      out = { book: bk ? bk[1] : "", won: +rm[1], games: +rm[2], ret: rm[3], status: st ? st[1].toLowerCase() : "" };
+    });
+    return out;
+  }
+  function headName(n) { return shortTeam(n).replace(/\bState\b/, "St"); }     // table headings: "Murray St", "Drake"
+  function orderAwayHome(list, card) {      // Ask's text lists home first; the page reads away first, like the header
+    if (!list || list.length !== 2 || !card.away) return list;
+    var a = String(card.away), f = function (t) { return a.indexOf(t.name) === 0 || t.name.indexOf(a) === 0 || shortTeam(a) === shortTeam(t.name); };
+    return f(list[1]) && !f(list[0]) ? [list[1], list[0]] : list;
+  }
+  // "Team fouls this half: Murray State Racers 0, Drake Bulldogs 0; neither team is in the bonus yet."
+  function parseFouls(lines) {
+    var out = null;
+    (lines || []).forEach(function (t) {
+      var m = out ? null : /^Team fouls this (half|period|quarter): (.+?) (\d+), (.+?) (\d+);\s*(.*?)\.?$/.exec(String(t || ""));
+      if (m) out = { per: m[1], a: { name: m[2], n: +m[3] }, b: { name: m[4], n: +m[5] }, bonus: m[6] };
+    });
+    return out;
+  }
+  function parseRange(lines) {      // "... so a final game total near 176, with the middle 80% of those games from about 168 to 183."
+    var out = null;
+    (lines || []).forEach(function (t) {
+      var m = out ? null : /final game total near (\d+), with the middle (\d+)% of those games from about (\d+) to (\d+)/.exec(String(t || ""));
+      if (m) out = { near: +m[1], pct: +m[2], low: +m[3], high: +m[4] };
+    });
+    return out;
+  }
+  function sgn(v) { v = String(v); return /^[+\-\u2212]/.test(v) || !(Number(v) > 0) ? v : "+" + v; }
+  function recordText(r) { return r ? "Our record at " + (r.book || "this book") + ": " + r.won + " of " + r.games + " won, " + sgn(r.ret) + "%" + (r.status ? ", " + r.status : "") + "." : ""; }
+  function clockLeft(clock) { var m = /(\d{1,2}:\d{2})\s*$/.exec(String(clock || "")); return m ? m[1] : ""; }
+  // card: /api/ask/card JSON. ctx: { bet: worthCard result or null, yourBets: [{text, money, status, needs:[{label,text}]}] }. Returns the blocks, in order, each only when it has content.
+  function readBlocks(card, ctx) {
+    ctx = ctx || {};
+    var out = { header: null, call: null, numbers: null, why: [], injuries: [], yourBets: ctx.yourBets || [], pace: null, soFar: null, matchup: null, trends: null, gaps: [], best: null, range: "" };
+    if (!card || !card.available) return out;
+    var segs = card.segments || {}, seg = segs.g || segs[Object.keys(segs)[0]] || {}, hl = seg.headline || null, fan = seg.fanatics && !seg.fanatics.gone ? seg.fanatics : null, br = seg.books_read || null, flag = card.flag || null;
+    var ap = num(card.away_pts), hp = num(card.home_pts), lead = ap != null && hp != null ? Math.abs(ap - hp) : null;
+    out.header = { away: card.away, home: card.home, awayPts: ap, homePts: hp, clock: card.clock || "", final: !!card.final };
+    // the call: a bet (green) only when the desk already lists this game as worth betting; a flag that is not proven, or one that fails Fanatics' line, is said in plain words and coloured for what it is
+    var rec = recordFromLines(flag && flag.lines);
+    if (ctx.bet) {
+      out.call = { kind: "bet", text: ctx.bet.bet, facts: [["Lowest line to take", (ctx.bet.take || "").replace(/^Take it at /, "")], ["Our record", ctx.bet.record || (rec ? rec.won + " of " + rec.games + " won, " + sgn(rec.ret) + "%" + (rec.status ? ", " + rec.status : "") : "")]].filter(function (f) { return f[1]; }).map(function (f) { return [f[0], String(f[1]).replace(/:\s.*$/, "")]; }) };
+    } else if (flag && (flag.state === "weaker" || flag.state === "qualifies")) {
+      out.call = { kind: "wait", text: "On paper, not a bet yet" + (rec && rec.status ? ": " + rec.status.replace(/:.*$/, "") : ""), facts: [["Spot", flag.title.replace(/^Blowout-under spot:?,? ?/i, "").replace(/^qualifies at Fanatics$/i, "qualifies at Fanatics")], ["Our record", rec ? rec.won + " of " + rec.games + " won, " + sgn(rec.ret) + "%" : ""]].filter(function (f) { return f[1]; }) };
+    } else if (flag && flag.state === "fails_fanatics") {
+      out.call = { kind: "nobet", text: "No bet: in the spot, but not on Fanatics' line or price", facts: [] };
+    } else if (flag && flag.state === "close") {
+      out.call = { kind: "wait", text: "Getting close to the blowout-under spot: wait", facts: [] };
+    } else if (card.refusal) {
+      out.call = { kind: "nobet", text: "No number from us right now", facts: [["Why", String(card.refusal).replace(/_/g, " ").replace("key player out", "a starter is off the floor")]] };
+    } else {
+      out.call = { kind: "nobet", text: "No bet on this game right now", facts: hl && hl.ours != null && hl.market != null ? [["On paper", "ours " + hl.ours + ", books " + hl.market + (hl.side ? ", " + hl.side + " by " + oneDec(Math.abs(num(hl.gap) != null ? num(hl.gap) : hl.ours - hl.market)) : "")]] : [] };
+    }
+    // numbers: one row per market; a dash where we hold nothing
+    var rows = [], gapTxt = hl && hl.ours != null && hl.market != null ? (hl.side ? hl.side + " by " : "") + oneDec(Math.abs(num(hl.gap) != null ? num(hl.gap) : hl.ours - hl.market)) : "";
+    rows.push({ market: "Total", fanatics: fan ? String(fan.line) : "", sub: fan ? "over " + money(fan.over) + ", under " + money(fan.under) : "", ours: hl && hl.ours != null ? String(hl.ours) : "", gap: gapTxt });
+    var sp = card.spreads && card.spreads.g && card.spreads.g.fanatics && !card.spreads.g.fanatics.gone ? card.spreads.g.fanatics : null;
+    if (sp && sp.line != null) rows.push({ market: "Spread", fanatics: String(sp.line), sub: sp.price != null ? money(sp.price) : "", ours: "", gap: "" });     // a market we hold nothing for is left out, not shown as dashes
+    out.numbers = rows;
+    var rng = parseRange(seg.ours);
+    out.range = rng ? "Our range for the final total: " + rng.low + " to " + rng.high + " (the middle " + rng.pct + "% of similar past games, centred on " + rng.near + ")" : "";
+    // best lines: Fanatics first, then the best under and best over at the other books
+    if (br && br.best && (br.best.under || br.best.over)) {
+      var bl = [];
+      if (fan) bl.push(["Fanatics", String(fan.line), "over " + money(fan.over) + ", under " + money(fan.under)]);
+      if (br.best.under) bl.push(["Best under", (br.best.under.fanatics ? "Fanatics" : bookName(br.best.under.book)) + " " + br.best.under.line, money(br.best.under.price)]);
+      if (br.best.over) bl.push(["Best over", (br.best.over.fanatics ? "Fanatics" : bookName(br.best.over.book)) + " " + br.best.over.line, money(br.best.over.price)]);
+      out.best = bl;
+    }
+    // why: reasons that are not shown anywhere else on the page, each from a fact in the card
+    var soFar0 = orderAwayHome((seg.ours || []).map(parseSoFarLine).filter(Boolean), card);
+    soFar0.forEach(function (t) {
+      if (t.efg - t.seasonEfg >= 5) out.why.push(headName(t.name) + " is shooting " + t.efg + "% effective against its season " + t.seasonEfg + "%");
+    });
+    soFar0.forEach(function (t) { if (t.tov >= 15) out.why.push(headName(t.name) + " has " + t.tov + " turnovers"); });
+    (seg.ours || []).forEach(function (t) { var m = /Only (\d+) shots have been taken: a small sample/.exec(t); if (m) out.why.push("Only " + m[1] + " shots so far: a small sample, rates can move a lot"); });
+    var fouls = parseFouls(seg.ours);
+    if (fouls && !/neither/i.test(fouls.bonus)) out.why.push(fouls.bonus.charAt(0).toUpperCase() + fouls.bonus.slice(1));
+    out.why = out.why.slice(0, 3);
+    if (card.injuries && card.injuries.length) card.injuries.forEach(function (i) { if (i && i.name) out.injuries.push({ name: i.name, status: i.status || "", source: i.source || "" }); });
+    // pace: so far, needed from here, usual
+    var teams = orderAwayHome((seg.ours || []).map(parseTeamLine).filter(Boolean), card), soFar = soFar0;
+    if (br && br.needs_per_min != null && br.pace_so_far != null) {
+      var bars = [["So far", num(br.pace_so_far)], ["The line needs", num(br.needs_per_min)]];
+      if (teams.length === 2) bars.push(["Usual for these teams", oneDec((teams[0].comb + teams[1].comb) / 2 / 40)]);
+      out.pace = { bars: bars.filter(function (b) { return b[1] != null; }), points: card.points, note: "points a minute", sentence: "" };
+      var rem = br.needs_pts != null && num(br.needs_per_min) ? num(br.needs_pts) / num(br.needs_per_min) : null, ln = fan ? num(fan.line) : num(br.middle);
+      if (rem != null && card.points != null && ln != null) {
+        var proj = Math.round(num(card.points) + num(br.pace_so_far) * rem), d = proj - ln;
+        out.pace.sentence = "On pace for about " + proj + ". " + (Math.abs(d) < 1 ? "That is right on the " + ln + " line." : d > 0 ? "The over is on pace; the under needs it to slow down." : "The under is on pace; the over needs it to speed up.");
+      }
+    }
+    if (soFar.length === 2) out.soFar = { teams: soFar, fouls: fouls };
+    if (teams.length === 2) {
+      out.matchup = { teams: teams };
+      out.trends = { teams: teams };
+      out.gaps.push("over/under record", "record against the spread", "last five results", "head to head", "home and away");
+    }
+    return out;
+  }
+
+
+  // ---- a board read (pregame NBA / NHL / football / soccer): /api/ask/board_card. No pace or trends exist for these yet, so the blocks are: the game, our call (or that we have no tested rule),
+  // the numbers at Fanatics against the best other book, the lines across books, our number and record when the card holds them, and a list of what we do not hold yet.
+  function signed(n) { n = Number(n); return (n > 0 ? "+" : "") + n; }
+  function bRange(all, f) { var v = (all || []).map(f).filter(function (x) { return x != null && !isNaN(x); }); return v.length ? [Math.min.apply(null, v), Math.max.apply(null, v)] : null; }
+  function boardBlocks(card) {
+    var out = { kind: "board", header: null, call: null, numbers: null, best: null, why: [], injuries: [], yourBets: [], pace: null, soFar: null, matchup: null, trends: null, gaps: [], range: "", our: [], record: "" };
+    var g = card && card.available ? card.game : null;
+    if (!g) return out;
+    var L = g.lines || {}, hn = headName(g.home), an = headName(g.away);
+    out.header = { away: g.away, home: g.home, awayPts: num(g.away_pts), homePts: num(g.home_pts), clock: g.detail || "", final: g.status === "post" };
+    var on = card.our_number && card.our_number.available ? card.our_number : null;
+    if (on) (on.sections || []).forEach(function (sec) { (sec.lines || []).forEach(function (t) { out.our.push(String(t)); }); });
+    var rec = card.season_record && card.season_record.lines && card.season_record.lines[0] ? String(card.season_record.lines[0]) : "";
+    out.record = rec && !/^We do not have/.test(rec) ? rec : "";
+    out.call = { kind: "nobet", text: "No pick on this game", facts: [["Why", card.no_rule ? "no tested betting rule for this sport yet" : "nothing qualifies right now"], ["Shown", "the lines at every book"]] };
+    var rows = [], t = L.total, sp = L.spread, ml = L.ml, ts = t && t.summary, ss = sp && sp.summary, ms = ml && ml.summary;
+    if (t && t.fanatics) {
+      var bo = ts && ts.best_other_over, bu = ts && ts.best_other_under;
+      rows.push({ market: "Total", fanatics: String(t.fanatics.line), sub: "over " + money(t.fanatics.over) + ", under " + money(t.fanatics.under), other: [bo ? "Over " + bo.line + " " + money(bo.price) + " " + bookName(bo.book) : "", bu ? "Under " + bu.line + " " + money(bu.price) + " " + bookName(bu.book) : ""].filter(Boolean).join("; ") });
+    }
+    if (sp && sp.fanatics) {
+      var bh = ss && ss.best_other_home, ba = ss && ss.best_other_away, hl = num(sp.fanatics.home_line);
+      rows.push({ market: "Spread", fanatics: hl == null ? "" : hn + " " + signed(hl), sub: an + " " + signed(-hl) + (sp.fanatics.home_price != null ? ", " + money(sp.fanatics.home_price) + " / " + money(sp.fanatics.away_price) : ""), other: [bh ? hn + " " + signed(bh.home_line) + " " + money(bh.price) + " " + bookName(bh.book) : "", ba ? an + " " + signed(ba.away_line) + " " + money(ba.price) + " " + bookName(ba.book) : ""].filter(Boolean).join("; ") });
+    }
+    if (ml && ml.fanatics) {
+      var mh = ms && ms.best_other_home, ma = ms && ms.best_other_away;
+      rows.push({ market: "Winner", fanatics: an + " " + money(ml.fanatics.away), sub: hn + " " + money(ml.fanatics.home), other: [ma ? an + " " + money(ma.price) + " " + bookName(ma.book) : "", mh ? hn + " " + money(mh.price) + " " + bookName(mh.book) : ""].filter(Boolean).join("; ") });
+    }
+    if (rows.length) out.numbers = rows;
+    // the range across books, one line
+    var rg = [], tr = t && bRange(t.all, function (r) { return num(r.line); }), sr = sp && bRange(sp.all, function (r) { return num(r.home_line); });
+    if (tr) rg.push("Total " + (tr[0] === tr[1] ? tr[0] : tr[0] + " to " + tr[1]));
+    if (sr) rg.push("Spread " + hn + " " + (sr[0] === sr[1] ? signed(sr[0]) : signed(sr[0]) + " to " + signed(sr[1])));
+    var nb = Math.max((t && t.all ? t.all.length : 0), (sp && sp.all ? sp.all.length : 0), (ml && ml.all ? ml.all.length : 0));
+    if (rg.length) out.range = "Across " + nb + " books: " + rg.join("; ") + ".";
+    var tl = ts && ts.same_line_as_fanatics;
+    if (false && tl && tl.best_over && tl.best_under && t && t.fanatics) { out.best = [["Total " + t.fanatics.line + ", best over", bookName(tl.best_over.book), money(tl.best_over.price)], ["Total " + t.fanatics.line + ", best under", bookName(tl.best_under.book), money(tl.best_under.price)]]; }
+    out.gaps.push("our number for this game" + (on ? "" : " (not written yet)"), "pace and matchup ratings", "over/under record", "record against the spread", "last five results", "head to head", "rest and travel", "line movement since the open");
+    return out;
+  }
+
+  // ---- a live game is two lines: teams and score with the clock, then OUR CALL in a few words. Everything else (prices, quote age, "our number is paused", lines saved) is one tap away in the read.
+  // kind: bet (green card, never listed below it) > close (too low / flagged / in the window) > lead (a lead is happening) > nothing (folded) ; old = the score feed is too far behind to call the game live.
+  var KIND_RANK = { close: 0, lead: 1, nothing: 2, old: 3 };
+  function rowCall(r, ctx) {
+    ctx = ctx || {};
+    if (r.ageS != null && r.ageS > SCORE_GONE_S) return { kind: "old", call: "score is old" };
+    var low = ctx.tooLow, m;
+    if (low && (m = /needs ([\d.]+) or (higher|lower)/.exec(low))) return { kind: "close", call: "Line too " + (m[2] === "higher" ? "low" : "high") + ": wait for " + m[1] };
+    if (low) return { kind: "close", call: "Line has moved: check your screen" };
+    if (r.flagTitle && !ctx.inWorth) return { kind: "close", call: r.flagTitle };
+    if (r.watchTag) return { kind: "close", call: r.watchTag };
+    if (ctx.lead) return { kind: "lead", call: ctx.lead };
+    return { kind: "nothing", call: "" };
+  }
+  // "1:00 PM PIT @ OTT, total 6.5" (or "no line")
+  function nextLine(r) {
+    var m = /total ([\d.]+)/.exec(r.fanatics || "");
+    return String(r.timeText || "").replace(/ CT$/, "") + " " + ((r.awayShort || "") + " @ " + (r.homeShort || "")) + ", " + (m ? "total " + m[1] : "no line yet");
+  }
+
   function deskRow(league, g) {
     var q = g.quote || null, line = "";
     if (league.kind === "slate") {
@@ -124,8 +312,10 @@
       scoreText: hasScore ? awayS + " " + g.away_pts + ", " + homeS + " " + g.home_pts : "score not in our feed",
       timeText: ck.time || "clock not in our feed: check your screen",
       run: ck.run,
-      ageText: age == null ? "" : "feed " + ago(age) + " behind",
+      ageText: age == null || age <= FEED_OLD_S ? "" : "feed " + ago(age) + " behind",      // only a score that is really behind gets said
       ageKnown: age != null,
+      ageOld: age != null && age > FEED_OLD_S,
+      ageS: age,
       league: league.key,
       sport: league.label,
       id: String(g.id),
@@ -421,7 +611,7 @@
     if (q === "off") return { on: false, store: "0" };
     if (stored === "1") return { on: true, store: null };
     if (stored === "0") return { on: false, store: null };
-    return { on: Number(width) >= 700, store: null };
+    return { on: true, store: null };      // on at every width (a phone too, 2027-01-02: Amyn, "yes on phone too"); ?desk=off is the way out
   }
   // ---- the tablet first screen (pure parts) ----
   // Our number, the books' number and the gap for one live game, straight from the game card's own headline (ours, market, gap, side). Nothing is recomputed except the size of the gap
@@ -454,7 +644,7 @@
     return t + ".";
   }
   function numbersText(n) {
-    return "Ours " + n.ours + " \u00b7 books " + n.market + " \u00b7 gap " + n.gap + (n.side ? " (" + n.side + ")" : "") + (n.suspect ? ": looks too big, check your screen" : "");
+    return "Ours " + n.ours + ", books " + n.market + (n.side ? ", " + n.side + " by " + n.gap : ", gap " + n.gap) + (n.suspect ? " (too big: check your screen)" : "");
   }
   // What is worth betting now, in the server's own words: current alerts first, then live-rule bets at "Place", then games the server flags as qualifying for Fanatics.
   // Each item names the game to open. Nothing here is a number of ours: it only collects what the server already called a bet.
@@ -551,7 +741,7 @@
       var bet = fb && fb.bet ? fb.bet : b.text;
       if (fb && fb.bet && fresh != null) bet = bet.replace(/^(\w+) [\d.]+/, "$1 " + fresh);        // the live row's line, if it has moved since the card's lines were written
       if (!(fb && fb.bet) && fan && !(q && q.fanatics) && bet && /price not given/.test(bet)) { var pr = dir === "over" ? fan.over : fan.under; if (pr != null) bet = bet.replace(/, price not given.*$/, " " + (pr > 0 ? "+" + pr : pr)); }
-      var rec = fb && fb.recShort ? fb.recShort : (fb ? "" : "loading");
+      var rec = fb && fb.recShort ? fb.recShort : "";
       if (fb && fb.size && /^No plan size/.test(fb.size)) rec += (rec ? " \u00b7 " : "") + "no plan size";
       c = { title: head(it.title), tag: r.flagTitle ? r.flagTitle.replace(/^Qualifies: ?/i, "") : "", bet: bet || "Flagged as qualifying: the card is loading.", dir: dir, take: fb ? fb.take : "", takeNum: fb ? fb.takeNum : null, lineNow: fresh != null ? fresh : (fb ? fb.lineNum : null),
             record: rec, paused: fb ? fb.paused : "", more: fb ? [fb.record, fb.size].filter(Boolean) : [] };
@@ -703,7 +893,10 @@
     return { stages: stages, stale: !!r.stale, unproven: !!r.unproven, sample: !!r.sample };
   }
 
-  var api = { pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadsList: leadsList, leadFits: leadFits, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
+  var LEAD_STAGES = { place: "A bet", opportunity: "Worth a look", watch: "On paper, not a bet", dropped: "Dropped" };
+  var LEAD_SHORT = { place: "a bet", opportunity: "worth a look", watch: "on paper", dropped: "dropped" };
+  var LEAD_ORDER = { place: 0, opportunity: 1, watch: 2, dropped: 3 };
+  var api = { boardBlocks: boardBlocks, orgRead: orgRead, readBlocks: readBlocks, parseTeamLine: parseTeamLine, parseSoFarLine: parseSoFarLine, recordFromLines: recordFromLines, tidyRead: tidyRead, rowCall: rowCall, nextLine: nextLine, pausedText: pausedText, lineOk: lineOk, flagBet: flagBet, worthCard: worthCard, alertBet: alertBet, rowNumbers: rowNumbers, numbersText: numbersText, worthItems: worthItems, openCandidates: openCandidates, deskWanted: deskWanted, phoneReason: phoneReason, startMs: startMs, isToday: isToday, fanaticsText: fanaticsText, nextRows: nextRows, netText: netText, boardAges: boardAges, splitBets: splitBets, settledText: settledText, priceAgeText: priceAgeText, staleLine: staleLine, ctDay: ctDay, funnelWanted: funnelWanted, qualifiedText: qualifiedText, shortRecordLabel: shortRecordLabel, gameFromKey: gameFromKey, sportName: sportName, pagedLinesNote: pagedLinesNote, funnelFilter: funnelFilter, funnelSports: funnelSports, rulesView: rulesView, leadStage: leadStage, leadRecord: leadRecord, leadLine: leadLine, leadTried: leadTried, leadNotes: leadNotes, leadsList: leadsList, leadFits: leadFits, leadLearned: leadLearned, alertsNotInRules: alertsNotInRules, funnelView: funnelView, funnelRow: funnelRow, alertCurrent: alertCurrent, alertLines: alertLines, alertRows: alertRows, parseBet: parseBet, openBets: openBets, matchBet: matchBet, betLines: betLines, betsVisible: betsVisible, formVisible: formVisible, keepBet: keepBet, shortName: shortName, splitClock: splitClock, LEAGUES: LEAGUES, deskRow: deskRow, deskRows: deskRows, notStarted: notStarted, blowoutWatch: blowoutWatch, knownGames: knownGames };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   window.SyndicateDesk = api;
 
@@ -720,7 +913,7 @@
   }
   if (!enabled()) return;
 
-  var S = { leads: null, leadBox: null, nums: {}, flags: {}, last: {}, off: {}, cardAt: {}, bad: {}, userPicked: false, alertsOn: false, alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
+  var S = { orgCard: {}, orgOn: true, leads: null, leadBox: null, nums: {}, flags: {}, last: {}, off: {}, cardAt: {}, bad: {}, userPicked: false, alertsOn: false, alerts: [], alertBox: null, bets: [], betRes: {}, betBox: null, rows: [], notStarted: [], sel: null, wrap: null, list: null, read: null, panel: null, loaded: false };
 
   function getJSON(url) { return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
@@ -803,8 +996,9 @@
       if (i === 3) { var more = el("details", "sy-desk__more2"); more.appendChild(el("summary", null, "See all " + S.bets.length + " bets")); box.appendChild(more); holder = more; }
       var row = b.keep ? null : matchBet(b, S.rows), c = el("div", "sy-desk__bet sy-desk__bet--slim");
       var top1 = el("div", "sy-desk__betrow");
-      top1.appendChild(el("div", "sy-desk__betline", b.selection + " \u00b7 $" + b.stake + " at " + money(b.odds) + (b.book ? " \u00b7 " + bookName(b.book) : "")));
+      top1.appendChild(el("div", "sy-desk__betline", b.selection));      // line 1 is the bet; line 2 the money; the button sits under them
       c.appendChild(top1);
+      c.appendChild(el("div", "sy-desk__line sy-desk__betmoney", "$" + b.stake + " at " + money(b.odds) + (b.book ? " \u00b7 " + bookName(b.book) : "")));
       var det = el("details", "sy-desk__more2");
       if (b.keep) {
         c.appendChild(el("div", "sy-desk__line", b.grading));
@@ -951,6 +1145,163 @@
     setTimeout(paintFallback, 900); setTimeout(paintFallback, 3000);
   }
 
+  // The opened read says the same thing in three paragraphs. For a game that is a bet, lead with the bet, the lowest line to take and the record; in every flag box keep the first line and the
+  // record line, and fold the rest under "Details". Ask's own card stays as it is: this only regroups what it drew, and does it again whenever the card repaints.
+  function tidyRead() {
+    if (!S.read || !S.read.querySelectorAll) return;
+    [].forEach.call(S.read.querySelectorAll(".cp-flag"), function (f) {
+      if (f.getAttribute("data-tidy")) return;
+      f.setAttribute("data-tidy", "1");
+      var ps = [].slice.call(f.querySelectorAll("p"));
+      if (ps.length < 3) return;
+      var keep = [ps[0]], rec = null;
+      ps.forEach(function (p) { if (!rec && /\b(won|hit) \d+ of \d+/.test(p.textContent)) rec = p; });
+      if (rec && keep.indexOf(rec) < 0) keep.push(rec);
+      var rest = ps.filter(function (p) { return keep.indexOf(p) < 0; });
+      if (rec) {      // "Our record at Fanatics: 86 of 145 won, +11.5%, not proven." The method words stay, under Details
+        var rm = /the (?:under|over) won (\d+) of (\d+) games, ([+-]?[\d.]+)% return/.exec(rec.textContent), sm2 = /Status: ([^.]+)\./.exec(rec.textContent), bk = /^At ([^,]+),/.exec(rec.textContent);
+        if (rm) {
+          var np = el("p", null, "Our record at " + (bk ? bk[1] : "this book") + ": " + rm[1] + " of " + rm[2] + " won, " + (Number(rm[3]) > 0 ? "+" : "") + rm[3] + "%" + (sm2 ? ", " + sm2[1].toLowerCase() + "." : "."));
+          f.insertBefore(np, rec); keep.splice(keep.indexOf(rec), 1, np); rest.push(rec);
+        }
+      }
+      var it = null; (S.worth || []).forEach(function (w) { if (S.sel === w.league + ":" + w.id) it = w; });
+      if (it && f.firstChild) {
+        var wc = worthCard(it, S.nums), sm = el("div", "sy-desk__betsum");
+        sm.appendChild(el("b", null, wc.bet));
+        if (wc.take) sm.appendChild(el("div", null, wc.take));
+        f.insertBefore(sm, f.firstChild.nextSibling);
+      }
+      var det = el("details", "sy-desk__fold2"); det.appendChild(el("summary", null, "Details"));
+      rest.forEach(function (p) { det.appendChild(p); });
+      f.appendChild(det);
+    });
+  }
+
+  // ---- the opened read, painted (display only). Ask's own card keeps drawing itself; this adds the blocks above it, leaves Ask's bet form, Total/Spread switch and game tabs in place under them,
+  // and folds every other element Ask drew into "More: the full read", so no sentence is lost.
+  function tb(rows, head, cls) {
+    var t = el("table", "sy-desk__tbl" + (cls ? " " + cls : "")), th = el("thead"), tr = el("tr");
+    head.forEach(function (h) { tr.appendChild(el("th", null, h)); }); th.appendChild(tr); t.appendChild(th);
+    var bd = el("tbody");
+    rows.forEach(function (r) { var x = el("tr"); r.forEach(function (c, i) { x.appendChild(el(i ? "td" : "th", null, c == null || c === "" ? "\u2013" : String(c))); }); bd.appendChild(x); });
+    t.appendChild(bd); return t;
+  }
+  function block(title, cls) { var d = el("section", "sy-desk__blk" + (cls ? " " + cls : "")); if (title) d.appendChild(el("h3", "sy-desk__blkh", title)); return d; }
+  function paintBlocks(B) {
+    var o = el("div", "sy-desk__orgtop"), body = el("div", "sy-desk__org");
+    var h = B.header;
+    if (h) {
+      var hd = el("div", "sy-desk__oh"), t1 = el("div", "sy-desk__oteams");
+      t1.appendChild(el("span", null, h.away + (h.awayPts != null ? " " + h.awayPts : ""))); t1.appendChild(el("span", "sy-desk__oat", "@")); t1.appendChild(el("span", null, h.home + (h.homePts != null ? " " + h.homePts : "")));
+      hd.appendChild(t1); hd.appendChild(el("div", "sy-desk__oclock", h.clock + (h.final ? " \u00b7 final" : ""))); o.appendChild(hd);
+    }
+    if (B.call) {
+      var c = el("div", "sy-desk__ocall sy-desk__ocall--" + B.call.kind); c.appendChild(el("div", "sy-desk__ocalltxt", B.call.text));
+      if (B.call.facts.length) { var dl = el("dl", "sy-desk__facts"); B.call.facts.forEach(function (f) { dl.appendChild(el("dt", null, f[0])); dl.appendChild(el("dd", null, f[1])); }); c.appendChild(dl); }
+      o.appendChild(c);
+    }
+    var top = o; o = body;
+    if (B.numbers) {
+      var brd = B.kind === "board", nb = block("Numbers"), nt = brd ? tb(B.numbers.map(function (r) { return [r.market, r.fanatics, r.other]; }), ["", "Fanatics", "Best at other books"]) : tb(B.numbers.map(function (r) { return [r.market, r.fanatics, r.ours, r.gap]; }), ["", "Fanatics", "Ours", "Gap"], "sy-desk__tbl--nw");
+      [].forEach.call(nt.querySelectorAll("tbody tr"), function (tr, i) { var sub = B.numbers[i].sub; if (sub) { var cell = tr.children[1]; cell.appendChild(el("div", "sy-desk__sub", sub)); } });
+      nb.appendChild(nt);
+      if (B.range) nb.appendChild(el("div", "sy-desk__fine", B.range));
+      o.appendChild(nb);
+    }
+    if (B.kind === "board" && (B.our.length || B.record)) {
+      var ob = block("Our number and record");
+      B.our.forEach(function (t) { ob.appendChild(el("div", null, t)); });
+      if (B.record) ob.appendChild(el("div", "sy-desk__fine", B.record));
+      o.appendChild(ob);
+    }
+    if (B.best) { var bb = block("Best lines"); bb.appendChild(tb(B.best, B.kind === "board" ? ["", "Book", "Price"] : ["", "Line", "Price"])); o.appendChild(bb); }
+    if (B.why.length) { var wb = block("Why"), ul = el("ul", "sy-desk__why"); B.why.forEach(function (w) { ul.appendChild(el("li", null, w)); }); wb.appendChild(ul); o.appendChild(wb); }
+    if (B.injuries.length) { var ib = block("Who is out"), il = el("ul", "sy-desk__why"); B.injuries.forEach(function (i) { il.appendChild(el("li", null, i.name + (i.status ? ": " + i.status : "") + (i.source ? " (" + i.source + ")" : ""))); }); ib.appendChild(il); o.appendChild(ib); }
+    if (B.yourBets.length) {
+      var yb = block("Your bet on this game");
+      B.yourBets.forEach(function (y) { var d = el("div", "sy-desk__ybet"); d.appendChild(el("b", null, y.text)); d.appendChild(el("div", null, y.money)); if (y.status) d.appendChild(el("div", null, y.status)); (y.needs || []).forEach(function (n) { var q = el("div", "sy-desk__fine"); q.appendChild(el("strong", null, n.label + ": ")); q.appendChild(document.createTextNode(n.text)); d.appendChild(q); }); yb.appendChild(d); });
+      o.appendChild(yb);
+    }
+    var grid = el("div", "sy-desk__oblks");
+    if (B.pace) {
+      var pb = block("Pace, points a minute"), mx = Math.max.apply(null, B.pace.bars.map(function (b) { return b[1]; })) || 1;
+      B.pace.bars.forEach(function (b) { var r = el("div", "sy-desk__bar"); r.appendChild(el("span", "sy-desk__barl", b[0])); var tr = el("span", "sy-desk__bart"), f = el("span", "sy-desk__barf"); f.style.width = Math.max(4, Math.round(b[1] / mx * 100)) + "%"; tr.appendChild(f); r.appendChild(tr); r.appendChild(el("span", "sy-desk__barv", String(b[1]))); pb.appendChild(r); });
+      if (B.pace.sentence) pb.appendChild(el("div", "sy-desk__pacesay", B.pace.sentence));
+      grid.appendChild(pb);
+    }
+    if (B.soFar) {
+      var sb = block("This game so far"), a = B.soFar.teams[0], z = B.soFar.teams[1];
+      sb.appendChild(tb([["Shots", a.fgm + " of " + a.fga + " (" + a.fgp + "%)", z.fgm + " of " + z.fga + " (" + z.fgp + "%)"], ["Threes", a.tpm + " of " + a.tpa, z.tpm + " of " + z.tpa], ["Free throws", a.ftm + " of " + a.fta, z.ftm + " of " + z.fta], ["Turnovers", a.tov, z.tov], ["Offensive rebounds", a.orb, z.orb]].concat(B.soFar.fouls ? [["Team fouls this " + B.soFar.fouls.per, B.soFar.fouls.a.n, B.soFar.fouls.b.n]] : []).concat([ ["Effective shooting", a.efg + "% (season " + a.seasonEfg + "%)", z.efg + "% (season " + z.seasonEfg + "%)"]]), ["", headName(a.name), headName(z.name)]));
+      if (B.soFar.fouls) sb.appendChild(el("div", "sy-desk__fine", B.soFar.fouls.bonus.charAt(0).toUpperCase() + B.soFar.fouls.bonus.slice(1) + "."));
+      grid.appendChild(sb);
+    }
+    if (B.matchup) {
+      var mb = block("The two teams, season"), x = B.matchup.teams[0], y2 = B.matchup.teams[1];
+      mb.appendChild(tb([["Games", x.n, y2.n], ["Possessions a game", x.poss, y2.poss], ["Scores per 100", x.off, y2.off], ["Allows per 100", x.def, y2.def], ["Effective shooting", x.efg + "% (opp " + x.oefg + "%)", y2.efg + "% (opp " + y2.oefg + "%)"], ["Threes: share, made", x.threeShare + "%, " + x.threePct + "%", y2.threeShare + "%, " + y2.threePct + "%"], ["Turnover rate", x.tov + "%", y2.tov + "%"]], ["", headName(x.name), headName(y2.name)]));
+      grid.appendChild(mb);
+    }
+    if (B.trends) {
+      var rb = block("Trends"), q = B.trends.teams;
+      rb.appendChild(tb([["Their games average (combined)", q[0].comb, q[1].comb], ["Sample", q[0].n + " games", q[1].n + " games"]], ["", headName(q[0].name), headName(q[1].name)]));
+      if (B.gaps.length) rb.appendChild(el("div", "sy-desk__fine", "Not in our data yet: " + B.gaps.join(", ") + "."));
+      grid.appendChild(rb);
+    }
+    if (grid.children.length) o.appendChild(grid);
+    if (B.kind === "board" && B.gaps.length) { var gb = block("Not in our data yet"); gb.appendChild(el("div", "sy-desk__fine", B.gaps.join("; ") + ".")); o.appendChild(gb); }
+    return { top: top, body: o };
+  }
+  function cardDoc(key, row) {
+    var e = S.orgCard[key], now = Date.now();
+    if (e && e.doc && now - e.at < 20000) return e.doc;
+    if (!e || !e.busy) {
+      S.orgCard[key] = { at: e ? e.at : 0, doc: e ? e.doc : null, busy: true };
+      getJSON("/api/ask/card?league=" + encodeURIComponent(row.league) + "&id=" + encodeURIComponent(row.id)).then(function (d) { S.orgCard[key] = { at: Date.now(), doc: d && d.available ? d : null, busy: false }; try { orgRead(); } catch (e) { if (window.console) console.error("desk read blocks", e); } }, function () { S.orgCard[key] = { at: Date.now(), doc: null, busy: false }; });
+    }
+    return e && e.doc;
+  }
+  function orgBoard() {      // pregame/board sports: Ask holds the card, and hands it over through SyndicateAsk.current()
+    var cp = S.read, A = window.SyndicateAsk, cur = A && A.current ? A.current() : null;
+    if (!cp || !cp.querySelector || !cur || !cur.card || !cur.card.game || !cur.card.available || cur.card.game.status === "in" || cp.querySelector(".cp-fan") || !cur.id) return;
+    var B = boardBlocks(cur.card), sig = "b:" + JSON.stringify(B), org = cp.querySelector(".sy-desk__org"), orgTop = cp.querySelector(".sy-desk__orgtop");
+    if (org && org.getAttribute("data-sig") === sig) return;
+    var pt = paintBlocks(B), fresh = pt.body; fresh.setAttribute("data-sig", sig);
+    if (org) { cp.replaceChild(fresh, org); if (orgTop) cp.replaceChild(pt.top, orgTop); return; }
+    var keepCls = ["cp-tabs", "cp-back"], more = el("details", "sy-desk__moreall"), moving = [];
+    more.appendChild(el("summary", null, "More: every book and the full read"));
+    [].forEach.call(cp.children, function (ch) { var cl = " " + (ch.className || "") + " "; if (!keepCls.some(function (k) { return cl.indexOf(" " + k + " ") >= 0; })) moving.push(ch); });
+    moving.forEach(function (ch) { more.appendChild(ch); });
+    cp.insertBefore(pt.top, cp.firstChild); cp.appendChild(fresh); cp.appendChild(more);
+  }
+  function orgRead() {
+    if (S.read && S.read.querySelector && !S.read.querySelector(".cp-fan")) { orgBoard(); return; }
+    if (!S.read || !S.read.querySelector || !S.sel || !S.orgOn) return;
+    var cp = /(^| )cp( |$)/.test(S.read.className || "") ? S.read : S.read.querySelector(".cp");
+    if (!cp || !cp.querySelector(".cp-fan")) return;      // the Spread view and the no-card states stay as Ask draws them
+    var row = null; [S.rows, S.next || []].forEach(function (L) { L.forEach(function (r) { if (!row && r.league + ":" + r.id === S.sel) row = r; }); });
+    if (!row || HOOK_LEAGUES.indexOf(row.league) < 0) return;
+    var doc = cardDoc(S.sel, row); if (!doc) return;
+    var it = null; (S.worth || []).forEach(function (w) { if (S.sel === w.league + ":" + w.id) it = w; });
+    var yours = [];
+    (S.bets || []).forEach(function (b) {
+      var r = b.keep ? null : matchBet(b, S.rows); if (!r || r.league + ":" + r.id !== S.sel) return;
+      var res = S.betRes[betKey(b)];
+      yours.push({ text: b.selection, money: "$" + b.stake + " at " + money(b.odds) + (b.book ? " \u00b7 " + bookName(b.book) : ""), status: r.scoreText + " \u00b7 " + r.timeText, needs: betLines(res) });
+    });
+    var B = readBlocks(doc, { bet: it ? worthCard(it, S.nums) : null, yourBets: yours }), sig = JSON.stringify(B);
+    var org = cp.querySelector(".sy-desk__org"), orgTop = cp.querySelector(".sy-desk__orgtop");
+    if (org && org.getAttribute("data-sig") === sig) return;
+    var pt = paintBlocks(B), fresh = pt.body; fresh.setAttribute("data-sig", sig);
+    if (org) { cp.replaceChild(fresh, org); if (orgTop) cp.replaceChild(pt.top, orgTop); return; }
+    var keepCls = ["cp-placed", "cp-mkt", "cp-tabs", "cp-back"], more = el("details", "sy-desk__moreall"), moving = [];
+    more.appendChild(el("summary", null, "More: the full read, books and bet form"));
+    [].forEach.call(cp.children, function (ch) { var cl = " " + (ch.className || "") + " "; if (!keepCls.some(function (k) { return cl.indexOf(" " + k + " ") >= 0; })) moving.push(ch); });
+    moving.forEach(function (ch) { more.appendChild(ch); });
+    cp.insertBefore(pt.top, cp.firstChild);      // teams, score, clock and the call first; the bet form and the Total/Spread switch come right under them
+    var anchor = null; [].forEach.call(cp.children, function (ch) { if (/(^| )(cp-placed|cp-mkt|cp-tabs)( |$)/.test(ch.className || "")) anchor = ch; });
+    cp.insertBefore(fresh, anchor ? anchor.nextSibling : null); cp.appendChild(more);
+  }
+
   // Phone: the read sits right under the tapped row. Computer: it stays in the side panel.
   function placeRead(rowEl) {
     if (narrow() && rowEl && rowEl.parentNode) {
@@ -961,9 +1312,12 @@
     }
   }
 
+  // Phone, nothing open: the page shows the desk only. Ask's own game list comes back when someone taps a sport tab or opens a read.
+  function paintIdle() { if (S.wrap && S.wrap.classList && S.wrap.classList.toggle) S.wrap.classList.toggle("sy-desk--idle", narrow() && !S.sel && !S.tabTap); }
   function paint(openedRow) {
     var list = S.list;
     if (!list) return;
+    paintIdle();
     // lift the read out of the list while it repaints, then put it back under the selected row
     var nlist = S.nextBox || list;
     if (S.read.parentNode === list) list.removeChild(S.read);
@@ -971,36 +1325,52 @@
     list.textContent = ""; if (nlist !== list) { nlist.textContent = ""; nlist.hidden = true; }
     list.appendChild(el("h2", "sy-desk__head", "Live now" + (S.loaded ? " (" + S.rows.length + ")" : "")));
     if (S.loaded && S.rows.length) {
-      var anyAge = S.rows.some(function (r) { return r.ageKnown; });
-      list.appendChild(el("div", "sy-desk__note", "Our feed can run behind the TV: check your screen before you bet."));
     }
     if (S.loaded && !S.rows.length) list.appendChild(el("div", "sy-desk__empty", "No game is live right now in any sport we read."));
     var selEl = null;
-    S.rows.forEach(function (r) {
-      var key = r.league + ":" + r.id, on = S.sel === key;
-      var b = el("button", "sy-desk__row" + (on ? " is-on" : ""));
-      b.type = "button";
-      b.setAttribute("aria-pressed", on ? "true" : "false");
-      var top = el("span", "sy-desk__top");
-      top.appendChild(el("span", "sy-desk__sport", r.sport));
-      if (S.tooLow && S.tooLow[key]) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--low", S.tooLow[key]));      // flagged, but the line has moved below the lowest line to take
-      else if (r.flagTitle) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--" + r.flagState, r.flagTitle));
-      else if (r.watchTag) top.appendChild(el("span", "sy-desk__flag sy-desk__flag--watch", r.watchTag));
-      b.appendChild(top);
+    function isWorth(r) { return (S.worth || []).some(function (w) { return w.league === r.league && String(w.id) === String(r.id); }); }      // a game in the green card is not repeated below it
+    function liveLine(r, withScore) {
       var r1 = el("span", "sy-desk__r1");
-      if (r.hasScore) r1.appendChild(teamsLine(r, true));
-      else { r1.appendChild(teamsLine(r, false)); r1.appendChild(el("span", "sy-desk__score", r.scoreText)); }
-      r1.appendChild(el("span", "sy-desk__clock", r.timeText + (r.run ? " \u00b7 " + r.run : "") + (r.ageText ? " \u00b7 " + r.ageText : "")));
-      b.appendChild(r1);
-      var nm = S.nums[key];
-      if (nm) b.appendChild(el("span", "sy-desk__nums", numbersText(nm)));
-      else if (S.off[key]) b.appendChild(el("span", "sy-desk__nums sy-desk__nums--off", pausedText(S.off[key].reason, S.last[key], Date.now(), S.off[key].ageS)));
-      b.appendChild(el("span", "sy-desk__line", r.line));
-      fitChips(b, r);
-      b.onclick = function () { openGame(r, b); };
-      list.appendChild(b);
-      if (on) selEl = b;
+      if (withScore && r.hasScore) r1.appendChild(teamsLine(r, true)); else r1.appendChild(teamsLine(r, false));
+      if (withScore) r1.appendChild(el("span", "sy-desk__clock", r.timeText + (r.run ? " \u00b7 " + r.run : "")));
+      return r1;
+    }
+    var prom = [], fold = [], old = [];
+    S.rows.forEach(function (r) {
+      var key = r.league + ":" + r.id;
+      if (isWorth(r)) return;
+      var hasVerdict = !!(r.flagTitle || r.flagState), fit = leadFits(S.leads, r.league, r.id, hasVerdict)[0];
+      var c = rowCall(r, { tooLow: S.tooLow && S.tooLow[key], inWorth: false, lead: fit ? leadLine(fit.lead) : "" });
+      var item = { r: r, key: key, c: c, lead: fit ? fit.lead : null };
+      (c.kind === "old" ? old : c.kind === "nothing" ? fold : prom).push(item);
     });
+    prom.sort(function (a, b) { return KIND_RANK[a.c.kind] - KIND_RANK[b.c.kind] || leagueIndex(a.r.league) - leagueIndex(b.r.league); });
+    function openRow(it, btn) { btn.onclick = function () { openGame(it.r, btn); }; if (S.sel === it.key) selEl = btn; }
+    var lastLeague = null;
+    prom.forEach(function (it) {
+      if (it.r.league !== lastLeague) { list.appendChild(el("div", "sy-desk__grp", it.r.sport)); lastLeague = it.r.league; }
+      var on = S.sel === it.key, b = el("button", "sy-desk__row sy-desk__row--live" + (on ? " is-on" : ""));
+      b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.appendChild(liveLine(it.r, true));
+      b.appendChild(el("span", "sy-desk__call sy-desk__call--" + (it.c.kind === "lead" ? "lead sy-desk__lead--" + leadStage(it.lead) : it.c.kind), it.c.call));
+      openRow(it, b); list.appendChild(b);
+    });
+    function compact(items, summary, oldGroup) {
+      if (!items.length) return;
+      var det = el("details", "sy-desk__more2 sy-desk__fold"); det.appendChild(el("summary", null, summary));
+      items.forEach(function (it) {
+        var on = S.sel === it.key, b = el("button", "sy-desk__row sy-desk__row--mini" + (on ? " is-on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.appendChild(el("span", "sy-desk__sport--inline", it.r.sport));
+        b.appendChild(liveLine(it.r, !oldGroup));
+        if (oldGroup) b.appendChild(el("span", "sy-desk__call sy-desk__call--old", "score is old"));
+        else { var nm = S.nums[it.key]; if (nm && !nm.suspect) b.appendChild(el("span", "sy-desk__call sy-desk__call--nothing", numbersText(nm))); }
+        openRow(it, b); det.appendChild(b);
+      });
+      list.appendChild(det);
+    }
+    compact(fold, fold.length + " more live game" + (fold.length === 1 ? "" : "s") + ": nothing to act on", false);
+    compact(old, old.length + " game" + (old.length === 1 ? "" : "s") + " with an old score (not counted as live)", true);
+    if (S.loaded && S.rows.length && !S.rows.some(function (r) { return r.ageS == null || r.ageS <= SCORE_GONE_S; })) list.appendChild(el("div", "sy-desk__note", "No live score is fresh right now: check your screen."));
     if (S.loaded && (S.rows.some(function (r) { return r.league === "ncaaw"; }) || (S.next || []).some(function (r) { return r.league === "ncaaw"; })))
       list.appendChild(el("div", "sy-desk__note", "Women's college: our feed has no Fanatics lines, so the line shown is another book's."));
     var nx = S.next || [];
@@ -1011,11 +1381,8 @@
       nx.forEach(function (r, i) {
         if (i === 4) { var nmore = el("details", "sy-desk__more2"); nmore.appendChild(el("summary", null, "See all " + nx.length + " next games")); nlist.appendChild(nmore); nholder = nmore; }
         var key = r.league + ":" + r.id, on = S.sel === key;
-        var b = el("button", "sy-desk__row sy-desk__row--next" + (on ? " is-on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
-        var top = el("span", "sy-desk__top"); top.appendChild(el("span", "sy-desk__sport", r.sport)); top.appendChild(el("span", "sy-desk__flag", r.timeText)); b.appendChild(top);
-        b.appendChild(teamsLine(r, false));
-        b.appendChild(el("span", "sy-desk__line", r.fanatics));
-        if (r.read) b.appendChild(el("span", "sy-desk__line", r.read));
+        var b = el("button", "sy-desk__row sy-desk__row--next sy-desk__row--one" + (on ? " is-on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.appendChild(el("span", "sy-desk__oneline", nextLine(r)));      // "1:00 PM PIT @ OTT, total 6.5": one line; the read has the rest
         fitChips(b, r);
         b.onclick = function () { openGame(r, b); };
         nholder.appendChild(b);
@@ -1024,7 +1391,12 @@
     }
     if (S.notStarted.length) { nlist.hidden = false; nlist.appendChild(el("div", "sy-desk__more", "All of today's games not started: " + S.notStarted.join(" \u00b7 ") + ". Every game is under the sport tabs.")); }
     var oldAges = (S.boardAges || []).filter(function (x) { return x.old; });
-    if (oldAges.length) list.appendChild(el("div", "sy-desk__more sy-desk__note--bad", staleLine(oldAges)));
+    if (oldAges.length) {      // one short line; which sports, and how old, is a tap away
+      var sd = el("details", "sy-desk__more sy-desk__note--bad");
+      sd.appendChild(el("summary", null, "Prices are old right now: check your screen"));
+      sd.appendChild(el("div", null, staleLine(oldAges)));
+      list.appendChild(sd);
+    }
     if (S.sel) placeRead(narrow() ? (selEl || openedRow) : null);
     paintLearning();
     paintFallback();
@@ -1224,50 +1596,60 @@
   }
 
 
-  // ---- LEADS: what the sport threads are testing, read from ONE small file (`scenario/lead_cards.json`, schema lead_cards_v1, served at /api/ask/leads). Display only.
-  // A lead has a stage from the funnel's own set: place (a bet), opportunity (worth a look), watch (tracked on paper), dropped. Only "place" ever looks like a bet; a lead with no record
-  // shows "not tested yet". The file says which games fit each lead (`fits`), so a new lead appears without a code change or a load.
-  var LEAD_STAGES = { place: "A bet", opportunity: "Worth a look", watch: "On paper, not a bet", dropped: "Dropped" };
-  var LEAD_ORDER = { place: 0, opportunity: 1, watch: 2, dropped: 3 };
+  // ---- LEADS: what the sport threads are testing, read from ONE small file (`scenario/leads.json`, schema lead_cards_v1, served at /api/ask/leads). Display only.
+  // A lead is a BET we are testing ("Trailing team +1.5, late one-goal game"); an idea with no bet (a model fix) is listed apart and never dressed as a play.
+  // Stages come from the funnel's own set: place (a bet), opportunity (worth a look), watch (on paper), dropped. Only "place" ever looks like a bet; no record shows "not tested yet".
+  // On a GAME a lead shows only while its situation is happening (`fits[].state === "now"`), as ONE short line, and never on a game that already carries a verdict (a flag or a bet).
   function leadStage(l) { var k = String((l && l.stage) || "").toLowerCase(); return LEAD_STAGES[k] ? k : "watch"; }   // anything the file says that we do not know is the quietest stage, never a bet
-  function leadRecord(l) {
+  function leadRecord(l, short) {
     var r = l && l.record;
+    if (r && short && r.short) return String(r.short);      // the short form for a game line: "39 of 51 won"
     if (r && r.text) return String(r.text);      // the worker may say it in plain words (a rate, a difference); the page never rewrites it
     if (!r || r.games == null || r.hits == null || !(r.games > 0)) return "not tested yet";
-    var t = r.hits + " of " + r.games + " so far";
-    if (r.return_pct != null) t += ", " + (r.return_pct > 0 ? "+" : "") + Number(r.return_pct).toFixed(1) + "% return";
+    var t = r.hits + " of " + r.games + (short ? " won" : " so far");
+    if (!short && r.return_pct != null) t += ", " + (r.return_pct > 0 ? "+" : "") + Number(r.return_pct).toFixed(1) + "% return";
     return t;
   }
+  // "Trailing team +1.5: on paper, 39 of 51 won."
   function leadLine(l) {
     var st = leadStage(l);
-    if (st === "dropped") return "Dropped" + (l.dropped_why ? ": " + l.dropped_why : "");
-    return LEAD_STAGES[st] + ": " + leadRecord(l);
+    return (l.bet || l.title) + ": " + LEAD_SHORT[st] + ", " + leadRecord(l, true) + ".";
   }
-  function leadsList(doc) {
-    var ls = doc && doc.schema === "lead_cards_v1" && Array.isArray(doc.leads) ? doc.leads.filter(function (l) { return l && l.id && l.title; }) : [];
+  // How hard we looked and what the record stands on, when the file knows: "Found among about 520 ideas tried. Record uses 2021-24 bought prices."
+  function leadTried(l) {
+    var bits = [];
+    if (l && l.tried) bits.push("Found among " + (l.tried_about ? "about " : "") + l.tried + " ideas tried");
+    if (l && l.old_prices) bits.push(String(l.old_prices));
+    return bits.length ? bits.join(". ") + "." : "";
+  }
+  function leadsList(doc) {      // bets only: a lead with no `bet` is a model note, listed by leadNotes
+    var ls = doc && doc.schema === "lead_cards_v1" && Array.isArray(doc.leads) ? doc.leads.filter(function (l) { return l && l.id && l.title && l.bet; }) : [];
     return ls.slice().sort(function (a, b) { return LEAD_ORDER[leadStage(a)] - LEAD_ORDER[leadStage(b)]; });
   }
-  function leadFits(doc, league, id) {
-    if (!doc || doc.schema !== "lead_cards_v1") return [];
+  function leadNotes(doc) {
+    return doc && doc.schema === "lead_cards_v1" && Array.isArray(doc.leads) ? doc.leads.filter(function (l) { return l && l.id && l.title && !l.bet; }) : [];
+  }
+  // The leads that apply to THIS game right now: none when the game has a verdict of its own, none before the situation is happening, at most one line.
+  function leadFits(doc, league, id, hasVerdict) {
+    if (hasVerdict || !doc || doc.schema !== "lead_cards_v1") return [];
     var byId = {}; leadsList(doc).forEach(function (l) { byId[l.id] = l; });
     var out = [];
     (doc.fits || []).forEach(function (f) {
-      if (f && f.league === league && String(f.game_id) === String(id) && byId[f.lead] && leadStage(byId[f.lead]) !== "dropped") out.push({ lead: byId[f.lead], why: f.why || "" });
+      if (f && f.league === league && String(f.game_id) === String(id) && f.state === "now" && byId[f.lead] && leadStage(byId[f.lead]) !== "dropped") out.push({ lead: byId[f.lead], why: f.why || "" });
     });
     return out.sort(function (a, b) { return LEAD_ORDER[leadStage(a.lead)] - LEAD_ORDER[leadStage(b.lead)]; });
   }
   function leadLearned(doc) {
-    var ls = leadsList(doc), n = { place: 0, opportunity: 0, watch: 0, dropped: 0 };
-    ls.forEach(function (l) { n[leadStage(l)]++; });
-    return { list: ls, counts: n };
+    var ls = leadsList(doc), n = { place: 0, opportunity: 0, watch: 0, dropped: 0 }, dropped = [];
+    ls.forEach(function (l) { if (leadStage(l) === "dropped") dropped.push(l); else n[leadStage(l)]++; });
+    var total = doc && doc.dropped_count != null ? Number(doc.dropped_count) : dropped.length;
+    return { list: ls.filter(function (l) { return leadStage(l) !== "dropped"; }), counts: n, dropped: dropped, droppedCount: total, notes: leadNotes(doc) };
   }
 
-
   function fitChips(b, r) {
-    leadFits(S.leads, r.league, r.id).slice(0, 2).forEach(function (f) {
-      var lc = el("span", "sy-desk__lead sy-desk__lead--" + leadStage(f.lead));
-      lc.appendChild(el("b", null, f.lead.title + ". "));
-      lc.appendChild(document.createTextNode((f.why ? f.why + " " : "") + leadLine(f.lead) + "."));
+    var hasVerdict = !!(r.flagTitle || r.flagState);
+    leadFits(S.leads, r.league, r.id, hasVerdict).slice(0, 1).forEach(function (f) {
+      var lc = el("span", "sy-desk__lead sy-desk__lead--" + leadStage(f.lead), leadLine(f.lead));
       b.appendChild(lc);
     });
   }
@@ -1275,18 +1657,31 @@
     var box = S.leadBox; if (!box) return;
     var lr = leadLearned(S.leads);
     box.textContent = "";
-    if (!lr.list.length) { box.hidden = true; return; }
+    if (!lr.list.length && !lr.droppedCount) { box.hidden = true; return; }
     box.hidden = false;
-    var sum = el("summary", null, "What we're learning: " + lr.counts.place + " to bet, " + lr.counts.opportunity + " worth a look, " + lr.counts.watch + " on paper, " + lr.counts.dropped + " dropped");
-    var det = el("details", "sy-desk__learn"); det.appendChild(sum);
+    var parts = [];
+    if (lr.counts.place) parts.push(lr.counts.place + " to bet");
+    if (lr.counts.opportunity) parts.push(lr.counts.opportunity + " worth a look");
+    if (lr.counts.watch) parts.push(lr.counts.watch + " on paper");
+    var det = el("details", "sy-desk__learn"); det.appendChild(el("summary", null, "What we're learning" + (parts.length ? ": " + parts.join(", ") : "")));
     det.appendChild(el("div", "sy-desk__note", "Only \"A bet\" is a bet. The rest are ideas we are testing."));
     lr.list.forEach(function (l) {
-      var st = leadStage(l), it = el("div", "sy-desk__leadrow sy-desk__leadrow--" + st);
-      var hd = el("div", "sy-desk__leadhead"); hd.appendChild(el("b", null, l.title)); hd.appendChild(el("span", "sy-desk__leadpill sy-desk__lead--" + st, LEAD_STAGES[st])); it.appendChild(hd);
+      var st = leadStage(l), it = el("details", "sy-desk__leadrow sy-desk__leadrow--" + st), hd = el("summary", "sy-desk__leadhead");
+      hd.appendChild(el("b", null, (l.sport ? sportName(l.sport) + ": " : "") + l.bet)); hd.appendChild(el("span", "sy-desk__leadpill sy-desk__lead--" + st, LEAD_STAGES[st] + (l.caveat ? ", " + l.caveat : "")));
+      hd.appendChild(el("span", "sy-desk__leadrec", leadRecord(l, true) + (l.tried ? " \u00b7 found among " + (l.tried_about ? "about " : "") + l.tried + " ideas tried" : "")));
+      it.appendChild(hd);
+      if (l.record && l.record.text && l.record.short) it.appendChild(el("div", "sy-desk__leadtxt", "Record: " + l.record.text + "."));
       if (l.plain) it.appendChild(el("div", "sy-desk__leadtxt", l.plain));
-      it.appendChild(el("div", "sy-desk__leadrec", st === "dropped" ? leadLine(l) : "Record: " + leadRecord(l) + (l.updated ? " \u00b7 updated " + l.updated : "")));
+      var t = leadTried(l); if (t) it.appendChild(el("div", "sy-desk__leadtried", t));
+      if (l.updated) it.appendChild(el("div", "sy-desk__leadtried", "Updated " + l.updated));
       det.appendChild(it);
     });
+    if (lr.notes.length) det.appendChild(el("div", "sy-desk__note", "Model fixes, not bets: " + lr.notes.map(function (l) { return l.title; }).join(", ") + "."));
+    if (lr.droppedCount) {
+      var dd = el("details", "sy-desk__leaddrop"); dd.appendChild(el("summary", null, lr.droppedCount + " ideas tested and dropped" + (S.leads && S.leads.dropped_span ? " " + S.leads.dropped_span : "")));
+      lr.dropped.forEach(function (l) { dd.appendChild(el("div", "sy-desk__leadtried", l.title + (l.dropped_why ? ": " + l.dropped_why : ""))); });
+      det.appendChild(dd);
+    }
     det.open = S.learnOpen != null ? S.learnOpen : !!(S.wrap && S.wrap.getBoundingClientRect().width >= 900);      // open on a computer, folded on a tablet or phone, and it stays as the reader left it
     det.addEventListener("toggle", function () { S.learnOpen = det.open; });
     box.appendChild(det);
@@ -1333,7 +1728,10 @@
       ["scHome", "scTitle", "scAge", "scBanner", "scAsk", "scView"].forEach(function (id) { var n = document.getElementById(id); if (n && n.closest && n.closest("main")) { var top = n.closest(".top"); var node = top || n; if (node.parentNode && node.parentNode !== old) old.appendChild(node); } });
       if (old.children.length > 1) main.appendChild(old);
     }
+    var out = el("a", "sy-desk__oldlink", "Use the old layout"); out.href = "?desk=off"; wrap.appendChild(out);      // the simple way out; the choice is remembered
     S.wrap = wrap; S.list = list; S.panel = panel; S.read = box;
+    if (box.addEventListener) box.addEventListener("click", function (e) { var t = e && e.target; if (t && t.closest && t.closest(".cp-tabs") && !S.tabTap) { S.tabTap = true; paintIdle(); } });      // a sport tab is a tap that asks for the list
+    if (typeof MutationObserver !== "undefined") new MutationObserver(function () { try { orgRead(); } catch (e) { if (window.console) console.error("desk read blocks", e); } tidyRead(); }).observe(box, { childList: true, subtree: true });
     paint();
     load();
     loadLearning(); setInterval(function () { if (!document.hidden) loadLearning(); }, 60000);

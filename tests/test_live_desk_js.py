@@ -94,7 +94,7 @@ def test_row_shows_clock_labelled_score_short_names_and_feed_age():
     assert r["1"]["shortTitle"] == "Army @ Holy Cross"
     assert r["1"]["scoreText"] == "Army 11, Holy Cross 1"
     assert r["1"]["timeText"] == "2nd half 12:34" and r["1"]["run"] == "ARMY on a 9-1 run"
-    assert "45 s behind" in r["1"]["ageText"]
+    assert r["1"]["ageText"] == "" and r["1"]["ageOld"] is False          # a score 45 s behind is normal: nothing is said
     assert r["2"]["shortTitle"] == "Boston U @ Loyola Maryland"
     assert "check your screen" in r["2"]["timeText"] and r["2"]["ageText"] == ""
 
@@ -192,17 +192,17 @@ def _page(tmp_path, mutate=None, width=1200, mode=""):
 def test_browser_part_mounts_and_shows_alerts_open_bets_and_every_live_game(tmp_path):
     out = _page(tmp_path)
     t = out["text"]
-    assert out["mounted"] and out["rows"] == 4        # 3 live + the one next-to-start row
+    assert out["mounted"] and out["rows"] == 3        # the game in the green card is not repeated below it: 2 live + the one next-to-start row
     assert "Worth betting now (1)" in t and "My live bets (1)" in t and "Live now (3)" in t
     assert "Army 11, Holy Cross 1" in t and "Boston 50 New York 48" in t and "Toronto 1 Boston 0" in t      # labelled scores, short names, men's + NBA live card + NHL
     assert "Needs: it can afford 38 more points" in t and "Fair cash-out: about $61" in t
-    assert "\u00b7 Fanatics" in t and "All of today's games not started: Men's college 1" in t and "Next to start today" in t and "No Fanatics line" in t
+    assert "\u00b7 Fanatics" in t and "All of today's games not started: Men's college 1" in t and "Next to start today" in t and "no line yet" in t
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_tapping_a_row_opens_the_read_in_the_panel_on_a_computer_and_under_the_row_on_a_phone(tmp_path):
     wide = _page(tmp_path, width=1200, mode="click")
-    assert wide["opened"] == [["ncaamb", "10"], ["ncaamb", "10"]] and wide["readInPanel"] is True and wide["readUnderRow"] is False
+    assert wide["opened"] == [["ncaamb", "10"], ["nbalive", "20"]] and wide["readInPanel"] is True and wide["readUnderRow"] is False
     phone = _page(tmp_path, width=400, mode="click")
     assert phone["readUnderRow"] is True and phone["readInPanel"] is False
 
@@ -658,8 +658,8 @@ def test_today_only_counts_next_games_in_start_order_with_fanatics_line_and_no_i
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_panel_opens_by_itself_on_a_computer_only_and_never_replaces_a_pick(tmp_path):
-    assert _page(tmp_path, width=1200, mode="click")["opened"] == [["ncaamb", "10"], ["ncaamb", "10"]]   # opened by itself, then the tap
-    assert _page(tmp_path, width=500, mode="click")["opened"] == [["ncaamb", "10"]]                      # phone: only the tap opens anything
+    assert _page(tmp_path, width=1200, mode="click")["opened"] == [["ncaamb", "10"], ["nbalive", "20"]]   # opened by itself (the bet), then the tap on the first row left in the list
+    assert _page(tmp_path, width=500, mode="click")["opened"] == [["nbalive", "20"]]                      # phone: only the tap opens anything (the first row left in the list; the bet is in the green card)
     src = JS.read_text()
     assert "function autoOpen" in src and "S.userPicked" in src and "narrow()" in src
 
@@ -717,7 +717,7 @@ def test_next_to_start_row_text_names_both_teams_with_and_without_logos_and_wome
         nx = t[t.index("Next to start today"):]
         want = ("USM", "GSU") if logos else ("Southern Miss", "Georgia State")
         assert want[0] in nx and want[1] in nx and "@" in nx
-        assert t.count("Women's college: our feed has no Fanatics lines") == 1 and "No line in our feed" in nx
+        assert t.count("Women's college: our feed has no Fanatics lines") == 1 and "no line yet" in nx
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
@@ -803,12 +803,13 @@ def test_desk_is_on_by_default_from_700px_and_the_link_or_a_remembered_choice_wi
     assert w("", None, 820) == {"on": True, "store": None}        # an iPad in portrait, a new browser: the desk shows with no link
     assert w("", None, 744) == {"on": True, "store": None}        # the smallest iPad in portrait
     assert w("", None, 1366) == {"on": True, "store": None}
-    assert w("", None, 414) == {"on": False, "store": None}       # a phone keeps the old page unless it was switched on
+    assert w("", None, 414) == {"on": True, "store": None}        # a phone gets it too (Amyn, 2027-01-02: "yes on phone too")
+    assert w("?desk=off", None, 414) == {"on": False, "store": "0"}   # and ?desk=off is the way out
     assert w("?desk=on", None, 414) == {"on": True, "store": "1"}
     assert w("?desk=off", None, 1180) == {"on": False, "store": "0"}   # opt out, remembered
     assert w("", "0", 1180) == {"on": False, "store": None}       # the opt-out sticks
     assert w("", "1", 414) == {"on": True, "store": None}         # a phone that asked for it keeps it
-    assert w("", None, None) == {"on": False, "store": None}
+    assert w("", None, None) == {"on": True, "store": None}
 
 
 def _eval(expr):
@@ -823,7 +824,7 @@ def test_row_numbers_come_from_the_cards_own_headline_and_nothing_else():
     card = {"segments": {"h1": {"label": "1st half", "headline": {"ours": 70, "market": 72.5}}, "g": {"label": "Full game", "headline": {"ours": 156, "market": 158.5, "note": "n"}, "fanatics": {"line": 157.5}}}}
     n = _eval("D.rowNumbers(%s)" % json.dumps(card))
     assert (n["seg"], n["ours"], n["market"], n["gap"], n["side"], n["fanatics"]) == ("g", 156, 158.5, 2.5, "under", 157.5)
-    assert _eval("D.numbersText(D.rowNumbers(%s))" % json.dumps(card)) == "Ours 156 \u00b7 books 158.5 \u00b7 gap 2.5 (under)"
+    assert _eval("D.numbersText(D.rowNumbers(%s))" % json.dumps(card)) == "Ours 156, books 158.5, under by 2.5"
     assert _eval("D.rowNumbers({segments:{g:{label:'x'}}})") is None and _eval("D.rowNumbers(null)") is None     # no headline, no numbers
     h1 = {"segments": {"h1": {"label": "1st half", "headline": {"ours": 75, "market": 72, "gap": 3, "side": "over"}}}}
     assert _eval("D.rowNumbers(%s)" % json.dumps(h1))["side"] == "over"            # the server's own side and gap win; the first segment with a headline is used
@@ -958,7 +959,7 @@ def test_the_green_card_is_four_short_lines_and_the_rest_is_behind_a_tap():
     assert c["tooLow"] is False and len(c["more"]) == 2 and c["paused"] == ""
     early = dict(flag); early.pop("flagInfo")
     e = _eval("D.worthCard(%s, {})" % json.dumps(early))
-    assert e["bet"] == "Under 161.5 at Fanatics -115" and e["record"] == "loading"              # before the card loads: the side and price come from the game's own quote
+    assert e["bet"] == "Under 161.5 at Fanatics -115" and e["record"] == ""              # before the card loads: the side and price come from the game's own quote
     moved = dict(flag, row=_row(150.5))
     m = _eval("D.worthCard(%s, {})" % json.dumps(moved))
     assert m["tooLow"] is True and m["bet"].startswith("Under 150.5")                              # the live row's line, not the card's old one
@@ -989,3 +990,78 @@ def test_a_row_with_no_number_says_why_and_never_stays_blank():
     assert _eval("D.pausedText('', null, 0, null)") == "Our number is paused for this game."
     assert _eval("D.pausedText('', {ours: 131.5, at: 0}, 390000, null)") == "Our number is paused for this game. Last number 131.5, 7 min old."
     assert _eval("D.pausedText('', null, 0, 400)").startswith("Our number is paused for this game. Last reading")
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_leads_name_a_bet_show_only_while_happening_and_never_beside_a_verdict():
+    doc = {"schema": "lead_cards_v1", "dropped_count": 23, "leads": [
+        {"id": "a", "title": "NHL late lead", "bet": "Trailing team +1.5", "stage": "watch", "record": {"short": "39 of 51 won", "text": "39 of 51 won at the 5:00 price"}, "tried": 520, "tried_about": True, "old_prices": "Record uses 2021-24 bought prices"},
+        {"id": "b", "title": "Empty-net goals", "stage": "opportunity"},                      # no bet: a model note
+        {"id": "c", "title": "Dead one", "bet": "Something", "stage": "dropped", "dropped_why": "no edge"},
+        {"id": "d", "title": "Unknown stage", "bet": "Odd", "stage": "surprise"}],
+        "fits": [{"lead": "a", "league": "nhl", "game_id": "1", "state": "now"}, {"lead": "a", "league": "nhl", "game_id": "2", "state": "later"},
+                 {"lead": "b", "league": "nhl", "game_id": "1", "state": "now"}, {"lead": "d", "league": "nhl", "game_id": "3", "state": "now"}]}
+    d = json.dumps(doc)
+    assert [l["id"] for l in _node("d.leadsList(%s)" % d)] == ["a", "d", "c"]                # bets only; the unknown stage sorts as on paper, before dropped
+    assert [l["id"] for l in _node("d.leadNotes(%s)" % d)] == ["b"]
+    assert _node("d.leadLine(d.leadsList(%s)[0])" % d) == "Trailing team +1.5: on paper, 39 of 51 won."
+    assert _node("d.leadLine(d.leadsList(%s)[1])" % d).startswith("Odd: on paper")          # anything unknown is never a bet
+    assert _node("d.leadTried(d.leadsList(%s)[0])" % d) == "Found among about 520 ideas tried. Record uses 2021-24 bought prices."
+    assert [f["lead"]["id"] for f in _node("d.leadFits(%s, 'nhl', '1', false)" % d)] == ["a"]   # the note without a bet never sits on a game
+    assert _node("d.leadFits(%s, 'nhl', '2', false)" % d) == []                              # before the situation is happening: nothing
+    assert _node("d.leadFits(%s, 'nhl', '1', true)" % d) == []                               # a game with its own verdict shows no lead
+    assert _node("d.leadLearned(%s)" % d)["droppedCount"] == 23
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_live_game_is_called_in_a_few_words_and_a_stale_score_is_not_live():
+    r = {"league": "ncaamb", "id": "1", "ageS": 30}
+    assert _node("d.rowCall(%s, {tooLow: 'Line too low now: needs 119.5 or higher'})" % json.dumps(r)) == {"kind": "close", "call": "Line too low: wait for 119.5"}
+    assert _node("d.rowCall(%s, {tooLow: 'needs 140 or lower'})" % json.dumps(r))["call"] == "Line too high: wait for 140"
+    assert _node("d.rowCall(%s, {})" % json.dumps(r)) == {"kind": "nothing", "call": ""}               # nothing to say: folded
+    assert _node("d.rowCall(%s, {lead: 'Trailing team +1.5: on paper, 39 of 51 won.'})" % json.dumps(r))["kind"] == "lead"
+    assert _node("d.rowCall(%s, {})" % json.dumps(dict(r, ageS=6840))) == {"kind": "old", "call": "score is old"}   # 114 minutes behind is not a live game
+    assert _node("d.rowCall(%s, {inWorth: true})" % json.dumps(dict(r, flagTitle="Qualifies: blowout under at Fanatics")))["kind"] == "nothing"
+    nr = {"timeText": "1:00 PM CT", "awayShort": "PIT", "homeShort": "OTT", "fanatics": "Fanatics total 6.5 (over +100, under -120)"}
+    assert _node("d.nextLine(%s)" % json.dumps(nr)) == "1:00 PM PIT @ OTT, total 6.5"
+    assert _node("d.nextLine(%s)" % json.dumps(dict(nr, fanatics="No Fanatics line"))) == "1:00 PM PIT @ OTT, no line yet"
+
+
+CARD_BLOWOUT = Path(__file__).parent / "desk_fixtures" / "card_blowout_bet.json"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_opened_read_is_blocks_built_only_from_card_facts():
+    b = _node("d.readBlocks(require(%s),{})" % json.dumps(str(CARD_BLOWOUT)))
+    assert b["header"]["away"].startswith("Drake") and b["header"]["homePts"] == 93
+    assert b["call"]["kind"] == "wait"                                   # no bet listed by the desk: said as on paper
+    assert [r["market"] for r in b["numbers"]] == ["Total"]               # an empty market is left out, never a row of dashes
+    assert b["numbers"][0]["ours"] == "176" and b["numbers"][0]["gap"] == "under by 2.5"
+    assert b["range"].startswith("Our range for the final total: 168 to 183")
+    assert [x[0] for x in b["best"]] == ["Fanatics", "Best under", "Best over"] and b["best"][1][1] == "Caesars 179.5"
+    assert [t["name"][:5] for t in b["matchup"]["teams"]] == ["Drake", "Murra"]   # away first, like the header
+    assert len(b["why"]) <= 3 and any("19 turnovers" in w for w in b["why"])
+    assert b["pace"]["sentence"].startswith("On pace for about 178")
+    assert b["soFar"]["fouls"]["bonus"].startswith("neither team")
+    assert "++" not in json.dumps(b)
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_card_without_facts_gives_no_blocks():
+    b = _node("d.readBlocks({available:false},{})")
+    assert b["call"] is None and b["numbers"] is None and b["pace"] is None and b["why"] == []
+
+
+BOARD_NBA = Path(__file__).parent / "desk_fixtures" / "board_read_nba.json"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_a_board_read_shows_fanatics_against_the_best_other_book_and_never_invents_a_pick():
+    b = _node("d.boardBlocks(require(%s))" % json.dumps(str(BOARD_NBA)))
+    assert b["call"]["kind"] == "nobet" and "pick" in b["call"]["text"].lower()
+    assert [r["market"] for r in b["numbers"]] == ["Total", "Spread", "Winner"]
+    assert b["numbers"][0]["fanatics"] == "217" and "Pinnacle" in b["numbers"][0]["other"]
+    assert b["pace"] is None and b["trends"] is None                    # nothing is made up for a sport that has no pace or trends yet
+    assert any("over/under record" in g for g in b["gaps"])
+    assert b["range"].startswith("Across 10 books")
+    assert _node("d.boardBlocks({available:false})")["numbers"] is None

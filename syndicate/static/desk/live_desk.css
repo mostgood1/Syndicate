@@ -105,7 +105,7 @@
 /* Tablet (an iPad in portrait or landscape, 744 to 1366 px): the read panel sits beside the list from 700 px of desk width, not 900; the list shows the short reason, the panel
    the full one; chips wrap instead of scrolling sideways; touch targets are finger-sized and the Ask box text is 16 px so iPad Safari/Chrome never zoom the page on focus. Desk off: none of it matches. Two columns start at 600 px of desk width, so an iPad mini upright (744 wide, about 716 of desk) gets them too. */
 @container (min-width: 600px) {
-  .sy-desk__grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+  .sy-desk__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .sy-desk__panel { position: sticky; top: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }
   .sy-desk__chips { flex-wrap: wrap; overflow-x: visible; }
   .sc:has(.sy-desk) .cp-tabs { flex-wrap: wrap; overflow-x: visible; }
@@ -168,16 +168,83 @@
 .sy-desk__tag { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(34,197,94,.22); white-space: nowrap; vertical-align: middle; }
 
 /* Leads: what the sport threads are testing. Only "A bet" is green; everything else is quiet, so an untested lead never looks like a bet. */
-.sy-desk__lead { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 10px; font-size: 14px; line-height: 1.35; background: rgba(59,130,246,.14); border-left: 3px solid rgba(59,130,246,.7); }
+.sy-desk__lead { display: block; margin-top: 4px; padding: 4px 10px; border-radius: 8px; font-size: 14px; line-height: 1.3; background: rgba(59,130,246,.14); border-left: 3px solid rgba(59,130,246,.7); }
 .sy-desk__lead--place { background: rgba(34,197,94,.2); border-left-color: rgba(34,197,94,.9); }
 .sy-desk__lead--opportunity { background: rgba(234,179,8,.16); border-left-color: rgba(234,179,8,.8); }
 .sy-desk__lead--watch { background: rgba(128,128,128,.16); border-left-color: rgba(160,160,160,.7); }
 .sy-desk__learn { border: 1px solid rgba(128,128,128,.3); border-radius: 12px; padding: 8px 12px; }
-.sy-desk__learn > summary { cursor: pointer; font-weight: 700; font-size: 16px; }
-.sy-desk__leadrow { padding: 10px 0; border-top: 1px solid rgba(128,128,128,.2); }
-.sy-desk__leadhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.sy-desk__leadhead b { font-size: 16px; }
-.sy-desk__leadpill { display: inline-block; margin: 0; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; border-left: 0; }
-.sy-desk__leadtxt { font-size: 15px; margin-top: 4px; }
-.sy-desk__leadrec { font-size: 14px; margin-top: 4px; opacity: .9; }
-.sy-desk__leadrow--dropped { opacity: .65; }
+.sy-desk__learn > summary { cursor: pointer; font-weight: 700; font-size: 16px; min-height: 36px; display: flex; align-items: center; }
+.sy-desk__leadrow { padding: 6px 0; border-top: 1px solid rgba(128,128,128,.2); }
+.sy-desk__leadhead { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; cursor: pointer; min-height: 36px; }
+.sy-desk__leadhead b { font-size: 15.5px; flex: 1 1 100%; }
+.sy-desk__leadpill { display: inline-block; margin: 0; padding: 1px 10px; border-radius: 999px; font-size: 12.5px; border-left: 0; }
+.sy-desk__leadrec { font-size: 14px; flex: 1 1 100%; opacity: .95; }
+.sy-desk__leadtxt { font-size: 14.5px; margin-top: 4px; }
+.sy-desk__leadtried { font-size: 13px; margin-top: 3px; opacity: .8; }
+.sy-desk__leaddrop { margin-top: 8px; border-top: 1px solid rgba(128,128,128,.2); padding-top: 6px; font-size: 14px; }
+.sy-desk__leaddrop > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; opacity: .85; }
+/* A game is one line: sport, teams and score, clock. Our call and the Fanatics price read at normal size under it. */
+.sy-desk__sport--inline { font-size: 12px; opacity: .75; flex: 0 0 auto; }
+.sy-desk__row > .sy-desk__line { font-size: 15px; opacity: 1; }
+
+/* Live rows: two lines. Teams and score left, clock right; then our call in a few words. */
+.sy-desk__grp { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .7; margin: 6px 2px 0; }
+.sy-desk__row--live .sy-desk__r1 { flex-wrap: nowrap; justify-content: space-between; align-items: baseline; }
+.sy-desk__row--live .sy-desk__teams { flex: 1 1 auto; min-width: 0; }
+.sy-desk__row--live .sy-desk__clock { flex: 0 0 auto; font-size: 14px; }
+.sy-desk__call { display: block; font-size: 15px; line-height: 1.3; }
+.sy-desk__call--close { font-weight: 600; }
+.sy-desk__call--lead { padding: 2px 8px; border-radius: 6px; font-size: 14px; }
+.sy-desk__call--old, .sy-desk__call--nothing { opacity: .8; font-size: 13.5px; }
+.sy-desk__row--mini { padding: 6px 10px; }
+.sy-desk__row--mini .sy-desk__r1 { justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
+.sy-desk__row--one { padding: 8px 12px; min-height: 44px; }
+.sy-desk__oneline { font-size: 15px; font-weight: 600; }
+.sy-desk__fold { margin: 4px 0; }
+.sy-desk__betmoney { font-size: 14px; opacity: .95; }
+.sy-desk__betsum { font-size: 16px; margin: 4px 0 6px; }
+.sy-desk__fold2 { margin-top: 6px; }
+.sy-desk__fold2 > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-weight: 600; font-size: 14px; }
+.sy-desk__call--close { color: var(--gold, #ffbf69); }      /* waiting is amber; green means bet now, and only the green card says that */
+.sy-desk--idle .sy-desk__panel .cp > *:not(.cp-tabs) { display: none; }
+.sy-desk__oldlink { display: block; margin: 10px 2px 2px; font-size: 13px; opacity: .7; min-height: 36px; line-height: 36px; }
+
+/* the opened read as labelled blocks */
+.sy-desk__org{display:block;margin:8px 0;font-size:15px;line-height:1.35}
+.sy-desk__oh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sy-desk__oteams{font-weight:700;font-size:18px;display:flex;gap:8px;flex-wrap:wrap}
+.sy-desk__oat{opacity:.5;font-weight:400}
+.sy-desk__oclock{opacity:.8}
+.sy-desk__ocall{margin:10px 0;padding:10px 12px;border-radius:8px;border-left:6px solid #8892a0;background:rgba(136,146,160,.12)}
+.sy-desk__ocall--bet{border-left-color:#2fbf71;background:rgba(47,191,113,.14)}
+.sy-desk__ocall--wait{border-left-color:var(--gold,#ffbf69);background:rgba(255,191,105,.12)}
+.sy-desk__ocalltxt{font-size:19px;font-weight:800}
+.sy-desk__facts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0}
+.sy-desk__facts dt{opacity:.7}.sy-desk__facts dd{margin:0;font-weight:600}
+.sy-desk__blk{margin:10px 0}
+.sy-desk__blkh{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:0 0 4px}
+.sy-desk__tbl{width:100%;border-collapse:collapse;font-size:14px}
+.sy-desk__tbl th,.sy-desk__tbl td{text-align:left;padding:3px 6px;border-bottom:1px solid rgba(136,146,160,.25)}
+.sy-desk__tbl td{font-variant-numeric:tabular-nums}
+.sy-desk__why{margin:0;padding-left:18px}
+.sy-desk__fine{font-size:12px;opacity:.7;margin-top:4px}
+.sy-desk__ybet{padding:6px 0}
+.sy-desk__oblks{display:grid;grid-template-columns:1fr;gap:4px 24px}
+@container (min-width: 600px){.sy-desk__oblks{grid-template-columns:1fr 1fr}}
+@media (min-width:700px){.sy-desk__oblks{grid-template-columns:1fr 1fr}}
+.sy-desk__bar{display:grid;grid-template-columns:120px 1fr 44px;gap:8px;align-items:center;margin:3px 0}
+.sy-desk__bart{display:block;height:10px;background:rgba(136,146,160,.2);border-radius:5px;overflow:hidden}
+.sy-desk__barf{display:block;height:100%;background:#5b9bd5}
+.sy-desk__barv{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.sy-desk__moreall{margin-top:10px}.sy-desk__moreall>summary{cursor:pointer;opacity:.8}
+.sy-desk__tbl th[scope],.sy-desk__tbl tbody th{font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;opacity:.85;white-space:normal;width:34%}
+.sy-desk__tbl thead th{font-size:11px;text-transform:uppercase;opacity:.7;font-weight:600}
+.sy-desk__tbl td{word-break:normal;overflow-wrap:normal}
+.sy-desk__facts{grid-template-columns:auto 1fr}
+.sy-desk__facts dd{font-size:15px}
+.sy-desk__tbl thead th{white-space:nowrap}
+.sy-desk__sub{font-size:12px;opacity:.7}
+.sy-desk__pacesay{margin-top:6px;font-weight:600}
+.sy-desk__orgtop{display:block;margin:6px 0 0}
+.sy-desk__tbl tbody th{min-width:72px}.sy-desk__tbl--nw td:nth-child(3),.sy-desk__tbl--nw td:nth-child(4){white-space:nowrap}
+.sy-desk__blk{overflow-x:auto;max-width:100%}
