@@ -62,7 +62,7 @@ def trends(root: Any, league: str, eid: str) -> dict[str, Any] | None:
     today = next((t for t in doc.get("today") or [] if str(t.get("espn_event_id")) == str(eid)), None)
     if not (home or away or today):
         return None
-    return {"built_ok": bool(doc.get("built_ok")), "built_at": doc.get("built_at"), "home": home, "away": away, "today": today}
+    return {"sport": doc.get("sport"), "built_ok": bool(doc.get("built_ok")), "built_at": doc.get("built_at"), "home": home, "away": away, "today": today}
 
 
 _PAGE_TTL_S = 20.0          # the card routes are polled every 15 s on a live game; the game page's builder runs at most about that often per game

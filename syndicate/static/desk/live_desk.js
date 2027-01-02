@@ -49,7 +49,7 @@
   }
 
   // Team names for the row: the feed's own short name when it sends one, else the full name minus a trailing mascot.
-  var MASCOTS = ["Kings", "Lakers", "Cyclones", "Royals", "Chargers", "Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
+  var MASCOTS = ["Commanders", "Jaguars", "Giants", "Jets", "Texans", "Steelers", "Chargers", "Chiefs", "Colts", "Dolphins", "Bills", "Ravens", "Bengals", "Browns", "Packers", "Saints", "Mammoth", "Kings", "Lakers", "Cyclones", "Royals", "Chargers", "Trail Blazers", "Black Knights", "Blue Devils", "Fighting Irish", "Golden Eagles", "Red Raiders", "Crimson Tide", "Mean Green", "Blue Jays", "Demon Deacons", "Horned Frogs", "Yellow Jackets", "Golden Gophers", "Scarlet Knights", "Red Storm", "Fighting Illini", "Mountain Hawks", "Big Green", "Red Foxes", "Great Danes", "Sun Devils",
     "Mocs", "Catamounts", "Crusaders", "Knights", "Wildcats", "Bulldogs", "Eagles", "Tigers", "Bears", "Hawks", "Lions", "Panthers", "Huskies", "Cougars", "Cardinals", "Spartans", "Trojans", "Terriers", "Greyhounds", "Hoyas", "Bruins", "Aggies", "Rams", "Owls", "Pirates", "Raiders", "Warriors", "Falcons", "Jayhawks", "Buckeyes", "Wolverines", "Hurricanes", "Seminoles", "Gators", "Mustangs", "Bobcats", "Bison", "Dukes", "Flyers", "Explorers", "Hornets", "Vikings", "Lancers", "Highlanders", "Zips", "Bulls", "Colonials", "Patriots", "Phoenix", "Racers", "Skyhawks", "Minutemen", "Billikens", "Musketeers", "Friars", "Orange", "Rebels", "Gaels", "Dons", "Pilots", "Toreros", "Waves", "Broncos", "Peacocks", "Governors", "Commodores", "Volunteers", "Razorbacks", "Gamecocks", "Boilermakers", "Hoosiers", "Hawkeyes", "Cornhuskers", "Sooners", "Cowboys", "Longhorns", "Utes", "Buffaloes", "Beavers", "Ducks", "Cavaliers", "Hokies", "Tar Heels", "Wolfpack", "Orangemen", "Nittany Lions", "Terrapins", "Badgers", "Gophers", "Golden Bears", "Bearcats", "Mavericks", "Anteaters", "Gauchos", "Matadors", "49ers", "Miners", "Roadrunners", "Thunderbirds", "Lumberjacks", "Antelopes", "Griffins", "Titans", "Penguins", "Redhawks", "Rockets", "Chippewas", "Broncs", "Zips", "Mountaineers", "Jackrabbits", "Coyotes", "Jaguars", "Leopards", "Quakers", "Tribe", "Pride", "Blazers", "Monarchs", "Spiders", "Keydets", "Paladins", "Bengals", "Redbirds", "Salukis", "Sycamores", "Braves", "Vandals", "Thunderwolves",
     "Celtics", "Nets", "Hornets", "Bulls", "Cavaliers", "Mavericks", "Nuggets", "Pistons", "Rockets", "Pacers", "Grizzlies", "Heat", "Bucks", "Timberwolves", "Pelicans", "Knicks", "Thunder", "Magic", "76ers", "Suns", "Spurs", "Raptors", "Jazz", "Wizards", "Maple Leafs", "Bruins", "Sabres", "Red Wings", "Lightning", "Canadiens", "Senators", "Blue Jackets", "Devils", "Islanders", "Rangers", "Flyers", "Penguins", "Capitals", "Blackhawks", "Avalanche", "Stars", "Wild", "Predators", "Blues", "Jets", "Flames", "Oilers", "Canucks", "Ducks", "Kraken", "Golden Knights", "Sharks"];
   MASCOTS = MASCOTS.concat(["Buccaneers", "Bison", "Clippers", "Lancers", "Braves", "Colonels", "Flyers", "Explorers", "Gaels", "Billikens", "Musketeers", "Friars", "Seahawks", "Stags", "Bobcats", "Broncos", "Mustangs", "Anteaters", "Gauchos", "Toreros", "Dons", "Lumberjacks", "Miners", "Roadrunners", "Rebels", "Gators", "Seminoles", "Hurricanes", "Volunteers", "Razorbacks", "Commodores", "Gamecocks", "Longhorns", "Sooners", "Cowboys", "Jackrabbits", "Coyotes", "Vikings", "Chippewas", "Zips", "Redhawks", "RedHawks", "Penguins", "Flashes", "Hokies", "Mountaineers", "Badgers", "Hoosiers", "Boilermakers", "Hawkeyes", "Cornhuskers", "Wolverines", "Terrapins", "Ducks", "Beavers", "Utes", "Buffaloes", "Lobos", "Aztecs", "Rainbow Warriors", "Skyhawks", "Phoenix", "Mastodons", "Leathernecks", "Salukis", "Sycamores", "Redbirds", "Purple Aces", "Dolphins", "Ospreys", "Bearcats", "Keydets", "Paladins", "Governors", "Retrievers", "Blue Hens", "Camels", "Flames", "Lumberjacks", "Jaguars", "Sharks", "Gators", "Privateers", "Islanders", "Tritons", "Matadors", "Titans", "Mavericks", "Vandals", "Thunderbirds", "Antelopes", "Hilltoppers", "Monarchs", "Warhawks", "Wolfpack", "Shockers", "Jackets", "Bengals", "Orange"]);
@@ -283,37 +283,38 @@
   function otherSources(r) {
     var o = [];
     if (!r) return o;
-    if (r.n_by_source && typeof r.n_by_source === "object") Object.keys(r.n_by_source).forEach(function (k) { if (r.n_by_source[k] && !/fanatics/i.test(k)) o.push(k); });
-    else if (r.line_source && !/fanatics/i.test(r.line_source)) o.push(r.line_source);
+    if (r.n_by_source && typeof r.n_by_source === "object") Object.keys(r.n_by_source).forEach(function (k) { if (r.n_by_source[k] && !/^fanatics_close$/i.test(k)) o.push(k); });
+    else if (r.line_source && !/^fanatics(_close)?$/i.test(r.line_source)) o.push(r.line_source);
     return o;
   }
-  function srcName(x) { return /middle/i.test(String(x)) ? "the middle line across books" : String(x).replace(/_/g, " "); }
+  function srcName(x) { x = String(x); return /outlier/i.test(x) ? "the middle line across books, where Fanatics' line was an outlier" : /middle/i.test(x) ? "the middle line across books" : x.replace(/_/g, " "); }
+  function t0pace(sides) { var u = ""; sides.forEach(function (t) { if (t && t.pace && t.pace.unit) u = u || String(t.pace.unit); }); return /play/i.test(u) ? "Plays a game" : "Possessions a game"; }
+  function trendWords(sp) {      // what the file's "spread" and scores are called in this sport
+    sp = String(sp || "");
+    return { spread: sp === "nhl" ? "puck line" : "spread", pts: /^(nhl|soccer)$/.test(sp) ? "Goals" : "Points" };
+  }
   function trendBlocks(tr, names, nowMs) {
     if (!tr) return null;
     var built = Date.parse(tr.built_at), ageH = isNaN(built) ? null : ((nowMs == null ? Date.now() : nowMs) - built) / 3600000;
     if (tr.built_ok === false || ageH == null || ageH > TRENDS_MAX_AGE_H) return { off: "Trends are off: our team-trends file is not current." };
     var H = tr.home || null, A = tr.away || null, T = tr.today || null, out = { off: "", table: null, last5: null, h2h: null, rest: null, moves: null, fine: [] };
-    var nm = [headName(names.away || (A && A.name) || "Away"), headName(names.home || (H && H.name) || "Home")], sides = [A, H];
+    var W = trendWords(tr.sport), nm = [headName(names.away || (A && A.name) || "Away"), headName(names.home || (H && H.name) || "Home")], sides = [A, H];
     if (A && H) {
       var rows = [], src = {};
       function add(label, f) { var v = sides.map(function (t) { return t ? f(t) || "" : ""; }); if (v[0] || v[1]) rows.push([label, v[0], v[1]]); }
-      add("Against the spread", function (t) { var r = rec3(t.ats); if (r) otherSources(t.ats).forEach(function (k) { (src[srcName(k)] = src[srcName(k)] || {}).spread = 1; }); return r; });
+      add("Against the " + W.spread, function (t) { var r = rec3(t.ats); if (r) otherSources(t.ats).forEach(function (k) { (src[srcName(k)] = src[srcName(k)] || {}).spread = 1; }); return r; });
       add("Over/under", function (t) { var r = rec3(t.ou); if (r) otherSources(t.ou).forEach(function (k) { (src[srcName(k)] = src[srcName(k)] || {}).total = 1; }); return r; });
-      add("Points for / against", function (t) { return t.avg && t.avg.n ? oneDec(t.avg.scored) + " / " + oneDec(t.avg.allowed) : ""; });
+      add(W.pts + " for / against", function (t) { return t.avg && t.avg.n ? oneDec(t.avg.scored) + " / " + oneDec(t.avg.allowed) : ""; });
       var hv = [H && H.avg && H.avg.home && H.avg.home.n ? H.avg.home : null, A && A.avg && A.avg.away && A.avg.away.n ? A.avg.away : null];
       if (hv[1]) rows.push(["On the road", oneDec(hv[1].scored) + " / " + oneDec(hv[1].allowed), ""]);
       if (hv[0]) rows.push(["At home", "", oneDec(hv[0].scored) + " / " + oneDec(hv[0].allowed)]);
-      add("Possessions a game", function (t) { return t.pace && t.pace.value != null ? String(oneDec(t.pace.value)) : ""; });
+      add(t0pace(sides), function (t) { return t.pace && t.pace.value != null ? String(oneDec(t.pace.value)) : ""; });
       if (rows.length) out.table = { head: [""].concat(nm), rows: rows };
       Object.keys(src).forEach(function (k) { out.fine.push("Closing line used for some games: " + k + " (" + Object.keys(src[k]).join(" and ") + ")."); });
-      var ns = sides.map(function (t, i) {
-        if (!t || !t.n_games) return "";
-        var a = t.ats && t.ats.n, o = t.ou && t.ou.n, g = t.n_games;
-        if ((a == null || a === g) && (o == null || o === g)) return nm[i] + " " + g;
-        return nm[i] + " " + (a === o ? a + " of " + g : (a != null ? a + " of " + g + " for the spread, " : "") + (o != null ? o + " of " + g + " for over/under" : ""));
-      }).filter(Boolean);
-      var allFull = sides.every(function (t) { return !t || !t.n_games || ((t.ats && t.ats.n != null ? t.ats.n : t.n_games) === t.n_games && (t.ou && t.ou.n != null ? t.ou.n : t.n_games) === t.n_games); });
-      if (ns.length) out.fine.push((allFull ? "Games behind the records: " : "Games with a closing line behind the records: ") + ns.join("; ") + ".");
+      var ns0 = sides.map(function (t) { return t && t.n_games ? { a: t.ats && t.ats.n != null ? t.ats.n : t.n_games, o: t.ou && t.ou.n != null ? t.ou.n : t.n_games, g: t.n_games } : null; });
+      var allFull0 = ns0.every(function (x) { return !x || (x.a === x.g && x.o === x.g); });
+      var ns = ns0.map(function (x, i) { return x ? nm[i] + " " + (allFull0 ? x.g : x.a === x.o ? x.a + " of " + x.g : x.a + " of " + x.g + " for the spread, " + x.o + " of " + x.g + " for over/under") : ""; }).filter(Boolean);
+      if (ns.length) out.fine.push((allFull0 ? "Games behind the records: " : "Games with a closing line behind the records: ") + ns.join("; ") + ".");
       var rest = [];
       sides.forEach(function (t, i) { if (t && t.rest && t.rest.days_rest != null) rest.push([nm[i], (t.rest.days_rest === 0 ? "back to back, played yesterday" : t.rest.days_rest + " day" + (t.rest.days_rest === 1 ? "" : "s") + " off") + (t.rest.games_last7 != null ? ", " + t.rest.games_last7 + (t.rest.games_last7 === 1 ? " game" : " games") + " in 7 days" : "")]); });
       if (rest.length) out.rest = rest;
@@ -346,7 +347,7 @@
       ["spread", "total"].forEach(function (k) {
         var x = ln[k]; if (!x || x.open == null || x.now == null) return;
         var f = function (v) { return k === "spread" ? hn + " " + signed(num(v)) : String(v); };
-        mv.push([k === "spread" ? "Spread" : "Total", f(x.open), f(x.now), x.move != null ? signed(oneDec(num(x.move))) : ""]);
+        mv.push([k === "spread" ? (W.spread === "spread" ? "Spread" : "Puck line") : "Total", f(x.open), f(x.now), x.move != null ? signed(oneDec(num(x.move))) : ""]);
       });
       var cl = names.homeLine != null ? num(names.homeLine) : null, sn = ln.spread && ln.spread.now != null ? num(ln.spread.now) : null;
       if (cl != null && sn != null && cl !== 0 && sn !== 0 && (cl > 0) !== (sn > 0)) {      // the card's own spread and the file's name opposite favourites: show no spread movement, and say so in the log
@@ -493,6 +494,7 @@
     out.trend = trendBlocks(card.trends, { away: g.away, home: g.home, homeLine: L.spread && L.spread.fanatics && L.spread.fanatics.home_line != null ? L.spread.fanatics.home_line : null });
     out.gaps.push("pace and matchup ratings");
     if (!out.trend || out.trend.off) out.gaps.push("over/under record", "record against the spread", "last five results", "head to head", "rest and travel", "line movement since the open");
+    else if (!out.trend.h2h) out.gaps.push("head to head");      // some sports carry no past meetings in the trends file
     return out;
   }
 
@@ -1908,19 +1910,30 @@
     });
     return out.sort(function (a, b) { return LEAD_ORDER[leadStage(a.lead)] - LEAD_ORDER[leadStage(b.lead)]; });
   }
-  // Today's games that could fit an idea we are testing: one line per game, with the time in CT (it is in the fit's own words), labelled "watch for". Never a bet.
-  function leadWatch(doc) {
+  // Today's games that could fit an idea we are testing, grouped under the idea, each game one row: the time in CT (it is in the fit's own words) and who plays. Games already started are left out. Never a bet.
+  function fitGame(why) {
+    var t = String(why || ""), m = /^(.*?) \((home|away)\) is the favou?rite(?: at (-?[\d.]+))? over (.*?), (\d{1,2}):(\d\d) ([AP])M CT/.exec(t), g = "", h, mi, ap;
+    if (m) { g = m[1] + (m[3] ? " " + m[3] : "") + " v " + m[4] + (m[2] === "away" ? " (away)" : ""); h = +m[5]; mi = +m[6]; ap = m[7]; }
+    else if ((m = /^(.*?) favou?red by ([\d.]+) over (.*?), (\d{1,2}):(\d\d) ([AP])M CT/.exec(t))) { g = m[1] + " -" + m[2] + " v " + m[3]; h = +m[4]; mi = +m[5]; ap = m[6]; }
+    else { m = /^(.*?), (\d{1,2}):(\d\d) ([AP])M CT/.exec(t); if (!m) return null; g = m[1]; h = +m[2]; mi = +m[3]; ap = m[4]; }
+    h = h % 12 + (ap === "P" ? 12 : 0);
+    return { text: g, minutes: h * 60 + mi, time: (h % 12 || 12) + ":" + (mi < 10 ? "0" : "") + mi + " " + (ap === "P" ? "PM" : "AM") };
+  }
+  function ctMinutes(ms) {
+    try { var p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms)), h = 0, m = 0; p.forEach(function (x) { if (x.type === "hour") h = +x.value; if (x.type === "minute") m = +x.value; }); return h * 60 + m; } catch (e) { return 0; }
+  }
+  function leadWatch(doc, nowMs) {
     if (!doc || doc.schema !== "lead_cards_v1") return [];
     var byId = {}; leadsList(doc).forEach(function (l) { byId[l.id] = l; });
-    var games = {}, order = [];
+    var now = ctMinutes(nowMs == null ? Date.now() : nowMs), ideas = {}, order = [];
     (doc.fits || []).forEach(function (f) {
       var l = f && byId[f.lead]; if (!l || leadStage(l) === "dropped" || !f.why) return;
-      var k = f.league + ":" + f.game_id, g = games[k];
-      if (!g) { g = games[k] = { why: String(f.why), state: f.state in FIT_ORDER ? f.state : "later", ideas: [] }; order.push(k); }
-      if (FIT_ORDER[f.state] < FIT_ORDER[g.state]) g.state = f.state;
-      var nm = l.title || l.bet || ""; if (nm && g.ideas.indexOf(nm) < 0) g.ideas.push(nm);
+      var g = fitGame(f.why); if (!g || g.minutes <= now) return;      // started or over
+      var k = l.id, it = ideas[k];
+      if (!it) { it = ideas[k] = { title: l.title || l.bet || "", reason: (/^[\s\S]*?[.!?](?=\s|$)/.exec(String(l.plain || "")) || [""])[0], games: [], seen: {}, first: g.minutes }; order.push(k); }
+      var key = f.league + ":" + f.game_id; if (it.seen[key]) return; it.seen[key] = 1; it.games.push(g); if (g.minutes < it.first) it.first = g.minutes;
     });
-    return order.map(function (k) { return games[k]; }).sort(function (a, b) { return FIT_ORDER[a.state] - FIT_ORDER[b.state]; });
+    return order.map(function (k) { var it = ideas[k]; it.games.sort(function (a, b) { return a.minutes - b.minutes; }); return it; }).sort(function (a, b) { return a.first - b.first; });
   }
   function leadLearned(doc) {
     var ls = leadsList(doc), n = { place: 0, opportunity: 0, watch: 0, dropped: 0 }, dropped = [];
@@ -1966,11 +1979,17 @@
       if (st === "place" || st === "opportunity") { addLead(l, det); return; }      // a bet, or worth a look: always open to read
       var k = l.sport ? sportName(l.sport) : "Other"; if (!rest[k]) { rest[k] = []; restOrder.push(k); } rest[k].push(l);
     });
-    var watch = leadWatch(S.leads);
+    var watch = leadWatch(S.leads), nWatch = watch.reduce(function (n, w) { return n + w.games.length; }, 0);
     if (watch.length) {
       var wd = el("details", "sy-desk__leadgrp sy-desk__leadwatch"); wd.open = true;
-      wd.appendChild(el("summary", null, "Watch for today: " + watch.length + (watch.length === 1 ? " game" : " games")));
-      watch.forEach(function (g) { var row = el("div", "sy-desk__leadtried"); row.appendChild(el("b", null, "Watch for: ")); row.appendChild(document.createTextNode(g.why.replace(/\.$/, "") + ". Could fit: " + g.ideas.join("; ") + ".")); wd.appendChild(row); });
+      wd.appendChild(el("summary", null, "Watch for today: " + nWatch + (nWatch === 1 ? " game" : " games") + " that could fit an idea (not bets)"));
+      watch.forEach(function (w) {
+        wd.appendChild(el("div", "sy-desk__watchidea", w.title));
+        if (w.reason) wd.appendChild(el("div", "sy-desk__leadtried", w.reason));
+        var tbl = el("table", "sy-desk__tbl sy-desk__tbl--watch"), tbd = el("tbody");
+        w.games.forEach(function (g) { var tr = el("tr"); tr.appendChild(el("td", null, g.time)); tr.appendChild(el("td", null, g.text)); tbd.appendChild(tr); });
+        tbl.appendChild(tbd); wd.appendChild(tbl);
+      });
       det.appendChild(wd);
     }
     restOrder.forEach(function (k) {      // the paper ideas fold by sport, so the box stays short

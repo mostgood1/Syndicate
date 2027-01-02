@@ -1151,11 +1151,16 @@ def test_real_file_spread_is_the_home_line_named_and_sample_sizes_are_honest():
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
-def test_lead_watch_list_is_one_line_per_game_and_never_a_bet():
-    doc = {"schema": "lead_cards_v1", "leads": [{"id": "a", "title": "Idea A", "bet": "Idea A", "stage": "watch"}, {"id": "b", "title": "Idea B", "bet": "Idea B", "stage": "opportunity"}, {"id": "c", "title": "Gone", "bet": "Gone", "stage": "dropped"}],
-           "fits": [{"lead": "a", "league": "nba", "game_id": "1", "state": "later", "why": "Phoenix favoured by 13.5 over Sacramento, 8:00 PM CT"}, {"lead": "b", "league": "nba", "game_id": "1", "state": "soon", "why": "Phoenix favoured by 13.5 over Sacramento, 8:00 PM CT"}, {"lead": "c", "league": "nba", "game_id": "2", "state": "now", "why": "x"}]}
-    w = _node("d.leadWatch(%s)" % json.dumps(doc))
-    assert len(w) == 1 and w[0]["state"] == "soon" and w[0]["ideas"] == ["Idea A", "Idea B"]
+def test_lead_watch_is_grouped_by_idea_sorted_by_time_and_drops_started_games():
+    doc = {"schema": "lead_cards_v1", "leads": [{"id": "a", "title": "Idea A", "bet": "A", "stage": "watch", "plain": "Why it might work: x. More."}, {"id": "c", "title": "Gone", "bet": "Gone", "stage": "dropped"}],
+           "fits": [{"lead": "a", "league": "nba", "game_id": "1", "state": "later", "why": "Phoenix favoured by 13.5 over Sacramento, 8:00 PM CT"},
+                    {"lead": "a", "league": "ncaamb", "game_id": "2", "state": "later", "why": "Syracuse favoured by 16.5 over Georgia Tech, 11:00 AM CT: a 20-point lead is plausible"},
+                    {"lead": "a", "league": "nba", "game_id": "3", "state": "later", "why": "Knicks at Denver, 4:00 PM CT: visitors at altitude"},
+                    {"lead": "c", "league": "nba", "game_id": "9", "state": "now", "why": "x, 1:00 PM CT"}]}
+    w = _node("d.leadWatch(%s, Date.parse('2027-01-02T20:00:00Z'))" % json.dumps(doc))      # 2:00 PM CT: the 11:00 AM game has started
+    assert len(w) == 1 and w[0]["title"] == "Idea A" and w[0]["reason"] == "Why it might work: x."
+    assert [(g["time"], g["text"]) for g in w[0]["games"]] == [("4:00 PM", "Knicks at Denver"), ("8:00 PM", "Phoenix -13.5 v Sacramento")]
+    assert [g["time"] for g in _node("d.leadWatch(%s, Date.parse('2027-01-02T12:00:00Z'))" % json.dumps(doc))[0]["games"]][0] == "11:00 AM"
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
