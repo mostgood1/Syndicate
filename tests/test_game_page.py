@@ -612,8 +612,8 @@ def _client(tmp_path, monkeypatch, sport, game, proj=None):
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     monkeypatch.setenv("SYNDICATE_GAME_PAGE", "on")
     F.write_board(tmp_path, sport, [game])
-    monkeypatch.setattr(bp, "_projections", lambda s, g: proj or {})
-    monkeypatch.setattr(bp, "_live_chip", lambda *a, **k: None)
+    monkeypatch.setattr(gp, "projections", lambda s, g: proj or {})
+    monkeypatch.setattr(gp, "live_chip", lambda *a, **k: None)
     return app.test_client()
 
 
