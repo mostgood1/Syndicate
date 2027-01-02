@@ -192,7 +192,7 @@ def _p(h: dict[float, int], test) -> float:
     return sum(v for k, v in h.items() if test(k)) / sum(h.values())
 
 
-def football_shape(root, eid: str, home: str, away: str) -> dict | None:
+def football_shape(root, eid: str, home: str, away: str, our_total: float | None = None) -> dict | None:
     """Game shape from the football sim's own saved segment histograms (`smartsim2_segment_distributions_<season>_wk<week>.json`, keyed by ESPN game id; margin is home minus away).
     Expected halftime score, points by quarter, the chance of a 14+ and a 21+ margin either way, and of a total 10+ over or under our own number. No team pace: the sim has none,
     and nothing is guessed. None when the file, the game or a histogram is missing."""
@@ -232,6 +232,8 @@ def football_shape(root, eid: str, home: str, away: str) -> dict | None:
     if not (h1 and full_t and full_m and all(qs)):
         return None
     mt = _mean(full_t)
+    if isinstance(our_total, (int, float)) and not isinstance(our_total, bool):
+        mt = float(our_total)      # the 10+ chances are measured from the SAME total the page shows as Our number, never from the histogram's own mean
     return {"sims": sims, "home": home, "away": away,
             "half": {"home": round(h1["home"], 1), "away": round(h1["away"], 1)},
             "quarters": [{"q": "Q%d" % (i + 1), "home": round(q["home"], 1), "away": round(q["away"], 1)} for i, q in enumerate(qs)],
