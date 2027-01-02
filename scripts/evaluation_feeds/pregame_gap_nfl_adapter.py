@@ -56,7 +56,7 @@ CARDS, OTHER = [], []
 out = []; P = out.append
 for label, pat, pub in (("2026 as published (generated before kickoff)", f"{W}/proj/wk*.csv", True), ("2025 rebuilt on 2026-08-01 (NOT as published)", f"{W}/proj/y25_wk*.csv", False)):
     fr, sk = frames_for(pat, pub)
-    if pub: json.dump(fr, open(OUT.replace(".txt", ".frames.json"), "w"))
+    json.dump(fr, open(OUT.replace(".txt", ".frames.json" if pub else ".rebuilt.frames.json"), "w"))
     P(f"\n##### {label}: {len(fr)} games graded" + (f" ({sk} projections skipped because the file was written after kickoff)" if pub else ""))
     if len(fr) < 10: continue
     res = G.grade(fr, 99, books=("nflverse",), views=("close",))

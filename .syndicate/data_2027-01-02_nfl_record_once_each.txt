@@ -1,0 +1,21 @@
+NFL 2026 regular season, each game counted once. Prices = nflverse closing line and listed price, flat 1 unit, pushes void. Generated 2027-01-02. Guard applied to the record group; rebuilt group bypasses the guard on purpose (files written Monday ~04:53Z after the week's games) and is labelled rebuilt.
+record weeks [(4, 1), (5, 1), (6, 3), (7, 3), (8, 3), (9, 3), (10, 3), (11, 3), (12, 4), (13, 3), (14, 2), (15, 5), (16, 5), (17, 1)]
+rebuilt weeks [(4, 15), (5, 14), (6, 11), (7, 11), (8, 11), (9, 12), (10, 11), (11, 10), (12, 12), (13, 11), (14, 13), (15, 11)]
+
+== RECORD: saved within 7 days before kickoff 40 games; guard flags []
+  accuracy margin n 40 ours 9.09 line 8.91 diff +0.17 [-0.63,+0.94]
+  accuracy total n 40 ours 11.23 line 9.57 diff +1.65 [+0.30,+3.01]
+  moneyline   3g   1w  -15.3% [ +0.0, +0.0]
+  spread     38g  22w  +10.7% [-15.0,+36.0]
+  total      40g  18w  -14.1% [-38.1, +9.8]
+
+== REBUILT after the game (Monday files), each game once 142 games; guard flags []
+  accuracy margin n 142 ours 9.11 line 8.90 diff +0.21 [-0.24,+0.67]
+  accuracy total n 142 ours 11.73 line 10.41 diff +1.32 [+0.69,+1.95]
+  moneyline 140g  54w   -2.7% [-22.4,+17.6]
+  spread    139g  65w  -10.4% [-23.0, +3.6]
+  total     142g  66w  -10.9% [-24.3, +2.7]
+
+== OLD preseason version (08-01), not in record and not in Monday set 48 games; guard flags []
+  accuracy margin n 48 ours 10.85 line 10.41 diff +0.44 [-0.53,+1.39]
+  accuracy total n 48 ours 11.87 line 11.10 diff +0.76 [+0.02,+1.52]
