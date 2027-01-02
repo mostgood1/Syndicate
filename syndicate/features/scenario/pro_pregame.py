@@ -63,6 +63,30 @@ def _nhl_row(root, game, now):
     return None, None
 
 
+def numbers(sport, root, game, now):
+    """Our pregame numbers for an NBA / NHL board game as the page reads them: {"margin": HOME margin, "total", "win": home win chance or None, "made_at": file time or None}, the SAME file and
+    the SAME fields the board card's "Our number" lines are written from, so the page and the card cannot disagree. None when we hold no number for the game."""
+    if game.get("status") != "pre" or sport not in ("nba", "nhl"):
+        return None
+    f = FP._f
+    if sport == "nba":
+        r, mt = _nba_row(root, game, now)
+        if not r:
+            return None
+        mg, tot, win = f(r.get("pred_margin")), f(r.get("pred_total")), None
+    else:
+        r, mt = _nhl_row(root, game, now)
+        if not r:
+            return None
+        hg, ag = f(r.get("proj_home_goals")), f(r.get("proj_away_goals"))
+        if hg is None or ag is None:
+            return None
+        mg, tot, win = hg - ag, hg + ag, f(r.get("p_home_ml"))
+    if mg is None or tot is None:
+        return None
+    return {"margin": mg, "total": tot, "win": win, "made_at": mt}
+
+
 def for_game(sport, root, game, now):
     """{"available", "made_at", "sections", "gaps"} for a pregame NBA / NHL board game, or None when we hold no number for it."""
     if game.get("status") != "pre" or sport not in ("nba", "nhl"):

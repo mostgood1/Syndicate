@@ -169,7 +169,7 @@ def chip_projection(chip: Mapping[str, Any]) -> dict[str, Any]:
     if fin.get("home_margin") is None and fin.get("total") is None:
         return {}
     out: dict[str, Any] = {"spreads": {"projected": fin.get("home_margin")}, "totals": {"projected": fin.get("total")},
-                           "h2h": {"projected": fin.get("home_margin"), "model_prob_over": fin.get("home_win_prob")}}
+                           "h2h": {"projected": fin.get("home_margin"), "model_prob_over": fin.get("home_win_prob"), "model_prob_draw": fin.get("draw_prob"), "model_prob_away": fin.get("away_win_prob")}}
     out["_live"] = iv.get("source") == "live_resim"
     out["_sim_ran"] = iv.get("as_of")
     out["_wording"] = proj_line(chip)
@@ -245,7 +245,27 @@ def _file_time(path: Any) -> str | None:
         return None
 
 
-def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any]:
+# Typical spread of the final margin in each sport (points, or goals), used ONLY to check that a win chance and a projected margin describe the same game. Never shown, never used for a price.
+MARGIN_SD = {"nba": 12.0, "ncaab": 11.0, "wncaab": 11.0, "nfl": 13.5, "ncaaf": 16.0, "nhl": 2.3, "soccer": 1.7}
+WIN_AGREE_TOLERANCE = 0.2
+
+
+def win_agrees(sport: str | None, margin: float, p_home: float, p_draw: float | None = None, p_away: float | None = None) -> bool:
+    """True when a win chance and the projected HOME margin tell the same story. Two-way sports: P(home) must be within 0.2 of the normal curve at that margin. Soccer needs all three
+    chances (win, draw, loss, adding to 100% within 3 points) and the home-minus-away gap must be within 0.2 of the curve's. A disagreement means something upstream is wrong, so the
+    page shows no win chance rather than a number that contradicts the score."""
+    import math
+
+    sd = MARGIN_SD.get(str(sport or ""), 12.0)
+    phi = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
+    if sport == "soccer":
+        if p_draw is None or p_away is None or abs(p_home + p_draw + p_away - 1) > 0.03:
+            return False
+        return abs((p_home - p_away) - (2 * phi(margin / sd) - 1)) <= WIN_AGREE_TOLERANCE
+    return abs(p_home - phi(margin / sd)) <= WIN_AGREE_TOLERANCE
+
+
+def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, Any]] | None, sport: str | None = None) -> dict[str, Any]:
     """Our line from the sim's own projection, or None with the reason. `projections` is {market: {"projected", "model_prob_over"}} with `projected` the HOME margin
     for spreads and moneylines and the total for totals (the board file's own convention). Never a bookmaker's number."""
     p = dict(projections or {})
@@ -261,10 +281,20 @@ def our_numbers(game: Mapping[str, Any], projections: Mapping[str, Mapping[str, 
         fav, dog = (home, away) if m > 0 else (away, home)
         out["spread"] = {"team": fav if m else "Pick'em", "short": _abbr(fav) if m else "Pick'em", "home_margin": m, "margin": round(abs(m), 1), "text": f"{_abbr(fav)} -{abs(m):.1f}" if m else "Pick'em"}
     ml = p.get("h2h")
-    if ml and ml.get("model_prob_over") is not None:
+    if ml and ml.get("model_prob_over") is not None and sp and sp.get("projected") is not None:
         ph = float(ml["model_prob_over"])
-        win = (home, ph) if ph >= 0.5 else (away, 1 - ph)
-        out["ml"] = {"team": win[0], "short": _abbr(win[0]), "prob": round(win[1], 3), "text": f"{_abbr(win[0])} {round(win[1] * 100)}%"}
+        pd_ = None if ml.get("model_prob_draw") is None else float(ml["model_prob_draw"])
+        pa_ = None if ml.get("model_prob_away") is None else float(ml["model_prob_away"])
+        if not win_agrees(sport, float(sp["projected"]), ph, pd_, pa_):
+            out["ml_withheld"] = "our win chance does not match our projected score, so none is shown"
+        elif sport == "soccer":
+            parts = sorted([(ph, _abbr(home)), (pd_, "Draw"), (pa_, _abbr(away))], key=lambda x: -x[0])
+            out["ml"] = {"team": home, "short": parts[0][1], "prob": round(parts[0][0], 3), "big": f"{parts[0][1]} {round(parts[0][0] * 100)}%",
+                         "sub": " · ".join(f"{n} {round(v * 100)}%" for v, n in parts[1:]), "text": " · ".join(f"{n} {round(v * 100)}%" for v, n in parts), "three": True}
+        else:
+            win = (home, ph) if ph >= 0.5 else (away, 1 - ph)
+            out["ml"] = {"team": win[0], "short": _abbr(win[0]), "prob": round(win[1], 3), "big": f"{round(win[1] * 100)}%", "sub": _abbr(win[0]),
+                         "text": f"{_abbr(win[0])} {round(win[1] * 100)}%"}
     tot = p.get("totals")
     if tot and tot.get("projected") is not None:
         out["total"] = {"value": round(float(tot["projected"]), 1), "text": f"{float(tot['projected']):.1f}"}
@@ -329,7 +359,7 @@ def hero_tiles(game: Mapping[str, Any], ours: Mapping[str, Any], table: list[dic
         tiles.append({"h": "Total", "big": tt["text"], "book": q["text"] if q else None, "age": q["age"] if q else None, "stale": bool(q and q["stale"]), "gap": gap})
     ml = ours.get("ml")
     if ml:
-        tiles.append({"h": "Win chance", "big": f"{round(ml['prob'] * 100)}%", "sub": ml["short"], "book": None, "age": None, "stale": False, "gap": None})
+        tiles.append({"h": "Win chance", "big": ml["big"], "sub": ml["sub"], "book": None, "age": None, "stale": False, "gap": None})
     f = ours.get("final")
     return {"score": f"{f['away_name']} {f['away']:g}, {f['home_name']} {f['home']:g}" if f else None, "tiles": tiles, "label": ours.get("sim_ran_label")}
 
@@ -903,7 +933,16 @@ def build(sport: str, eid: str, root: str | Path, *, now: float | None = None, p
     raw = next((x for x in (slate._board_file(root, sport).get("games") or []) if str(x.get("id")) == str(eid)), {})
     g = {**g, "league_slug": sport, "period": raw.get("period"), "clock": raw.get("clock"), "situation": raw.get("situation") or {}, "plays": raw.get("plays"), "pace": college_pace(sport, raw)}
     table = lines_table(g)
-    ours = our_numbers(g, projections)
+    if not projections and sport in ("nba", "nhl") and g.get("status") == "pre":      # no shared/rail projection: the board card's own file, so the page and the card agree
+        try:
+            from syndicate.features.scenario import pro_pregame as _PP
+            n = _PP.numbers(sport, root, card["game"], now)
+        except Exception:  # noqa: BLE001  a page never breaks for this
+            n = None
+        if n:
+            projections = {"spreads": {"projected": n["margin"]}, "totals": {"projected": n["total"]}, "h2h": {"projected": n["margin"], "model_prob_over": n["win"]},
+                           "_sim_ran": (__import__("datetime").datetime.fromtimestamp(n["made_at"], __import__("datetime").timezone.utc).isoformat() if n.get("made_at") else None)}
+    ours = our_numbers(g, projections, sport)
     if ours.get("sim_ran"):
         try:
             ours["sim_age_s"] = max(0, int(now - datetime.fromisoformat(str(ours["sim_ran"]).replace("Z", "+00:00")).timestamp()))
