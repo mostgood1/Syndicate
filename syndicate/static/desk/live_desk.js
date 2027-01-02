@@ -350,7 +350,7 @@
     out.header = { away: card.away, home: card.home, awayPts: null, homePts: null, clock: ctTime(card.tip, ""), final: false };
     var gap = "";
     if (m && q) { var d = oneDec(m.total - num(q.line)); gap = Math.abs(d) < 0.05 ? "the same as the book" : Math.abs(d) + " " + (d > 0 ? "higher" : "lower") + " than the book"; }
-    out.call = { kind: "nobet", text: "No bet here", facts: m ? [["Our total", m.total + (q ? (q.fanatics ? ", Fanatics " : ", " + bookName(q.book) + " (not Fanatics) ") + q.line + ", " + gap : ", no book line yet")]] : [["Our number", "not written yet"]] };
+    out.call = { kind: "nobet", text: "No bet here", facts: m ? [["Our total", m.total + (q ? (q.fanatics ? ", Fanatics " : ", " + bookName(q.book) + " (not Fanatics) ") + q.line + ", " + gap : ", no book line yet")]] : [["Our number", "not on this card yet"]] };
     var rows = [];
     if (m || q) rows.push({ market: "Total", fanatics: q && q.fanatics ? String(q.line) : q ? q.line + " (" + bookName(q.book) + ")" : "", sub: q && q.over != null ? "over " + money(q.over) + ", under " + money(q.under) : "", ours: m ? String(m.total) : "", gap: m && q ? (Math.abs(oneDec(m.total - num(q.line))) < 0.05 ? "same" : String(Math.abs(oneDec(m.total - num(q.line))))) : "" });
     if (m) rows.push({ market: "Spread", fanatics: "", sub: "", ours: headName(m.fav) + " by " + m.by, gap: "" });
@@ -435,7 +435,7 @@
       if (po.total && ft != null) { var dv = oneDec(num(po.total.value) - ft); gapFacts.push(["Total", "ours " + po.total.text + ", Fanatics " + ft + (dv ? ", " + (dv > 0 ? "over" : "under") + " by " + Math.abs(dv) : ", the same")]); }
       if (po.spread && fs && fs.home_line != null) gapFacts.push(["Spread", "ours " + po.spread.text + ", Fanatics " + hn + " " + signed(num(fs.home_line))]);
     }
-    out.call = { kind: "nobet", text: "No bet here", facts: po ? gapFacts : [["Our number", "not written yet"]] };
+    out.call = { kind: "nobet", text: "No bet here", facts: po ? gapFacts : [["Our number", "not on this card yet"]] };
     if (po) {
       if (po.spread) out.our.push("Spread: " + po.spread.text);
       if (po.ml) out.our.push("Winner: " + po.ml.text);
@@ -1397,6 +1397,7 @@
       t1.appendChild(el("span", null, h.away + (h.awayPts != null ? " " + h.awayPts : ""))); t1.appendChild(el("span", "sy-desk__oat", "@")); t1.appendChild(el("span", null, h.home + (h.homePts != null ? " " + h.homePts : "")));
       hd.appendChild(t1); hd.appendChild(el("div", "sy-desk__oclock", h.clock + (h.final ? " \u00b7 final" : ""))); o.appendChild(hd);
     }
+    o.appendChild(el("div", "sy-desk__oglink"));      // left empty on purpose: the game page thread fills it with a "Full game page" link; it takes no space while empty
     if (B.call) {
       var c = el("div", "sy-desk__ocall sy-desk__ocall--" + B.call.kind); c.appendChild(el("div", "sy-desk__ocalltxt", B.call.text));
       if (B.call.facts.length) { var dl = el("dl", "sy-desk__facts"); B.call.facts.forEach(function (f) { dl.appendChild(el("dt", null, f[0])); dl.appendChild(el("dd", null, f[1])); }); c.appendChild(dl); }
@@ -1419,7 +1420,7 @@
       if (!brd) {
         [].forEach.call(nt.querySelectorAll("tbody tr"), function (tr, i) { var sub = B.numbers[i].sub; if (sub) { var cell = tr.children[1]; cell.appendChild(el("div", "sy-desk__sub", sub)); } });
         nb.appendChild(nt);
-        if (noOurs) nb.appendChild(el("div", "sy-desk__fine", "We have no live number for this game."));
+        if (noOurs) nb.appendChild(el("div", "sy-desk__fine", "No live number on this card."));
         if (B.range) nb.appendChild(el("div", "sy-desk__fine", B.range));
         o.appendChild(nb);
       }

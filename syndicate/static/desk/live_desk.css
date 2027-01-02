@@ -274,3 +274,4 @@ section.cp.sy-desk__orged>.cp-mkt,section.cp.sy-desk__orged>.cp-tabs{gap:6px}
 section.cp.sy-desk__orged .cp-mkt button,section.cp.sy-desk__orged .cp-tabs button{padding:0 14px}
 .sy-desk__tbl--l5{font-size:13px}.sy-desk__tbl--l5 td,.sy-desk__tbl--l5 tbody th{white-space:nowrap;padding:2px 4px}.sy-desk__tbl--l5 tbody th{min-width:0;width:auto}
 .sy-desk__blk .sy-desk__mktk{min-width:6em}
+.sy-desk__oglink:empty{display:none}

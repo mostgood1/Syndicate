@@ -1109,3 +1109,10 @@ def test_lines_no_block_takes_are_shown_as_plain_text_never_dropped():
     assert w["numbers"][0]["gap"] == "24.5"                            # never a side the card did not name
     none = {"available": True, "away": "A", "home": "B", "away_pts": 0, "home_pts": 0, "clock": "Q1 9:23", "segments": {"g": {}}}
     assert _node("d.readBlocks(%s,{})" % json.dumps(none))["numbers"] is None    # nothing to show: no row of dashes
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed")
+def test_the_read_leaves_an_empty_game_page_link_slot_and_never_says_we_have_no_number_when_it_is_only_missing():
+    src = JS.read_text()
+    assert src.count('sy-desk__oglink') == 1 and ".sy-desk__oglink:empty" in CSS.read_text()
+    assert "We have no live number" not in src and "not written yet" not in src
