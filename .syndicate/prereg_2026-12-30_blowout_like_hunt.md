@@ -177,3 +177,12 @@ Data: saved men's (1,996 events) and women's (578 events) live ledgers and quote
 - O4 early pace: first poll with 8 game minutes played; fast = pace >= 1.25 of the pregame-line pace, slow <= 0.75; over and under for both, men and women (8 tries).
 - O5 foul-heavy first half: both teams' combined first-half fouls in the top third -> OVER, men and women (2 tries; needs the box files).
 Tries added: about 35 (running total about 420). At a 5% luck rate expect about 2 early-looking winners from these by chance alone.
+
+## Addendum S (2027-01-02 ~04:25Z, before any result): more own leads from saved data
+- S1 soccer late game, live total: first poll in the 2nd half with 15:00 or less left (75th minute on), by goal difference 0, 1, 2+; over and under (6 tries). Reason: a trailing side pushes late and a level game opens up; the book may price the time left but not the state. Train before 12-15, judged after.
+- S2 the NHL version (1-goal game in the last 4 minutes, empty-net goals) is NOT run: the NHL ledger clock is inconsistent (counts up in some rows and down in others); it needs the ESPN play clock first. Reported as a lead with missing data, not a result.
+- NBA versions of L3, O1, O2, O4 were run on the same rules (few games have fresh halftime quotes; reported as too few unless 40+).
+Tries added: 6 run (S1) on top of addendum R's; running total about 425.
+
+## Addendum T (2027-01-02 ~04:40Z, before the result): college basketball blowout under by conference and ranking
+The men's blowout under (Evaluation's rule: lead 20+, 2:00 to 6:00 left in the second half, under) passed in bought data and the women's is paused. Question from Amyn: does it hold in conference games and with ranked teams? On my saved Nov-Dec games: trigger = first poll with lead >= 20 and 2:00 to 6:00 left (men period 2, women period 4); cells conference / non-conference and ranked (top 25 either team) / unranked, under and over, men and women (about 16 tries, explanation of an existing rule rather than new bets; the flag comes from ESPN's conferenceCompetition and curatedRank). Train then later games by the usual rule; count of conference games is small in Nov-Dec (219 of 2,931 men's), so most cells will say too few.
